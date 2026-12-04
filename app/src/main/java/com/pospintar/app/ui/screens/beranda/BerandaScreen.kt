@@ -1,5 +1,7 @@
 package com.pospintar.app.ui.screens.beranda
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -50,6 +52,7 @@ import com.pospintar.app.data.Permission
 import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Product
+import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.util.RupiahFormatter
@@ -252,7 +255,7 @@ fun BerandaScreen(
                     val produk by vm.produk.collectAsStateWithLifecycle()
                     Column(Modifier.fillMaxSize()) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Button(onClick = onKasir, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -265,7 +268,7 @@ fun BerandaScreen(
                                 Text(stringResource(R.string.riwayat_judul))
                             }
                         }
-                        GridProduk(produk, Modifier.weight(1f))
+                        GridProduk(produk.filter { it.tipe == TipeProduk.RETAIL }, Modifier.weight(1f))
                     }
                 }
                 ModeUsaha.FNB -> {
