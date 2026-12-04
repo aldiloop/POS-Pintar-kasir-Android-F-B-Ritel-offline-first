@@ -151,7 +151,7 @@
     <string name="meja_nomor_label">Nomor meja</string>
     <string name="meja_nama_label">Nama meja</string>
     <string name="meja_nomor_duplikat">Nomor meja sudah dipakai.</string>
-    <string name="meja_terisi">Meja masih terisi, tidak bisa dihapus.</string>
+    <string name="meja_terisi_hapus_ditolak">Meja masih terisi, tidak bisa dihapus.</string>
     <string name="meja_hapus_judul">Hapus meja?</string>
     <string name="meja_hapus_pesan">Meja %1$s akan dihapus.</string>
     <string name="meja_simpan_berhasil">Meja berhasil disimpan.</string>
@@ -198,7 +198,6 @@
     <string name="meja_bill_kosong">Belum ada pesanan di bill ini.</string>
     <string name="beranda_meja_kosong">Belum ada meja. Tambahkan meja di menu Meja.</string>
     <string name="beranda_stok">Stok %1$d</string>
-    <string name="meja_kosong">Kosong</string>
     <string name="meja_terisi">Terisi</string>
 
     <!-- Pengaturan -->
@@ -732,8 +731,6 @@
     <string name="voucher_tidak_valid">Kode atau nilai voucher tidak valid.</string>
 
     <!-- Umum -->
-    <string name="simpan">Simpan</string>
-    <string name="hapus">Hapus</string>
     <string name="edit">Ubah</string>
     <string name="tutup">Tutup</string>
     <string name="ya">Ya</string>

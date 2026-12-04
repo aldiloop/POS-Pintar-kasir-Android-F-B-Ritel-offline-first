@@ -309,7 +309,7 @@ class MejaKelolaViewModel(private val container: AppContainer) : ViewModel() {
             when (val h = repo.meja.hapus(id)) {
                 is HasilSimpan.Berhasil -> _pesan.value = Pesan(R.string.meja_hapus_berhasil, galat = false)
                 is HasilSimpan.Ditolak -> _pesan.value = when (h.alasan) {
-                    HasilSimpan.Alasan.MEJA_TERISI -> Pesan(R.string.meja_terisi)
+                    HasilSimpan.Alasan.MEJA_TERISI -> Pesan(R.string.meja_terisi_hapus_ditolak)
                     else -> Pesan(R.string.kasir_tidak_ditemukan)
                 }
             }
