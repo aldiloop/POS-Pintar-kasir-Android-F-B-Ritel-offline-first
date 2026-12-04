@@ -5,8 +5,12 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.pospintar.app.data.dao.AuditDao
+import com.pospintar.app.data.dao.BahanBakuDao
+import com.pospintar.app.data.dao.ResepDao
 import com.pospintar.app.data.dao.ExpenseDao
 import com.pospintar.app.data.dao.LaporanDao
 import com.pospintar.app.data.dao.MejaDao
@@ -24,12 +28,13 @@ import com.pospintar.app.data.dao.SyncDao
 import com.pospintar.app.data.dao.UserDao
 
 /**
- * Database Room versi 1 (T3.7). Skema diekspor ke `app/schemas/` (argumen KSP room.schemaLocation).
+ * Database Room versi 2 (T3.7). Skema diekspor ke `app/schemas/` (argumen KSP room.schemaLocation).
  *
  * - Migrasi berikutnya WAJIB didefinisikan eksplisit di [MIGRASI]; tidak ada
  *   `fallbackToDestructiveMigration` (R37-AC4).
  * - Tanpa `allowMainThreadQueries` (R37-AC3).
  * - Di aplikasi, database selalu dibuka lewat SQLCipher (lihat data/crypto/DatabaseManager, R40-AC1).
+ * - v2: tabel `bahan_baku` + `resep_item` (HPP menu otomatis dari resep bahan baku).
  */
 @Database(
     entities = [
@@ -38,6 +43,7 @@ import com.pospintar.app.data.dao.UserDao
         CashMovement::class, Expense::class, Supplier::class, PurchaseOrder::class,
         PurchaseOrderItem::class, Customer::class, Promo::class, Voucher::class, SyncQueue::class,
         SyncCursor::class, PointLedger::class, AuditLog::class, AppMeta::class,
+        BahanBaku::class, ResepItem::class,
     ],
     version = AppDatabase.VERSI,
     exportSchema = true,
@@ -60,13 +66,48 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun auditDao(): AuditDao
     abstract fun metaDao(): MetaDao
     abstract fun resetDao(): ResetDao
+    abstract fun bahanBakuDao(): BahanBakuDao
+    abstract fun resepDao(): ResepDao
 
     companion object {
-        const val VERSI = 1
+        const val VERSI = 2
         const val NAMA_FILE = "pospintar.db"
 
-        /** Daftar migrasi eksplisit (kosong di versi 1). */
-        val MIGRASI = arrayOf<androidx.room.migration.Migration>()
+        /**
+         * Migrasi 1 → 2: tabel bahan baku + resep (HPP menu otomatis).
+         * DDL mengikuti persis skema Room untuk entity [BahanBaku]/[ResepItem]
+         * (urutan kolom = urutan field, indeks `index_<tabel>_<kolom>`).
+         */
+        val MIGRASI_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bahan_baku` (" +
+                        "`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, `nama` TEXT NOT NULL, " +
+                        "`satuan` TEXT NOT NULL, `hargaPerSatuan` INTEGER NOT NULL, " +
+                        "`stok` REAL NOT NULL, `stokMinimum` REAL NOT NULL, `aktif` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "`syncStatus` TEXT NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bahan_baku_outletId` ON `bahan_baku` (`outletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_bahan_baku_outletId_nama` ON `bahan_baku` (`outletId`, `nama`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `resep_item` (" +
+                        "`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, `productId` TEXT NOT NULL, " +
+                        "`bahanId` TEXT NOT NULL, `qtyPerPorsi` REAL NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                        "`syncStatus` TEXT NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_resep_item_productId` ON `resep_item` (`productId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_resep_item_bahanId` ON `resep_item` (`bahanId`)")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_resep_item_productId_bahanId` " +
+                        "ON `resep_item` (`productId`, `bahanId`)"
+                )
+            }
+        }
+
+        /** Daftar migrasi eksplisit. */
+        val MIGRASI = arrayOf(MIGRASI_1_2)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

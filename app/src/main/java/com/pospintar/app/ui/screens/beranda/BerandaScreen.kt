@@ -92,6 +92,7 @@ fun BerandaScreen(
     onBawaPulang: () -> Unit,
     onCekMutasi: () -> Unit,
     onProduk: () -> Unit,
+    onBahanBaku: () -> Unit,
     onPembelian: () -> Unit,
     onLaporan: () -> Unit,
     onShift: () -> Unit,
@@ -176,6 +177,10 @@ fun BerandaScreen(
                                     onClick = { menu = false; onProduk() },
                                 )
                                 if (!modePemula) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_bahan_baku)) },
+                                        onClick = { menu = false; onBahanBaku() },
+                                    )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.menu_pembelian)) },
                                         onClick = { menu = false; onPembelian() },

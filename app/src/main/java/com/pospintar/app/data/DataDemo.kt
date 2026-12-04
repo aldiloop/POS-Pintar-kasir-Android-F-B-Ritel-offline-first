@@ -70,6 +70,32 @@ object DataDemo {
     /** R36-AC5: Meja 1–4, semua Kosong. */
     val NOMOR_MEJA = listOf(1, 2, 3, 4)
 
+    /** Bahan baku demo untuk resep Ayam Geprek. Satuan pemakaian gram/ml. */
+    data class BahanDemo(
+        val nama: String,
+        val satuan: String,
+        val hargaPerSatuan: Long,
+        val stok: Double,
+        val stokMinimum: Double,
+    )
+
+    val BAHAN_BAKU = listOf(
+        BahanDemo("Ayam", "gram", 60, 5000.0, 500.0),
+        BahanDemo("Minyak Goreng", "ml", 20, 2000.0, 200.0),
+        BahanDemo("Beras", "gram", 12, 10000.0, 1000.0),
+        BahanDemo("Sambal", "gram", 20, 1000.0, 100.0),
+    )
+
+    /** Resep Ayam Geprek demo: HPP terhitung = 120×60 + 15×20 + 150×12 + 10×20 = Rp9.500. */
+    data class ResepDemo(val menu: String, val bahan: String, val qtyPerPorsi: Double)
+
+    val RESEP_AYAM_GEPREK = listOf(
+        ResepDemo("Ayam Geprek", "Ayam", 120.0),
+        ResepDemo("Ayam Geprek", "Minyak Goreng", 15.0),
+        ResepDemo("Ayam Geprek", "Beras", 150.0),
+        ResepDemo("Ayam Geprek", "Sambal", 10.0),
+    )
+
     /** R36-AC6: satu promo B1G1 nonaktif untuk menu ini. */
     const val MENU_PROMO_B1G1 = "Es Teh Manis"
 }

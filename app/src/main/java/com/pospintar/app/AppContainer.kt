@@ -13,6 +13,7 @@ import com.pospintar.app.data.crypto.DatabaseKeyProvider
 import com.pospintar.app.data.crypto.DatabaseManager
 import com.pospintar.app.data.repository.AuditRepository
 import com.pospintar.app.data.repository.AuthRepository
+import com.pospintar.app.data.repository.BahanBakuRepository
 import com.pospintar.app.data.repository.BillMejaUseCase
 import com.pospintar.app.data.repository.CrmRepository
 import com.pospintar.app.data.repository.InventoryRepository
@@ -171,6 +172,7 @@ class Repositori(
     val user = UserRepository(db, secureStore)
     val auth = AuthRepository(db, kredensial, layananPin, layananKode, audit, settingsStore)
     val produk = ProdukRepository(db)
+    val bahanBaku = BahanBakuRepository(db)
     val inventory = InventoryRepository(db, audit)
     val order = OrderRepository(db)
     val kasir = KasirRepository(db, kodePerangkat = kodePerangkat, settingsStore = settingsStore)

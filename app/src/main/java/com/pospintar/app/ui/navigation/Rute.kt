@@ -51,6 +51,8 @@ enum class Rute(val path: String, val izin: Permission?) {
     // --- Inventori (T14–T15) ---
     /** Daftar produk + kategori + stok menipis (T14). */
     PRODUK("produk", Permission.KELOLA_INVENTORI),
+    /** Bahan baku & resep menu (HPP otomatis). */
+    BAHAN_BAKU("bahan-baku", Permission.KELOLA_INVENTORI),
     /** Supplier & Purchase Order (T15). */
     PEMBELIAN("pembelian", Permission.KELOLA_INVENTORI),
     // --- Laporan (T16) ---

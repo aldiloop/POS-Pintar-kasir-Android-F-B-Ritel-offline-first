@@ -122,6 +122,10 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
             )
             val hasil = runCatching { repo.produk.simpanProdukLengkap(produk) }
                 .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            // Menu ber-resep: HPP dari resep menang atas isian manual di form.
+            if (hasil == HasilSimpan.Berhasil && tipe == TipeProduk.MENU) {
+                runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
+            }
             _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
         }
     }

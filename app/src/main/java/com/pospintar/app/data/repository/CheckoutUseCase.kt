@@ -14,6 +14,7 @@ import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.SyncStatus
+import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.Verifikasi
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.NomorStrukGenerator
@@ -39,6 +40,8 @@ sealed interface HasilCheckout {
     data object KeranjangKosong : HasilCheckout
     data class UangKurang(val total: Long) : HasilCheckout
     data class StokKurang(val namaProduk: String, val sisa: Int) : HasilCheckout
+    /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
+    data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilCheckout
     /** Tidak ada shift terbuka untuk kasir (R9-AC5); UI menampilkan pintasan "Buka Shift" (T17). */
     data object TanpaShift : HasilCheckout
 }
@@ -178,17 +181,52 @@ class CheckoutUseCase(
             }
             // Poin pelanggan (R28) dan kuota voucher (R31) dalam transaksi yang sama (T19/T20).
             kalkulatorTransaksi?.terapkanEfekLunas(port, order, r.total, konteks, t)
+            // Stok bahan baku resep: kurangi stok bahan sesuai porsi terjual (menu saja).
+            kurangiStokBahan(items, t)
             HasilCheckout.Berhasil(order.id, nomor, 0)
         }
 
-    /** Validasi stok semua item; null bila cukup. */
-    private suspend fun periksaStok(items: List<com.pospintar.app.data.OrderItem>, izinkanStokMinus: Boolean): HasilCheckout.StokKurang? {
+    /**
+     * Kurangi stok bahan baku resep untuk item terjual. Dipanggil sekali di [tandaiLunas]
+     * (dipakai bayar tunai, QRIS, dan konfirmasi manual) sehingga semua jalur bayar sama.
+     */
+    private suspend fun kurangiStokBahan(items: List<OrderItem>, t: Long) {
+        for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
+            if (qty == 0) continue
+            for (r in port.ambilResep(pid)) {
+                port.ubahStokBahan(r.bahanId, -qty * r.qtyPerPorsi, t)
+            }
+        }
+    }
+
+    /** Validasi stok semua item + stok bahan baku resep; null bila cukup. */
+    private suspend fun periksaStok(items: List<com.pospintar.app.data.OrderItem>, izinkanStokMinus: Boolean): HasilCheckout? {
         val produk = items.map { it.productId }.distinct().associateWith { port.ambilProduk(it) }
         for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
             val p = produk[pid] ?: continue
             KeranjangUseCase.cekStok(p, qty, izinkanStokMinus)?.let {
                 val s = it as HasilKeranjang.StokKurang
                 return HasilCheckout.StokKurang(s.namaProduk, s.sisa)
+            }
+        }
+        // Validasi stok bahan baku resep (menu): agregasi per bahan dari semua item.
+        // Mengikuti pola stok produk: bila izinkanStokMinus aktif, bahan boleh minus.
+        if (!izinkanStokMinus) {
+            val butuh = mutableMapOf<String, Double>()
+            val menuPerBahan = mutableMapOf<String, String>()
+            for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
+                val p = produk[pid] ?: continue
+                if (p.tipe != TipeProduk.MENU) continue
+                for (r in port.ambilResep(pid)) {
+                    butuh[r.bahanId] = (butuh[r.bahanId] ?: 0.0) + qty * r.qtyPerPorsi
+                    menuPerBahan.putIfAbsent(r.bahanId, p.nama)
+                }
+            }
+            for ((bahanId, perlu) in butuh) {
+                val b = port.ambilBahan(bahanId) ?: continue
+                if (b.stok + 1e-9 < perlu) {
+                    return HasilCheckout.BahanKurang(b.nama, menuPerBahan[bahanId].orEmpty(), b.stok, b.satuan)
+                }
             }
         }
         return null
@@ -211,6 +249,10 @@ class CheckoutUseCase(
 
             val t = jam.sekarang()
             for (item in items) {
+                // Kembalikan stok bahan baku resep untuk porsi yang di-void.
+                for (r in port.ambilResep(item.productId)) {
+                    port.ubahStokBahan(r.bahanId, item.qty * r.qtyPerPorsi, t)
+                }
                 val p = port.ambilProduk(item.productId) ?: continue
                 if (!p.lacakStok) continue
                 val m = StockMovement(
@@ -266,6 +308,10 @@ class CheckoutUseCase(
             val baru = item.copy(qtyRetur = item.qtyRetur + q, updatedAt = t, syncStatus = SyncStatus.PENDING)
             port.simpanItem(baru)
             port.antrekanSync(PayloadSync.item(baru, t))
+            // Kembalikan stok bahan baku resep untuk porsi yang diretur.
+            for (r in port.ambilResep(item.productId)) {
+                port.ubahStokBahan(r.bahanId, q * r.qtyPerPorsi, t)
+            }
             val p = port.ambilProduk(item.productId) ?: continue
             if (!p.lacakStok) continue
             val m = StockMovement(

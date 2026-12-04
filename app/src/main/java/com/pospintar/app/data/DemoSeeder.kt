@@ -155,6 +155,27 @@ class DemoSeeder(
             }
         )
 
+        // Bahan baku + resep Ayam Geprek demo (HPP terhitung Rp9.500 = hpp menu di DataDemo).
+        val bahan = DataDemo.BAHAN_BAKU.map { b ->
+            BahanBaku(
+                id = idBaru(), outletId = outletId, nama = b.nama, satuan = b.satuan,
+                hargaPerSatuan = b.hargaPerSatuan, stok = b.stok, stokMinimum = b.stokMinimum,
+                createdAt = t, updatedAt = t,
+            )
+        }
+        db.bahanBakuDao().insertSemua(bahan)
+        val idBahan = bahan.associate { it.nama to it.id }
+        val ayamGeprek = menu.first { it.nama == "Ayam Geprek" }
+        db.resepDao().insertSemua(
+            DataDemo.RESEP_AYAM_GEPREK.map { r ->
+                ResepItem(
+                    id = idBaru(), outletId = outletId, productId = ayamGeprek.id,
+                    bahanId = idBahan.getValue(r.bahan), qtyPerPorsi = r.qtyPerPorsi,
+                    createdAt = t, updatedAt = t,
+                )
+            }
+        )
+
         val esTeh = menu.first { it.nama == DataDemo.MENU_PROMO_B1G1 }
         db.promoDao().insertPromo(
             Promo(

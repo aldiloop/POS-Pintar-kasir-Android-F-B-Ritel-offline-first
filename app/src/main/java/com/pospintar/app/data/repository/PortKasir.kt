@@ -3,6 +3,7 @@ package com.pospintar.app.data.repository
 import androidx.room.withTransaction
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.AuditLog
+import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.CashMovement
 import com.pospintar.app.data.Category
 import com.pospintar.app.data.Customer
@@ -18,6 +19,7 @@ import com.pospintar.app.data.Product
 import com.pospintar.app.data.Promo
 import com.pospintar.app.data.PurchaseOrder
 import com.pospintar.app.data.PurchaseOrderItem
+import com.pospintar.app.data.ResepItem
 import com.pospintar.app.data.Shift
 import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.Supplier
@@ -62,6 +64,12 @@ interface PortKasir {
     suspend fun ubahStok(productId: String, delta: Int, waktu: Long)
     suspend fun tambahKas(kas: CashMovement)
 
+    // --- Bahan baku / resep (HPP menu otomatis) ---
+    suspend fun ambilBahan(id: String): BahanBaku?
+    suspend fun ambilResep(productId: String): List<ResepItem>
+    /** Ubah stok bahan sebesar [delta] (negatif = pemakaian saat penjualan). */
+    suspend fun ubahStokBahan(id: String, delta: Double, waktu: Long)
+
     /** Nomor struk terakhir dengan [prefiks] (contoh `TPD-20241204-`) di outlet. */
     suspend fun nomorStrukTerakhir(outletId: String, prefiks: String): String?
 
@@ -105,6 +113,10 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     override suspend fun tambahMutasi(mutasi: StockMovement) = db.stokDao().insert(mutasi)
     override suspend fun ubahStok(productId: String, delta: Int, waktu: Long) = db.produkDao().tambahStok(productId, delta, waktu)
     override suspend fun tambahKas(kas: CashMovement) = db.shiftDao().insertKas(kas)
+
+    override suspend fun ambilBahan(id: String) = db.bahanBakuDao().ambil(id)
+    override suspend fun ambilResep(productId: String) = db.resepDao().ambilPerProduk(productId)
+    override suspend fun ubahStokBahan(id: String, delta: Double, waktu: Long) = db.bahanBakuDao().tambahStok(id, delta, waktu)
 
     // Prefiks hanya berisi A–Z, 0–9, dan '-' (NomorStrukGenerator) sehingga aman sebagai pola LIKE.
     override suspend fun nomorStrukTerakhir(outletId: String, prefiks: String) =

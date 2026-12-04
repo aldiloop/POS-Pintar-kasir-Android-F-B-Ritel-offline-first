@@ -21,6 +21,7 @@ import com.pospintar.app.ui.screens.backup.BackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
 import com.pospintar.app.ui.screens.beranda.BerandaScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
+import com.pospintar.app.ui.screens.inventori.BahanBakuScreen
 import com.pospintar.app.ui.screens.inventori.PembelianScreen
 import com.pospintar.app.ui.screens.inventori.ProdukScreen
 import com.pospintar.app.ui.screens.kasir.CheckoutScreen
@@ -106,6 +107,7 @@ fun PosNavHost(
                 onBawaPulang = { navController.navigate(Rute.KASIR.path) },
                 onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
                 onProduk = { navController.navigate(Rute.PRODUK.path) },
+                onBahanBaku = { navController.navigate(Rute.BAHAN_BAKU.path) },
                 onPembelian = { navController.navigate(Rute.PEMBELIAN.path) },
                 onLaporan = { navController.navigate(Rute.LAPORAN.path) },
                 onShift = { navController.navigate(Rute.SHIFT.path) },
@@ -179,6 +181,9 @@ fun PosNavHost(
                 onKembali = { navController.popBackStack() },
                 onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
             )
+        }
+        composableTerjaga(Rute.BAHAN_BAKU, sesi, { keAwal(Rute.LOGIN) }) {
+            BahanBakuScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.PEMBELIAN, sesi, { keAwal(Rute.LOGIN) }) {
             PembelianScreen(onKembali = { navController.popBackStack() })

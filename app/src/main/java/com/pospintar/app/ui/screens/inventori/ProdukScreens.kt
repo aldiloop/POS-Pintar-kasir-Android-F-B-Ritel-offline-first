@@ -1,23 +1,29 @@
 package com.pospintar.app.ui.screens.inventori
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,13 +53,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.Category
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.viewmodel.BahanBakuViewModel
 import com.pospintar.app.ui.viewmodel.ProdukViewModel
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
+import com.pospintar.app.util.formatJumlah
+import com.pospintar.app.util.parseJumlahDesimal
 
 /**
  * Inventori (T14, R18–R20): produk (CRUD, arsip/hapus), kategori (CRUD, urutan),
@@ -66,6 +76,7 @@ fun ProdukScreen(
     onBuatPo: () -> Unit,
     barcodeAwal: String? = null,
     vm: ProdukViewModel = viewModel(factory = ProdukViewModel.Factory),
+    vmBahan: BahanBakuViewModel = viewModel(factory = BahanBakuViewModel.Factory),
 ) {
     val produk by vm.produk.collectAsStateWithLifecycle()
     val kategori by vm.kategori.collectAsStateWithLifecycle()
@@ -232,6 +243,7 @@ fun ProdukScreen(
             ada = editProduk,
             kategori = kategori,
             barcodeAwal = barcodeAwal,
+            vmBahan = vmBahan,
             onSimpan = { nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak ->
                 vm.simpanProduk(editProduk, nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak)
                 tambahBaru = false
@@ -335,12 +347,13 @@ fun ProdukScreen(
     }
 }
 
-/** Form tambah/ubah produk (T14.2, R18-AC2/AC3). */
+/** Form tambah/ubah produk (T14.2, R18-AC2/AC3). Menu yang sudah tersimpan bisa diisi resep. */
 @Composable
 private fun DialogProduk(
     ada: Product?,
     kategori: List<Category>,
     barcodeAwal: String? = null,
+    vmBahan: BahanBakuViewModel,
     onSimpan: (String, Long, Long, Int, Int, String?, String?, String?, TipeProduk, Boolean) -> Unit,
     onBatal: () -> Unit,
 ) {
@@ -354,6 +367,17 @@ private fun DialogProduk(
     var katId by remember { mutableStateOf(ada?.categoryId) }
     var tipeRetail by remember { mutableStateOf(ada?.tipe != TipeProduk.MENU) }
     var lacak by remember { mutableStateOf(ada?.lacakStok ?: true) }
+    // Baris tambah resep (hanya dipakai bila menu sudah tersimpan).
+    var pilihBahan by remember { mutableStateOf(false) }
+    var bahanPilih by remember { mutableStateOf<BahanBaku?>(null) }
+    var qtyBaru by remember { mutableStateOf("") }
+
+    val resep by vmBahan.resep.collectAsStateWithLifecycle()
+    val hppTerhitung by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+    val bahanAktif by vmBahan.bahanAktif.collectAsStateWithLifecycle()
+    LaunchedEffect(ada?.id) {
+        ada?.let { vmBahan.muatResep(it.id) }
+    }
 
     AlertDialog(
         onDismissRequest = onBatal,
@@ -362,7 +386,7 @@ private fun DialogProduk(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.produk_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = hargaJual, onValueChange = { hargaJual = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_harga_jual)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = hpp, onValueChange = { hpp = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_hpp)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = hpp, onValueChange = { hpp = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_hpp)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), readOnly = hppTerhitung != null)
                 OutlinedTextField(value = stok, onValueChange = { stok = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_stok)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = stokMin, onValueChange = { stokMin = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_stok_minimum)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text(stringResource(R.string.produk_barcode)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -385,6 +409,87 @@ private fun DialogProduk(
                             Text(k.nama)
                         }
                     }
+                }
+                // Seksi resep: hanya untuk menu yang sudah tersimpan (butuh id produk).
+                if (ada != null && !tipeRetail) {
+                    Text(stringResource(R.string.resep_judul), style = MaterialTheme.typography.labelMedium)
+                    hppTerhitung?.let {
+                        Text(
+                            stringResource(R.string.resep_hpp_terhitung, RupiahFormatter.format(it)),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Text(stringResource(R.string.resep_hpp_info), style = MaterialTheme.typography.bodySmall)
+                    if (resep.isEmpty()) {
+                        Text(stringResource(R.string.resep_kosong), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Column(
+                            Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            resep.forEach { row ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        row.bahan.nama + " — " + formatJumlah(row.resep.qtyPerPorsi) + " " + row.bahan.satuan,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    IconButton(onClick = { vmBahan.hapusResep(row.resep.id) }) {
+                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.hapus))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Tambah bahan ke resep (bahan yang sudah ada: qty ditimpa).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box {
+                            OutlinedButton(onClick = { pilihBahan = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(bahanPilih?.nama ?: stringResource(R.string.resep_pilih_bahan))
+                            }
+                            DropdownMenu(expanded = pilihBahan, onDismissRequest = { pilihBahan = false }) {
+                                if (bahanAktif.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.bahan_kosong)) },
+                                        onClick = { pilihBahan = false },
+                                    )
+                                } else {
+                                    bahanAktif.forEach { b ->
+                                        DropdownMenuItem(
+                                            text = { Text(b.nama + " (" + b.satuan + ")") },
+                                            onClick = { bahanPilih = b; pilihBahan = false },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = qtyBaru,
+                            onValueChange = { qtyBaru = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                            label = { Text(stringResource(R.string.resep_qty)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val produk = ada
+                            val bahan = bahanPilih
+                            val qty = parseJumlahDesimal(qtyBaru)
+                            if (produk != null && bahan != null && qty != null) {
+                                val sudahAda = resep.firstOrNull { it.bahan.id == bahan.id }
+                                if (sudahAda != null) vmBahan.ubahQtyResep(sudahAda.resep.id, qty)
+                                else vmBahan.tambahResep(produk.id, bahan.id, qty)
+                                bahanPilih = null
+                                qtyBaru = ""
+                            }
+                        },
+                        enabled = bahanPilih != null && parseJumlahDesimal(qtyBaru) != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.resep_tambah)) }
+                } else if (ada == null && !tipeRetail) {
+                    Text(stringResource(R.string.resep_belum_tersimpan), style = MaterialTheme.typography.bodySmall)
                 }
             }
         },

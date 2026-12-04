@@ -20,6 +20,7 @@ import com.pospintar.app.payment.QrRenderer
 import com.pospintar.app.payment.StatusGateway
 import com.pospintar.app.payment.XenditGatewayStub
 import com.pospintar.app.ui.screens.auth.Pesan
+import com.pospintar.app.util.formatJumlah
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -232,6 +233,7 @@ class QrisViewModel(
                     HasilManual.ManualDitolakGatewayTersedia -> it.copy(pesan = Pesan(R.string.manual_ditolak_gateway))
                     HasilManual.ButuhPersetujuanManager -> it.copy(pesan = Pesan(R.string.manual_butuh_manager))
                     is HasilManual.StokKurang -> it.copy(pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    is HasilManual.BahanKurang -> it.copy(pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     else -> it.copy(pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }

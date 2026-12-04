@@ -213,6 +213,8 @@ abstract class ResetDao {
     @Query("DELETE FROM point_ledger") abstract suspend fun hapusLedgerPoin()
     @Query("DELETE FROM audit_logs") abstract suspend fun hapusAudit()
     @Query("DELETE FROM app_meta") abstract suspend fun hapusMeta()
+    @Query("DELETE FROM bahan_baku") abstract suspend fun hapusBahanBaku()
+    @Query("DELETE FROM resep_item") abstract suspend fun hapusResep()
 
     /** Hapus semua tabel. Harus dipanggil di dalam transaksi. */
     open suspend fun hapusSemua() {
@@ -220,5 +222,6 @@ abstract class ResetDao {
         hapusOrder(); hapusOrderItem(); hapusPayment(); hapusShift(); hapusKas(); hapusPengeluaran()
         hapusSupplier(); hapusPo(); hapusItemPo(); hapusPelanggan(); hapusPromo(); hapusVoucher()
         hapusAntreanSync(); hapusCursorSync(); hapusLedgerPoin(); hapusAudit(); hapusMeta()
+        hapusBahanBaku(); hapusResep()
     }
 }

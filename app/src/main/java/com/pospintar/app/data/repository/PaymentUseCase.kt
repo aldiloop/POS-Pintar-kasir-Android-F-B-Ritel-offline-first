@@ -29,6 +29,8 @@ sealed interface HasilBayarSebagian {
     data object KeranjangKosong : HasilBayarSebagian
     data object JumlahTidakValid : HasilBayarSebagian
     data class StokKurang(val namaProduk: String, val sisa: Int) : HasilBayarSebagian
+    /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
+    data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilBayarSebagian
     data object TanpaShift : HasilBayarSebagian
 }
 
@@ -44,6 +46,8 @@ sealed interface HasilManual {
     /** Di atas batas nominal dan tanpa PIN Manager/Owner yang sah (V13–V15). */
     data object ButuhPersetujuanManager : HasilManual
     data class StokKurang(val namaProduk: String, val sisa: Int) : HasilManual
+    /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
+    data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilManual
     data object TanpaShift : HasilManual
 }
 
@@ -136,6 +140,7 @@ class PaymentUseCase(
         when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
             is HasilCheckout.Berhasil -> HasilBayarSebagian.Berhasil(true, kembalian, lunas.nomorStruk)
             is HasilCheckout.StokKurang -> HasilBayarSebagian.StokKurang(lunas.namaProduk, lunas.sisa)
+            is HasilCheckout.BahanKurang -> HasilBayarSebagian.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
             HasilCheckout.TanpaShift -> HasilBayarSebagian.TanpaShift
             else -> HasilBayarSebagian.TidakDitemukan
         }
@@ -222,6 +227,7 @@ class PaymentUseCase(
         when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
             is HasilCheckout.Berhasil -> HasilManual.Berhasil(lunas = true)
             is HasilCheckout.StokKurang -> HasilManual.StokKurang(lunas.namaProduk, lunas.sisa)
+            is HasilCheckout.BahanKurang -> HasilManual.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
             HasilCheckout.TanpaShift -> HasilManual.TanpaShift
             else -> HasilManual.Berhasil(lunas = false)
         }

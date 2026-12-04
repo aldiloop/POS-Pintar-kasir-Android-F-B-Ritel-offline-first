@@ -31,6 +31,7 @@ import com.pospintar.app.printer.HasilCetak
 import com.pospintar.app.printer.ReceiptRenderer
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.formatJumlah
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -397,6 +398,7 @@ class CheckoutViewModel(
                             }
                         }
                         is HasilBayarSebagian.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                        is HasilBayarSebagian.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                         HasilBayarSebagian.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                         else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                     }
@@ -419,6 +421,7 @@ class CheckoutViewModel(
                     }
                     is HasilCheckout.UangKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_uang_kurang, RupiahFormatter.format(h.total)))
                     is HasilCheckout.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    is HasilCheckout.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     HasilCheckout.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                     HasilCheckout.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
                     HasilCheckout.TidakDitemukan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_tidak_ditemukan))
@@ -474,6 +477,7 @@ class CheckoutViewModel(
                     HasilManual.ManualDitolakGatewayTersedia -> it.copy(sedangProses = false, pesan = Pesan(R.string.manual_ditolak_gateway))
                     HasilManual.ButuhPersetujuanManager -> it.copy(sedangProses = false, pesan = Pesan(R.string.manual_butuh_manager))
                     is HasilManual.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    is HasilManual.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     HasilManual.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                     else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
