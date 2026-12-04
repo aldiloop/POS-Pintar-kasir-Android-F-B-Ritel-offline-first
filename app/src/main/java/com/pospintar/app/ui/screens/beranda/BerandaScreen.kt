@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.beranda
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,9 +42,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +62,15 @@ import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.ui.viewmodel.BerandaViewModel
+
+/**
+ * Palet eksplisit Beranda Mode Pemula: putih bersih, teks gelap, satu hijau tenang.
+ * Hanya dipakai saat Mode Pemula ON; tema gelap aplikasi tidak diubah.
+ */
+private val PutihPemula = Color.White
+private val TeksGelapPemula = Color(0xFF1A1A1A)
+private val AbuGarisPemula = Color(0xFFE0E0E0)
+private val HijauTenangPemula = Color(0xFF2E7D5B)
 
 /**
  * Layar utama yang berganti sesuai mode (T2.8, R4-AC2/AC3).
@@ -95,12 +109,19 @@ fun BerandaScreen(
     val jumlahStokMenipis by vm.jumlahStokMenipis.collectAsStateWithLifecycle()
     val syncAktif by vm.syncAktif.collectAsStateWithLifecycle()
     val shiftTerbuka by vm.shiftTerbuka.collectAsStateWithLifecycle()
+    val modePemula by vm.modePemula.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     Scaffold(
+        containerColor = if (modePemula) PutihPemula else MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = if (modePemula) PutihPemula else MaterialTheme.colorScheme.surface,
+                    titleContentColor = if (modePemula) TeksGelapPemula else MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = if (modePemula) TeksGelapPemula else MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
                 title = {
                     Column {
                         Text(
@@ -126,8 +147,8 @@ fun BerandaScreen(
                             modifier = Modifier.padding(end = 4.dp),
                         )
                     }
-                    // Pemilih outlet di app bar (T18.2): langsung ke layar outlet (ganti outlet aktif).
-                    if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                    // Pemilih outlet di app bar (T18.2): disembunyikan saat Mode Pemula.
+                    if (!modePemula && RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
                         IconButton(onClick = onOutlet) {
                             Icon(Icons.Filled.Store, contentDescription = stringResource(R.string.menu_outlet))
                         }
@@ -148,15 +169,18 @@ fun BerandaScreen(
                                 onClick = { menu = false; onGantiPin() },
                             )
                             // Menu modul T14–T20; guard rute tetap berlaku saat dibuka.
+                            // Mode Pemula: hanya Produk, Laporan, Pengaturan, Keluar (+ Ganti PIN di atas).
                             if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.menu_produk)) },
                                     onClick = { menu = false; onProduk() },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_pembelian)) },
-                                    onClick = { menu = false; onPembelian() },
-                                )
+                                if (!modePemula) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_pembelian)) },
+                                        onClick = { menu = false; onPembelian() },
+                                    )
+                                }
                             }
                             if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
                                 DropdownMenuItem(
@@ -164,30 +188,32 @@ fun BerandaScreen(
                                     onClick = { menu = false; onLaporan() },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.menu_shift)) },
-                                onClick = { menu = false; onShift() },
-                            )
-                            if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                            if (!modePemula) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_outlet)) },
-                                    onClick = { menu = false; onOutlet() },
+                                    text = { Text(stringResource(R.string.menu_shift)) },
+                                    onClick = { menu = false; onShift() },
+                                )
+                                if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_outlet)) },
+                                        onClick = { menu = false; onOutlet() },
+                                    )
+                                }
+                                if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_pelanggan)) },
+                                        onClick = { menu = false; onCrm() },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_promo)) },
+                                        onClick = { menu = false; onCrm() },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.kunci_layar)) },
+                                    onClick = { menu = false; vm.kunci() },
                                 )
                             }
-                            if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_pelanggan)) },
-                                    onClick = { menu = false; onCrm() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.menu_promo)) },
-                                    onClick = { menu = false; onCrm() },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.kunci_layar)) },
-                                onClick = { menu = false; vm.kunci() },
-                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.keluar)) },
                                 onClick = { menu = false; vm.keluar() },
@@ -204,10 +230,12 @@ fun BerandaScreen(
                     teks = stringResource(R.string.banner_ganti_pin_demo),
                     tombol = stringResource(R.string.ganti_pin_judul),
                     onTombol = onGantiPin,
+                    putih = modePemula,
                 )
             }
             // Banner "Perlu Cek Mutasi" untuk Owner/Manager (T13A.9, R39-AC11).
-            if (jumlahCekMutasi > 0 && RoleGuard.boleh(peran, Permission.TANDAI_CEK_MUTASI)) {
+            // Disembunyikan saat Mode Pemula.
+            if (!modePemula && jumlahCekMutasi > 0 && RoleGuard.boleh(peran, Permission.TANDAI_CEK_MUTASI)) {
                 Banner(
                     teks = stringResource(R.string.banner_cek_mutasi, jumlahCekMutasi),
                     tombol = stringResource(R.string.cek_mutasi_judul),
@@ -215,7 +243,8 @@ fun BerandaScreen(
                 )
             }
             // Banner "Buka shift dulu" (T17.2, R26-AC1): tanpa shift terbuka, kasir ditolak.
-            if (shiftTerbuka == null) {
+            // Disembunyikan saat Mode Pemula: tombol Buka Kasir membuka shift modal Rp0 sendiri.
+            if (!modePemula && shiftTerbuka == null) {
                 Banner(
                     teks = stringResource(R.string.shift_tidak_ada),
                     tombol = stringResource(R.string.shift_buka),
@@ -223,7 +252,7 @@ fun BerandaScreen(
                 )
             }
             val alasan = pengingat
-            if (alasan != null && !vm.notifikasiDiizinkan()) {
+            if (!modePemula && alasan != null && !vm.notifikasiDiizinkan()) {
                 Banner(
                     teks = PengingatBackupAndroid.teks(context, alasan),
                     tombol = stringResource(R.string.backup_buat),
@@ -233,7 +262,8 @@ fun BerandaScreen(
                 )
             }
             // Peringatan jujur (T18.6, R43-AC4): sinkronisasi antar perangkat belum aktif.
-            if (!syncAktif && RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+            // Disembunyikan saat Mode Pemula.
+            if (!modePemula && !syncAktif && RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
                 Banner(
                     teks = stringResource(R.string.outlet_sync_belum_aktif),
                     tombol = stringResource(R.string.backup_buat),
@@ -241,7 +271,8 @@ fun BerandaScreen(
                 )
             }
             // Kartu stok menipis di dashboard (T14.5, R17-AC3): hanya bila ada yang menipis.
-            if (jumlahStokMenipis > 0 && RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+            // Disembunyikan saat Mode Pemula.
+            if (!modePemula && jumlahStokMenipis > 0 && RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
                 Banner(
                     teks = stringResource(R.string.beranda_stok_menipis_judul) + ": " +
                         stringResource(R.string.beranda_stok_menipis_isi, jumlahStokMenipis),
@@ -254,21 +285,52 @@ fun BerandaScreen(
                 ModeUsaha.RETAIL -> {
                     val produk by vm.produk.collectAsStateWithLifecycle()
                     Column(Modifier.fillMaxSize()) {
-                        Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Button(onClick = onKasir, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.beranda_buka_kasir))
+                        if (modePemula) {
+                            KartuPanduanPemula()
+                            // Mode Pemula: hanya Buka Kasir (besar) + Riwayat; tanpa scroll
+                            // agar tombol utama bisa memenuhi lebar layar.
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = {
+                                        if (shiftTerbuka == null) vm.bukaKasirPemula(onKasir) else onKasir()
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = HijauTenangPemula,
+                                        contentColor = Color.White,
+                                    ),
+                                ) {
+                                    Text(stringResource(R.string.beranda_buka_kasir))
+                                }
+                                OutlinedButton(
+                                    onClick = onRiwayat,
+                                    modifier = Modifier.heightIn(min = 56.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFBDBDBD)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = TeksGelapPemula),
+                                ) {
+                                    Text(stringResource(R.string.riwayat_judul))
+                                }
                             }
-                            OutlinedButton(onClick = onDitahan, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.ditahan_judul))
-                            }
-                            OutlinedButton(onClick = onRiwayat, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.riwayat_judul))
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(onClick = onKasir, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.beranda_buka_kasir))
+                                }
+                                OutlinedButton(onClick = onDitahan, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.ditahan_judul))
+                                }
+                                OutlinedButton(onClick = onRiwayat, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.riwayat_judul))
+                                }
                             }
                         }
-                        GridProduk(produk.filter { it.tipe == TipeProduk.RETAIL }, Modifier.weight(1f))
+                        GridProduk(produk.filter { it.tipe == TipeProduk.RETAIL }, Modifier.weight(1f), putih = modePemula)
                     }
                 }
                 ModeUsaha.FNB -> {
@@ -285,14 +347,26 @@ fun BerandaScreen(
                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Button(onClick = onBawaPulang, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Button(
+                                onClick = onBawaPulang,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                colors = if (modePemula) ButtonDefaults.buttonColors(
+                                    containerColor = HijauTenangPemula,
+                                    contentColor = Color.White,
+                                ) else ButtonDefaults.buttonColors(),
+                            ) {
                                 Text(stringResource(R.string.meja_bawa_pulang))
                             }
-                            OutlinedButton(onClick = onKelolaMeja, modifier = Modifier.heightIn(min = 48.dp)) {
+                            OutlinedButton(
+                                onClick = onKelolaMeja,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                border = if (modePemula) BorderStroke(1.dp, Color(0xFFBDBDBD)) else null,
+                                colors = if (modePemula) ButtonDefaults.outlinedButtonColors(contentColor = TeksGelapPemula) else ButtonDefaults.outlinedButtonColors(),
+                            ) {
                                 Text(stringResource(R.string.meja_kelola))
                             }
                         }
-                        GridMeja(ringkasan, Modifier.weight(1f), sekarang, onMeja)
+                        GridMeja(ringkasan, Modifier.weight(1f), sekarang, onMeja, putih = modePemula)
                     }
                 }
             }
@@ -307,18 +381,28 @@ private fun Banner(
     onTombol: () -> Unit,
     tombolKedua: String? = null,
     onTombolKedua: () -> Unit = {},
+    putih: Boolean = false,
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            containerColor = if (putih) PutihPemula else MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = if (putih) TeksGelapPemula else MaterialTheme.colorScheme.onTertiaryContainer,
         ),
+        border = if (putih) BorderStroke(1.dp, AbuGarisPemula) else null,
+        elevation = if (putih) CardDefaults.cardElevation(defaultElevation = 0.dp) else CardDefaults.cardElevation(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(teks, style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onTombol, modifier = Modifier.heightIn(min = 48.dp)) { Text(tombol) }
+                Button(
+                    onClick = onTombol,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    colors = if (putih) ButtonDefaults.buttonColors(
+                        containerColor = HijauTenangPemula,
+                        contentColor = Color.White,
+                    ) else ButtonDefaults.buttonColors(),
+                ) { Text(tombol) }
                 if (tombolKedua != null) {
                     TextButton(onClick = onTombolKedua, modifier = Modifier.heightIn(min = 48.dp)) { Text(tombolKedua) }
                 }
@@ -327,10 +411,37 @@ private fun Banner(
     }
 }
 
+/** Kartu panduan 3 langkah Mode Pemula: putih bersih, garis abu-abu muda, tanpa hiasan. */
 @Composable
-private fun GridProduk(produk: List<Product>, modifier: Modifier) {
+private fun KartuPanduanPemula() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = PutihPemula, contentColor = TeksGelapPemula),
+        border = BorderStroke(1.dp, AbuGarisPemula),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(R.string.beranda_panduan_pemula_judul),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                stringResource(R.string.beranda_panduan_pemula_isi),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GridProduk(produk: List<Product>, modifier: Modifier, putih: Boolean = false) {
     if (produk.isEmpty()) {
-        Text(stringResource(R.string.beranda_produk_kosong), modifier = modifier.padding(24.dp))
+        Text(
+            stringResource(R.string.beranda_produk_kosong),
+            color = if (putih) TeksGelapPemula else Color.Unspecified,
+            modifier = modifier.padding(24.dp),
+        )
         return
     }
     // Adaptif: ≥ 3 kolom di ponsel potret 360 dp (R5-AC1).
@@ -342,7 +453,15 @@ private fun GridProduk(produk: List<Product>, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(produk, key = { it.id }) { p ->
-            Card(Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
+            Card(
+                Modifier.fillMaxWidth().heightIn(min = 96.dp),
+                colors = if (putih) CardDefaults.cardColors(
+                    containerColor = PutihPemula,
+                    contentColor = TeksGelapPemula,
+                ) else CardDefaults.cardColors(),
+                border = if (putih) BorderStroke(1.dp, AbuGarisPemula) else null,
+                elevation = if (putih) CardDefaults.cardElevation(defaultElevation = 0.dp) else CardDefaults.cardElevation(),
+            ) {
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(p.nama, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.bodyMedium)
@@ -364,9 +483,14 @@ private fun GridMeja(
     modifier: Modifier,
     sekarang: Long,
     onMeja: (String) -> Unit,
+    putih: Boolean = false,
 ) {
     if (ringkasan.isEmpty()) {
-        Text(stringResource(R.string.beranda_meja_kosong), modifier = modifier.padding(24.dp))
+        Text(
+            stringResource(R.string.beranda_meja_kosong),
+            color = if (putih) TeksGelapPemula else Color.Unspecified,
+            modifier = modifier.padding(24.dp),
+        )
         return
     }
     LazyVerticalGrid(
@@ -381,11 +505,15 @@ private fun GridMeja(
             Card(
                 onClick = { onMeja(m.mejaId) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp),
-                colors = if (terisi) {
+                colors = if (putih) {
+                    CardDefaults.cardColors(containerColor = PutihPemula, contentColor = TeksGelapPemula)
+                } else if (terisi) {
                     CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                 } else {
                     CardDefaults.cardColors()
                 },
+                border = if (putih) BorderStroke(1.dp, AbuGarisPemula) else null,
+                elevation = if (putih) CardDefaults.cardElevation(defaultElevation = 0.dp) else CardDefaults.cardElevation(),
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(m.nama, style = MaterialTheme.typography.titleMedium)

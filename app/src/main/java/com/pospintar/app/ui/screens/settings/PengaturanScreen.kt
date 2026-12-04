@@ -2,6 +2,7 @@ package com.pospintar.app.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -30,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.data.DemoSeeder
 import com.pospintar.app.data.ModeUsaha
+import com.pospintar.app.data.Peran
 import com.pospintar.app.data.Permission
 import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.ui.screens.DialogKetikKonfirmasi
@@ -66,6 +70,7 @@ fun PengaturanScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val peran by vm.peran.collectAsStateWithLifecycle()
+    val modePemula by vm.modePemula.collectAsStateWithLifecycle()
     val jumlahPending by vm.jumlahPending.collectAsStateWithLifecycle()
     val syncTerakhir by vm.syncTerakhir.collectAsStateWithLifecycle()
     val resetSelesai by vm.resetSelesai.collectAsStateWithLifecycle()
@@ -131,6 +136,24 @@ fun PengaturanScreen(
                 terpilih = state.modeAktif == ModeUsaha.FNB,
                 onPilih = { vm.mintaGantiMode(ModeUsaha.FNB) },
             )
+
+            // Mode Pemula (Owner saja): Beranda jadi putih bersih + menu lanjutan disembunyikan.
+            if (peran == Peran.OWNER) {
+                HorizontalDivider()
+                Text(stringResource(R.string.pengaturan_mode_pemula_judul), style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.pengaturan_mode_pemula_keterangan),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    )
+                    Switch(checked = modePemula, onCheckedChange = vm::setModePemula)
+                }
+            }
 
             // Status sinkronisasi (T10.5, T10A.11): jujur — tanpa konfigurasi, data hanya di HP ini.
             HorizontalDivider()

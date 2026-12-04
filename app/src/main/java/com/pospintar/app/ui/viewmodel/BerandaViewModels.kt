@@ -122,6 +122,26 @@ class BerandaViewModel(private val container: AppContainer, private val app: App
     val mode: StateFlow<ModeUsaha?> = settings.mode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Mode Pemula (default aktif): UI Beranda disederhanakan + tema putih bersih. */
+    val modePemula: StateFlow<Boolean> = settings.modePemula
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /**
+     * Mode Pemula: tombol Buka Kasir membuka shift modal Rp0 dulu bila belum ada shift
+     * terbuka, lalu lanjut ke kasir — pemula tidak perlu paham shift. Bila shift sudah
+     * terbuka, bukaShift ditolak (SUDAH_ADA_SHIFT_TERBUKA) dan tetap lanjut ke kasir.
+     */
+    fun bukaKasirPemula(lanjut: () -> Unit) {
+        viewModelScope.launch {
+            val outletId = settings.outletAktifId.first()
+            val kasirId = sesi.sesi.value?.userId
+            if (outletId != null && kasirId != null) {
+                runCatching { repo.shift.bukaShift(outletId, kasirId, 0L) }
+            }
+            lanjut()
+        }
+    }
+
     val outlet: StateFlow<Outlet?> = settings.outletAktifId
         .flatMapLatest { id -> if (id == null) flowOf(null) else repo.outlet.observe(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -227,6 +247,15 @@ class PengaturanViewModel(private val container: AppContainer) : ViewModel() {
     /** Jumlah entri antrean sync yang belum terkirim (T10.5). */
     val jumlahPending: StateFlow<Int> = repo.db.syncDao().observeJumlahPending()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Mode Pemula (default aktif); saklar hanya untuk Owner (digate juga di layar). */
+    val modePemula: StateFlow<Boolean> = settings.modePemula
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setModePemula(aktif: Boolean) {
+        if (sesi.peranAktif.value != Peran.OWNER) return
+        viewModelScope.launch { settings.setModePemula(aktif) }
+    }
 
     /** Waktu sync sukses terakhir; null bila belum pernah terkirim (T10.5). */
     val syncTerakhir: StateFlow<Long?> = settings.syncTerakhir

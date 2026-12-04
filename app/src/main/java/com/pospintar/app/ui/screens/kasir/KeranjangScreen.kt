@@ -57,8 +57,8 @@ import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 
 /**
- * Keranjang (T8.2, R7): ubah qty (tambah/kurang/ketik), hapus baris dengan konfirmasi, catatan
- * per item, ringkasan total, "Tahan" (T8.5) dan "Bayar" (T9.1).
+ * Keranjang (T8.2, R7): ubah qty (tambah/kurang/ketik), hapus baris langsung tanpa
+ * konfirmasi, catatan per item, ringkasan total, "Tahan" (T8.5) dan "Bayar" (T9.1).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +72,6 @@ fun KeranjangScreen(
     val item by vm.item.collectAsStateWithLifecycle()
     val pelangganAktif by vm.pelangganAktif.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
-    var konfirmasiHapus by rememberSaveable { mutableStateOf<String?>(null) }
     var ketikQty by rememberSaveable { mutableStateOf<String?>(null) }
     var ubahCatatan by rememberSaveable { mutableStateOf<String?>(null) }
     var dialogTahan by rememberSaveable { mutableStateOf(false) }
@@ -156,34 +155,17 @@ fun KeranjangScreen(
                     items(item, key = { it.id }) { i ->
                         BarisItem(
                             i,
-                            onKurang = { if (i.qty <= 1) konfirmasiHapus = i.id else vm.ubahQty(i, i.qty - 1) },
+                            // Hapus langsung tanpa dialog konfirmasi: tap sampah atau
+                            // kurang saat qty sudah 1 langsung menghapus baris.
+                            onKurang = { if (i.qty <= 1) vm.hapus(i) else vm.ubahQty(i, i.qty - 1) },
                             onTambah = { vm.ubahQty(i, i.qty + 1) },
                             onKetikQty = { ketikQty = i.id },
                             onCatatan = { ubahCatatan = i.id },
-                            onHapus = { konfirmasiHapus = i.id },
+                            onHapus = { vm.hapus(i) },
                         )
                     }
                 }
             }
-        }
-    }
-
-    konfirmasiHapus?.let { id ->
-        val i = item.firstOrNull { it.id == id }
-        if (i == null) {
-            konfirmasiHapus = null
-        } else {
-            AlertDialog(
-                onDismissRequest = { konfirmasiHapus = null },
-                title = { Text(stringResource(R.string.keranjang_hapus_judul)) },
-                text = { Text(stringResource(R.string.keranjang_hapus_pesan, i.namaSnapshot)) },
-                confirmButton = {
-                    TextButton(onClick = { vm.hapus(i); konfirmasiHapus = null }) {
-                        Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = { TextButton(onClick = { konfirmasiHapus = null }) { Text(stringResource(R.string.batal)) } },
-            )
         }
     }
 
@@ -199,8 +181,8 @@ fun KeranjangScreen(
                 onSimpan = { teks ->
                     val q = teks.toIntOrNull() ?: 0
                     ketikQty = null
-                    // R7-AC2: qty 0 menghapus baris setelah konfirmasi.
-                    if (q <= 0) konfirmasiHapus = i.id else vm.ubahQty(i, q.coerceAtMost(MAKS_QTY))
+                    // R7-AC2: qty 0 langsung menghapus baris (tanpa konfirmasi).
+                    if (q <= 0) vm.hapus(i) else vm.ubahQty(i, q.coerceAtMost(MAKS_QTY))
                 },
                 onBatal = { ketikQty = null },
             )

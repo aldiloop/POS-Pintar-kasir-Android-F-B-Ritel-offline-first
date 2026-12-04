@@ -142,6 +142,8 @@
     <!-- Beranda (R4-AC2/AC3) -->
     <string name="beranda_produk_kosong">Belum ada produk. Tambahkan produk di menu Produk.</string>
     <string name="beranda_buka_kasir">Buka Kasir</string>
+    <string name="beranda_panduan_pemula_judul">Cara pakai</string>
+    <string name="beranda_panduan_pemula_isi">1. Buka Kasir\n2. Pilih produk lalu Bayar\n3. Lihat Riwayat kalau mau cek penjualan</string>
     <string name="produk_baru_judul">Tambah produk baru</string>
     <string name="produk_baru_pesan">Form produk lengkap dibuat di T14. Untuk sementara, produk baru ditambahkan lewat menu Produk.</string>
     <!-- Meja F&B (T11–T12, R11–R14) -->
@@ -204,6 +206,8 @@
     <string name="pengaturan_judul">Pengaturan</string>
     <string name="pengaturan_mode_judul">Jenis usaha</string>
     <string name="pengaturan_mode_keterangan">Mengganti jenis usaha tidak menghapus data.</string>
+    <string name="pengaturan_mode_pemula_judul">Mode Pemula</string>
+    <string name="pengaturan_mode_pemula_keterangan">Sembunyikan menu lanjutan. Matikan untuk Mode Lanjutan.</string>
     <string name="pengaturan_mode_diganti_ritel">Jenis usaha diganti ke Ritel.</string>
     <string name="pengaturan_mode_diganti_fnb">Jenis usaha diganti ke F&amp;B.</string>
     <string name="pengaturan_bill_terbuka_judul">Masih ada bill terbuka</string>
@@ -353,8 +357,6 @@
     <string name="keranjang_kurangi">Kurangi jumlah</string>
     <string name="keranjang_tambah">Tambah jumlah</string>
     <string name="keranjang_ubah_qty">Ubah jumlah</string>
-    <string name="keranjang_hapus_judul">Hapus item?</string>
-    <string name="keranjang_hapus_pesan">Hapus %1$s dari keranjang?</string>
     <string name="keranjang_tahan_judul">Tahan transaksi</string>
     <string name="keranjang_tahan_label">Label (contoh nama pembeli)</string>
     <string name="ditahan_judul">Transaksi ditahan</string>

@@ -44,6 +44,17 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[IZINKAN_STOK_MINUS] = izinkan }
     }
 
+    /**
+     * Mode Pemula (default aktif): Beranda disederhanakan (panduan 3 langkah, tombol
+     * Buka Kasir + Riwayat saja, menu lanjutan disembunyikan) dan tampil putih bersih.
+     * Hanya menyembunyikan — tidak menghapus fitur apa pun.
+     */
+    val modePemula: Flow<Boolean> = dataStore.data.map { it[MODE_PEMULA] ?: true }
+
+    suspend fun setModePemula(aktif: Boolean) {
+        dataStore.edit { it[MODE_PEMULA] = aktif }
+    }
+
     /** Waktu sinkronisasi sukses terakhir (T10.3). null = belum pernah terkirim. */
     val syncTerakhir: Flow<Long?> = dataStore.data.map { it[SYNC_TERAKHIR] }
 
@@ -258,6 +269,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val BACKUP_TERAKHIR = longPreferencesKey("backup_terakhir")
         private val SYNC_TERAKHIR = longPreferencesKey("sync_terakhir")
         private val IZINKAN_STOK_MINUS = booleanPreferencesKey("izinkan_stok_minus")
+        private val MODE_PEMULA = booleanPreferencesKey("mode_pemula")
         private val PENGINGAT_AKTIF = booleanPreferencesKey("pengingat_backup_aktif")
         private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
         private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")

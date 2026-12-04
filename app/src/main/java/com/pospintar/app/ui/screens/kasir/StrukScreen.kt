@@ -136,6 +136,11 @@ fun StrukScreen(
                     modifier = Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),
                 )
             }
+            // Tombol utama selalu tampil (baru maupun salinan): kembali ke kasir untuk
+            // transaksi berikutnya tanpa harus menekan panah kembali di atas.
+            Button(onClick = onTransaksiBaru, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.struk_transaksi_baru))
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = ::bagikanTeks, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.struk_bagikan_teks))
@@ -166,11 +171,6 @@ fun StrukScreen(
                     OutlinedButton(onClick = { dialogVoid = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.void_judul), color = MaterialTheme.colorScheme.error)
                     }
-                }
-            }
-            if (baru) {
-                Button(onClick = onTransaksiBaru, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                    Text(stringResource(R.string.struk_transaksi_baru))
                 }
             }
         }
