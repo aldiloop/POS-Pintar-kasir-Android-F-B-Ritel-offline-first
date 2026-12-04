@@ -7,6 +7,7 @@ import com.pospintar.app.data.JenisKas
 import com.pospintar.app.data.JenisMutasiStok
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.Order
+import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Payment
 import com.pospintar.app.data.Permission
 import com.pospintar.app.data.RoleGuard
