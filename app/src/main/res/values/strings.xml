@@ -626,6 +626,7 @@
     <string name="laporan_grafik">Omzet per hari</string>
     <string name="laporan_grafik_kosong">Belum ada penjualan pada periode ini.</string>
     <string name="laporan_grafik_total">Total %1$d hari: %2$s</string>
+    <string name="laporan_grafik_tertinggi">Tertinggi: %1$s</string>
     <string name="laporan_ekspor_csv">Ekspor CSV</string>
     <string name="laporan_csv_peringatan">File CSV tidak terenkripsi. Jangan dibagikan sembarangan.</string>
     <string name="laporan_csv_tersimpan">File CSV dibuat. Pilih lokasi penyimpanan.</string>

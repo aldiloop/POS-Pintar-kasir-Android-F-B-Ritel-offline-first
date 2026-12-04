@@ -54,7 +54,7 @@ fun GrafikBatangOmzet(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi },
     ) {
         Text(
-            text = "Tertinggi: " + RupiahFormatter.ringkas(maks),
+            text = stringResource(R.string.laporan_grafik_tertinggi, RupiahFormatter.ringkas(maks)),
             style = MaterialTheme.typography.labelSmall,
             color = warnaTeks,
             modifier = Modifier.padding(start = 8.dp),
@@ -128,7 +128,7 @@ fun GrafikBatangPerJam(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi },
     ) {
         Text(
-            text = "Tertinggi: " + RupiahFormatter.ringkas(maks),
+            text = stringResource(R.string.laporan_grafik_tertinggi, RupiahFormatter.ringkas(maks)),
             style = MaterialTheme.typography.labelSmall,
             color = warnaTeks,
             modifier = Modifier.padding(start = 8.dp),
