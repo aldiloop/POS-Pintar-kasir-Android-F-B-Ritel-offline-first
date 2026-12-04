@@ -6,11 +6,13 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.Expense
 import com.pospintar.app.data.dao.OmzetHarian
+import com.pospintar.app.data.dao.OmzetPerJam
 import com.pospintar.app.data.dao.ProdukTerlaris
 import com.pospintar.app.data.repository.ArusKas
 import com.pospintar.app.data.repository.RingkasanLaporan
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.EksporCsv
+import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 import com.pospintar.app.util.idBaru
 import java.time.LocalDate
@@ -24,8 +26,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Periode laporan (T16.1, R22–R24). */
-enum class PeriodeLaporan { HARI_INI, MINGGU_INI, BULAN_INI }
+/** Periode laporan (T16.1, R22–R24). KUSTOM memakai [LaporanState.kustomDari]/[kustomSampai]. */
+enum class PeriodeLaporan { HARI_INI, MINGGU_INI, BULAN_INI, KUSTOM }
 
 data class LaporanState(
     val periode: PeriodeLaporan = PeriodeLaporan.HARI_INI,
@@ -34,8 +36,13 @@ data class LaporanState(
     val arusKas: ArusKas? = null,
     val topProduk: List<ProdukTerlaris> = emptyList(),
     val omzetHarian: List<OmzetHarian> = emptyList(),
+    /** Omzet per jam hari ini; hanya terisi saat periode HARI_INI (T16.6, R24-AC2). */
+    val omzetPerJam: List<OmzetPerJam> = emptyList(),
     val pengeluaran: List<Expense> = emptyList(),
     val urutQty: Boolean = true,
+    /** Rentang kustom (inklusif) sebagai `yyyy-MM-dd`; dipakai saat periode KUSTOM (T16.4). */
+    val kustomDari: String = "",
+    val kustomSampai: String = "",
     /** Isi CSV siap ditulis ke SAF (T16.5); null = belum diekspor. */
     val csvSiap: String? = null,
     val pesan: Pesan? = null,
@@ -79,6 +86,24 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
         muatUlang()
     }
 
+    /**
+     * Setel rentang kustom (T16.4). Tanggal `yyyy-MM-dd`; tanggal akhir sebelum tanggal awal
+     * atau format salah → pesan galat dan periode tidak berubah.
+     */
+    fun ubahKustom(dari: String, sampai: String) {
+        val ok = runCatching {
+            val d = LocalDate.parse(dari.trim())
+            val s = LocalDate.parse(sampai.trim())
+            !s.isBefore(d)
+        }.getOrDefault(false)
+        if (!ok) {
+            _state.value = _state.value.copy(pesan = Pesan(R.string.laporan_kustom_salah))
+            return
+        }
+        _state.value = _state.value.copy(periode = PeriodeLaporan.KUSTOM, kustomDari = dari.trim(), kustomSampai = sampai.trim())
+        muatUlang()
+    }
+
     fun ubahSemuaOutlet(v: Boolean) {
         if (v && !bolehSemuaOutlet) return
         _state.value = _state.value.copy(semuaOutlet = v)
@@ -103,7 +128,12 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun muat(outletId: String, periode: PeriodeLaporan, semuaOutlet: Boolean, urutQty: Boolean) {
         viewModelScope.launch {
-            val (dari, sampai) = rentang(periode)
+            val s = _state.value
+            val (dari, sampai) = if (periode == PeriodeLaporan.KUSTOM) {
+                rentangKustom(s.kustomDari, s.kustomSampai)
+            } else {
+                rentang(periode)
+            }
             val ids = if (semuaOutlet && bolehSemuaOutlet) {
                 repo.outlet.ambilSemua().map { it.id }
             } else {
@@ -115,6 +145,7 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
             var kasMasuk = ArusKas(emptyList(), 0, 0, 0)
             var top = emptyList<ProdukTerlaris>()
             var harian = emptyList<OmzetHarian>()
+            var perJam = emptyList<OmzetPerJam>()
             for (id in ids) {
                 val a = repo.laporan.arusKas(id, dari, sampai)
                 kasMasuk = ArusKas(
@@ -135,11 +166,17 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
                     .groupBy { it.tanggal }
                     .map { (tgl, list) -> OmzetHarian(tgl, list.sumOf { it.omzet }) }
                     .sortedBy { it.tanggal }
+                if (periode == PeriodeLaporan.HARI_INI) {
+                    perJam = (perJam + repo.laporan.omzetPerJam(id, dari, sampai))
+                        .groupBy { it.jam }
+                        .map { (jam, list) -> OmzetPerJam(jam, list.sumOf { it.omzet }) }
+                        .sortedBy { it.jam }
+                }
             }
             val pengeluaran = if (ids.size == 1) repo.laporan.observePengeluaran(ids[0], dari, sampai).first() else emptyList()
             _state.value = _state.value.copy(
                 ringkasan = ringkasan, arusKas = kasMasuk, topProduk = top,
-                omzetHarian = harian, pengeluaran = pengeluaran,
+                omzetHarian = harian, omzetPerJam = perJam, pengeluaran = pengeluaran,
             )
         }
     }
@@ -169,16 +206,67 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Ubah pengeluaran (T16.2): kategori/jumlah baru, dibuat ulang lewat repo. */
+    fun ubahPengeluaran(id: String, kategori: String, jumlah: Long) {
+        viewModelScope.launch {
+            val hasil = repo.laporan.ubahPengeluaran(id, kategori, jumlah)
+            _state.value = _state.value.copy(
+                pesan = if (hasil == com.pospintar.app.data.repository.HasilSimpan.Berhasil) {
+                    Pesan(R.string.laporan_pengeluaran_tersimpan, galat = false)
+                } else {
+                    Pesan(R.string.produk_harga_tidak_valid)
+                }
+            )
+            muatUlang()
+        }
+    }
+
+    /** Hapus pengeluaran (T16.2); laba bersih periode ikut berubah. */
+    fun hapusPengeluaran(id: String) {
+        viewModelScope.launch {
+            repo.laporan.hapusPengeluaran(id)
+            muatUlang()
+        }
+    }
+
+    /**
+     * Teks ringkas laporan untuk dibagikan lewat share sheet (T16.7, R23-AC4). Bukan file —
+     * tidak ada peringatan CSV di sini karena teks tidak tersimpan.
+     */
+    fun teksLaporan(): String {
+        val s = _state.value
+        val r = s.ringkasan ?: return ""
+        val sb = StringBuilder()
+        sb.appendLine("Laporan POS Pintar — " + judulPeriode(s))
+        sb.appendLine("Omzet: " + RupiahFormatter.format(r.omzet))
+        sb.appendLine("Laba kotor: " + RupiahFormatter.format(r.labaKotor))
+        sb.appendLine("Laba bersih: " + RupiahFormatter.format(r.labaBersih))
+        sb.appendLine("Transaksi: " + r.jumlahTransaksi)
+        s.arusKas?.let { a ->
+            sb.appendLine("Kas masuk: " + RupiahFormatter.format(a.totalMasuk))
+            sb.appendLine("Kas keluar: " + RupiahFormatter.format(a.totalKeluar))
+            sb.appendLine("Kas bersih: " + RupiahFormatter.format(a.bersih))
+        }
+        if (s.topProduk.isNotEmpty()) {
+            sb.appendLine("Produk terlaris:")
+            s.topProduk.forEachIndexed { i, p -> sb.appendLine("${i + 1}. ${p.nama} — ${p.qty} × ${RupiahFormatter.format(p.omzet)}") }
+        }
+        return sb.toString().trimEnd()
+    }
+
+    private fun judulPeriode(s: LaporanState): String = when (s.periode) {
+        PeriodeLaporan.HARI_INI -> "hari ini"
+        PeriodeLaporan.MINGGU_INI -> "minggu ini"
+        PeriodeLaporan.BULAN_INI -> "bulan ini"
+        PeriodeLaporan.KUSTOM -> s.kustomDari + " s.d. " + s.kustomSampai
+    } + " (" + TanggalFormatter.tanggal(System.currentTimeMillis()) + ")"
+
     /** Siapkan isi CSV untuk ditulis lewat SAF (T16.5). */
     fun siapkanCsv() {
         val s = _state.value
         val ringkasan = s.ringkasan ?: return
         val arusKas = s.arusKas ?: return
-        val judul = when (s.periode) {
-            PeriodeLaporan.HARI_INI -> "hari ini"
-            PeriodeLaporan.MINGGU_INI -> "minggu ini"
-            PeriodeLaporan.BULAN_INI -> "bulan ini"
-        } + " (" + TanggalFormatter.tanggal(System.currentTimeMillis()) + ")"
+        val judul = judulPeriode(s)
         _state.value = s.copy(
             csvSiap = EksporCsv.laporan(judul, ringkasan, arusKas, s.topProduk, s.omzetHarian),
             pesan = Pesan(R.string.laporan_csv_tersimpan, galat = false),
@@ -193,9 +281,17 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
                 PeriodeLaporan.HARI_INI -> hariIni
                 PeriodeLaporan.MINGGU_INI -> hariIni.minusDays((hariIni.dayOfWeek.value - 1).toLong())
                 PeriodeLaporan.BULAN_INI -> hariIni.withDayOfMonth(1)
+                PeriodeLaporan.KUSTOM -> hariIni
             }
             val dari = awal.atStartOfDay(zona).toInstant().toEpochMilli()
             val sampai = hariIni.plusDays(1).atStartOfDay(zona).toInstant().toEpochMilli() - 1
+            return dari to sampai
+        }
+
+        /** Rentang kustom inklusif dari `yyyy-MM-dd` (T16.4). */
+        fun rentangKustom(dariTeks: String, sampaiTeks: String, zona: ZoneId = ZoneId.systemDefault()): Pair<Long, Long> {
+            val dari = LocalDate.parse(dariTeks.trim()).atStartOfDay(zona).toInstant().toEpochMilli()
+            val sampai = LocalDate.parse(sampaiTeks.trim()).plusDays(1).atStartOfDay(zona).toInstant().toEpochMilli() - 1
             return dari to sampai
         }
 

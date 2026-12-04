@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,11 +70,13 @@ fun KeranjangScreen(
 ) {
     val order by vm.keranjang.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
+    val pelangganAktif by vm.pelangganAktif.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     var konfirmasiHapus by rememberSaveable { mutableStateOf<String?>(null) }
     var ketikQty by rememberSaveable { mutableStateOf<String?>(null) }
     var ubahCatatan by rememberSaveable { mutableStateOf<String?>(null) }
     var dialogTahan by rememberSaveable { mutableStateOf(false) }
+    var pilihPelanggan by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -124,6 +127,28 @@ fun KeranjangScreen(
             if (item.isEmpty()) {
                 Text(stringResource(R.string.kasir_keranjang_kosong), modifier = Modifier.padding(24.dp))
             } else {
+                // Pemilih pelanggan (T19.1, R28-AC1): member dapat diskon, poin tercatat.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.keranjang_pelanggan) + ": " +
+                            (pelangganAktif?.nama ?: "-"),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { pilihPelanggan = true }) {
+                            Text(stringResource(R.string.keranjang_pelanggan))
+                        }
+                        if (pelangganAktif != null) {
+                            OutlinedButton(onClick = { vm.aturPelanggan(null) }) {
+                                Text(stringResource(R.string.keranjang_pelanggan_lepas))
+                            }
+                        }
+                    }
+                }
                 LazyColumn(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -206,6 +231,53 @@ fun KeranjangScreen(
             petunjuk = stringResource(R.string.keranjang_tahan_label),
             onSimpan = { vm.tahan(it); dialogTahan = false },
             onBatal = { dialogTahan = false },
+        )
+    }
+
+    // Pemilih pelanggan (T19.1): cari nama/HP, pilih → diskon member dihitung ulang.
+    if (pilihPelanggan) {
+        var kata by rememberSaveable { mutableStateOf("") }
+        // remember biasa (bukan rememberSaveable): Customer bukan Parcelable.
+        var hasil by remember { mutableStateOf<List<com.pospintar.app.data.Customer>>(emptyList()) }
+        LaunchedEffect(kata) {
+            kotlinx.coroutines.delay(300)
+            hasil = vm.cariPelanggan(kata)
+        }
+        AlertDialog(
+            onDismissRequest = { pilihPelanggan = false },
+            title = { Text(stringResource(R.string.keranjang_pelanggan)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = kata,
+                        onValueChange = { kata = it },
+                        label = { Text(stringResource(R.string.keranjang_pelanggan_cari)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (hasil.isEmpty()) {
+                        Text(stringResource(R.string.pelanggan_kosong))
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(hasil, key = { it.id }) { c ->
+                                OutlinedButton(
+                                    onClick = {
+                                        vm.aturPelanggan(c.id)
+                                        pilihPelanggan = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(c.nama + (c.telepon?.let { " — $it" } ?: ""))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { pilihPelanggan = false }) { Text(stringResource(R.string.batal)) }
+            },
         )
     }
 }

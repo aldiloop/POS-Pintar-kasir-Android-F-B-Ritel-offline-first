@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -88,6 +89,8 @@ fun BerandaScreen(
     val bannerPinDemo by vm.bannerGantiPinDemo.collectAsStateWithLifecycle()
     val pengingat by vm.pengingatBackup.collectAsStateWithLifecycle()
     val jumlahCekMutasi by vm.jumlahPerluCekMutasi.collectAsStateWithLifecycle()
+    val jumlahStokMenipis by vm.jumlahStokMenipis.collectAsStateWithLifecycle()
+    val syncAktif by vm.syncAktif.collectAsStateWithLifecycle()
     val shiftTerbuka by vm.shiftTerbuka.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -119,6 +122,12 @@ fun BerandaScreen(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(end = 4.dp),
                         )
+                    }
+                    // Pemilih outlet di app bar (T18.2): langsung ke layar outlet (ganti outlet aktif).
+                    if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                        IconButton(onClick = onOutlet) {
+                            Icon(Icons.Filled.Store, contentDescription = stringResource(R.string.menu_outlet))
+                        }
                     }
                     // Menu Pengaturan hanya untuk peran yang berhak (guard rute tetap berlaku).
                     if (RoleGuard.boleh(peran, Permission.BUKA_PENGATURAN)) {
@@ -218,6 +227,23 @@ fun BerandaScreen(
                     onTombol = onBackup,
                     tombolKedua = stringResource(R.string.pengingat_tunda),
                     onTombolKedua = vm::tundaPengingat,
+                )
+            }
+            // Peringatan jujur (T18.6, R43-AC4): sinkronisasi antar perangkat belum aktif.
+            if (!syncAktif && RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                Banner(
+                    teks = stringResource(R.string.outlet_sync_belum_aktif),
+                    tombol = stringResource(R.string.backup_buat),
+                    onTombol = onBackup,
+                )
+            }
+            // Kartu stok menipis di dashboard (T14.5, R17-AC3): hanya bila ada yang menipis.
+            if (jumlahStokMenipis > 0 && RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+                Banner(
+                    teks = stringResource(R.string.beranda_stok_menipis_judul) + ": " +
+                        stringResource(R.string.beranda_stok_menipis_isi, jumlahStokMenipis),
+                    tombol = stringResource(R.string.beranda_lihat_produk),
+                    onTombol = onProduk,
                 )
             }
             when (mode) {

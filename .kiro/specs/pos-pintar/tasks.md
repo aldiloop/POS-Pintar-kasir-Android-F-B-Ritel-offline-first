@@ -307,7 +307,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T14.2 Isi barcode via scan (pakai ulang `BarcodeScanner`) atau manual; tolak barcode duplikat.
 - [x] T14.3 CRUD kategori dengan urutan dan larangan hapus kategori berisi produk.
 - [x] T14.4 Penyesuaian stok / stok opname (`ADJUSTMENT` wajib alasan) dan riwayat mutasi per produk dengan filter.
-- [ ] T14.5 Badge "Stok Menipis" dan kartu di dashboard.
+- [x] T14.5 Badge "Stok Menipis" dan kartu di dashboard.
 - [x] T14.6 Notifikasi lokal sekali per kejadian melewati batas; izin `POST_NOTIFICATIONS` diminta hanya saat diaktifkan di Pengaturan.
 
 **Kriteria selesai:** unit test invarian stok (stok = awal + Σ mutasi) untuk kombinasi jual/retur/pasok/penyesuaian; notifikasi tidak berulang untuk produk yang sama sampai stok pulih.
@@ -320,7 +320,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T15.1 CRUD supplier.
 - [x] T15.2 Form PO (supplier, item, qty, harga beli, total) dengan alur status `DRAFT → ORDERED → RECEIVED / CANCELLED`.
 - [x] T15.3 "Terima Barang" atomik: qty diterima, `StockMovement PURCHASE`, opsi perbarui HPP.
-- [ ] T15.4 "Buat PO" dari daftar stok menipis; bagikan PO sebagai teks.
+- [x] T15.4 "Buat PO" dari daftar stok menipis; bagikan PO sebagai teks.
 - [x] T15.5 Catat pembayaran PO sebagai arus kas keluar.
 
 **Kriteria selesai:** menerima PO menambah stok tepat sesuai qty diterima; PO `RECEIVED` terkunci dari perubahan (diuji).
@@ -331,12 +331,12 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 **Bergantung pada:** T9, T12, T15 · **Requirements:** R22, R23, R24
 
 - [x] T16.1 Query agregasi SQL di DAO: omzet, HPP, laba kotor, pengeluaran, laba bersih per periode/outlet.
-- [ ] T16.2 CRUD pengeluaran operasional (`Expense`) dengan kategori.
+- [x] T16.2 CRUD pengeluaran operasional (`Expense`) dengan kategori.
 - [x] T16.3 Arus kas: kas masuk per metode, kas keluar (pengeluaran, PO, retur, kas keluar shift), saldo bersih.
-- [ ] T16.4 Filter periode (hari ini, minggu ini Senin–Minggu, bulan ini, kustom) dan filter outlet.
+- [x] T16.4 Filter periode (hari ini, minggu ini Senin–Minggu, bulan ini, kustom) dan filter outlet.
 - [x] T16.5 Top 10 produk terlaris (urut qty/omzet).
-- [ ] T16.6 Komponen grafik batang Compose Canvas (per hari, per jam) dengan label Rupiah ringkas dan `contentDescription`.
-- [ ] T16.7 Bagikan laporan sebagai teks dan ekspor CSV via share sheet, dengan peringatan "File CSV tidak terenkripsi" (R38-AC12).
+- [x] T16.6 Komponen grafik batang Compose Canvas (per hari, per jam) dengan label Rupiah ringkas dan `contentDescription`.
+- [x] T16.7 Bagikan laporan sebagai teks dan ekspor CSV via share sheet, dengan peringatan "File CSV tidak terenkripsi" (R38-AC12).
 
 **Kriteria selesai:** unit test terhadap dataset tetap mencocokkan omzet, laba kotor, laba bersih dengan hitungan manual; status `VOID/HELD/OPEN/MERGED` tidak terhitung; laporan bulanan 10.000 transaksi tampil ≤ 2 detik.
 
@@ -349,7 +349,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T17.2 Buka shift dengan modal awal; satu shift terbuka per kasir per outlet.
 - [x] T17.3 Kas masuk/keluar non-penjualan dengan alasan.
 - [x] T17.4 Tutup shift: input kas akhir, hitung kas seharusnya dan selisih sesuai rumus R26-AC3; tolak jika ada transaksi `OPEN` di luar bill meja.
-- [ ] T17.5 Ringkasan shift per metode pembayaran yang dapat dibagikan; riwayat shift untuk Owner/Manager.
+- [x] T17.5 Ringkasan shift per metode pembayaran yang dapat dibagikan; riwayat shift untuk Owner/Manager.
 - [x] T17.6 Aktifkan guard "harus ada shift terbuka" di checkout (dari T9.7).
 
 **Kriteria selesai:** unit test rumus selisih (lebih, kurang, pas) termasuk retur tunai dan kas keluar; checkout ditolak tanpa shift terbuka.
@@ -359,12 +359,12 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T18 — Multi-outlet, dashboard, dan outlet switcher
 **Bergantung pada:** T16, T17, T10A · **Requirements:** R27, R43, R44
 
-- [ ] T18.1 CRUD outlet (nama, alamat, kode struk, mode) khusus Owner.
-- [ ] T18.2 Outlet switcher di app bar (Owner, Manager multi-outlet) yang memperbarui `SettingsStore` dan memuat ulang data.
-- [ ] T18.3 Dashboard Owner: omzet hari ini, jumlah transaksi, laba kotor, stok menipis per outlet + total gabungan.
-- [ ] T18.4 Audit semua query transaksional agar difilter `outletId`.
+- [x] T18.1 CRUD outlet (nama, alamat, kode struk, mode) khusus Owner.
+- [x] T18.2 Outlet switcher di app bar (Owner, Manager multi-outlet) yang memperbarui `SettingsStore` dan memuat ulang data.
+- [x] T18.3 Dashboard Owner: omzet hari ini, jumlah transaksi, laba kotor, stok menipis per outlet + total gabungan.
+- [x] T18.4 Audit semua query transaksional agar difilter `outletId`.
 - [x] T18.5 *(Rev. 1)* Dashboard dan laporan "Semua Outlet" memakai data outlet dari perangkat lain yang sudah tersinkron, dengan label "Data per [waktu sync terakhir]" per outlet (R27-AC4, AC6).
-- [ ] T18.6 *(Rev. 1)* Bila sync belum aktif, dashboard menampilkan "Sinkronisasi antar perangkat belum aktif — data outlet lain tidak terlihat" + tombol ke backup (R27-AC4, R44-AC4).
+- [x] T18.6 *(Rev. 1)* Bila sync belum aktif, dashboard menampilkan "Sinkronisasi antar perangkat belum aktif — data outlet lain tidak terlihat" + tombol ke backup (R27-AC4, R44-AC4).
 
 **Kriteria selesai:** test isolasi: transaksi di outlet A tidak muncul di kasir/laporan outlet B; total gabungan dashboard = jumlah per outlet; dengan `FakeSyncServer`, transaksi outlet B dari perangkat lain muncul di dashboard Owner setelah sync dan totalnya cocok; tanpa sync, pesan "belum aktif" tampil dan tidak ada angka perkiraan.
 
@@ -373,7 +373,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T19 — CRM: pelanggan, poin loyalty, diskon member
 **Bergantung pada:** T9 · **Requirements:** R28, R29
 
-- [ ] T19.1 CRUD pelanggan (nomor HP unik) dan pemilihan/penambahan cepat dari keranjang.
+- [x] T19.1 CRUD pelanggan (nomor HP unik) dan pemilihan/penambahan cepat dari keranjang.
 - [x] T19.2 Perolehan poin saat `PAID` (default 1 poin / Rp10.000, rasio dapat diatur), dicatat sebagai `PointLedger`; saldo = Σ ledger (R28-AC7).
 - [x] T19.3 Penukaran poin (default 1 poin = Rp100, maks 50% total) sebagai langkah 5 `PriceCalculator`.
 - [x] T19.4 Diskon member persen per outlet sebagai langkah 3 `PriceCalculator`, tidak berlaku pada item gratis B1G1.
@@ -386,8 +386,8 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T20 — Promo Buy 1 Get 1 dan voucher
 **Bergantung pada:** T19 · **Requirements:** R30, R31
 
-- [ ] T20.1 CRUD promo B1G1 per produk dengan periode dan status aktif; badge "B1G1" di grid.
-- [ ] T20.2 Langkah 2 `PriceCalculator`: setiap 2 unit → 1 gratis, baris "Promo B1G1" di keranjang dan struk.
+- [x] T20.1 CRUD promo B1G1 per produk dengan periode dan status aktif; badge "B1G1" di grid.
+- [x] T20.2 Langkah 2 `PriceCalculator`: setiap 2 unit → 1 gratis, baris "Promo B1G1" di keranjang dan struk.
 - [x] T20.3 CRUD voucher (nominal/persen, minimal belanja, maks potongan, kuota, kedaluwarsa, kode tidak peka huruf besar/kecil).
 - [x] T20.4 Validasi voucher dengan alasan penolakan yang jelas; satu voucher per transaksi (langkah 4).
 - [x] T20.5 Kuota voucher bertambah saat `PAID`, dikembalikan saat void.

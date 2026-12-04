@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.shift
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -74,6 +76,7 @@ fun ShiftScreen(
     val karyawan by karyawanVm.karyawan.collectAsStateWithLifecycle()
     val pesanKaryawan by karyawanVm.pesan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
     var bukaDialog by remember { mutableStateOf(false) }
     var tutupDialog by remember { mutableStateOf(false) }
@@ -240,6 +243,28 @@ fun ShiftScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // Bagikan ringkasan shift sebagai teks (T17.5): Owner/Manager cek kas akhir.
+                    ringkasan?.let { r ->
+                        OutlinedButton(
+                            onClick = {
+                                val sb = StringBuilder()
+                                sb.appendLine("Ringkasan Shift — POS Pintar")
+                                sb.appendLine("Mulai: " + TanggalFormatter.tanggalJam(shift!!.mulai))
+                                sb.appendLine("Modal awal: " + RupiahFormatter.format(shift!!.modalAwal))
+                                sb.appendLine("Kas seharusnya: " + RupiahFormatter.format(r.kasSeharusnya))
+                                sb.appendLine("Penjualan: " + r.jumlahTransaksi + " transaksi")
+                                r.penjualanPerMetode.forEach { baris ->
+                                    sb.appendLine(baris.metode.name + ": " + RupiahFormatter.format(baris.total))
+                                }
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, sb.toString().trimEnd())
+                                }
+                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.shift_bagikan)))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.shift_bagikan)) }
+                    }
                 }
             },
             confirmButton = {

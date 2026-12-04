@@ -12,15 +12,20 @@ import com.pospintar.app.data.PointLedger
 import com.pospintar.app.data.Promo
 import com.pospintar.app.data.Voucher
 import com.pospintar.app.data.repository.HasilSimpan
+import com.pospintar.app.data.repository.RingkasanLaporan
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.idBaru
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -46,6 +51,29 @@ class OutletViewModel(private val container: AppContainer) : ViewModel() {
     val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
     fun pesanDitampilkan() { _pesan.value = null }
 
+    /** Ringkasan hari ini per outlet (T18.3): omzet, laba kotor, laba bersih, jumlah transaksi. */
+    val ringkasanPerOutlet: StateFlow<Map<String, RingkasanLaporan>> = repo.outlet.observeSemua()
+        .flatMapLatest { daftar ->
+            val (dari, sampai) = LaporanViewModel.rentang(PeriodeLaporan.HARI_INI)
+            flow {
+                val peta = mutableMapOf<String, RingkasanLaporan>()
+                for (o in daftar) peta[o.id] = repo.laporan.ringkasan(o.id, dari, sampai)
+                emit(peta)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Stok menipis per outlet untuk dashboard (T18.3, R27-AC2). */
+    val stokMenipisPerOutlet: StateFlow<Map<String, Int>> = repo.outlet.observeSemua()
+        .flatMapLatest { daftar ->
+            flow {
+                val peta = mutableMapOf<String, Int>()
+                for (o in daftar) peta[o.id] = repo.produk.observeStokMenipis(o.id).first().size
+                emit(peta)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     fun tambahOutlet(nama: String, mode: ModeUsaha) {
         viewModelScope.launch {
             val userId = container.sessionManager.sesi.value?.userId ?: return@launch
@@ -56,6 +84,19 @@ class OutletViewModel(private val container: AppContainer) : ViewModel() {
             runCatching { repo.outlet.tambahOutlet(nama, mode, userId) }
                 .onSuccess { _pesan.value = Pesan(R.string.outlet_tersimpan, galat = false) }
                 .onFailure { _pesan.value = Pesan(R.string.produk_gagal) }
+        }
+    }
+
+    /** Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode. */
+    fun ubahOutlet(outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha) {
+        viewModelScope.launch {
+            val userId = container.sessionManager.sesi.value?.userId ?: return@launch
+            val hasil = runCatching { repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = when (hasil) {
+                HasilSimpan.Berhasil -> Pesan(R.string.outlet_tersimpan, galat = false)
+                is HasilSimpan.Ditolak -> Pesan(R.string.produk_gagal)
+            }
         }
     }
 
@@ -97,8 +138,8 @@ class CrmViewModel(private val container: AppContainer) : ViewModel() {
     private val _kataCari = MutableStateFlow("")
     val kataCari: StateFlow<String> = _kataCari.asStateFlow()
 
-    val pelanggan: StateFlow<List<Customer>> = _kataCari
-        .flatMapLatest { kata -> repo.crm.cariPelanggan(kata) }
+    val pelanggan: StateFlow<List<Customer>> = combine(settings.outletAktifId, _kataCari) { id, kata -> id to kata }
+        .flatMapLatest { (id, kata) -> if (id == null) flowOf(emptyList()) else repo.crm.cariPelanggan(id, kata) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val promo: StateFlow<List<Promo>> = settings.outletAktifId
@@ -164,13 +205,22 @@ class CrmViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Simpan promo B1G1 (T20.1, R30-AC1/AC2). */
-    fun simpanPromo(productId: String, aktif: Boolean) {
+    /** Simpan promo B1G1 (T20.1): periode mulai/selesai `yyyy-MM-dd` (kosong = tanpa batas). */
+    fun simpanPromo(productId: String, aktif: Boolean, mulaiTeks: String = "", selesaiTeks: String = "") {
         viewModelScope.launch {
             val outletId = settings.outletAktifId.first() ?: return@launch
             val t = System.currentTimeMillis()
+            val mulai = mulaiTeks.trim().takeIf { it.isNotEmpty() }?.let {
+                runCatching { LocalDate.parse(it).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+            }
+            val selesai = selesaiTeks.trim().takeIf { it.isNotEmpty() }?.let {
+                runCatching {
+                    LocalDate.parse(it).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+                }.getOrNull()
+            }
             val hasil = runCatching {
                 repo.crm.simpanPromo(
-                    Promo(id = idBaru(), outletId = outletId, productId = productId, aktif = aktif, createdAt = t, updatedAt = t)
+                    Promo(id = idBaru(), outletId = outletId, productId = productId, aktif = aktif, mulai = mulai, selesai = selesai, createdAt = t, updatedAt = t)
                 )
             }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.promo_tersimpan, galat = false)

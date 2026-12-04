@@ -240,6 +240,9 @@ fun CrmScreen(
     }
     if (tambahPromo) {
         var produkId by remember { mutableStateOf(produk.firstOrNull()?.id) }
+        var mulai by remember { mutableStateOf("") }
+        var selesai by remember { mutableStateOf("") }
+        var aktif by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { tambahPromo = false },
             title = { Text(stringResource(R.string.promo_tambah)) },
@@ -252,12 +255,19 @@ fun CrmScreen(
                             Text(p.nama)
                         }
                     }
+                    // Periode promo (T20.1): kosong = tanpa batas; toggle aktif mematikan promo lain.
+                    OutlinedTextField(value = mulai, onValueChange = { mulai = it }, label = { Text(stringResource(R.string.promo_mulai)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = selesai, onValueChange = { selesai = it }, label = { Text(stringResource(R.string.promo_selesai)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = aktif, onCheckedChange = { aktif = it })
+                        Text(stringResource(R.string.promo_aktif))
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        produkId?.let { vm.simpanPromo(it, true) }
+                        produkId?.let { vm.simpanPromo(it, aktif, mulai, selesai) }
                         tambahPromo = false
                     },
                     enabled = produkId != null,

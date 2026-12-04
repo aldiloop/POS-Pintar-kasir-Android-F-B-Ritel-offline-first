@@ -32,6 +32,9 @@ data class ProdukTerlaris(val productId: String, val nama: String, val qty: Long
 /** Omzet satu hari untuk grafik batang (T16, R24-AC2). Tanggal format `yyyy-MM-dd`. */
 data class OmzetHarian(val tanggal: String, val omzet: Long)
 
+/** Omzet satu jam untuk grafik per jam (T16.6, R24-AC2). Jam 0–23 waktu perangkat. */
+data class OmzetPerJam(val jam: Int, val omzet: Long)
+
 @Dao
 interface OrderDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -109,7 +112,7 @@ interface OrderDao {
 
     // --- Item ---
     @Query(
-        "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND status IN ('PAID', 'VOID', 'MERGED') AND deletedAt IS NULL"
+        "SELECT * FROM orders WHERE outletId = :outletId AND status IN ('PAID', 'VOID', 'MERGED') AND deletedAt IS NULL"
     )
     suspend fun daftarOrderFinal(outletId: String): List<Order>
 
@@ -277,6 +280,9 @@ interface ExpenseDao {
             "AND deletedAt IS NULL ORDER BY tanggal DESC"
     )
     fun observeRentang(outletId: String, dari: Long, sampai: Long): Flow<List<Expense>>
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun hapus(id: String)
 }
 
 /** Query agregasi laporan di SQL, bukan di memori (R23-AC5). Rentang waktu inklusif. */
@@ -375,6 +381,14 @@ interface LaporanDao {
             "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai GROUP BY tanggal ORDER BY tanggal"
     )
     suspend fun omzetPerHari(outletId: String, dari: Long, sampai: Long): List<OmzetHarian>
+
+    /** Omzet per jam hari ini untuk grafik per jam (T16.6, R24-AC2). */
+    @Query(
+        "SELECT CAST(strftime('%H', dibayarPada / 1000, 'unixepoch', 'localtime') AS INTEGER) AS jam, " +
+            "COALESCE(SUM(total), 0) AS omzet FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai GROUP BY jam ORDER BY jam"
+    )
+    suspend fun omzetPerJam(outletId: String, dari: Long, sampai: Long): List<OmzetPerJam>
 
     /** Daftar transaksi yang perlu dicek mutasinya (T13A.9). */
     @Query(

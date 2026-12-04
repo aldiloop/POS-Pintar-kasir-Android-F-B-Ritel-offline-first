@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.Category
+import com.pospintar.app.data.Customer
 import com.pospintar.app.data.Keputusan
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.Order
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -237,6 +239,23 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
         val u = sesi.sesi.value?.userId ?: return@jalankan
         if (!RoleGuard.boleh(sesi.peranAktif.value, Permission.TRANSAKSI)) return@jalankan
         tanganiHasil(repo.kasir.keranjang.hapusDitahan(heldId, u))
+    }
+
+    /** Pelanggan yang terpasang di keranjang aktif (T19.1); null = tanpa pelanggan. */
+    val pelangganAktif: StateFlow<Customer?> = keranjang.map { it?.customerId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else flow { emit(repo.crm.ambilPelanggan(id)) } }
+        .stateIn(viewModelScope, BERBAGI, null)
+
+    /** Pasang/lepas pelanggan di keranjang aktif (T19.1); diskon member dihitung ulang. */
+    fun aturPelanggan(customerId: String?) = jalankan {
+        val id = keranjang.value?.id ?: return@jalankan
+        repo.kasir.keranjang.aturPelanggan(id, customerId)
+    }
+
+    /** Cari pelanggan (nama/HP) untuk pemilih pelanggan di keranjang (T19.1). */
+    suspend fun cariPelanggan(kata: String): List<Customer> {
+        val o = settings.outletAktifId.first() ?: return emptyList()
+        return repo.crm.cariPelanggan(o, kata).first()
     }
 
     fun pesanDitampilkan() {

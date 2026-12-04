@@ -26,6 +26,13 @@
 -keep class com.google.zxing.** { *; }
 -dontwarn com.google.zxing.**
 
+# --- SQLite / WorkManager (T21.4, R34): dipakai SyncWorker + backup reminder. ---
+-keep class androidx.sqlite.** { *; }
+-dontwarn androidx.sqlite.**
+-keep class androidx.work.** { *; }
+-dontwarn androidx.work.**
+-keep class androidx.concurrent.futures.** { *; }
+
 # --- Model serialisasi sync/payment (dipakai T10A/T13A) ---
 -keepclassmembers class com.pospintar.app.** {
     <init>(...);

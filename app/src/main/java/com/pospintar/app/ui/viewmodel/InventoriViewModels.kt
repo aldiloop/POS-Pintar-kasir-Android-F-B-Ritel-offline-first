@@ -10,6 +10,8 @@ import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.repository.HasilSimpan
 import com.pospintar.app.ui.screens.auth.Pesan
+import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.TanggalFormatter
 import com.pospintar.app.util.idBaru
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +59,11 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
 
     val stokMenipis: StateFlow<List<Product>> = outletId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeStokMenipis(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Daftar supplier outlet aktif — untuk pemilih supplier "Buat PO" dari stok menipis (T15.4). */
+    val supplier: StateFlow<List<com.pospintar.app.data.Supplier>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.pembelian.observeSupplier(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _riwayatStok = MutableStateFlow<List<StockMovement>>(emptyList())
@@ -276,6 +283,26 @@ class PembelianViewModel(private val container: AppContainer) : ViewModel() {
                 is HasilSimpan.Ditolak -> Pesan(R.string.po_gagal)
             }
         }
+    }
+
+    /**
+     * Teks PO untuk dibagikan lewat share sheet (T15.4): supplier, tanggal, status, baris
+     * item + total. Bukan file — cukup dikirim ke WhatsApp supplier.
+     */
+    suspend fun teksPo(poId: String): String {
+        val po = repo.pembelian.ambilPo(poId) ?: return ""
+        val namaSupplier = supplier.value.firstOrNull { it.id == po.supplierId }?.nama ?: po.supplierId
+        val sb = StringBuilder()
+        sb.appendLine("Purchase Order — POS Pintar")
+        sb.appendLine("Supplier: $namaSupplier")
+        sb.appendLine("Tanggal: " + TanggalFormatter.tanggal(po.tanggal))
+        sb.appendLine("Status: " + po.status.name)
+        for (item in repo.pembelian.ambilItemPo(poId)) {
+            val nama = repo.produk.ambil(item.productId)?.nama ?: item.productId
+            sb.appendLine("- $nama × ${item.qty} @ ${RupiahFormatter.format(item.hargaBeli)}")
+        }
+        sb.appendLine("Total: " + RupiahFormatter.format(po.total))
+        return sb.toString().trimEnd()
     }
 
     companion object {

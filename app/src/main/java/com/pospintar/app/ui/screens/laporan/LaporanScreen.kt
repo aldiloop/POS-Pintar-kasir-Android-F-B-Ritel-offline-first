@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.laporan
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.data.Expense
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.LaporanViewModel
 import com.pospintar.app.ui.viewmodel.PeriodeLaporan
@@ -68,6 +70,10 @@ fun LaporanScreen(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var tambahPengeluaran by remember { mutableStateOf(false) }
+    var editPengeluaran by remember { mutableStateOf<Expense?>(null) }
+    var hapusPengeluaran by remember { mutableStateOf<Expense?>(null) }
+    var kustomDari by remember { mutableStateOf("") }
+    var kustomSampai by remember { mutableStateOf("") }
 
     val simpanCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         val isi = state.csvSiap ?: return@rememberLauncherForActivityResult
@@ -129,6 +135,32 @@ fun LaporanScreen(
                     onClick = { vm.ubahPeriode(PeriodeLaporan.BULAN_INI) },
                     enabled = state.periode != PeriodeLaporan.BULAN_INI,
                 ) { Text(stringResource(R.string.laporan_periode_bulan_ini)) }
+                OutlinedButton(
+                    onClick = { vm.ubahPeriode(PeriodeLaporan.KUSTOM) },
+                    enabled = state.periode != PeriodeLaporan.KUSTOM,
+                ) { Text(stringResource(R.string.laporan_periode_kustom)) }
+            }
+            // Rentang kustom (T16.4): tanggal yyyy-MM-dd; tombol tampil hanya saat periode KUSTOM.
+            if (state.periode == PeriodeLaporan.KUSTOM) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = kustomDari,
+                        onValueChange = { kustomDari = it },
+                        label = { Text(stringResource(R.string.laporan_kustom_dari)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = kustomSampai,
+                        onValueChange = { kustomSampai = it },
+                        label = { Text(stringResource(R.string.laporan_kustom_sampai)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(onClick = { vm.ubahKustom(kustomDari, kustomSampai) }) {
+                        Text(stringResource(R.string.laporan_periode_kustom))
+                    }
+                }
             }
 
             if (vm.bolehSemuaOutlet) {
@@ -172,6 +204,11 @@ fun LaporanScreen(
 
             Text(stringResource(R.string.laporan_grafik), style = MaterialTheme.typography.titleMedium)
             GrafikBatangOmzet(data = state.omzetHarian, modifier = Modifier.fillMaxWidth())
+            // Grafik per jam (T16.6): hanya periode hari ini.
+            if (state.periode == PeriodeLaporan.HARI_INI) {
+                Text(stringResource(R.string.laporan_grafik_per_jam), style = MaterialTheme.typography.titleMedium)
+                GrafikBatangPerJam(data = state.omzetPerJam, modifier = Modifier.fillMaxWidth())
+            }
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -209,8 +246,19 @@ fun LaporanScreen(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.laporan_pengeluaran_tambah)) }
             if (state.pengeluaran.isNotEmpty()) {
+                // Edit/hapus pengeluaran (T16.2).
                 state.pengeluaran.forEach { e ->
-                    Text(e.kategori + ": " + RupiahFormatter.format(e.jumlah), style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(e.kategori + ": " + RupiahFormatter.format(e.jumlah), style = MaterialTheme.typography.bodyMedium)
+                        Row {
+                            TextButton(onClick = { editPengeluaran = e }) { Text(stringResource(R.string.edit)) }
+                            TextButton(onClick = { hapusPengeluaran = e }) { Text(stringResource(R.string.hapus)) }
+                        }
+                    }
                 }
             }
 
@@ -219,10 +267,26 @@ fun LaporanScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
-            Button(
-                onClick = vm::siapkanCsv,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.laporan_ekspor_csv)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = vm::siapkanCsv,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.laporan_ekspor_csv)) }
+                // Bagikan ringkasan sebagai teks (T16.7, R23-AC4); bukan file, tanpa peringatan CSV.
+                OutlinedButton(
+                    onClick = {
+                        val teks = vm.teksLaporan()
+                        if (teks.isNotEmpty()) {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, teks)
+                            }
+                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.laporan_bagikan)))
+                        }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.laporan_bagikan)) }
+            }
         }
     }
 
@@ -249,6 +313,54 @@ fun LaporanScreen(
             },
             dismissButton = {
                 TextButton(onClick = { tambahPengeluaran = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+
+    // Ubah pengeluaran (T16.2).
+    editPengeluaran?.let { lama ->
+        var kategori by remember(lama.id) { mutableStateOf(lama.kategori) }
+        var jumlah by remember(lama.id) { mutableStateOf(lama.jumlah.toString()) }
+        AlertDialog(
+            onDismissRequest = { editPengeluaran = null },
+            title = { Text(stringResource(R.string.pengeluaran_edit)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = kategori, onValueChange = { kategori = it }, label = { Text(stringResource(R.string.laporan_pengeluaran_kategori)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = jumlah, onValueChange = { jumlah = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.laporan_pengeluaran_jumlah)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.ubahPengeluaran(lama.id, kategori, jumlah.toLongOrNull() ?: 0)
+                        editPengeluaran = null
+                    },
+                    enabled = kategori.isNotBlank(),
+                ) { Text(stringResource(R.string.simpan)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editPengeluaran = null }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+
+    // Hapus pengeluaran (T16.2).
+    hapusPengeluaran?.let { target ->
+        AlertDialog(
+            onDismissRequest = { hapusPengeluaran = null },
+            title = { Text(stringResource(R.string.pengeluaran_hapus)) },
+            text = { Text(target.kategori + ": " + RupiahFormatter.format(target.jumlah)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.hapusPengeluaran(target.id)
+                        hapusPengeluaran = null
+                    },
+                ) { Text(stringResource(R.string.hapus)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { hapusPengeluaran = null }) { Text(stringResource(R.string.batal)) }
             },
         )
     }

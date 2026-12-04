@@ -50,10 +50,10 @@ interface PembelianDao {
 @Dao
 interface PelangganDao {
     @Query(
-        "SELECT * FROM customers WHERE deletedAt IS NULL AND (nama LIKE :pola ESCAPE '\\' OR telepon LIKE :pola ESCAPE '\\') " +
+        "SELECT * FROM customers WHERE outletId = :outletId AND deletedAt IS NULL AND (nama LIKE :pola ESCAPE '\\' OR telepon LIKE :pola ESCAPE '\\') " +
             "ORDER BY nama LIMIT 50"
     )
-    fun cari(pola: String): Flow<List<Customer>>
+    fun cari(outletId: String, pola: String): Flow<List<Customer>>
 
     @Query("SELECT * FROM customers WHERE id = :id")
     suspend fun ambil(id: String): Customer?
@@ -64,8 +64,8 @@ interface PelangganDao {
     @Query("SELECT * FROM point_ledger WHERE outletId = :outletId AND deletedAt IS NULL")
     suspend fun daftarLedger(outletId: String): List<PointLedger>
 
-    @Query("SELECT * FROM customers WHERE telepon = :telepon AND deletedAt IS NULL")
-    suspend fun ambilByTelepon(telepon: String): Customer?
+    @Query("SELECT * FROM customers WHERE outletId = :outletId AND telepon = :telepon AND deletedAt IS NULL")
+    suspend fun ambilByTelepon(outletId: String, telepon: String): Customer?
 
     @Upsert
     suspend fun upsert(customer: Customer)
@@ -118,8 +118,8 @@ interface PromoDao {
     suspend fun jumlahPromo(outletId: String): Int
 
     /** Kolom kode berkolasi NOCASE sehingga pencarian tidak peka huruf besar/kecil (R31-AC1). */
-    @Query("SELECT * FROM vouchers WHERE kode = :kode AND deletedAt IS NULL")
-    suspend fun ambilVoucher(kode: String): Voucher?
+    @Query("SELECT * FROM vouchers WHERE outletId = :outletId AND kode = :kode AND deletedAt IS NULL")
+    suspend fun ambilVoucher(outletId: String, kode: String): Voucher?
 
     @Upsert
     suspend fun upsertVoucher(voucher: Voucher)

@@ -144,6 +144,15 @@ class BerandaViewModel(private val container: AppContainer, private val app: App
         .flatMapLatest { id -> if (id == null) flowOf(0) else repo.laporan.observeJumlahPerluCekMutasi(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
+    /** Jumlah produk di bawah stok minimum — kartu dashboard (T14.5, R17-AC3). */
+    val jumlahStokMenipis: StateFlow<Int> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(0) else repo.produk.observeStokMenipis(id).map { it.size } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Sinkron antar perangkat aktif? Untuk peringatan jujur di dashboard (T18.6, R43-AC4). */
+    val syncAktif: StateFlow<Boolean> = settings.syncAktif
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Shift terbuka kasir yang login; null = belum buka shift (T17.2, checkout ditolak). */
     val shiftTerbuka: StateFlow<com.pospintar.app.data.Shift?> = combine(
         settings.outletAktifId, sesi.sesi,

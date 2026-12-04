@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.inventori
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,9 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,7 @@ import com.pospintar.app.ui.viewmodel.PembelianViewModel
 import com.pospintar.app.ui.viewmodel.ProdukViewModel
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
+import kotlinx.coroutines.launch
 
 /**
  * Supplier & Purchase Order (T15, R20–R21). Guard rute: KELOLA_INVENTORI.
@@ -71,6 +75,8 @@ fun PembelianScreen(
     val produk by produkVm.produk.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scopeBagikanPo = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
     var tambahSupplier by remember { mutableStateOf(false) }
     var buatPo by remember { mutableStateOf(false) }
@@ -164,6 +170,21 @@ fun PembelianScreen(
                                             style = MaterialTheme.typography.labelMedium,
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            // Bagikan PO sebagai teks (T15.4): kirim ke supplier via WhatsApp.
+                                            OutlinedButton(
+                                                onClick = {
+                                                    scopeBagikanPo.launch {
+                                                        val teks = vm.teksPo(p.id)
+                                                        if (teks.isNotEmpty()) {
+                                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                                type = "text/plain"
+                                                                putExtra(Intent.EXTRA_TEXT, teks)
+                                                            }
+                                                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.po_bagikan)))
+                                                        }
+                                                    }
+                                                },
+                                            ) { Text(stringResource(R.string.po_bagikan)) }
                                             if (p.status == StatusPo.DRAFT) {
                                                 OutlinedButton(onClick = { vm.tandaiDipesan(p.id) }) {
                                                     Text(stringResource(R.string.po_tandai_dipesan))

@@ -70,6 +70,8 @@ fun ProdukScreen(
     val produk by vm.produk.collectAsStateWithLifecycle()
     val kategori by vm.kategori.collectAsStateWithLifecycle()
     val menipis by vm.stokMenipis.collectAsStateWithLifecycle()
+    val supplier by vm.supplier.collectAsStateWithLifecycle()
+    var pilihSupplierPo by remember { mutableStateOf(false) }
     val riwayatStok by vm.riwayatStok.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -192,7 +194,9 @@ fun ProdukScreen(
                         if (menipis.isEmpty()) {
                             Text(stringResource(R.string.inventori_stok_kosong))
                         } else {
-                            OutlinedButton(onClick = onBuatPo, modifier = Modifier.fillMaxWidth()) {
+                            // Buat PO dari stok menipis (T15.4, R20-AC3): pilih supplier dulu,
+                            // PO DRAFT dibuat, lalu pindah ke layar Pembelian.
+                            OutlinedButton(onClick = { pilihSupplierPo = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.inventori_buat_po))
                             }
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -267,6 +271,35 @@ fun ProdukScreen(
                 sesuaikanProduk = null
             },
             onBatal = { sesuaikanProduk = null },
+        )
+    }
+    // Pemilih supplier untuk "Buat PO" dari stok menipis (T15.4, R20-AC3).
+    if (pilihSupplierPo) {
+        AlertDialog(
+            onDismissRequest = { pilihSupplierPo = false },
+            title = { Text(stringResource(R.string.inventori_po_supplier_pilih)) },
+            text = {
+                if (supplier.isEmpty()) {
+                    Text(stringResource(R.string.supplier_kosong))
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(supplier, key = { it.id }) { s ->
+                            OutlinedButton(
+                                onClick = {
+                                    vm.buatPoDariStokMenipis(s.id)
+                                    pilihSupplierPo = false
+                                    onBuatPo()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(s.nama) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { pilihSupplierPo = false }) { Text(stringResource(R.string.batal)) }
+            },
         )
     }
     riwayatProduk?.let { p ->

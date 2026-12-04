@@ -14,10 +14,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.data.dao.OmzetHarian
+import com.pospintar.app.data.dao.OmzetPerJam
 import com.pospintar.app.util.RupiahFormatter
 
 /**
@@ -43,7 +46,19 @@ fun GrafikBatangOmzet(
         return
     }
     val maks = tampil.maxOf { it.omzet }.coerceAtLeast(1L)
-    Column(modifier = modifier) {
+    val total = tampil.sumOf { it.omzet }
+    // Deskripsi aksesibilitas (T16.6, R24-AC3): ringkasan angka untuk pembaca layar.
+    val deskripsi = "Grafik omzet ${tampil.size} hari, total ${RupiahFormatter.format(total)}, " +
+        "tertinggi ${RupiahFormatter.ringkas(maks)}"
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi },
+    ) {
+        Text(
+            text = "Tertinggi: " + RupiahFormatter.ringkas(maks),
+            style = MaterialTheme.typography.labelSmall,
+            color = warnaTeks,
+            modifier = Modifier.padding(start = 8.dp),
+        )
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -75,7 +90,75 @@ fun GrafikBatangOmzet(
                 )
             }
         }
-        val total = tampil.sumOf { it.omzet }
+        Text(
+            text = stringResource(R.string.laporan_grafik_total, tampil.size, RupiahFormatter.format(total)),
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.Gray,
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+        )
+    }
+}
+
+/**
+ * Grafik batang omzet per jam hari ini (T16.6, R24-AC2): dipakai saat periode HARI_INI.
+ * Label jam "07" dst.; kosong bila belum ada transaksi hari ini.
+ */
+@Composable
+fun GrafikBatangPerJam(
+    data: List<OmzetPerJam>,
+    modifier: Modifier = Modifier,
+) {
+    val warnaBatang = MaterialTheme.colorScheme.primary
+    val warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant
+    val tampil = data.filter { it.omzet > 0 }.sortedBy { it.jam }
+    if (tampil.isEmpty()) {
+        Text(
+            text = stringResource(R.string.laporan_grafik_kosong),
+            style = MaterialTheme.typography.bodyMedium,
+            color = warnaTeks,
+            modifier = modifier.padding(8.dp),
+        )
+        return
+    }
+    val maks = tampil.maxOf { it.omzet }.coerceAtLeast(1L)
+    val total = tampil.sumOf { it.omzet }
+    val deskripsi = "Grafik omzet per jam hari ini, total ${RupiahFormatter.format(total)}, " +
+        "tertinggi ${RupiahFormatter.ringkas(maks)}"
+    Column(
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi },
+    ) {
+        Text(
+            text = "Tertinggi: " + RupiahFormatter.ringkas(maks),
+            style = MaterialTheme.typography.labelSmall,
+            color = warnaTeks,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .padding(horizontal = 8.dp),
+        ) {
+            val lebarBatang = size.width / tampil.size * 0.6f
+            val jarak = size.width / tampil.size
+            val tinggiGrafik = size.height - 28.dp.toPx()
+            tampil.forEachIndexed { i, h ->
+                val tinggi = (h.omzet.toFloat() / maks.toFloat()) * tinggiGrafik
+                val x = i * jarak + (jarak - lebarBatang) / 2f
+                drawRoundRect(
+                    color = warnaBatang,
+                    topLeft = Offset(x, tinggiGrafik - tinggi),
+                    size = Size(lebarBatang, tinggi.coerceAtLeast(2.dp.toPx())),
+                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                )
+            }
+        }
+        Text(
+            text = tampil.joinToString("  ") { "%02d".format(it.jam) },
+            style = MaterialTheme.typography.labelSmall,
+            color = warnaTeks,
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+        )
         Text(
             text = stringResource(R.string.laporan_grafik_total, tampil.size, RupiahFormatter.format(total)),
             style = MaterialTheme.typography.bodySmall,

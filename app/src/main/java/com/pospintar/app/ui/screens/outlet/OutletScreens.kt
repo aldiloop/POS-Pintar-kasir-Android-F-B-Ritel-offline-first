@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.data.ModeUsaha
+import com.pospintar.app.data.Outlet
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.LaporanViewModel
 import com.pospintar.app.ui.viewmodel.OutletViewModel
@@ -65,10 +66,13 @@ fun OutletScreen(
     val outlet by vm.outlet.collectAsStateWithLifecycle()
     val aktifId by vm.outletAktifId.collectAsStateWithLifecycle()
     val syncTerakhir by vm.syncTerakhir.collectAsStateWithLifecycle()
+    val ringkasanPerOutlet by vm.ringkasanPerOutlet.collectAsStateWithLifecycle()
+    val stokMenipisPerOutlet by vm.stokMenipisPerOutlet.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val laporan by laporanVm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var tambah by remember { mutableStateOf(false) }
+    var editOutlet by remember { mutableStateOf<Outlet?>(null) }
 
     LaunchedEffect(pesan) {
         pesan?.let {
@@ -101,8 +105,34 @@ fun OutletScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.outlet_total_gabungan), style = MaterialTheme.typography.labelMedium)
                         Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
                         Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
                         Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
+                    }
+                }
+            }
+            // Perincian per outlet hari ini (T18.3, R27-AC2): omzet, laba kotor, laba bersih, stok menipis.
+            if (outlet.isNotEmpty()) {
+                outlet.forEach { o ->
+                    val r = ringkasanPerOutlet[o.id]
+                    if (r != null) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(o.nama, style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet))
+                                Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
+                                Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
+                                Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
+                                val menipis = stokMenipisPerOutlet[o.id] ?: 0
+                                if (menipis > 0) {
+                                    Text(
+                                        stringResource(R.string.beranda_stok_menipis_isi, menipis),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -146,6 +176,9 @@ fun OutletScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { editOutlet = o }) {
+                                        Text(stringResource(R.string.edit))
+                                    }
                                     if (o.id != aktifId) {
                                         OutlinedButton(onClick = { vm.gantiOutletAktif(o.id) }) {
                                             Text(stringResource(R.string.outlet_ganti))
@@ -191,6 +224,43 @@ fun OutletScreen(
             },
             dismissButton = {
                 TextButton(onClick = { tambah = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+
+    // Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode.
+    editOutlet?.let { lama ->
+        var nama by remember(lama.id) { mutableStateOf(lama.nama) }
+        var alamat by remember(lama.id) { mutableStateOf(lama.alamat ?: "") }
+        var kodeStruk by remember(lama.id) { mutableStateOf(lama.kodeStruk) }
+        var modeFnb by remember(lama.id) { mutableStateOf(lama.mode == ModeUsaha.FNB) }
+        AlertDialog(
+            onDismissRequest = { editOutlet = null },
+            title = { Text(stringResource(R.string.outlet_edit)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.outlet_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = alamat, onValueChange = { alamat = it }, label = { Text(stringResource(R.string.outlet_alamat)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = kodeStruk, onValueChange = { kodeStruk = it }, label = { Text(stringResource(R.string.outlet_kode_struk)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = !modeFnb, onCheckedChange = { modeFnb = false })
+                        Text(stringResource(R.string.produk_tipe_retail))
+                        Checkbox(checked = modeFnb, onCheckedChange = { modeFnb = true })
+                        Text(stringResource(R.string.produk_tipe_menu))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.ubahOutlet(lama.id, nama, alamat, kodeStruk, if (modeFnb) ModeUsaha.FNB else ModeUsaha.RETAIL)
+                        editOutlet = null
+                    },
+                    enabled = nama.isNotBlank() && kodeStruk.isNotBlank(),
+                ) { Text(stringResource(R.string.simpan)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editOutlet = null }) { Text(stringResource(R.string.batal)) }
             },
         )
     }

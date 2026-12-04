@@ -37,6 +37,9 @@ import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.data.User
 import com.pospintar.app.data.Voucher
 import com.pospintar.app.data.dao.KasPerMetode
+import com.pospintar.app.data.dao.OmzetHarian
+import com.pospintar.app.data.dao.OmzetPerJam
+import com.pospintar.app.data.dao.ProdukTerlaris
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.KredensialStore
 import com.pospintar.app.util.LayananPin
@@ -147,6 +150,24 @@ class OutletRepository(
         db.syncDao().antrekan(PayloadSync.outlet(outlet, t))
         audit.catat(outlet.id, userId, AksiAudit.TAMBAH_OUTLET, refId = outlet.id)
         return outlet
+    }
+
+    /** Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode; hanya Owner. */
+    suspend fun ubahOutlet(outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha, userId: String): HasilSimpan {
+        pastikanIzin(userId, Permission.PENGATURAN_OUTLET)
+        if (nama.isBlank() || kodeStruk.isBlank()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
+        val lama = db.outletDao().ambil(outletId)
+            ?: return HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val baru = lama.copy(
+            nama = nama.trim(), alamat = alamat?.trim()?.takeIf { it.isNotEmpty() },
+            kodeStruk = kodeStruk.trim().uppercase(), mode = mode,
+            updatedAt = t, syncStatus = SyncStatus.PENDING,
+        )
+        db.outletDao().upsert(baru)
+        db.syncDao().antrekan(PayloadSync.outlet(baru, t))
+        audit.catat(outletId, userId, AksiAudit.TAMBAH_OUTLET, refId = outletId, detail = "ubah outlet")
+        return HasilSimpan.Berhasil
     }
 
     /** Nonaktifkan outlet (T18.1); ditolak bila ini satu-satunya outlet aktif. */
@@ -467,12 +488,29 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
     suspend fun omzetPerHari(outletId: String, dari: Long, sampai: Long): List<OmzetHarian> =
         db.laporanDao().omzetPerHari(outletId, dari, sampai)
 
+    /** Omzet per jam periode untuk grafik per jam (T16.6, R24-AC2). */
+    suspend fun omzetPerJam(outletId: String, dari: Long, sampai: Long): List<OmzetPerJam> =
+        db.laporanDao().omzetPerJam(outletId, dari, sampai)
+
     /** Catat pengeluaran operasional (T16.1, R22-AC2); masuk ke laba bersih. */
     suspend fun catatPengeluaran(pengeluaran: Expense): HasilSimpan = db.withTransaction {
         if (pengeluaran.jumlah <= 0) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
         val t = jam.sekarang()
         db.expenseDao().upsert(pengeluaran.copy(createdAt = t, updatedAt = t))
         HasilSimpan.Berhasil
+    }
+
+    /** Ubah pengeluaran (T16.2): kategori/jumlah baru, createdAt asli dipertahankan. */
+    suspend fun ubahPengeluaran(id: String, kategori: String, jumlah: Long): HasilSimpan = db.withTransaction {
+        if (jumlah <= 0 || kategori.isBlank()) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        val lama = db.expenseDao().ambil(id) ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        db.expenseDao().upsert(lama.copy(kategori = kategori.trim(), jumlah = jumlah, updatedAt = jam.sekarang()))
+        HasilSimpan.Berhasil
+    }
+
+    /** Hapus pengeluaran (T16.2); laba bersih periode ikut berubah. */
+    suspend fun hapusPengeluaran(id: String) {
+        db.expenseDao().hapus(id)
     }
 
     fun observePengeluaran(outletId: String, dari: Long, sampai: Long): Flow<List<Expense>> =
@@ -493,10 +531,14 @@ data class ArusKas(
 )
 
 class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
-    fun cariPelanggan(kata: String): Flow<List<Customer>> {
+    /** Cari pelanggan dalam satu outlet saja (T18.4): kasir tidak melihat pelanggan outlet lain. */
+    fun cariPelanggan(outletId: String, kata: String): Flow<List<Customer>> {
         val pola = "%" + kata.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        return db.pelangganDao().cari(pola)
+        return db.pelangganDao().cari(outletId, pola)
     }
+
+    /** Ambil satu pelanggan untuk pemilih pelanggan di keranjang (T19.1). */
+    suspend fun ambilPelanggan(id: String): Customer? = db.pelangganDao().ambil(id)
 
     suspend fun saldoPoin(customerId: String): Long = db.pelangganDao().saldoPoin(customerId)
 
@@ -518,7 +560,7 @@ class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIST
     suspend fun promoBerlaku(outletId: String): List<Promo> = db.promoDao().ambilPromoBerlaku(outletId, jam.sekarang())
 
     /** Cari voucher tanpa peka huruf besar/kecil (R31-AC1). Validasi lengkap di T20. */
-    suspend fun ambilVoucher(kode: String): Voucher? = db.promoDao().ambilVoucher(kode.trim())
+    suspend fun ambilVoucher(outletId: String, kode: String): Voucher? = db.promoDao().ambilVoucher(outletId, kode.trim())
 
     // --- T19: CRUD pelanggan (R28) ---
     /** Simpan pelanggan; telepon unik per outlet (R28-AC1) — duplikat ditolak. */
@@ -526,7 +568,7 @@ class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIST
         val t = jam.sekarang()
         val telepon = customer.telepon?.trim()?.takeIf { it.isNotEmpty() }
         if (telepon != null) {
-            val duplikat = db.pelangganDao().ambilByTelepon(telepon)
+            val duplikat = db.pelangganDao().ambilByTelepon(customer.outletId, telepon)
             if (duplikat != null && duplikat.id != customer.id) {
                 return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TELEPON_DUPLIKAT)
             }

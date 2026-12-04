@@ -733,6 +733,32 @@
     <!-- Umum -->
     <string name="edit">Ubah</string>
     <string name="tutup">Tutup</string>
+
+    <!-- Batch 7: string baru untuk sisa tugas -->
+    <string name="beranda_stok_menipis_judul">Stok Menipis</string>
+    <string name="beranda_stok_menipis_isi">%1$d produk di bawah stok minimum.</string>
+    <string name="beranda_lihat_produk">Lihat Produk</string>
+    <string name="inventori_po_supplier_pilih">Pilih supplier untuk PO dari stok menipis</string>
+    <string name="po_bagikan">Bagikan PO</string>
+    <string name="laporan_bagikan">Bagikan Laporan</string>
+    <string name="laporan_periode_kustom">Kustom</string>
+    <string name="laporan_kustom_dari">Dari (yyyy-MM-dd)</string>
+    <string name="laporan_kustom_sampai">Sampai (yyyy-MM-dd)</string>
+    <string name="laporan_kustom_salah">Tanggal kustom tidak valid atau tanggal akhir sebelum tanggal awal.</string>
+    <string name="laporan_grafik_per_jam">Omzet per jam hari ini</string>
+    <string name="shift_bagikan">Bagikan Ringkasan</string>
+    <string name="outlet_edit">Ubah outlet</string>
+    <string name="outlet_alamat">Alamat</string>
+    <string name="outlet_kode_struk">Kode struk</string>
+    <string name="outlet_sync_belum_aktif">Sinkronisasi antar perangkat belum aktif — data outlet lain tidak terlihat.</string>
+    <string name="keranjang_pelanggan">Pelanggan</string>
+    <string name="keranjang_pelanggan_cari">Cari nama atau nomor HP…</string>
+    <string name="keranjang_pelanggan_lepas">Lepas pelanggan</string>
+    <string name="pengeluaran_hapus">Hapus pengeluaran</string>
+    <string name="pengeluaran_edit">Ubah pengeluaran</string>
+    <string name="promo_mulai">Mulai (yyyy-MM-dd, kosong = sekarang)</string>
+    <string name="promo_selesai">Selesai (yyyy-MM-dd, kosong = tanpa batas)</string>
+</resources>
     <string name="ya">Ya</string>
     <string name="tidak">Tidak</string>
     <string name="cari">Cari…</string>
