@@ -48,7 +48,7 @@ class KasirRepository(
     private val port = RoomPortKasir(db)
     private val kalkulatorTransaksi = settingsStore?.let { KalkulatorTransaksi(db, it) }
     private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? =
-        kalkulatorTransaksi?.let { kt -> { order: Order -> kt.bangun(order) } }
+        kalkulatorTransaksi?.let { it::bangun }
     val keranjang = KeranjangUseCase(port, jam, pembangunKalkulator = pembangunKalkulator)
     val checkout = CheckoutUseCase(
         port, jam, kodePerangkat = kodePerangkat,

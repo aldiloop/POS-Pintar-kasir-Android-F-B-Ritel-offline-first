@@ -243,7 +243,7 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Pelanggan yang terpasang di keranjang aktif (T19.1); null = tanpa pelanggan. */
     val pelangganAktif: StateFlow<Customer?> = keranjang.map { it?.customerId }.distinctUntilChanged()
-        .flatMapLatest { id -> if (id == null) flowOf(null) else flow { emit(repo.crm.ambilPelanggan(id)) } }
+        .flatMapLatest { id -> if (id == null) flowOf<Customer?>(null) else flow { emit(repo.crm.ambilPelanggan(id)) } }
         .stateIn(viewModelScope, BERBAGI, null)
 
     /** Pasang/lepas pelanggan di keranjang aktif (T19.1); diskon member dihitung ulang. */

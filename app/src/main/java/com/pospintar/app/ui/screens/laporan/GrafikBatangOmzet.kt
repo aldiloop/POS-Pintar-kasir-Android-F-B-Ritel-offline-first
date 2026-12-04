@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.pospintar.app.R
 import com.pospintar.app.data.dao.OmzetHarian
 import com.pospintar.app.data.dao.OmzetPerJam
 import com.pospintar.app.util.RupiahFormatter
@@ -35,6 +36,8 @@ fun GrafikBatangOmzet(
     val pengukur = rememberTextMeasurer()
     val warnaBatang = MaterialTheme.colorScheme.primary
     val warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant
+    // Gaya label dihitung di scope composable: MaterialTheme tidak bisa dipakai di dalam Canvas (DrawScope).
+    val gayaLabel = MaterialTheme.typography.labelSmall.copy(color = warnaTeks)
     val tampil = data.takeLast(14)
     if (tampil.isEmpty()) {
         Text(
@@ -80,13 +83,13 @@ fun GrafikBatangOmzet(
                 val label = h.tanggal.substring(5) // "MM-dd"
                 val hasil = pengukur.measure(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(color = warnaTeks),
+                    style = gayaLabel,
                 )
                 drawText(
                     textMeasurer = pengukur,
                     text = label,
                     topLeft = Offset(i * jarak + (jarak - hasil.size.width) / 2f, size.height - 20.dp.toPx()),
-                    style = MaterialTheme.typography.labelSmall.copy(color = warnaTeks),
+                    style = gayaLabel,
                 )
             }
         }

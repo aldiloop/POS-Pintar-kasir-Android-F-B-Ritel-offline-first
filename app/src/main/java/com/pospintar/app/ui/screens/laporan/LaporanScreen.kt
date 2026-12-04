@@ -88,9 +88,12 @@ fun LaporanScreen(
         }
     }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = state.pesan?.let { teksPesan(it) }
+
     LaunchedEffect(state.pesan) {
-        state.pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }

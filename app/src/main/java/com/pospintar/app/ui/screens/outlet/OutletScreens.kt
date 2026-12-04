@@ -74,9 +74,12 @@ fun OutletScreen(
     var tambah by remember { mutableStateOf(false) }
     var editOutlet by remember { mutableStateOf<Outlet?>(null) }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }

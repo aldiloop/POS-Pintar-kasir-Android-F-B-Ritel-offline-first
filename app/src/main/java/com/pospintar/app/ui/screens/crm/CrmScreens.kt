@@ -78,9 +78,12 @@ fun CrmScreen(
     var tambahVoucher by remember { mutableStateOf(false) }
     var detailPelanggan by remember { mutableStateOf<Customer?>(null) }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }

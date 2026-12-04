@@ -213,12 +213,12 @@ class QrisViewModel(
     /** Konfirmasi manual untuk sumber statis/demo (T13A.6). */
     fun konfirmasiManual(input: ManualInput, penyetujuId: String?, labelMetode: String?) {
         val kasir = sesi.sesi.value?.userId ?: return
-        val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull() ?: return
         viewModelScope.launch {
+            val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull() ?: return@launch
             val h = repo.payment.konfirmasiManual(
                 orderId, kasir, MetodeBayar.QRIS, labelMetode, sisa, input, penyetujuId,
                 gatewayTersedia = _state.value.sumber == SumberQris.GATEWAY,
-                batas = settings.batasManual.first(),
+                batasManual = settings.batasManual.first(),
                 demo = _state.value.sumber == SumberQris.DEMO,
                 izinkanStokMinus = settings.izinkanStokMinus.first(),
             )

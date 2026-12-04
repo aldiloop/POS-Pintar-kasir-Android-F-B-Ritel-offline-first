@@ -12,7 +12,6 @@ import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.data.Verifikasi
 import com.pospintar.app.util.Jam
-import com.pospintar.app.util.JamSistem
 import com.pospintar.app.util.idBaru
 
 /** Input form konfirmasi manual (T13A.6, R39-AC7). */
@@ -62,7 +61,7 @@ sealed interface HasilManual {
 class PaymentUseCase(
     private val port: PortKasir,
     private val checkout: CheckoutUseCase,
-    private val jam: Jam = JamSistem,
+    private val jam: Jam = Jam.SISTEM,
 ) {
     companion object {
         /** Alasan konfirmasi manual dari daftar (R39-AC7). */
@@ -214,7 +213,9 @@ class PaymentUseCase(
                 id = idBaru(), outletId = order.outletId, userId = kasirId,
                 aksi = AksiAudit.KONFIRMASI_MANUAL, refId = order.id,
                 alasan = "$metode ${referensi.take(8)}",
+                waktu = t,
                 createdAt = t,
+                updatedAt = t,
             ),
         )
         if (sisaBayar(orderId) > 0) return@transaksi HasilManual.Berhasil(lunas = false)
@@ -254,7 +255,9 @@ class PaymentUseCase(
                     id = idBaru(), outletId = order.outletId, userId = userId,
                     aksi = AksiAudit.CEK_MUTASI, refId = orderId,
                     alasan = hasil.name,
+                    waktu = t,
                     createdAt = t,
+                    updatedAt = t,
                 ),
             )
             true
@@ -289,7 +292,9 @@ class PaymentUseCase(
                     id = idBaru(), outletId = payment.outletId, userId = payment.dibuatOleh ?: "sistem",
                     aksi = AksiAudit.CEK_MUTASI, refId = payment.orderId,
                     alasan = "rekonsiliasi otomatis: MANUAL → GATEWAY",
+                    waktu = t,
                     createdAt = t,
+                    updatedAt = t,
                 ),
             )
             true
@@ -318,7 +323,9 @@ class PaymentUseCase(
                             id = idBaru(), outletId = payment.outletId, userId = kasirId,
                             aksi = AksiAudit.NOMINAL_TIDAK_COCOK, refId = payment.orderId,
                             alasan = "gateway ${jumlahGateway}, tagihan ${payment.jumlah}",
+                            waktu = t,
                             createdAt = t,
+                            updatedAt = t,
                         ),
                     )
                     return@transaksi false

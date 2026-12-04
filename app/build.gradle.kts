@@ -64,7 +64,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" } // T1.1: Kotlin 1.9.24 butuh Compose Compiler 1.5.14, bukan 1.7.1
 
     packaging {

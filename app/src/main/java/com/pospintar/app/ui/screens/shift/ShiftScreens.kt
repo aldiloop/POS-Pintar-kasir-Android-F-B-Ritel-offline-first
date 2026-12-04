@@ -84,15 +84,21 @@ fun ShiftScreen(
     var tambahKaryawan by remember { mutableStateOf(false) }
     var resetPinUser by remember { mutableStateOf<User?>(null) }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanKaryawan = pesanKaryawan?.let { teksPesan(it) }
+
     LaunchedEffect(pesanKaryawan) {
-        pesanKaryawan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanKaryawan?.let {
+            snackbar.showSnackbar(it)
             karyawanVm.pesanDitampilkan()
         }
     }

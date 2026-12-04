@@ -93,9 +93,12 @@ fun MejaScreen(
         }
     }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }
@@ -505,7 +508,7 @@ private fun DialogSplitBill(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(baris.namaProduk + " ×" + baris.qty, modifier = Modifier.weight(1f))
+                        Text(baris.namaSnapshot + " ×" + baris.qty, modifier = Modifier.weight(1f))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 onClick = { qtyPindah = qtyPindah + (baris.id to (pindah - 1).coerceAtLeast(0)) },

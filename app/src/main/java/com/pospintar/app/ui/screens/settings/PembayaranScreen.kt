@@ -75,9 +75,12 @@ fun PembayaranScreen(
     var batasTeks by remember { mutableStateOf(batasManual.toString()) }
     var tampilHapus by remember { mutableStateOf(false) }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }

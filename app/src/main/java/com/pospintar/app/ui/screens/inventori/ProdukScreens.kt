@@ -84,9 +84,12 @@ fun ProdukScreen(
     var riwayatProduk by remember { mutableStateOf<Product?>(null) }
     var namaKategori by remember { mutableStateOf("") }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }

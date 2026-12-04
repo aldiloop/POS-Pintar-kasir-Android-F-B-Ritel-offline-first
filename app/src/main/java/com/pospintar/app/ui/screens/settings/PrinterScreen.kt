@@ -186,8 +186,8 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
 
             HorizontalDivider()
             Text(stringResource(R.string.printer_lebar_kertas), style = MaterialTheme.typography.titleSmall)
-            PilihanRadio(stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM) { vm.setKolom(OpsiCetak.KOLOM_58MM) }
-            PilihanRadio(stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM) { vm.setKolom(OpsiCetak.KOLOM_80MM) }
+            PilihanRadio(stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM, onPilih = { vm.setKolom(OpsiCetak.KOLOM_58MM) })
+            PilihanRadio(stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM, onPilih = { vm.setKolom(OpsiCetak.KOLOM_80MM) })
             BarisSakelar(stringResource(R.string.printer_potong), p.potong, vm::setPotong)
             BarisSakelar(stringResource(R.string.printer_cetak_otomatis), p.cetakOtomatis, vm::setCetakOtomatis)
             BarisSakelar(stringResource(R.string.printer_qr_struk), p.qrNomorStruk, vm::setQrNomorStruk)

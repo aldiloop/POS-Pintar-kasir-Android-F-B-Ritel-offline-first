@@ -84,7 +84,11 @@ class PenerapPull(private val db: AppDatabase) {
         val voucherTerpengaruh = mutableSetOf<String>()
         db.withTransaction {
             for (c in batch) {
-                val payload = JsonSederhana.parseObjek(c.payload) ?: run { dilewati++; continue }
+                val payload = JsonSederhana.parseObjek(c.payload)
+                if (payload == null) {
+                    dilewati++
+                    continue
+                }
                 val ok = terapkanSatu(c, payload, produkTerpengaruh, pelangganTerpengaruh, voucherTerpengaruh)
                 if (ok) diterapkan++ else dilewati++
             }

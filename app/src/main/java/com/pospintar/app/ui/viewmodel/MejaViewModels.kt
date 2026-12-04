@@ -210,7 +210,7 @@ class MejaViewModel(
         settings.outletAktifId,
         order,
     ) { outletId, orderSaatIni ->
-        if (outletId == null) emptyList()
+        if (outletId == null) flowOf(emptyList<Order>())
         else repo.order.observeBillTerbuka(outletId)
     }.flatMapLatest { it }.map { daftar ->
         daftar.filter { it.id != order.value?.id }

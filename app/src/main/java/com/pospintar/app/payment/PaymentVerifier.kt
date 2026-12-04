@@ -3,7 +3,6 @@ package com.pospintar.app.payment
 import com.pospintar.app.data.repository.PaymentUseCase
 import com.pospintar.app.data.repository.PortKasir
 import com.pospintar.app.util.Jam
-import com.pospintar.app.util.JamSistem
 import kotlinx.coroutines.delay
 
 /**
@@ -25,7 +24,7 @@ import kotlinx.coroutines.delay
 class PaymentVerifier(
     private val port: PortKasir,
     private val paymentUseCase: PaymentUseCase,
-    private val jam: Jam = JamSistem,
+    private val jam: Jam = Jam.SISTEM,
     private val penunda: suspend (Long) -> Unit = { delay(it) },
 ) {
     data class HasilVerifikasi(

@@ -63,9 +63,12 @@ fun MejaKelolaScreen(
     var tampilTambah by remember { mutableStateOf(false) }
     var hapusTarget by remember { mutableStateOf<DiningTable?>(null) }
 
+    // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
+    val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+
     LaunchedEffect(pesan) {
-        pesan?.let {
-            snackbar.showSnackbar(teksPesan(it))
+        teksPesanSnackbar?.let {
+            snackbar.showSnackbar(it)
             vm.pesanDitampilkan()
         }
     }

@@ -110,7 +110,7 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
                     }
             }
             val produk = (ada ?: Product(
-                id = idBaru(), outletId = outlet, categoryId = categoryId,
+                id = idBaru(), outletId = outlet, categoryId = katId,
                 nama = "", hargaJual = 0, hpp = 0, stokAwal = stok, stok = stok,
                 createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
             )).copy(
@@ -299,7 +299,7 @@ class PembelianViewModel(private val container: AppContainer) : ViewModel() {
         sb.appendLine("Status: " + po.status.name)
         for (item in repo.pembelian.ambilItemPo(poId)) {
             val nama = repo.produk.ambil(item.productId)?.nama ?: item.productId
-            sb.appendLine("- $nama × ${item.qty} @ ${RupiahFormatter.format(item.hargaBeli)}")
+            sb.appendLine("- $nama × ${item.qtyPesan} @ ${RupiahFormatter.format(item.hargaBeli)}")
         }
         sb.appendLine("Total: " + RupiahFormatter.format(po.total))
         return sb.toString().trimEnd()

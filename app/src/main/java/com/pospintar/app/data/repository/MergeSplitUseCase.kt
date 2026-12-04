@@ -6,11 +6,9 @@ import com.pospintar.app.data.Order
 import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
-import com.pospintar.app.util.Id
 import com.pospintar.app.util.Jam
-import com.pospintar.app.util.JamSistem
-import com.pospintar.app.util.KalkulatorHarga
 import com.pospintar.app.util.PriceCalculator
+import com.pospintar.app.util.idBaru
 
 /** Hasil gabung bill (T12.1). */
 sealed interface HasilGabung {
@@ -48,8 +46,8 @@ sealed interface HasilSplit {
 class MergeSplitUseCase(
     private val port: PortKasir,
     private val meja: PortMeja,
-    private val jam: Jam = JamSistem,
-    private val kalkulator: KalkulatorHarga = PriceCalculator,
+    private val jam: Jam = Jam.SISTEM,
+    private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
 ) {
     /** T12.1 — gabung [asalIds] ke [tujuanId]. */
     suspend fun gabung(tujuanId: String, asalIds: List<String>, pelakuId: String): HasilGabung {
@@ -86,13 +84,15 @@ class MergeSplitUseCase(
             port.antrekanSync(PayloadSync.order(tujuanBaru, sekarang))
             port.catatAudit(
                 AuditLog(
-                    id = Id.idBaru(),
+                    id = idBaru(),
                     outletId = tujuan.outletId,
                     userId = pelakuId,
                     aksi = AksiAudit.GABUNG_BILL,
                     refId = tujuanId,
                     alasan = asalList.joinToString(",") { it.id },
+                    waktu = sekarang,
                     createdAt = sekarang,
+                    updatedAt = sekarang,
                 ),
             )
             HasilGabung.Berhasil(tujuanBaru)
@@ -114,7 +114,7 @@ class MergeSplitUseCase(
             if (pindahValid.size != pemindahan.size) return@transaksi HasilSplit.ItemTidakValid
             val sekarang = jam.sekarang()
             val subBill = Order(
-                id = Id.idBaru(),
+                id = idBaru(),
                 outletId = asal.outletId,
                 tableId = asal.tableId,
                 kasirId = asal.kasirId,
@@ -134,7 +134,7 @@ class MergeSplitUseCase(
                 } else {
                     val sisa = item.copy(qty = item.qty - qty, updatedAt = sekarang, syncStatus = SyncStatus.PENDING)
                     val baru = item.copy(
-                        id = Id.idBaru(),
+                        id = idBaru(),
                         orderId = subBill.id,
                         qty = qty,
                         updatedAt = sekarang,
@@ -154,13 +154,15 @@ class MergeSplitUseCase(
             port.antrekanSync(PayloadSync.order(subBaru, sekarang))
             port.catatAudit(
                 AuditLog(
-                    id = Id.idBaru(),
+                    id = idBaru(),
                     outletId = asal.outletId,
                     userId = pelakuId,
                     aksi = AksiAudit.SPLIT_BILL,
                     refId = orderId,
                     alasan = "split ke ${subBill.id}",
+                    waktu = sekarang,
                     createdAt = sekarang,
+                    updatedAt = sekarang,
                 ),
             )
             HasilSplit.Berhasil(subBaru)

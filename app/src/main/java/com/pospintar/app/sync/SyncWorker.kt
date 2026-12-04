@@ -34,7 +34,7 @@ interface AksesAntrean {
     suspend fun tandaiSynced(entityType: String, entityId: String, updatedAt: Long)
 }
 
-class RoomAksesAntrean(db: AppDatabase) : AksesAntrean {
+class RoomAksesAntrean(private val db: AppDatabase) : AksesAntrean {
     private val dao = db.syncDao()
     override suspend fun ambilBatch(batas: Int) = dao.ambilBatch(batas)
     override suspend fun hapus(ids: List<Long>) = dao.hapus(ids)

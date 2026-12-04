@@ -24,7 +24,7 @@ class PendaftaranAwal(private val db: AppDatabase) {
         db.withTransaction {
             val sudahAda = db.syncDao().ambilBatch(Int.MAX_VALUE)
                 .map { it.entityType to it.entityId }.toSet()
-            fun antrekan(entri: com.pospintar.app.data.SyncQueue): Boolean {
+            suspend fun antrekan(entri: com.pospintar.app.data.SyncQueue): Boolean {
                 if (sudahAda.contains(entri.entityType to entri.entityId)) return false
                 db.syncDao().antrekan(entri)
                 jumlah++
