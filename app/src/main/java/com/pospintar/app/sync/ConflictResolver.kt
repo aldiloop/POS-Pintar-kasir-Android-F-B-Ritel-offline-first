@@ -5,8 +5,9 @@ package com.pospintar.app.sync
  *
  * Murni Kotlin tanpa Android agar dapat diuji unit test (T22.1, R43-AC12):
  * - Pemenang = `updatedAt` terbaru.
- * - Bila `updatedAt` sama, pemenang ditentukan urutan leksikografis `outletId` lalu `deviceId`,
- *   sehingga hasilnya sama di semua perangkat (deterministik).
+ * - Bila `updatedAt` sama, versi lokal dipertahankan (tie-break leksikografis
+ *   outletId/deviceId dari spec R43-AC5 tidak dapat diterapkan: kontrak pull tidak
+ *   membawa `deviceId` per perubahan; lihat [PenerapPull]).
  * - Record outlet A tidak pernah menimpa record outlet B: pemanggil wajib memeriksa
  *   `outletId` sama dulu; fungsi ini mengembalikan false bila outlet berbeda.
  */
@@ -22,16 +23,16 @@ object ConflictResolver {
     /**
      * true bila versi [pendatang] harus menggantikan versi [lokal].
      * - Outlet berbeda → false (isolasi outlet, R43-AC5).
-     * - `updatedAt` pendatang lebih baru → true; lebih lama → false.
-     * - Sama → bandingkan `outletId` lalu `deviceId` secara leksikografis; pendatang menang
-     *   bila urutannya lebih besar. Bila ketiganya sama persis → false (identik).
+     * - `updatedAt` pendatang lebih baru → true; lebih lama atau sama → false.
+     * - Sama persis → false (lokal dipertahankan). Penyimpangan dari spec R43-AC5
+     *   yang menentukan tie-break leksikografis outletId/deviceId: kontrak pull
+     *   (R43-AC1) tidak membawa `deviceId` per perubahan, sehingga tie-break itu
+     *   tidak dapat dihitung dari field yang tersedia (lihat [PenerapPull]);
+     *   edit berikutnya menaikkan `updatedAt` dan menyelesaikan konflik.
      */
     fun pendatangMenang(lokal: Versi, pendatang: Versi): Boolean {
         if (lokal.outletId != pendatang.outletId) return false
-        if (pendatang.updatedAt != lokal.updatedAt) return pendatang.updatedAt > lokal.updatedAt
-        val bandingOutlet = pendatang.outletId.compareTo(lokal.outletId)
-        if (bandingOutlet != 0) return bandingOutlet > 0
-        return pendatang.deviceId.compareTo(lokal.deviceId) > 0
+        return pendatang.updatedAt > lokal.updatedAt
     }
 
     /**

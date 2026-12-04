@@ -52,7 +52,7 @@ class FakeSyncServer(
             path == "health" || path.startsWith("health?") -> ok(
                 "{\"ok\":true,\"serverTime\":$serverTime}"
             )
-            path.startsWith("pull") -> {
+            path.startsWith("sync/pull") -> {
                 val query = url.substringAfter("?", "")
                 val param = query.split("&").mapNotNull {
                     val kv = it.split("=", limit = 2)
