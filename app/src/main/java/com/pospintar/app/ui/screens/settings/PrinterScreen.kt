@@ -1,0 +1,260 @@
+package com.pospintar.app.ui.screens.settings
+
+import android.Manifest
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.annotation.SuppressLint
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pospintar.app.R
+import com.pospintar.app.printer.OpsiCetak
+import com.pospintar.app.printer.PerangkatBluetooth
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.kasir.KartuInfo
+import com.pospintar.app.ui.viewmodel.PrinterViewModel
+import com.pospintar.app.ui.viewmodel.StatusCetak
+
+/**
+ * Pengaturan → Printer (T9A.4; R42-AC1/AC2, R32-AC5/AC6). Izin Bluetooth diminta hanya saat layar
+ * ini dibuka. Android 8–11: hanya perangkat terpasang (tanpa pencarian, tanpa izin lokasi).
+ * Android 12+: juga pencarian perangkat terdekat dengan BLUETOOTH_SCAN `neverForLocation`.
+ * Pairing dilakukan di Pengaturan Bluetooth HP, bukan di aplikasi.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factory = PrinterViewModel.Factory)) {
+    val context = LocalContext.current
+    val p by vm.pengaturan.collectAsStateWithLifecycle()
+    val terpasang by vm.terpasang.collectAsStateWithLifecycle()
+    val ditemukan by vm.ditemukan.collectAsStateWithLifecycle()
+    val mencari by vm.mencari.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    val pesan by vm.pesan.collectAsStateWithLifecycle()
+    var izinDitolak by remember { mutableStateOf(false) }
+    var petunjukPasang by remember { mutableStateOf(false) }
+    val android12 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { hasil ->
+        izinDitolak = hasil.values.any { !it }
+        vm.muatTerpasang()
+    }
+    LaunchedEffect(Unit) {
+        if (android12 && !vm.izinConnect()) {
+            launcher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN))
+        } else {
+            vm.muatTerpasang()
+        }
+    }
+
+    if (android12) {
+        DisposableEffect(Unit) {
+            val penerima = object : BroadcastReceiver() {
+                @SuppressLint("MissingPermission")
+                override fun onReceive(c: Context, intent: Intent) {
+                    when (intent.action) {
+                        BluetoothDevice.ACTION_FOUND -> {
+                            val d = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                            if (d != null) runCatching { vm.ditemukan(PerangkatBluetooth(d.name, d.address)) }
+                        }
+                        android.bluetooth.BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> vm.berhentiCari()
+                    }
+                }
+            }
+            val filter = IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(android.bluetooth.BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            }
+            ContextCompat.registerReceiver(context, penerima, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            onDispose {
+                vm.berhentiCari()
+                runCatching { context.unregisterReceiver(penerima) }
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.printer_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.printer_keterangan), style = MaterialTheme.typography.bodyMedium)
+            pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+            when {
+                !vm.adaBluetooth() -> KartuInfo(stringResource(R.string.cetak_gagal_tanpa_bluetooth), galat = true)
+                izinDitolak || !vm.izinConnect() -> KartuInfo(stringResource(R.string.printer_izin_ditolak), galat = true)
+                !vm.bluetoothAktif() -> KartuInfo(stringResource(R.string.printer_bluetooth_mati), galat = true)
+            }
+
+            Text(
+                stringResource(R.string.printer_terpilih, p.nama ?: p.alamat ?: stringResource(R.string.printer_belum_dipilih)),
+                style = MaterialTheme.typography.titleMedium,
+            )
+
+            Text(stringResource(R.string.printer_terpasang), style = MaterialTheme.typography.titleSmall)
+            if (terpasang.isEmpty()) Text(stringResource(R.string.printer_terpasang_kosong), style = MaterialTheme.typography.bodySmall)
+            for (d in terpasang) {
+                BarisPerangkat(d, terpilih = d.alamat == p.alamat, onPilih = { vm.pilih(d) })
+            }
+            Text(stringResource(R.string.printer_petunjuk_pasang), style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.printer_buka_bluetooth)) }
+                OutlinedButton(onClick = vm::muatTerpasang, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.printer_muat_ulang))
+                }
+            }
+
+            // Pencarian hanya Android 12+ (R32-AC6).
+            if (android12) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { if (mencari) vm.berhentiCari() else vm.mulaiCari() },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(if (mencari) R.string.printer_berhenti_cari else R.string.printer_cari)) }
+                    if (mencari) CircularProgressIndicator(Modifier.padding(4.dp))
+                }
+                for (d in ditemukan) {
+                    BarisPerangkat(d, terpilih = false, onPilih = { petunjukPasang = true })
+                }
+            }
+
+            HorizontalDivider()
+            Text(stringResource(R.string.printer_lebar_kertas), style = MaterialTheme.typography.titleSmall)
+            PilihanRadio(stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM) { vm.setKolom(OpsiCetak.KOLOM_58MM) }
+            PilihanRadio(stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM) { vm.setKolom(OpsiCetak.KOLOM_80MM) }
+            BarisSakelar(stringResource(R.string.printer_potong), p.potong, vm::setPotong)
+            BarisSakelar(stringResource(R.string.printer_cetak_otomatis), p.cetakOtomatis, vm::setCetakOtomatis)
+            BarisSakelar(stringResource(R.string.printer_qr_struk), p.qrNomorStruk, vm::setQrNomorStruk)
+            BarisSakelar(stringResource(R.string.printer_qr_raster), p.qrRaster, vm::setQrRaster)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = vm::tesCetak,
+                    enabled = p.dipilih && status != StatusCetak.Mencetak,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.printer_tes_cetak)) }
+                if (p.dipilih) {
+                    TextButton(onClick = vm::lupakan, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.printer_lupakan))
+                    }
+                }
+            }
+            when (val s = status) {
+                StatusCetak.Mencetak -> Text(stringResource(R.string.cetak_mencetak))
+                StatusCetak.Berhasil -> Text(stringResource(R.string.cetak_berhasil))
+                is StatusCetak.Gagal -> KartuInfo(teksPesan(s.pesan), galat = true)
+                StatusCetak.Diam -> Unit
+            }
+        }
+    }
+
+    if (petunjukPasang) {
+        AlertDialog(
+            onDismissRequest = { petunjukPasang = false },
+            title = { Text(stringResource(R.string.printer_belum_terpasang)) },
+            text = { Text(stringResource(R.string.printer_petunjuk_pasang)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    petunjukPasang = false
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }) { Text(stringResource(R.string.printer_buka_bluetooth)) }
+            },
+            dismissButton = { TextButton(onClick = { petunjukPasang = false }) { Text(stringResource(R.string.tutup)) } },
+        )
+    }
+}
+
+@Composable
+private fun BarisPerangkat(d: PerangkatBluetooth, terpilih: Boolean, onPilih: () -> Unit) {
+    PilihanRadio(d.nama ?: d.alamat, terpilih, onPilih, keterangan = d.alamat)
+}
+
+@Composable
+private fun PilihanRadio(judul: String, terpilih: Boolean, onPilih: () -> Unit, keterangan: String? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = terpilih, onClick = onPilih, role = Role.RadioButton),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = terpilih, onClick = null)
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(judul, style = MaterialTheme.typography.bodyLarge)
+            if (keterangan != null && keterangan != judul) Text(keterangan, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun BarisSakelar(judul: String, nilai: Boolean, onUbah: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(judul, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = nilai, onCheckedChange = onUbah)
+    }
+}

@@ -1,0 +1,387 @@
+package com.pospintar.app.ui.screens.kasir
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pospintar.app.R
+import com.pospintar.app.data.OrderItem
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.viewmodel.CartViewModel
+import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.TanggalFormatter
+
+/**
+ * Keranjang (T8.2, R7): ubah qty (tambah/kurang/ketik), hapus baris dengan konfirmasi, catatan
+ * per item, ringkasan total, "Tahan" (T8.5) dan "Bayar" (T9.1).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KeranjangScreen(
+    onKembali: () -> Unit,
+    onBayar: () -> Unit,
+    onDitahan: () -> Unit,
+    vm: CartViewModel = viewModel(factory = CartViewModel.Factory),
+) {
+    val order by vm.keranjang.collectAsStateWithLifecycle()
+    val item by vm.item.collectAsStateWithLifecycle()
+    val pesan by vm.pesan.collectAsStateWithLifecycle()
+    var konfirmasiHapus by rememberSaveable { mutableStateOf<String?>(null) }
+    var ketikQty by rememberSaveable { mutableStateOf<String?>(null) }
+    var ubahCatatan by rememberSaveable { mutableStateOf<String?>(null) }
+    var dialogTahan by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.keranjang_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onDitahan) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.ditahan_judul))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            val o = order
+            if (o != null && item.isNotEmpty()) {
+                Surface(tonalElevation = 3.dp) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(o.subtotal))
+                        BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(o.diskon))
+                        BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(o.total), tebal = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = { dialogTahan = true },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.keranjang_tahan)) }
+                            Button(onClick = onBayar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.keranjang_bayar))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            pesan?.let {
+                LaunchedEffect(it) {
+                    kotlinx.coroutines.delay(4_000)
+                    vm.pesanDitampilkan()
+                }
+                KartuInfo(teksPesan(it), galat = it.galat, modifier = Modifier.padding(12.dp))
+            }
+            if (item.isEmpty()) {
+                Text(stringResource(R.string.kasir_keranjang_kosong), modifier = Modifier.padding(24.dp))
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(item, key = { it.id }) { i ->
+                        BarisItem(
+                            i,
+                            onKurang = { if (i.qty <= 1) konfirmasiHapus = i.id else vm.ubahQty(i, i.qty - 1) },
+                            onTambah = { vm.ubahQty(i, i.qty + 1) },
+                            onKetikQty = { ketikQty = i.id },
+                            onCatatan = { ubahCatatan = i.id },
+                            onHapus = { konfirmasiHapus = i.id },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    konfirmasiHapus?.let { id ->
+        val i = item.firstOrNull { it.id == id }
+        if (i == null) {
+            konfirmasiHapus = null
+        } else {
+            AlertDialog(
+                onDismissRequest = { konfirmasiHapus = null },
+                title = { Text(stringResource(R.string.keranjang_hapus_judul)) },
+                text = { Text(stringResource(R.string.keranjang_hapus_pesan, i.namaSnapshot)) },
+                confirmButton = {
+                    TextButton(onClick = { vm.hapus(i); konfirmasiHapus = null }) {
+                        Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { konfirmasiHapus = null }) { Text(stringResource(R.string.batal)) } },
+            )
+        }
+    }
+
+    ketikQty?.let { id ->
+        val i = item.firstOrNull { it.id == id }
+        if (i == null) {
+            ketikQty = null
+        } else {
+            DialogIsian(
+                judul = stringResource(R.string.keranjang_ubah_qty),
+                awal = i.qty.toString(),
+                angka = true,
+                onSimpan = { teks ->
+                    val q = teks.toIntOrNull() ?: 0
+                    ketikQty = null
+                    // R7-AC2: qty 0 menghapus baris setelah konfirmasi.
+                    if (q <= 0) konfirmasiHapus = i.id else vm.ubahQty(i, q.coerceAtMost(MAKS_QTY))
+                },
+                onBatal = { ketikQty = null },
+            )
+        }
+    }
+
+    ubahCatatan?.let { id ->
+        val i = item.firstOrNull { it.id == id }
+        if (i == null) {
+            ubahCatatan = null
+        } else {
+            DialogIsian(
+                judul = stringResource(R.string.keranjang_catatan),
+                awal = i.catatan.orEmpty(),
+                angka = false,
+                petunjuk = stringResource(R.string.keranjang_catatan_petunjuk),
+                onSimpan = { vm.ubahCatatan(i, it); ubahCatatan = null },
+                onBatal = { ubahCatatan = null },
+            )
+        }
+    }
+
+    if (dialogTahan) {
+        DialogIsian(
+            judul = stringResource(R.string.keranjang_tahan_judul),
+            awal = "",
+            angka = false,
+            petunjuk = stringResource(R.string.keranjang_tahan_label),
+            onSimpan = { vm.tahan(it); dialogTahan = false },
+            onBatal = { dialogTahan = false },
+        )
+    }
+}
+
+private const val MAKS_QTY = 9_999
+
+@Composable
+private fun BarisItem(
+    i: OrderItem,
+    onKurang: () -> Unit,
+    onTambah: () -> Unit,
+    onKetikQty: () -> Unit,
+    onCatatan: () -> Unit,
+    onHapus: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(i.namaSnapshot, style = MaterialTheme.typography.titleSmall)
+                    Text(RupiahFormatter.format(i.hargaSnapshot), style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    RupiahFormatter.format(i.hargaSnapshot * i.qty - i.diskonItem),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            i.catatan?.let { Text(stringResource(R.string.keranjang_catatan_isi, it), style = MaterialTheme.typography.bodySmall) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onKurang) {
+                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.keranjang_kurangi))
+                }
+                TextButton(onClick = onKetikQty, modifier = Modifier.widthIn(min = 56.dp)) {
+                    Text(i.qty.toString(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                }
+                IconButton(onClick = onTambah) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.keranjang_tambah))
+                }
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = onCatatan) {
+                        Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.keranjang_catatan))
+                    }
+                    IconButton(onClick = onHapus) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.hapus))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BarisRingkas(kiri: String, kanan: String, tebal: Boolean = false) {
+    val gaya = if (tebal) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
+    Row(Modifier.fillMaxWidth()) {
+        Text(kiri, style = gaya, modifier = Modifier.weight(1f))
+        Text(kanan, style = gaya)
+    }
+}
+
+@Composable
+internal fun DialogIsian(
+    judul: String,
+    awal: String,
+    angka: Boolean,
+    onSimpan: (String) -> Unit,
+    onBatal: () -> Unit,
+    petunjuk: String? = null,
+) {
+    var isi by rememberSaveable { mutableStateOf(awal) }
+    AlertDialog(
+        onDismissRequest = onBatal,
+        title = { Text(judul) },
+        text = {
+            OutlinedTextField(
+                value = isi,
+                onValueChange = { v -> isi = if (angka) v.filter { it.isDigit() }.take(4) else v.take(120) },
+                singleLine = true,
+                label = if (petunjuk != null) { { Text(petunjuk) } } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = if (angka) KeyboardType.Number else KeyboardType.Text),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSimpan(isi) }) { Text(stringResource(R.string.simpan)) } },
+        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
+    )
+}
+
+/** Daftar transaksi ditahan (T8.5, R8-AC2–AC4): label, waktu, jumlah item, total. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DitahanScreen(
+    onKembali: () -> Unit,
+    onDilanjutkan: () -> Unit,
+    vm: CartViewModel = viewModel(factory = CartViewModel.Factory),
+) {
+    val daftar by vm.ditahan.collectAsStateWithLifecycle()
+    val tawar by vm.tawarTahan.collectAsStateWithLifecycle()
+    val dilanjutkan by vm.dilanjutkan.collectAsStateWithLifecycle()
+    val pesan by vm.pesan.collectAsStateWithLifecycle()
+    var hapus by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(dilanjutkan) {
+        if (dilanjutkan) {
+            vm.dilanjutkanDitangani()
+            onDilanjutkan()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.ditahan_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            pesan?.let { KartuInfo(teksPesan(it), galat = it.galat, modifier = Modifier.padding(12.dp)) }
+            if (daftar.isEmpty()) {
+                Text(stringResource(R.string.ditahan_kosong), modifier = Modifier.padding(24.dp))
+            }
+            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(daftar, key = { it.id }) { d ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(d.label ?: stringResource(R.string.ditahan_tanpa_label), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.ditahan_ringkas, TanggalFormatter.tanggalJam(d.updatedAt), d.jumlahItem),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(RupiahFormatter.format(d.total), style = MaterialTheme.typography.titleSmall)
+                            HorizontalDivider()
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { vm.lanjutkan(d.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.ditahan_lanjutkan))
+                                }
+                                TextButton(onClick = { hapus = d.id }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    tawar?.let { heldId ->
+        AlertDialog(
+            onDismissRequest = vm::batalLanjutkan,
+            title = { Text(stringResource(R.string.ditahan_tawar_judul)) },
+            text = { Text(stringResource(R.string.ditahan_tawar_pesan)) },
+            confirmButton = {
+                TextButton(onClick = { vm.lanjutkan(heldId, tahanAktif = true) }) {
+                    Text(stringResource(R.string.ditahan_tawar_tahan))
+                }
+            },
+            dismissButton = { TextButton(onClick = vm::batalLanjutkan) { Text(stringResource(R.string.batal)) } },
+        )
+    }
+
+    hapus?.let { id ->
+        AlertDialog(
+            onDismissRequest = { hapus = null },
+            title = { Text(stringResource(R.string.ditahan_hapus_judul)) },
+            text = { Text(stringResource(R.string.ditahan_hapus_pesan)) },
+            confirmButton = {
+                TextButton(onClick = { vm.hapusDitahan(id); hapus = null }) {
+                    Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { hapus = null }) { Text(stringResource(R.string.batal)) } },
+        )
+    }
+}

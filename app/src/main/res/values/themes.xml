@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- POS Pintar — tema launcher/jendela (T1.3, T2.1).
+     Tema Material 3 untuk layar ada di Compose (ui/theme/Theme.kt). Di sini hanya tema jendela
+     berbasis tema platform, karena library XML Material Components tidak dipakai (hemat ukuran APK).
+     Varian gelap ada di values-night/themes.xml dengan nama style yang sama (mengikuti sistem, R37-AC6). -->
+<resources>
+    <style name="Theme.PosPintar" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/latar_jendela</item>
+        <item name="android:statusBarColor">@color/latar_jendela</item>
+        <item name="android:navigationBarColor">@color/latar_jendela</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

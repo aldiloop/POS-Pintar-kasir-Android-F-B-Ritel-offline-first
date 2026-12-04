@@ -1,0 +1,320 @@
+package com.pospintar.app.data.repository
+
+import com.pospintar.app.data.AksiAudit
+import com.pospintar.app.data.AuditLog
+import com.pospintar.app.data.CashMovement
+import com.pospintar.app.data.JenisKas
+import com.pospintar.app.data.JenisMutasiStok
+import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.data.Order
+import com.pospintar.app.data.Payment
+import com.pospintar.app.data.Permission
+import com.pospintar.app.data.RoleGuard
+import com.pospintar.app.data.StatusBayar
+import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.data.StockMovement
+import com.pospintar.app.data.SyncStatus
+import com.pospintar.app.data.Verifikasi
+import com.pospintar.app.util.Jam
+import com.pospintar.app.util.NomorStrukGenerator
+import com.pospintar.app.util.PriceCalculator
+import com.pospintar.app.util.TanggalFormatter
+import com.pospintar.app.util.idBaru
+import java.time.ZoneId
+
+/**
+ * Guard "harus ada shift terbuka" untuk checkout (T9.7, R9-AC5).
+ *
+ * Pemeriksaan sudah ada di [CheckoutUseCase.bayarTunai], tetapi dimatikan sampai modul shift
+ * (buka/tutup shift) tersedia di T17. **T17.6 wajib mengubah nilai ini menjadi `true`.**
+ */
+object GuardShift {
+    const val AKTIF: Boolean = false
+}
+
+sealed interface HasilCheckout {
+    data class Berhasil(val orderId: String, val nomorStruk: String, val kembalian: Long) : HasilCheckout
+    data object TidakDitemukan : HasilCheckout
+    data object KeranjangKosong : HasilCheckout
+    data class UangKurang(val total: Long) : HasilCheckout
+    data class StokKurang(val namaProduk: String, val sisa: Int) : HasilCheckout
+    /** Tidak ada shift terbuka untuk kasir (R9-AC5); UI menampilkan pintasan "Buka Shift" (T17). */
+    data object TanpaShift : HasilCheckout
+}
+
+sealed interface HasilVoidRetur {
+    data object Berhasil : HasilVoidRetur
+    data class BerhasilRetur(val uangKembali: Long) : HasilVoidRetur
+    data object TidakDitemukan : HasilVoidRetur
+    data object BukanTransaksiLunas : HasilVoidRetur
+    data object AlasanWajib : HasilVoidRetur
+    /** Kasir tanpa persetujuan PIN Manager/Owner yang sah (R9-AC6, R25-AC2). */
+    data object ButuhPersetujuanManager : HasilVoidRetur
+    data object QtyTidakValid : HasilVoidRetur
+    /** Void ditolak bila sebagian item sudah diretur; sisa item diselesaikan dengan retur. */
+    data object SudahAdaRetur : HasilVoidRetur
+}
+
+/**
+ * Checkout tunai, void, dan retur (T9.2, T9.3, T9.5, T9.6, T9.7; R9, R19, R15 tunai).
+ *
+ * Setiap operasi berjalan di satu [PortKasir.transaksi]: bila satu langkah gagal (exception),
+ * tidak ada data setengah jadi (Order tetap OPEN, stok utuh, tanpa Payment/SyncQueue).
+ *
+ * Catatan Payment tunai: `jumlah` = uang diterima, `kembalian` = uang diterima − total. Nilai
+ * bersih masuk laci = jumlah − kembalian (dipakai perhitungan kas seharusnya shift, R26-AC3).
+ */
+class CheckoutUseCase(
+    private val port: PortKasir,
+    private val jam: Jam = Jam.SISTEM,
+    private val zona: () -> ZoneId = { ZoneId.systemDefault() },
+    private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
+    private val wajibShiftTerbuka: Boolean = GuardShift.AKTIF,
+    /** Kode perangkat 2 karakter bila sync antar perangkat aktif (R9-AC3, R43-AC10); diisi di T10A. */
+    private val kodePerangkat: () -> String? = { null },
+) {
+    /**
+     * Bayar tunai (R15-AC2): ditolak bila uang diterima < total. Dalam satu transaksi: Order
+     * PAID + nomor struk, Payment SUCCESS/TUNAI, StockMovement SALE untuk produk ber-`lacakStok`,
+     * dan entri SyncQueue untuk semua record yang berubah (R9-AC2).
+     */
+    suspend fun bayarTunai(
+        orderId: String,
+        kasirId: String,
+        uangDiterima: Long,
+        izinkanStokMinus: Boolean,
+    ): HasilCheckout = port.transaksi {
+        val awal = port.ambilOrder(orderId)
+        if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null) {
+            return@transaksi HasilCheckout.TidakDitemukan
+        }
+        val items = port.ambilItem(orderId)
+        if (items.isEmpty()) return@transaksi HasilCheckout.KeranjangKosong
+
+        // T9.7: data shift diisi di T17; sampai itu guard dimatikan lewat GuardShift.AKTIF.
+        val shift = port.shiftTerbuka(awal.outletId, kasirId)
+        if (wajibShiftTerbuka && shift == null) return@transaksi HasilCheckout.TanpaShift
+
+        val r = kalkulator.hitung(items.map { it.keBarisHarga() })
+        if (uangDiterima < r.total) return@transaksi HasilCheckout.UangKurang(r.total)
+
+        // Validasi ulang stok SEBELUM mencatat Payment, agar gagal stok tidak meninggalkan
+        // Payment SUCCESS pada Order yang masih OPEN.
+        periksaStok(items, izinkanStokMinus)?.let { return@transaksi it }
+
+        val t = jam.sekarang()
+        val kembalian = uangDiterima - r.total
+        val bayar = Payment(
+            id = idBaru(), outletId = awal.outletId, orderId = awal.id, metode = MetodeBayar.CASH,
+            jumlah = uangDiterima, kembalian = kembalian, status = StatusBayar.SUCCESS,
+            verifikasi = Verifikasi.TUNAI, dibuatOleh = kasirId, createdAt = t, updatedAt = t,
+        )
+        port.tambahPayment(bayar)
+        port.antrekanSync(PayloadSync.payment(bayar, t))
+
+        when (val lunas = tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
+            is HasilCheckout.Berhasil -> HasilCheckout.Berhasil(orderId, lunas.nomorStruk, kembalian)
+            else -> lunas
+        }
+    }
+
+    /**
+     * Tandai Order lunas (T13.2/T13A.5, dipakai pembayaran campuran): validasi shift + stok,
+     * beri nomor struk, Order PAID, StockMovement SALE untuk produk ber-`lacakStok`.
+     * Dipanggil SETELAH Payment pelunas dicatat; Payment yang sudah dicatat tidak ditulis
+     * ulang di sini. Bila stok tidak cukup, Order tetap OPEN (Payment pelunas tetap tercatat
+     * sebagai SUCCESS dan dihitung pada percobaan lunas berikutnya).
+     */
+    suspend fun tandaiLunas(orderId: String, kasirId: String, izinkanStokMinus: Boolean): HasilCheckout =
+        port.transaksi {
+            val awal = port.ambilOrder(orderId)
+            if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null) {
+                return@transaksi HasilCheckout.TidakDitemukan
+            }
+            val items = port.ambilItem(orderId)
+            if (items.isEmpty()) return@transaksi HasilCheckout.KeranjangKosong
+            val shift = port.shiftTerbuka(awal.outletId, kasirId)
+            if (wajibShiftTerbuka && shift == null) return@transaksi HasilCheckout.TanpaShift
+            periksaStok(items, izinkanStokMinus)?.let { return@transaksi it }
+
+            val outlet = port.ambilOutlet(awal.outletId) ?: return@transaksi HasilCheckout.TidakDitemukan
+            val t = jam.sekarang()
+            val tanggal = TanggalFormatter.keTanggalLokal(t, zona())
+            val kp = kodePerangkat()
+            val prefiks = NomorStrukGenerator.prefiks(outlet.kodeStruk, tanggal, kp)
+            val nomor = NomorStrukGenerator.berikutnya(
+                outlet.kodeStruk, tanggal, port.nomorStrukTerakhir(outlet.id, prefiks), kp,
+            )
+            val r = kalkulator.hitung(items.map { it.keBarisHarga() })
+            val order = awal.copy(
+                status = StatusOrder.PAID, nomorStruk = nomor, kasirId = kasirId, shiftId = shift?.id,
+                subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
+                diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
+                total = r.total, dibayarPada = t, updatedAt = t, syncStatus = SyncStatus.PENDING,
+            )
+            port.simpanOrder(order)
+            port.antrekanSync(PayloadSync.order(order, t))
+
+            val produk = items.map { it.productId }.distinct().associateWith { port.ambilProduk(it) }
+            for (item in items) {
+                port.antrekanSync(PayloadSync.item(item, t))
+                val p = produk[item.productId] ?: continue
+                if (!p.lacakStok) continue // R19-AC6
+                val m = StockMovement(
+                    id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.SALE,
+                    qty = -item.qty, refId = order.id, catatan = nomor, userId = kasirId, createdAt = t, updatedAt = t,
+                )
+                port.tambahMutasi(m)
+                port.ubahStok(p.id, -item.qty, t)
+                port.antrekanSync(PayloadSync.mutasi(m, t))
+            }
+            // Poin pelanggan (R28) dan kuota voucher (R31) ditambahkan di T19/T20 di transaksi yang sama.
+            HasilCheckout.Berhasil(order.id, nomor, 0)
+        }
+
+    /** Validasi stok semua item; null bila cukup. */
+    private suspend fun periksaStok(items: List<com.pospintar.app.data.OrderItem>, izinkanStokMinus: Boolean): HasilCheckout.StokKurang? {
+        val produk = items.map { it.productId }.distinct().associateWith { port.ambilProduk(it) }
+        for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
+            val p = produk[pid] ?: continue
+            KeranjangUseCase.cekStok(p, qty, izinkanStokMinus)?.let {
+                val s = it as HasilKeranjang.StokKurang
+                return HasilCheckout.StokKurang(s.namaProduk, s.sisa)
+            }
+        }
+        return null
+    }
+
+    /**
+     * Void transaksi PAID (R9-AC6): hanya Owner/Manager, atau kasir dengan persetujuan PIN
+     * Manager/Owner ([penyetujuId] dari dialog T5.7). Stok dikembalikan (RETURN), alasan dicatat
+     * di Order dan AuditLog.
+     */
+    suspend fun void(orderId: String, pelakuId: String, penyetujuId: String?, alasan: String): HasilVoidRetur =
+        port.transaksi {
+            val bersih = alasan.trim()
+            if (bersih.isEmpty()) return@transaksi HasilVoidRetur.AlasanWajib
+            val order = port.ambilOrder(orderId) ?: return@transaksi HasilVoidRetur.TidakDitemukan
+            if (order.status != StatusOrder.PAID) return@transaksi HasilVoidRetur.BukanTransaksiLunas
+            val penyetuju = periksaWewenang(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPersetujuanManager
+            val items = port.ambilItem(order.id)
+            if (items.any { it.qtyRetur > 0 }) return@transaksi HasilVoidRetur.SudahAdaRetur
+
+            val t = jam.sekarang()
+            for (item in items) {
+                val p = port.ambilProduk(item.productId) ?: continue
+                if (!p.lacakStok) continue
+                val m = StockMovement(
+                    id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.RETURN,
+                    qty = item.qty, refId = order.id, catatan = "VOID ${order.nomorStruk.orEmpty()}".trim(),
+                    userId = pelakuId, createdAt = t, updatedAt = t,
+                )
+                port.tambahMutasi(m)
+                port.ubahStok(p.id, item.qty, t)
+                port.antrekanSync(PayloadSync.mutasi(m, t))
+            }
+            val baru = order.copy(status = StatusOrder.VOID, alasanVoid = bersih, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            port.simpanOrder(baru)
+            port.antrekanSync(PayloadSync.order(baru, t))
+            catatAudit(order, pelakuId, penyetuju, AksiAudit.VOID_TRANSAKSI, bersih, null, t)
+            // Pengembalian kuota voucher (R31-AC4) dan pembalikan poin (R28) ditambahkan di T19/T20.
+            HasilVoidRetur.Berhasil
+        }
+
+    /**
+     * Retur sebagian item dari transaksi PAID (R9-AC7, R19-AC1). [qtyPerItem]: id OrderItem →
+     * qty yang diretur (≤ qty − qtyRetur). Stok bertambah (RETURN) untuk produk ber-`lacakStok`,
+     * uang kembali dicatat sebagai kas keluar (CashMovement OUT, refId = Order). Uang kembali
+     * dihitung proporsional terhadap total transaksi agar diskon ikut diperhitungkan.
+     */
+    suspend fun retur(
+        orderId: String,
+        pelakuId: String,
+        penyetujuId: String?,
+        qtyPerItem: Map<String, Int>,
+        alasan: String,
+    ): HasilVoidRetur = port.transaksi {
+        val bersih = alasan.trim()
+        if (bersih.isEmpty()) return@transaksi HasilVoidRetur.AlasanWajib
+        val order = port.ambilOrder(orderId) ?: return@transaksi HasilVoidRetur.TidakDitemukan
+        if (order.status != StatusOrder.PAID) return@transaksi HasilVoidRetur.BukanTransaksiLunas
+        val penyetuju = periksaWewenang(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPersetujuanManager
+
+        val items = port.ambilItem(order.id).associateBy { it.id }
+        val dipilih = qtyPerItem.filterValues { it != 0 }
+        if (dipilih.isEmpty()) return@transaksi HasilVoidRetur.QtyTidakValid
+        for ((id, q) in dipilih) {
+            val item = items[id] ?: return@transaksi HasilVoidRetur.QtyTidakValid
+            if (q < 0 || q > item.qty - item.qtyRetur) return@transaksi HasilVoidRetur.QtyTidakValid
+        }
+
+        val t = jam.sekarang()
+        var nilaiRetur = 0L
+        for ((id, q) in dipilih) {
+            val item = items.getValue(id)
+            nilaiRetur += item.hargaSnapshot * q - item.diskonItem * q / item.qty
+            val baru = item.copy(qtyRetur = item.qtyRetur + q, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            port.simpanItem(baru)
+            port.antrekanSync(PayloadSync.item(baru, t))
+            val p = port.ambilProduk(item.productId) ?: continue
+            if (!p.lacakStok) continue
+            val m = StockMovement(
+                id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.RETURN,
+                qty = q, refId = order.id, catatan = bersih, userId = pelakuId, createdAt = t, updatedAt = t,
+            )
+            port.tambahMutasi(m)
+            port.ubahStok(p.id, q, t)
+            port.antrekanSync(PayloadSync.mutasi(m, t))
+        }
+        val uangKembali = PriceCalculator.proporsi(nilaiRetur, order.total, order.subtotal)
+        if (uangKembali > 0) {
+            val shift = port.shiftTerbuka(order.outletId, pelakuId)
+            val kas = CashMovement(
+                id = idBaru(), outletId = order.outletId, shiftId = shift?.id, jenis = JenisKas.OUT,
+                jumlah = uangKembali, alasan = "Retur ${order.nomorStruk.orEmpty()}: $bersih".take(160),
+                refId = order.id, userId = pelakuId, createdAt = t, updatedAt = t,
+            )
+            port.tambahKas(kas)
+            port.antrekanSync(PayloadSync.kas(kas, t))
+        }
+        val o2 = order.copy(updatedAt = t, syncStatus = SyncStatus.PENDING)
+        port.simpanOrder(o2)
+        port.antrekanSync(PayloadSync.order(o2, t))
+        catatAudit(order, pelakuId, penyetuju, AksiAudit.RETUR, bersih, "uangKembali=$uangKembali", t)
+        HasilVoidRetur.BerhasilRetur(uangKembali)
+    }
+
+    /**
+     * Mengembalikan id penyetuju (string kosong bila pelaku sendiri berwenang), atau null bila
+     * tidak berwenang. Persetujuan hanya sah dari Owner/Manager aktif, bukan dari pelaku kasir.
+     */
+    private suspend fun periksaWewenang(pelakuId: String, penyetujuId: String?): String? {
+        val pelaku = port.ambilUser(pelakuId)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
+        if (RoleGuard.boleh(pelaku.peran, Permission.VOID_RETUR)) return ""
+        val id = penyetujuId ?: return null
+        val penyetuju = port.ambilUser(id)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
+        return if (RoleGuard.bolehMenyetujui(penyetuju.peran)) penyetuju.id else null
+    }
+
+    private suspend fun catatAudit(
+        order: Order,
+        pelakuId: String,
+        penyetuju: String,
+        aksi: String,
+        alasan: String,
+        tambahan: String?,
+        t: Long,
+    ) {
+        val detail = listOfNotNull(
+            order.nomorStruk?.let { "struk=$it" },
+            penyetuju.takeIf { it.isNotEmpty() }?.let { "disetujuiOleh=$it" },
+            tambahan,
+        ).joinToString("; ")
+        val log = AuditLog(
+            id = idBaru(), outletId = order.outletId, userId = pelakuId, aksi = aksi, refId = order.id,
+            alasan = alasan, detail = detail.ifEmpty { null }, waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+    }
+}

@@ -1,0 +1,224 @@
+package com.pospintar.app.data.repository
+
+import com.pospintar.app.data.AksiAudit
+import com.pospintar.app.data.AuditLog
+import com.pospintar.app.data.Order
+import com.pospintar.app.data.OrderItem
+import com.pospintar.app.data.Product
+import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.data.SyncStatus
+import com.pospintar.app.util.BarisHarga
+import com.pospintar.app.util.Jam
+import com.pospintar.app.util.PriceCalculator
+import com.pospintar.app.util.idBaru
+
+/** Hasil aksi keranjang/hold (T8). Pesan untuk pengguna dipetakan di ViewModel. */
+sealed interface HasilKeranjang {
+    data class Berhasil(val orderId: String) : HasilKeranjang
+    /** Stok tidak cukup dan "Izinkan stok minus" mati (R7-AC4). [sisa] = stok tersedia. */
+    data class StokKurang(val namaProduk: String, val sisa: Int) : HasilKeranjang
+    data object ProdukTidakTersedia : HasilKeranjang
+    data object TidakDitemukan : HasilKeranjang
+    data object KeranjangKosong : HasilKeranjang
+    data object QtyTidakValid : HasilKeranjang
+    /** "Lanjutkan" saat keranjang aktif berisi: tawarkan tahan keranjang aktif dulu (R8-AC3). */
+    data object PerluTahanKeranjangAktif : HasilKeranjang
+}
+
+/**
+ * Logika keranjang berbasis Order `OPEN` di Room (T8.1–T8.3, T8.5; R7, R8). Murni terhadap
+ * [PortKasir] sehingga dapat diuji di JVM.
+ *
+ * - Keranjang aktif = Order OPEN tanpa meja milik kasir; dibuat saat item pertama ditambahkan.
+ * - Total dihitung ulang setiap perubahan lewat [PriceCalculator] (R7-AC5).
+ * - Stok TIDAK diubah di sini: hold/resume tidak menyentuh stok (R8-AC5); stok berkurang di
+ *   checkout (T9.2).
+ * - Keranjang OPEN adalah draf transien: perubahan item/qty TIDAK diantrekan ke SyncQueue
+ *   (T10.1); yang diantrekan adalah perubahan status order (tahan/lanjutkan/void) dan
+ *   checkout (T9.2). Sinkronisasi real-time tagihan terbuka memang di luar cakupan v1.0
+ *   (spec §5.2), sehingga antrean tidak dibanjiri status draf yang berubah tiap ketukan.
+ */
+class KeranjangUseCase(
+    private val port: PortKasir,
+    private val jam: Jam = Jam.SISTEM,
+    private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
+) {
+    /** Tambah [jumlah] unit produk ke keranjang aktif (R5-AC5, R6-AC3). */
+    suspend fun tambahProduk(
+        outletId: String,
+        kasirId: String,
+        productId: String,
+        izinkanStokMinus: Boolean,
+        jumlah: Int = 1,
+    ): HasilKeranjang = port.transaksi {
+        if (jumlah <= 0) return@transaksi HasilKeranjang.QtyTidakValid
+        val p = port.ambilProduk(productId)
+        if (p == null || !p.aktif || p.deletedAt != null || p.outletId != outletId) {
+            return@transaksi HasilKeranjang.ProdukTidakTersedia
+        }
+        val t = jam.sekarang()
+        val order = port.keranjangAktif(outletId, kasirId) ?: Order(
+            id = idBaru(), outletId = outletId, kasirId = kasirId, status = StatusOrder.OPEN,
+            createdAt = t, updatedAt = t,
+        ).also { port.simpanOrder(it) }
+        val items = port.ambilItem(order.id)
+        val qtyDiKeranjang = items.filter { it.productId == p.id }.sumOf { it.qty }
+        cekStok(p, qtyDiKeranjang + jumlah, izinkanStokMinus)?.let { return@transaksi it }
+
+        // Satu baris per produk; produk yang sama menambah qty baris yang ada.
+        val ada = items.firstOrNull { it.productId == p.id && !it.rondeTerkirim }
+        if (ada != null) {
+            port.simpanItem(ada.copy(qty = ada.qty + jumlah, updatedAt = t, syncStatus = SyncStatus.PENDING))
+        } else {
+            port.simpanItem(
+                OrderItem(
+                    id = idBaru(), outletId = outletId, orderId = order.id, productId = p.id,
+                    namaSnapshot = p.nama, hargaSnapshot = p.hargaJual, hppSnapshot = p.hpp, qty = jumlah,
+                    createdAt = t, updatedAt = t,
+                )
+            )
+        }
+        hitungUlang(order.id)
+        HasilKeranjang.Berhasil(order.id)
+    }
+
+    /**
+     * Ubah qty baris (tambah/kurang/ketik, R7-AC2). Qty ≤ 0 ditolak di sini: UI wajib meminta
+     * konfirmasi lalu memanggil [hapusItem].
+     */
+    suspend fun ubahQty(itemId: String, orderId: String, qtyBaru: Int, izinkanStokMinus: Boolean): HasilKeranjang =
+        port.transaksi {
+            if (qtyBaru <= 0) return@transaksi HasilKeranjang.QtyTidakValid
+            val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
+            val items = port.ambilItem(order.id)
+            val item = items.firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
+            if (qtyBaru > item.qty) {
+                val p = port.ambilProduk(item.productId) ?: return@transaksi HasilKeranjang.ProdukTidakTersedia
+                val lain = items.filter { it.productId == p.id && it.id != item.id }.sumOf { it.qty }
+                cekStok(p, lain + qtyBaru, izinkanStokMinus)?.let { return@transaksi it }
+            }
+            port.simpanItem(item.copy(qty = qtyBaru, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING))
+            hitungUlang(order.id)
+            HasilKeranjang.Berhasil(order.id)
+        }
+
+    /** Hapus baris (hapus lunak) setelah konfirmasi di UI (R7-AC2). */
+    suspend fun hapusItem(itemId: String, orderId: String): HasilKeranjang = port.transaksi {
+        val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
+        val item = port.ambilItem(order.id).firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
+        val t = jam.sekarang()
+        port.simpanItem(item.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING))
+        hitungUlang(order.id)
+        HasilKeranjang.Berhasil(order.id)
+    }
+
+    /** Catatan per item, contoh "tanpa es" (R7-AC3). Kosong = hapus catatan. */
+    suspend fun ubahCatatan(itemId: String, orderId: String, catatan: String): HasilKeranjang = port.transaksi {
+        val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
+        val item = port.ambilItem(order.id).firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
+        val bersih = catatan.trim().take(BATAS_CATATAN).ifEmpty { null }
+        port.simpanItem(item.copy(catatan = bersih, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING))
+        HasilKeranjang.Berhasil(order.id)
+    }
+
+    /** "Tahan": Order OPEN → HELD dengan label opsional; keranjang aktif jadi kosong (R8-AC1). */
+    suspend fun tahan(orderId: String, label: String?): HasilKeranjang = port.transaksi {
+        val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
+        if (port.ambilItem(order.id).isEmpty()) return@transaksi HasilKeranjang.KeranjangKosong
+        val t = jam.sekarang()
+        val ditahan = order.copy(
+            status = StatusOrder.HELD, label = label?.trim()?.take(BATAS_LABEL)?.ifEmpty { null },
+            updatedAt = t, syncStatus = SyncStatus.PENDING,
+        )
+        port.simpanOrder(ditahan)
+        port.antrekanSync(PayloadSync.order(ditahan, t))
+        HasilKeranjang.Berhasil(order.id)
+    }
+
+    /**
+     * "Lanjutkan" transaksi ditahan (R8-AC3). Bila keranjang aktif berisi dan
+     * [tahanKeranjangAktif] false, mengembalikan [HasilKeranjang.PerluTahanKeranjangAktif] agar UI
+     * menawarkan menahan keranjang aktif dulu. Keranjang aktif yang kosong dibuang (hapus lunak).
+     */
+    suspend fun lanjutkan(
+        heldId: String,
+        outletId: String,
+        kasirId: String,
+        tahanKeranjangAktif: Boolean,
+        labelKeranjangAktif: String? = null,
+    ): HasilKeranjang = port.transaksi {
+        val held = port.ambilOrder(heldId)
+        if (held == null || held.status != StatusOrder.HELD || held.deletedAt != null || held.outletId != outletId) {
+            return@transaksi HasilKeranjang.TidakDitemukan
+        }
+        val t = jam.sekarang()
+        val aktif = port.keranjangAktif(outletId, kasirId)
+        if (aktif != null) {
+            val berisi = port.ambilItem(aktif.id).isNotEmpty()
+            when {
+                berisi && !tahanKeranjangAktif -> return@transaksi HasilKeranjang.PerluTahanKeranjangAktif
+                berisi -> tahan(aktif.id, labelKeranjangAktif)
+                else -> {
+                    val dibuang = aktif.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+                    port.simpanOrder(dibuang)
+                    port.antrekanSync(PayloadSync.order(dibuang, t))
+                }
+            }
+        }
+        val dilanjutkan = held.copy(status = StatusOrder.OPEN, kasirId = kasirId, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        port.simpanOrder(dilanjutkan)
+        port.antrekanSync(PayloadSync.order(dilanjutkan, t))
+        HasilKeranjang.Berhasil(held.id)
+    }
+
+    /** Hapus transaksi ditahan → VOID, tercatat di log audit dengan nama pengguna (R8-AC4). */
+    suspend fun hapusDitahan(heldId: String, userId: String): HasilKeranjang = port.transaksi {
+        val held = port.ambilOrder(heldId)
+        if (held == null || held.status != StatusOrder.HELD) return@transaksi HasilKeranjang.TidakDitemukan
+        val t = jam.sekarang()
+        val dibatalkan = held.copy(status = StatusOrder.VOID, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        port.simpanOrder(dibatalkan)
+        port.antrekanSync(PayloadSync.order(dibatalkan, t))
+        val nama = port.ambilUser(userId)?.nama
+        val log = AuditLog(
+            id = idBaru(), outletId = held.outletId, userId = userId, aksi = AksiAudit.HAPUS_HOLD,
+            refId = held.id, detail = listOfNotNull(nama?.let { "oleh=$it" }, held.label?.let { "label=$it" })
+                .joinToString("; ").ifEmpty { null },
+            waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+        HasilKeranjang.Berhasil(held.id)
+    }
+
+    /** Hitung ulang subtotal/diskon/total Order dari barisnya (R7-AC5). */
+    suspend fun hitungUlang(orderId: String): Order? {
+        val order = port.ambilOrder(orderId) ?: return null
+        val r = kalkulator.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
+        val baru = order.copy(
+            subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
+            diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
+            total = r.total, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING,
+        )
+        port.simpanOrder(baru)
+        return baru
+    }
+
+    private suspend fun orderTerbuka(orderId: String): Order? =
+        port.ambilOrder(orderId)?.takeIf { it.status == StatusOrder.OPEN && it.deletedAt == null }
+
+    companion object {
+        const val BATAS_CATATAN = 120
+        const val BATAS_LABEL = 40
+
+        /** null = stok cukup; selain itu alasan penolakan (R7-AC4, R19-AC6). */
+        fun cekStok(p: Product, qtyDibutuhkan: Int, izinkanStokMinus: Boolean): HasilKeranjang? =
+            if (p.lacakStok && !izinkanStokMinus && qtyDibutuhkan > p.stok) {
+                HasilKeranjang.StokKurang(p.nama, p.stok.coerceAtLeast(0))
+            } else {
+                null
+            }
+    }
+}
+
+internal fun OrderItem.keBarisHarga() = BarisHarga(productId, hargaSnapshot, qty, diskonItem)

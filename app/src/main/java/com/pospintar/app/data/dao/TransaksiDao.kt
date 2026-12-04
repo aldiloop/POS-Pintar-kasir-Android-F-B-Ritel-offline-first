@@ -1,0 +1,264 @@
+package com.pospintar.app.data.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import com.pospintar.app.data.CashMovement
+import com.pospintar.app.data.Expense
+import com.pospintar.app.data.Order
+import com.pospintar.app.data.OrderItem
+import com.pospintar.app.data.Payment
+import com.pospintar.app.data.Shift
+import com.pospintar.app.data.StatusOrder
+import kotlinx.coroutines.flow.Flow
+
+/** Baris daftar transaksi ditahan (R8-AC2): label, waktu, jumlah item, total. */
+data class RingkasanDitahan(
+    val id: String,
+    val label: String?,
+    val updatedAt: Long,
+    val total: Long,
+    val jumlahItem: Int,
+)
+
+@Dao
+interface OrderDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertOrder(order: Order)
+
+    @Upsert
+    suspend fun upsertOrder(order: Order)
+
+    @Query("SELECT * FROM orders WHERE id = :id")
+    suspend fun ambilOrder(id: String): Order?
+
+    @Query("SELECT * FROM orders WHERE id = :id")
+    fun observeOrder(id: String): Flow<Order?>
+
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND status = :status AND deletedAt IS NULL " +
+            "ORDER BY updatedAt DESC"
+    )
+    fun observePerStatus(outletId: String, status: StatusOrder): Flow<List<Order>>
+
+    /** Bill/transaksi yang masih terbuka (OPEN atau HELD), untuk peringatan ganti mode (R4-AC4). */
+    @Query(
+        "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND status IN ('OPEN', 'HELD') " +
+            "AND deletedAt IS NULL AND (tableId IS NOT NULL OR status = 'HELD' OR subtotal > 0)"
+    )
+    suspend fun jumlahBillTerbuka(outletId: String): Int
+
+    /**
+     * Nomor struk terakhir dengan prefiks tertentu (contoh `TPD-20241204-%`). Diurutkan panjang lalu
+     * leksikografis agar urutan > 9999 tetap benar (T9.3).
+     */
+    @Query(
+        "SELECT nomorStruk FROM orders WHERE outletId = :outletId AND nomorStruk LIKE :pola " +
+            "ORDER BY LENGTH(nomorStruk) DESC, nomorStruk DESC LIMIT 1"
+    )
+    suspend fun nomorStrukTerakhir(outletId: String, pola: String): String?
+
+    /** Transaksi PAID semua outlet sejak waktu tertentu (pengingat backup, R38-AC10/AC11). */
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'PAID' AND deletedAt IS NULL AND dibayarPada > :sejak")
+    suspend fun jumlahDibayarSejak(sejak: Long): Int
+
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'PAID' AND deletedAt IS NULL AND dibayarPada > :sejak")
+    fun observeJumlahDibayarSejak(sejak: Long): Flow<Int>
+
+    /**
+     * Keranjang aktif kasir (T8.1, R7-AC6): Order OPEN tanpa meja milik kasir ini. Bertahan dari
+     * kill proses karena tersimpan di Room.
+     */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND kasirId = :kasirId AND status = 'OPEN' " +
+            "AND tableId IS NULL AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1"
+    )
+    suspend fun keranjangAktif(outletId: String, kasirId: String): Order?
+
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND kasirId = :kasirId AND status = 'OPEN' " +
+            "AND tableId IS NULL AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1"
+    )
+    fun observeKeranjangAktif(outletId: String, kasirId: String): Flow<Order?>
+
+    @Query(
+        "SELECT o.id AS id, o.label AS label, o.updatedAt AS updatedAt, o.total AS total, " +
+            "COALESCE((SELECT SUM(i.qty) FROM order_items i WHERE i.orderId = o.id AND i.deletedAt IS NULL), 0) " +
+            "AS jumlahItem FROM orders o WHERE o.outletId = :outletId AND o.status = 'HELD' " +
+            "AND o.deletedAt IS NULL ORDER BY o.updatedAt DESC"
+    )
+    fun observeRingkasanDitahan(outletId: String): Flow<List<RingkasanDitahan>>
+
+    /** Riwayat transaksi selesai (PAID/VOID) terbaru, untuk cetak ulang/void/retur (T9A.7). */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND status IN ('PAID', 'VOID') " +
+            "AND nomorStruk IS NOT NULL AND deletedAt IS NULL ORDER BY dibayarPada DESC LIMIT :batas"
+    )
+    fun observeRiwayat(outletId: String, batas: Int): Flow<List<Order>>
+
+    // --- Item ---
+    @Query("SELECT * FROM orders WHERE outletId = :outletId AND status IN ('PAID', 'VOID', 'MERGED') AND deletedAt IS NULL")
+    suspend fun daftarOrderFinal(outletId: String): List<Order>
+
+    /** Jumlah bill OPEN pada satu meja (T12.4: meja kosong hanya bila tidak ada sisa bill). */
+    @Query("SELECT COUNT(*) FROM orders WHERE tableId = :tableId AND status = 'OPEN' AND deletedAt IS NULL")
+    suspend fun jumlahOrderTerbukaPerMeja(tableId: String): Int
+
+    @Query("SELECT * FROM order_items WHERE orderId = :orderId AND deletedAt IS NULL ORDER BY ronde, createdAt")
+    fun observeItem(orderId: String): Flow<List<OrderItem>>
+
+    @Query("SELECT * FROM order_items WHERE orderId = :orderId AND deletedAt IS NULL ORDER BY ronde, createdAt")
+    suspend fun ambilItem(orderId: String): List<OrderItem>
+
+    @Upsert
+    suspend fun upsertItem(item: OrderItem)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertItemSemua(item: List<OrderItem>)
+
+    // --- Pembayaran ---
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPayment(payment: Payment)
+
+    @Upsert
+    suspend fun upsertPayment(payment: Payment)
+
+    @Query("SELECT * FROM payments WHERE orderId = :orderId AND deletedAt IS NULL ORDER BY createdAt")
+    fun observePayment(orderId: String): Flow<List<Payment>>
+
+    @Query("SELECT * FROM payments WHERE orderId = :orderId AND deletedAt IS NULL ORDER BY createdAt")
+    suspend fun ambilPayment(orderId: String): List<Payment>
+
+    /**
+     * Tandai SYNCED setelah push sukses (T10.4). Guard `updatedAt` + `PENDING` agar edit yang
+     * terjadi sesudah antrean dibuat tidak salah tertandai SYNCED.
+     */
+    @Query("UPDATE orders SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt AND syncStatus = 'PENDING'")
+    suspend fun tandaiOrderSynced(id: String, updatedAt: Long)
+
+    @Query("UPDATE order_items SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt AND syncStatus = 'PENDING'")
+    suspend fun tandaiItemSynced(id: String, updatedAt: Long)
+
+    @Query("UPDATE payments SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt AND syncStatus = 'PENDING'")
+    suspend fun tandaiPaymentSynced(id: String, updatedAt: Long)
+
+    /** Cek keberadaan baris/pembayaran (append-only): pull hanya insert bila belum ada (T10A.7). */
+    @Query("SELECT * FROM order_items WHERE id = :id")
+    suspend fun ambilItemById(id: String): OrderItem?
+
+    @Query("SELECT * FROM payments WHERE id = :id")
+    suspend fun ambilPaymentById(id: String): Payment?
+
+    /** Payment PENDING (gateway) yang belum selesai — verifikasi dilanjutkan (T13A.4). */
+    @Query("SELECT * FROM payments WHERE status = 'PENDING' AND gatewayOrderId IS NOT NULL AND deletedAt IS NULL")
+    suspend fun daftarPaymentPendingGateway(): List<Payment>
+
+    /** Payment manual yang punya gatewayOrderId — rekonsiliasi otomatis (T13A.10). */
+    @Query("SELECT * FROM payments WHERE status = 'SUCCESS' AND verifikasi = 'MANUAL' AND gatewayOrderId IS NOT NULL AND deletedAt IS NULL")
+    suspend fun daftarPaymentManualGateway(): List<Payment>
+}
+
+@Dao
+interface ShiftDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(shift: Shift)
+
+    @Upsert
+    suspend fun upsert(shift: Shift)
+
+    @Query(
+        "SELECT * FROM shifts WHERE outletId = :outletId AND kasirId = :kasirId AND selesai IS NULL " +
+            "AND deletedAt IS NULL LIMIT 1"
+    )
+    suspend fun ambilShiftTerbuka(outletId: String, kasirId: String): Shift?
+
+    @Query(
+        "SELECT * FROM shifts WHERE outletId = :outletId AND kasirId = :kasirId AND selesai IS NULL " +
+            "AND deletedAt IS NULL LIMIT 1"
+    )
+    fun observeShiftTerbuka(outletId: String, kasirId: String): Flow<Shift?>
+
+    @Query("SELECT * FROM shifts WHERE outletId = :outletId AND deletedAt IS NULL ORDER BY mulai DESC")
+    fun observeRiwayat(outletId: String): Flow<List<Shift>>
+
+    @Query("SELECT * FROM shifts WHERE outletId = :outletId AND deletedAt IS NULL")
+    suspend fun daftarShift(outletId: String): List<Shift>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertKas(kas: CashMovement)
+
+    @Query("UPDATE cash_movements SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt AND syncStatus = 'PENDING'")
+    suspend fun tandaiKasSynced(id: String, updatedAt: Long)
+
+    @Query("SELECT * FROM cash_movements WHERE shiftId = :shiftId AND deletedAt IS NULL ORDER BY createdAt")
+    fun observeKas(shiftId: String): Flow<List<CashMovement>>
+
+    @Query("SELECT * FROM shifts WHERE id = :id")
+    suspend fun ambilShift(id: String): Shift?
+
+    @Query("SELECT * FROM cash_movements WHERE id = :id")
+    suspend fun ambilKas(id: String): CashMovement?
+}
+
+@Dao
+interface ExpenseDao {
+    @Upsert
+    suspend fun upsert(expense: Expense)
+
+    @Query("SELECT * FROM expenses WHERE id = :id")
+    suspend fun ambil(id: String): Expense?
+
+    @Query("SELECT * FROM expenses WHERE outletId = :outletId AND deletedAt IS NULL")
+    suspend fun daftarExpense(outletId: String): List<Expense>
+
+    @Query(
+        "SELECT * FROM expenses WHERE outletId = :outletId AND tanggal BETWEEN :dari AND :sampai " +
+            "AND deletedAt IS NULL ORDER BY tanggal DESC"
+    )
+    fun observeRentang(outletId: String, dari: Long, sampai: Long): Flow<List<Expense>>
+}
+
+/** Query agregasi laporan di SQL, bukan di memori (R23-AC5). Rentang waktu inklusif. */
+@Dao
+interface LaporanDao {
+    /** Omzet kotor sebelum retur: Σ total Order PAID (R22-AC1, AC4). Retur dikurangkan di T16. */
+    @Query(
+        "SELECT COALESCE(SUM(total), 0) FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai"
+    )
+    suspend fun omzet(outletId: String, dari: Long, sampai: Long): Long
+
+    @Query(
+        "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai"
+    )
+    suspend fun jumlahTransaksi(outletId: String, dari: Long, sampai: Long): Int
+
+    /** Σ (hppSnapshot × qty) item terjual (R22-AC2). */
+    @Query(
+        "SELECT COALESCE(SUM(oi.hppSnapshot * oi.qty), 0) FROM order_items oi " +
+            "JOIN orders o ON o.id = oi.orderId " +
+            "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
+            "AND oi.deletedAt IS NULL AND o.dibayarPada BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalHpp(outletId: String, dari: Long, sampai: Long): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM expenses WHERE outletId = :outletId " +
+            "AND deletedAt IS NULL AND tanggal BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalPengeluaran(outletId: String, dari: Long, sampai: Long): Long
+
+    @Query(
+        "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND perluCekMutasi = 1 AND deletedAt IS NULL"
+    )
+    fun observeJumlahPerluCekMutasi(outletId: String): Flow<Int>
+
+    /** Daftar transaksi yang perlu dicek mutasinya (T13A.9). */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND perluCekMutasi = 1 AND deletedAt IS NULL ORDER BY dibayarPada DESC"
+    )
+    fun observePerluCekMutasi(outletId: String): Flow<List<Order>>
+}

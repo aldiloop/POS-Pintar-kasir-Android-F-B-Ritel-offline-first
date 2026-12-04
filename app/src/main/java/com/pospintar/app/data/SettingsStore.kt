@@ -1,0 +1,230 @@
+package com.pospintar.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.pospintar.app.backup.AturanPengingat
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStorePengaturan: DataStore<Preferences> by preferencesDataStore(name = "pengaturan")
+
+/**
+ * Pengaturan non-sensitif di DataStore Preferences (R33-AC3, T2.6).
+ * Data sensitif (PIN, token, key, kunci DB) TIDAK boleh disimpan di sini; pakai SecureStore.
+ *
+ * [mode] adalah salinan mode outlet aktif agar layar utama dapat dipilih tanpa query DB saat start.
+ * Sumber kebenaran mode tetap kolom `Outlet.mode` (R4-AC1); keduanya diubah bersama oleh
+ * `OutletRepository.gantiMode`.
+ */
+class SettingsStore(private val dataStore: DataStore<Preferences>) {
+
+    constructor(context: Context) : this(context.applicationContext.dataStorePengaturan)
+
+    val onboardingSelesai: Flow<Boolean> = dataStore.data.map { it[ONBOARDING_SELESAI] ?: false }
+    val outletAktifId: Flow<String?> = dataStore.data.map { it[OUTLET_AKTIF] }
+    val mode: Flow<ModeUsaha> = dataStore.data.map { p ->
+        p[MODE]?.let { nama -> ModeUsaha.entries.firstOrNull { it.name == nama } } ?: ModeUsaha.RETAIL
+    }
+    val timeoutSesiMenit: Flow<Int> = dataStore.data.map { it[TIMEOUT_SESI] ?: TIMEOUT_SESI_DEFAULT }
+
+    /**
+     * "Izinkan stok minus" (R7-AC4, T8.3). Default mati: penambahan qty melebihi stok ditolak.
+     */
+    val izinkanStokMinus: Flow<Boolean> = dataStore.data.map { it[IZINKAN_STOK_MINUS] ?: false }
+
+    suspend fun setIzinkanStokMinus(izinkan: Boolean) {
+        dataStore.edit { it[IZINKAN_STOK_MINUS] = izinkan }
+    }
+
+    /** Waktu sinkronisasi sukses terakhir (T10.3). null = belum pernah terkirim. */
+    val syncTerakhir: Flow<Long?> = dataStore.data.map { it[SYNC_TERAKHIR] }
+
+    suspend fun setSyncTerakhir(waktu: Long) {
+        dataStore.edit { it[SYNC_TERAKHIR] = waktu }
+    }
+
+    /** Waktu backup `.posbak` sukses terakhir (T4A.8). null = belum pernah. */
+    val backupTerakhir: Flow<Long?> = dataStore.data.map { it[BACKUP_TERAKHIR] }
+
+    /** URL dasar server sync (T10A, R44-AC1). null = belum dikonfigurasi. Bukan rahasia, tapi
+     *  tidak pernah dicatat di log (R44-AC6). */
+    val syncUrl: Flow<String?> = dataStore.data.map { it[SYNC_URL]?.trim()?.ifEmpty { null } }
+
+    /** Kode perangkat 2 karakter untuk nomor struk saat sync aktif (R43-AC10, R9-AC3). */
+    val syncKodePerangkat: Flow<String?> = dataStore.data.map { it[SYNC_KODE]?.trim()?.ifEmpty { null } }
+
+    /** deviceId UUID perangkat ini (R43-AC10). Dibuat sekali, lalu dipakai selamanya. */
+    val syncDeviceId: Flow<String?> = dataStore.data.map { it[SYNC_DEVICE_ID] }
+
+    /** true hanya setelah "Tes Koneksi" berhasil (R44-AC2). */
+    val syncAktif: Flow<Boolean> = dataStore.data.map { it[SYNC_AKTIF] ?: false }
+
+    /** Status sync terakhir yang ditampilkan di Pengaturan (R44-AC5), tanpa data sensitif. */
+    val syncStatusTerakhir: Flow<String?> = dataStore.data.map { it[SYNC_STATUS] }
+
+    /** Jumlah record yang ditolak server pada sync terakhir (R44-AC5). */
+    val syncDitolakTerakhir: Flow<Int> = dataStore.data.map { it[SYNC_DITOLAK] ?: 0 }
+
+    suspend fun setSyncUrl(url: String?) {
+        dataStore.edit { if (url.isNullOrBlank()) it.remove(SYNC_URL) else it[SYNC_URL] = url.trim() }
+    }
+
+    suspend fun setSyncKodePerangkat(kode: String?) {
+        dataStore.edit { if (kode.isNullOrBlank()) it.remove(SYNC_KODE) else it[SYNC_KODE] = kode.trim().uppercase() }
+    }
+
+    suspend fun setSyncDeviceId(id: String) {
+        dataStore.edit { it[SYNC_DEVICE_ID] = id }
+    }
+
+    suspend fun setSyncAktif(aktif: Boolean) {
+        dataStore.edit { it[SYNC_AKTIF] = aktif }
+    }
+
+    suspend fun setSyncStatus(status: String?) {
+        dataStore.edit { if (status == null) it.remove(SYNC_STATUS) else it[SYNC_STATUS] = status }
+    }
+
+    suspend fun setSyncDitolak(jumlah: Int) {
+        dataStore.edit { it[SYNC_DITOLAK] = jumlah.coerceAtLeast(0) }
+    }
+
+    /** Aturan pengingat backup (T4A.9, R38-AC10). */
+    val aturanPengingat: Flow<AturanPengingat> = dataStore.data.map { p ->
+        AturanPengingat(
+            aktif = p[PENGINGAT_AKTIF] ?: true,
+            hari = p[PENGINGAT_HARI]?.takeIf { it in AturanPengingat.PILIHAN_HARI } ?: AturanPengingat.HARI_DEFAULT,
+            transaksi = p[PENGINGAT_TRANSAKSI]
+                ?.coerceIn(AturanPengingat.TRANSAKSI_MIN, AturanPengingat.TRANSAKSI_MAKS)
+                ?: AturanPengingat.TRANSAKSI_DEFAULT,
+            tundaSampai = p[PENGINGAT_TUNDA] ?: 0L,
+        )
+    }
+
+    suspend fun setBackupTerakhir(waktu: Long) {
+        dataStore.edit {
+            it[BACKUP_TERAKHIR] = waktu
+            it.remove(PENGINGAT_TUNDA)
+        }
+    }
+
+    suspend fun setPengingatAktif(aktif: Boolean) {
+        dataStore.edit { it[PENGINGAT_AKTIF] = aktif }
+    }
+
+    suspend fun setPengingatHari(hari: Int) {
+        require(hari in AturanPengingat.PILIHAN_HARI)
+        dataStore.edit { it[PENGINGAT_HARI] = hari }
+    }
+
+    suspend fun setPengingatTransaksi(jumlah: Int) {
+        require(jumlah in AturanPengingat.TRANSAKSI_MIN..AturanPengingat.TRANSAKSI_MAKS)
+        dataStore.edit { it[PENGINGAT_TRANSAKSI] = jumlah }
+    }
+
+    suspend fun setPengingatTundaSampai(waktu: Long) {
+        dataStore.edit { it[PENGINGAT_TUNDA] = waktu }
+    }
+
+    suspend fun setOnboardingSelesai(selesai: Boolean) {
+        dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
+    }
+
+    suspend fun setOutletAktif(outletId: String, mode: ModeUsaha) {
+        dataStore.edit {
+            it[OUTLET_AKTIF] = outletId
+            it[MODE] = mode.name
+        }
+    }
+
+    suspend fun setMode(mode: ModeUsaha) {
+        dataStore.edit { it[MODE] = mode.name }
+    }
+
+    suspend fun setTimeoutSesiMenit(menit: Int) {
+        require(menit in 1..120) { "Timeout sesi 1–120 menit" }
+        dataStore.edit { it[TIMEOUT_SESI] = menit }
+    }
+
+    suspend fun ambilOutletAktifId(): String? = outletAktifId.first()
+
+    /** Hapus semua pengaturan (alur "Mulai dari kosong"). */
+    suspend fun resetSemua() {
+        dataStore.edit { it.clear() }
+    }
+
+    // --- Pembayaran / gateway (T13.2, T13.6, T13A.7) ---
+    /** Penyedia gateway aktif (null = belum dipilih). */
+    val gatewayPenyedia: Flow<PenyediaGateway?> = dataStore.data.map { p ->
+        p[GATEWAY_PENYEDIA]?.let { runCatching { PenyediaGateway.valueOf(it) }.getOrNull() }
+    }
+    /** true = sandbox, false = production. Default sandbox agar tidak salah kirim uang. */
+    val gatewaySandbox: Flow<Boolean> = dataStore.data.map { it[GATEWAY_SANDBOX] ?: true }
+    /** QRIS statis merchant (fallback bila gateway tidak tersedia, R16-AC2). */
+    val qrisStatis: Flow<String?> = dataStore.data.map { it[QRIS_STATIS]?.trim()?.ifEmpty { null } }
+    /** Batas nominal konfirmasi manual di atas batas ini butuh PIN Manager (default Rp500.000). */
+    val batasManual: Flow<Long> = dataStore.data.map { it[BATAS_MANUAL] ?: BATAS_MANUAL_DEFAULT }
+
+    suspend fun setGatewayPenyedia(penyedia: PenyediaGateway?) {
+        dataStore.edit { if (penyedia == null) it.remove(GATEWAY_PENYEDIA) else it[GATEWAY_PENYEDIA] = penyedia.name }
+    }
+
+    suspend fun setGatewaySandbox(sandbox: Boolean) {
+        dataStore.edit { it[GATEWAY_SANDBOX] = sandbox }
+    }
+
+    suspend fun setQrisStatis(qris: String?) {
+        dataStore.edit { if (qris.isNullOrBlank()) it.remove(QRIS_STATIS) else it[QRIS_STATIS] = qris.trim() }
+    }
+
+    suspend fun setBatasManual(batas: Long) {
+        dataStore.edit { it[BATAS_MANUAL] = batas.coerceIn(0L, 100_000_000L) }
+    }
+
+    /** Metode bayar yang diaktifkan untuk satu outlet (T13.2); default semua aktif. */
+    fun metodeAktif(outletId: String): Flow<Set<MetodeBayar>> = dataStore.data.map { p ->
+        val mentah = p[stringPreferencesKey("metode_aktif_$outletId")]
+        if (mentah.isNullOrBlank()) MetodeBayar.entries.toSet()
+        else mentah.split(",").mapNotNull { runCatching { MetodeBayar.valueOf(it) }.getOrNull() }.toSet()
+            .ifEmpty { MetodeBayar.entries.toSet() }
+    }
+
+    suspend fun setMetodeAktif(outletId: String, metode: Set<MetodeBayar>) {
+        dataStore.edit { it[stringPreferencesKey("metode_aktif_$outletId")] = metode.joinToString(",") { m -> m.name } }
+    }
+
+    companion object {
+        const val TIMEOUT_SESI_DEFAULT = 5
+        /** Batas default konfirmasi manual (R39-AC8). */
+        const val BATAS_MANUAL_DEFAULT = 500_000L
+        private val ONBOARDING_SELESAI = booleanPreferencesKey("onboarding_selesai")
+        private val OUTLET_AKTIF = stringPreferencesKey("outlet_aktif_id")
+        private val MODE = stringPreferencesKey("mode_usaha")
+        private val TIMEOUT_SESI = intPreferencesKey("timeout_sesi_menit")
+        private val BACKUP_TERAKHIR = longPreferencesKey("backup_terakhir")
+        private val SYNC_TERAKHIR = longPreferencesKey("sync_terakhir")
+        private val IZINKAN_STOK_MINUS = booleanPreferencesKey("izinkan_stok_minus")
+        private val PENGINGAT_AKTIF = booleanPreferencesKey("pengingat_backup_aktif")
+        private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
+        private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")
+        private val PENGINGAT_TUNDA = longPreferencesKey("pengingat_backup_tunda_sampai")
+        private val SYNC_URL = stringPreferencesKey("sync_url")
+        private val SYNC_KODE = stringPreferencesKey("sync_kode_perangkat")
+        private val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")
+        private val SYNC_AKTIF = booleanPreferencesKey("sync_aktif")
+        private val SYNC_STATUS = stringPreferencesKey("sync_status_terakhir")
+        private val SYNC_DITOLAK = intPreferencesKey("sync_ditolak_terakhir")
+        private val GATEWAY_PENYEDIA = stringPreferencesKey("gateway_penyedia")
+        private val GATEWAY_SANDBOX = booleanPreferencesKey("gateway_sandbox")
+        private val QRIS_STATIS = stringPreferencesKey("qris_statis")
+        private val BATAS_MANUAL = longPreferencesKey("batas_manual")
+    }
+}

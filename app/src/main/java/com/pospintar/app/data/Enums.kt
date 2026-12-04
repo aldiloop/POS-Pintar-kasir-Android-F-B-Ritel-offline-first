@@ -1,0 +1,65 @@
+package com.pospintar.app.data
+
+/** Enum domain (spec §2.3). Disimpan di Room sebagai nama enum lewat [Converters]. */
+
+enum class ModeUsaha { RETAIL, FNB }
+
+enum class Peran { OWNER, MANAGER, CASHIER }
+
+enum class TipeProduk { RETAIL, MENU }
+
+enum class JenisMutasiStok { SALE, RETURN, PURCHASE, ADJUSTMENT }
+
+enum class StatusMeja { EMPTY, OCCUPIED }
+
+enum class StatusOrder { OPEN, HELD, PAID, VOID, MERGED }
+
+enum class MetodeBayar { CASH, CARD, EWALLET, QRIS }
+
+enum class StatusBayar { PENDING, SUCCESS, FAILED, EXPIRED }
+
+/** Sumber kepastian pembayaran (R39). */
+enum class Verifikasi { TUNAI, GATEWAY, MANUAL, DEMO }
+
+enum class PenyediaGateway { MIDTRANS, XENDIT }
+
+/** Hasil pengecekan mutasi untuk pembayaran manual (R39-AC11). */
+enum class HasilCekMutasi { SUDAH_DICEK, TIDAK_DITEMUKAN }
+
+enum class JenisKas { IN, OUT }
+
+enum class StatusPo { DRAFT, ORDERED, RECEIVED, CANCELLED }
+
+enum class JenisPromo { BUY1GET1 }
+
+enum class JenisVoucher { NOMINAL, PERSEN }
+
+enum class OperasiSync { UPSERT, DELETE }
+
+enum class JenisPoin { EARN, REDEEM, REVERSAL }
+
+/** Status sinkronisasi per record (glosarium spec). */
+enum class SyncStatus { PENDING, SYNCED }
+
+/**
+ * Aksi AuditLog. Disimpan sebagai String (bukan enum) agar record dari versi aplikasi lain
+ * yang masuk lewat sync (R43) tidak membuat crash saat dibaca.
+ */
+object AksiAudit {
+    const val VOID_TRANSAKSI = "VOID_TRANSAKSI"
+    const val RETUR = "RETUR"
+    const val HAPUS_HOLD = "HAPUS_HOLD"
+    const val KURANGI_ITEM_RONDE = "KURANGI_ITEM_RONDE"
+    const val KONFIRMASI_MANUAL = "KONFIRMASI_MANUAL"
+    const val NOMINAL_TIDAK_COCOK = "NOMINAL_TIDAK_COCOK"
+    const val CEK_MUTASI = "CEK_MUTASI"
+    const val RESET_PIN_KODE_PEMULIHAN = "RESET_PIN_KODE_PEMULIHAN"
+    const val BUAT_ULANG_KODE_PEMULIHAN = "BUAT_ULANG_KODE_PEMULIHAN"
+    const val RESTORE_BACKUP = "RESTORE_BACKUP"
+    const val GANTI_MODE = "GANTI_MODE"
+    const val RESET_DATA_DEMO = "RESET_DATA_DEMO"
+    const val PENYESUAIAN_STOK = "PENYESUAIAN_STOK"
+    const val PINDAH_MEJA = "PINDAH_MEJA"
+    const val GABUNG_BILL = "GABUNG_BILL"
+    const val SPLIT_BILL = "SPLIT_BILL"
+}

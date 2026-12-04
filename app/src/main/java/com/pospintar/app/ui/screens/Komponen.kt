@@ -1,0 +1,148 @@
+package com.pospintar.app.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.dp
+import com.pospintar.app.R
+
+/** Kartu pilihan tunggal bertarget sentuh besar (≥ 48 dp, R37-AC5). */
+@Composable
+fun KartuPilihan(
+    judul: String,
+    keterangan: String?,
+    terpilih: Boolean,
+    onPilih: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .selectable(selected = terpilih, onClick = onPilih, role = Role.RadioButton),
+        colors = if (terpilih) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        } else {
+            CardDefaults.cardColors()
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = terpilih, onClick = null)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(judul, style = MaterialTheme.typography.titleMedium)
+                if (keterangan != null) {
+                    Text(keterangan, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LayarMemuat() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
+}
+
+/**
+ * Dialog konfirmasi berbahaya yang mewajibkan mengetik kata tertentu (contoh RESET, HAPUS).
+ * Tombol konfirmasi aktif hanya bila isian persis sama dengan [kataKunci].
+ */
+@Composable
+fun DialogKetikKonfirmasi(
+    judul: String,
+    pesan: String,
+    kataKunci: String,
+    teksTombol: String,
+    onKonfirmasi: (String) -> Unit,
+    onBatal: () -> Unit,
+) {
+    var isian by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onBatal,
+        title = { Text(judul) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(pesan)
+                OutlinedTextField(
+                    value = isian,
+                    onValueChange = { isian = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.ketik_untuk_konfirmasi, kataKunci)) },
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onKonfirmasi(isian) }, enabled = isian == kataKunci) {
+                Text(teksTombol, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
+        },
+    )
+}
+
+/** Layar pesan sederhana dengan satu tombol, dipakai layar kerangka dan layar galat. */
+@Composable
+fun LayarPesan(
+    judul: String,
+    pesan: String,
+    teksTombol: String?,
+    onTombol: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(judul, style = MaterialTheme.typography.headlineSmall)
+        Text(pesan, style = MaterialTheme.typography.bodyLarge)
+        if (teksTombol != null) {
+            androidx.compose.material3.Button(
+                onClick = onTombol,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) { Text(teksTombol) }
+        }
+    }
+}

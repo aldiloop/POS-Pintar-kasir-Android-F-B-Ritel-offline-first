@@ -1,0 +1,246 @@
+package com.pospintar.app.ui.viewmodel
+
+import android.graphics.Bitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pospintar.app.AppContainer
+import com.pospintar.app.R
+import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.data.Order
+import com.pospintar.app.data.Payment
+import com.pospintar.app.data.PenyediaGateway
+import com.pospintar.app.data.StatusBayar
+import com.pospintar.app.data.repository.HasilManual
+import com.pospintar.app.data.repository.ManualInput
+import com.pospintar.app.payment.MidtransGatewayStub
+import com.pospintar.app.payment.PaymentGateway
+import com.pospintar.app.payment.PaymentVerifier
+import com.pospintar.app.payment.QrisPayloadBuilder
+import com.pospintar.app.payment.QrRenderer
+import com.pospintar.app.payment.StatusGateway
+import com.pospintar.app.payment.XenditGatewayStub
+import com.pospintar.app.ui.screens.auth.Pesan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Sumber QR yang ditampilkan (T13.7, R16-AC2). */
+enum class SumberQris { GATEWAY, STATIS, DEMO }
+
+data class QrisState(
+    val sedangMemuat: Boolean = true,
+    val sumber: SumberQris = SumberQris.DEMO,
+    val namaPenyedia: String? = null,
+    val qrBitmap: Bitmap? = null,
+    val kedaluwarsaPada: Long? = null,
+    val status: StatusGateway = StatusGateway.PENDING,
+    val pesan: Pesan? = null,
+    /** Diisi bila Order lunas; layar pindah ke struk. */
+    val lunasOrderId: String? = null,
+    /** Payment PENDING yang sedang diverifikasi (gateway/demo). */
+    val paymentId: String? = null,
+)
+
+/**
+ * Layar QRIS (T13.4, T13.7, T13A.4): prioritas sumber QR gateway → QRIS statis + nominal
+ * → Mode Demo berlabel. Gateway: polling status sampai SUCCESS/FAILED/EXPIRED.
+ * Statis/demo: konfirmasi manual (T13A.6).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class QrisViewModel(
+    private val container: AppContainer,
+    private val orderId: String,
+) : ViewModel() {
+    private val repo = container.repositori
+    private val settings = container.settingsStore
+    private val sesi = container.sessionManager
+
+    val order: StateFlow<Order?> = repo.kasir.observeOrder(orderId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val namaOutlet: StateFlow<String?> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(null) else repo.outlet.observe(id).map { it?.nama } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _state = MutableStateFlow(QrisState())
+    val state: StateFlow<QrisState> = _state.asStateFlow()
+
+    /** Batas nominal konfirmasi manual (T13A.7) untuk dialog manual di layar ini. */
+    val batasManual: StateFlow<Long> = settings.batasManual
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.pospintar.app.data.SettingsStore.BATAS_MANUAL_DEFAULT)
+
+    private val _totalManual = MutableStateFlow(0L)
+    val totalManual: StateFlow<Long> = _totalManual.asStateFlow()
+
+    private var gatewayDipakai: PaymentGateway? = null
+    private var verifier: PaymentVerifier? = null
+
+    init {
+        viewModelScope.launch {
+            _totalManual.value = runCatching { repo.payment.totalManual(orderId) }.getOrDefault(0L)
+        }
+        viewModelScope.launch { siapkanQr() }
+    }
+
+    private suspend fun siapkanQr() {
+        val order = repo.kasir.observeOrder(orderId).first() ?: run {
+            _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.kasir_tidak_ditemukan)) }
+            return
+        }
+        val kasir = sesi.sesi.value?.userId ?: return
+        val sisa = repo.payment.sisaBayar(orderId)
+        if (sisa <= 0) {
+            _state.update { it.copy(sedangMemuat = false, lunasOrderId = orderId) }
+            return
+        }
+        val gateway = container.gatewayAktif()
+        if (gateway != null) {
+            buatQrGateway(order, kasir, sisa, gateway, SumberQris.GATEWAY)
+            return
+        }
+        val statis = settings.qrisStatis.first()
+        if (!statis.isNullOrBlank()) {
+            val payload = runCatching { QrisPayloadBuilder.buatDinamis(statis, sisa) }.getOrNull()
+            if (payload != null) {
+                val bitmap = withContext(Dispatchers.Default) { QrRenderer.render(payload) }
+                _state.update {
+                    it.copy(
+                        sedangMemuat = false, sumber = SumberQris.STATIS, qrBitmap = bitmap,
+                        kedaluwarsaPada = System.currentTimeMillis() + 15 * 60_000L,
+                    )
+                }
+                return
+            }
+        }
+        // Mode Demo (R16-AC7): stub tanpa jaringan, berlabel DEMO.
+        val penyedia = settings.gatewayPenyedia.first() ?: PenyediaGateway.MIDTRANS
+        val stub: PaymentGateway = if (penyedia == PenyediaGateway.XENDIT) XenditGatewayStub() else MidtransGatewayStub()
+        buatQrGateway(order, kasir, sisa, stub, SumberQris.DEMO)
+    }
+
+    private suspend fun buatQrGateway(order: Order, kasir: String, jumlah: Long, gateway: PaymentGateway, sumber: SumberQris) {
+        gatewayDipakai = gateway
+        val percobaan = (repo.kasir.observePayment(orderId).first().count { it.metode == MetodeBayar.QRIS } + 1)
+        val gatewayOrderId = "PP-${order.id}-${percobaan}".take(50)
+        when (val hasil = gateway.buatQris(gatewayOrderId, jumlah)) {
+            is com.pospintar.app.payment.HasilBuatQris.Berhasil -> {
+                val payment = repo.payment.buatPaymentQris(
+                    orderId, kasir, jumlah, gatewayOrderId, hasil.qris.qrPayload,
+                    hasil.qris.kedaluwarsaPada, gateway.penyedia,
+                )
+                if (payment == null) {
+                    _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.qris_gagal)) }
+                    return
+                }
+                val bitmap = withContext(Dispatchers.Default) { QrRenderer.render(hasil.qris.qrPayload) }
+                _state.update {
+                    it.copy(
+                        sedangMemuat = false, sumber = sumber,
+                        namaPenyedia = gateway.penyedia.name,
+                        qrBitmap = bitmap, kedaluwarsaPada = hasil.qris.kedaluwarsaPada,
+                        paymentId = payment.id,
+                    )
+                }
+                // Polling status (T13A.4) — hanya untuk gateway nyata & demo.
+                val verifierBaru = PaymentVerifier(
+                    com.pospintar.app.data.repository.RoomPortKasir(repo.db),
+                    repo.payment,
+                )
+                verifier = verifierBaru
+                viewModelScope.launch {
+                    val verifikasi = verifierBaru.verifikasi(
+                        payment.id, gateway, kasir, settings.izinkanStokMinus.first(),
+                    )
+                    _state.update {
+                        when (verifikasi.statusAkhir) {
+                            StatusGateway.SUCCESS -> it.copy(
+                                status = StatusGateway.SUCCESS,
+                                lunasOrderId = if (verifikasi.lunas) orderId else null,
+                                pesan = if (verifikasi.nominalTidakCocok) Pesan(R.string.qris_nominal_tidak_cocok)
+                                else Pesan(R.string.qris_lunas, galat = false),
+                            )
+                            StatusGateway.FAILED -> it.copy(status = StatusGateway.FAILED, pesan = Pesan(R.string.qris_gagal_bayar))
+                            StatusGateway.EXPIRED -> it.copy(status = StatusGateway.EXPIRED, pesan = Pesan(R.string.qris_kedaluwarsa))
+                            StatusGateway.PENDING -> it
+                        }
+                    }
+                }
+            }
+            com.pospintar.app.payment.HasilBuatQris.TanpaKunci -> {
+                _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.qris_tanpa_kunci)) }
+            }
+            is com.pospintar.app.payment.HasilBuatQris.Gagal -> {
+                _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.qris_gagal)) }
+            }
+        }
+    }
+
+    /** Buat QR baru setelah kedaluwarsa/gagal. */
+    fun buatUlang() {
+        _state.update { QrisState(sedangMemuat = true) }
+        viewModelScope.launch { siapkanQr() }
+    }
+
+    /** Batalkan QR (V8): bila ternyata sudah dibayar, Order tetap lunas. */
+    fun batalkan() {
+        val paymentId = _state.value.paymentId ?: return
+        val gateway = gatewayDipakai ?: return
+        val kasir = sesi.sesi.value?.userId ?: return
+        viewModelScope.launch {
+            val hasil = (verifier ?: PaymentVerifier(
+                com.pospintar.app.data.repository.RoomPortKasir(repo.db), repo.payment,
+            )).batalkanDanCekUlang(paymentId, gateway, kasir, settings.izinkanStokMinus.first())
+            _state.update {
+                when (hasil.statusAkhir) {
+                    StatusGateway.SUCCESS -> it.copy(status = StatusGateway.SUCCESS, lunasOrderId = if (hasil.lunas) orderId else null, pesan = Pesan(R.string.qris_lunas, galat = false))
+                    else -> it.copy(status = StatusGateway.EXPIRED, pesan = Pesan(R.string.qris_dibatalkan))
+                }
+            }
+        }
+    }
+
+    /** Konfirmasi manual untuk sumber statis/demo (T13A.6). */
+    fun konfirmasiManual(input: ManualInput, penyetujuId: String?, labelMetode: String?) {
+        val kasir = sesi.sesi.value?.userId ?: return
+        val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull() ?: return
+        viewModelScope.launch {
+            val h = repo.payment.konfirmasiManual(
+                orderId, kasir, MetodeBayar.QRIS, labelMetode, sisa, input, penyetujuId,
+                gatewayTersedia = _state.value.sumber == SumberQris.GATEWAY,
+                batas = settings.batasManual.first(),
+                demo = _state.value.sumber == SumberQris.DEMO,
+                izinkanStokMinus = settings.izinkanStokMinus.first(),
+            )
+            _state.update {
+                when (h) {
+                    is HasilManual.Berhasil -> it.copy(
+                        lunasOrderId = if (h.lunas) orderId else null,
+                        pesan = Pesan(R.string.manual_berhasil_sebagian, galat = false),
+                    )
+                    HasilManual.InputTidakLengkap -> it.copy(pesan = Pesan(R.string.manual_input_kurang))
+                    HasilManual.ManualDitolakGatewayTersedia -> it.copy(pesan = Pesan(R.string.manual_ditolak_gateway))
+                    HasilManual.ButuhPersetujuanManager -> it.copy(pesan = Pesan(R.string.manual_butuh_manager))
+                    is HasilManual.StokKurang -> it.copy(pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    else -> it.copy(pesan = Pesan(R.string.checkout_gagal_data_utuh))
+                }
+            }
+        }
+    }
+
+    fun lunasDitangani() = _state.update { it.copy(lunasOrderId = null) }
+
+    companion object {
+        fun factory(orderId: String) = pabrikVm { QrisViewModel(it, orderId) }
+    }
+}

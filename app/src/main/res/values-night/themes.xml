@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Varian gelap tema jendela (mengikuti mode gelap sistem, R37-AC6). -->
+<resources>
+    <style name="Theme.PosPintar" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/latar_jendela</item>
+        <item name="android:statusBarColor">@color/latar_jendela</item>
+        <item name="android:navigationBarColor">@color/latar_jendela</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -1,0 +1,209 @@
+package com.pospintar.app.ui.screens.kasir
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pospintar.app.R
+import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.viewmodel.CheckoutViewModel
+import com.pospintar.app.util.RupiahFormatter
+
+/**
+ * Checkout (T9.1, R9-AC1, R15-AC2; T13.1–T13.2, T13A.6): ringkasan, uang diterima dengan tombol
+ * nominal cepat (uang pas, Rp20.000, Rp50.000, Rp100.000), kembalian otomatis, tombol bayar
+ * aktif hanya bila uang diterima ≥ total. Metode Kartu/E-Wallet/QRIS: QRIS menampilkan layar
+ * QR (gateway → statis → demo), Kartu/E-Wallet memakai form konfirmasi manual (T13A.6).
+ * Pembayaran campuran (split tender): bayar tunai sebagian, sisa ditampilkan sampai lunas.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun CheckoutScreen(
+    onKembali: () -> Unit,
+    onSelesai: (orderId: String) -> Unit,
+    orderId: String? = null,
+    onQris: (orderId: String) -> Unit = {},
+    vm: CheckoutViewModel = viewModel(factory = CheckoutViewModel.factory(orderId)),
+) {
+    val order by vm.keranjang.collectAsStateWithLifecycle()
+    val item by vm.item.collectAsStateWithLifecycle()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val metode by vm.metode.collectAsStateWithLifecycle()
+    val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
+    val batasManual by vm.batasManual.collectAsStateWithLifecycle()
+    var tampilManual by remember { mutableStateOf(false) }
+    LaunchedEffect(s.selesaiOrderId) {
+        s.selesaiOrderId?.let {
+            vm.selesaiDitangani()
+            onSelesai(it)
+        }
+    }
+    val total = order?.total ?: 0L
+    val sisa = if (s.sisa > 0) s.sisa else total
+    val diterima = s.diterima
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.checkout_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali, enabled = !s.sedangProses) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BarisRingkas(stringResource(R.string.kasir_jumlah_item, item.sumOf { it.qty }), "")
+            BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(order?.subtotal ?: 0))
+            BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(order?.diskon ?: 0))
+            BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(total), tebal = true)
+            HorizontalDivider()
+
+            Text(stringResource(R.string.checkout_metode), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (m in MetodeBayar.entries) {
+                    if (m !in metodeAktif) continue
+                    FilterChip(
+                        selected = metode == m,
+                        onClick = { vm.pilihMetode(m) },
+                        label = { Text(stringResource(metodeLabel(m))) },
+                    )
+                }
+            }
+            if (s.pembayaran.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.checkout_sudah_dibayar, RupiahFormatter.format(total - sisa)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
+            }
+
+            when (metode) {
+                MetodeBayar.CASH -> {
+                    OutlinedTextField(
+                        value = diterima?.let { RupiahFormatter.angka(it) } ?: "",
+                        onValueChange = vm::ubahDiterima,
+                        label = { Text(stringResource(R.string.checkout_uang_diterima)) },
+                        prefix = { Text(stringResource(R.string.rp)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { vm.nominalCepat(sisa) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.checkout_uang_pas))
+                        }
+                        for (n in CheckoutViewModel.NOMINAL_CEPAT) {
+                            OutlinedButton(onClick = { vm.nominalCepat(n) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(RupiahFormatter.format(n))
+                            }
+                        }
+                    }
+                    if (diterima != null) {
+                        if (diterima >= sisa) {
+                            BarisRingkas(stringResource(R.string.checkout_kembalian), RupiahFormatter.format(diterima - sisa), tebal = true)
+                        } else {
+                            Text(
+                                stringResource(R.string.checkout_kurang, RupiahFormatter.format(sisa - diterima)),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+                MetodeBayar.QRIS -> {
+                    Text(stringResource(R.string.checkout_qris_jelasan), style = MaterialTheme.typography.bodyMedium)
+                }
+                MetodeBayar.CARD, MetodeBayar.EWALLET -> {
+                    Text(stringResource(R.string.checkout_manual_jelasan), style = MaterialTheme.typography.bodyMedium)
+                    // R15-AC3: E-Wallet diarahkan ke QRIS gateway bila tersedia; manual hanya fallback.
+                    if (metode == MetodeBayar.EWALLET) {
+                        OutlinedButton(
+                            onClick = { order?.let { onQris(it.id) } },
+                            enabled = order != null && !s.sedangProses,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.checkout_ewallet_qris)) }
+                    }
+                }
+            }
+            s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+            // T9.7: pintasan "Buka Shift" ditambahkan di T17 bersama layar shift.
+            when (metode) {
+                MetodeBayar.CASH -> Button(
+                    onClick = vm::bayar,
+                    enabled = diterima != null && diterima > 0 && !s.sedangProses && item.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    if (s.sedangProses) CircularProgressIndicator(Modifier.padding(4.dp))
+                    else Text(
+                        if (diterima != null && diterima < sisa) stringResource(R.string.checkout_bayar_sebagian, RupiahFormatter.format(diterima))
+                        else stringResource(R.string.checkout_bayar, RupiahFormatter.format(sisa)),
+                    )
+                }
+                MetodeBayar.QRIS -> Button(
+                    onClick = { order?.let { onQris(it.id) } },
+                    enabled = order != null && !s.sedangProses,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.checkout_tampilkan_qris, RupiahFormatter.format(sisa))) }
+                MetodeBayar.CARD, MetodeBayar.EWALLET -> Button(
+                    onClick = { tampilManual = true },
+                    enabled = order != null && !s.sedangProses,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(sisa))) }
+            }
+        }
+    }
+
+    if (tampilManual && order != null) {
+        DialogKonfirmasiManual(
+            metode = metode,
+            jumlah = sisa,
+            batasManual = batasManual,
+            totalManualSudahAda = s.totalManual,
+            onKonfirmasi = { input, label, penyetujuId ->
+                tampilManual = false
+                vm.konfirmasiManual(metode, label, sisa, input, penyetujuId)
+            },
+            onBatal = { tampilManual = false },
+        )
+    }
+}

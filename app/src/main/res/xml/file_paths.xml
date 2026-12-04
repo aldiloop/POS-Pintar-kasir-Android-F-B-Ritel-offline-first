@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider (T4A.4): hanya file backup .posbak terenkripsi di cache/berbagi/ yang dapat dibagikan. -->
+<paths>
+    <cache-path name="berbagi" path="berbagi/" />
+</paths>

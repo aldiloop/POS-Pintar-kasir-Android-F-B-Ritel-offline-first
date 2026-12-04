@@ -1,0 +1,195 @@
+package com.pospintar.app.data
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/* Entity transaksi (T3.2, T3.4). Lihat aturan umum di MasterEntities.kt. */
+
+/** Order = keranjang/bill/transaksi (R7–R14). */
+@Entity(
+    tableName = "orders",
+    indices = [
+        // Nomor struk unik per outlet (R9-AC3). NULL untuk Order OPEN/HELD yang belum dibayar.
+        Index(value = ["outletId", "nomorStruk"], unique = true),
+        Index(value = ["outletId", "status"]),
+        Index(value = ["outletId", "dibayarPada"]),
+        Index(value = ["tableId"]),
+        Index(value = ["shiftId"]),
+        Index(value = ["customerId"]),
+        Index(value = ["outletId", "perluCekMutasi"]),
+    ],
+)
+data class Order(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val nomorStruk: String? = null,
+    /** null = Ritel atau F&B "Bawa Pulang". */
+    val tableId: String? = null,
+    val customerId: String? = null,
+    val shiftId: String? = null,
+    val kasirId: String? = null,
+    val status: StatusOrder = StatusOrder.OPEN,
+    /** Label hold, contoh nama pembeli (R8-AC1). */
+    val label: String? = null,
+    val subtotal: Long = 0,
+    val diskonPromo: Long = 0,
+    val diskonMember: Long = 0,
+    val diskonVoucher: Long = 0,
+    val potonganPoin: Long = 0,
+    /** Total semua diskon (jumlah empat kolom di atas). */
+    val diskon: Long = 0,
+    val total: Long = 0,
+    val voucherId: String? = null,
+    val poinDitukar: Long = 0,
+    val catatan: String? = null,
+    /** true jika ada pembayaran konfirmasi manual yang belum dicek mutasinya (R39-AC9). */
+    val perluCekMutasi: Boolean = false,
+    /** Bill tujuan bila status MERGED (R13-AC2). */
+    val digabungKeId: String? = null,
+    /** Bill induk untuk sub-bill split per item (R14-AC1). */
+    val splitDariId: String? = null,
+    val dibayarPada: Long? = null,
+    val alasanVoid: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val deletedAt: Long? = null,
+)
+
+/** Baris Order. Harga & HPP disimpan sebagai snapshot (R18-AC6). */
+@Entity(
+    tableName = "order_items",
+    indices = [Index(value = ["orderId"]), Index(value = ["productId"])],
+)
+data class OrderItem(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val orderId: String,
+    val productId: String,
+    val namaSnapshot: String,
+    val hargaSnapshot: Long,
+    val hppSnapshot: Long,
+    val qty: Int,
+    val ronde: Int = 1,
+    /** true setelah "Simpan Ronde"/"Kirim ke Dapur" (R12-AC3). */
+    val rondeTerkirim: Boolean = false,
+    val diskonItem: Long = 0,
+    val catatan: String? = null,
+    /** Jumlah unit yang sudah diretur dari baris ini (T9.6, R9-AC7). Tidak pernah > qty. */
+    val qtyRetur: Int = 0,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val deletedAt: Long? = null,
+)
+
+/** Pembayaran (R15–R17, R39). Append-only setelah final. */
+@Entity(
+    tableName = "payments",
+    indices = [
+        Index(value = ["orderId"]),
+        Index(value = ["outletId", "status"]),
+        Index(value = ["gatewayOrderId"], unique = true),
+    ],
+)
+data class Payment(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val orderId: String,
+    val metode: MetodeBayar,
+    /** Label pilihan, contoh "GoPay" untuk E-Wallet (R15-AC1). */
+    val labelMetode: String? = null,
+    val jumlah: Long,
+    val kembalian: Long = 0,
+    /** Nomor referensi EDC/bukti bayar (R39-AC7). */
+    val referensi: String? = null,
+    val status: StatusBayar = StatusBayar.PENDING,
+    val verifikasi: Verifikasi,
+    val penyedia: PenyediaGateway? = null,
+    /** Nomor struk + sufiks percobaan (R39-AC1). Unik bila ada. */
+    val gatewayOrderId: String? = null,
+    /** Payload QR yang ditampilkan (QRIS dinamis); tidak pernah dicatat di log. */
+    val qrPayload: String? = null,
+    val kedaluwarsaPada: Long? = null,
+    /** 4 digit terakhir kartu/HP pembayar; nomor lengkap tidak pernah disimpan (R39-AC7). */
+    val empatDigitTerakhir: String? = null,
+    val alasanManual: String? = null,
+    /** userId Manager/Owner yang menyetujui di atas batas nominal (R39-AC8). */
+    val disetujuiOleh: String? = null,
+    val dibuatOleh: String? = null,
+    /** Kolom cek mutasi (R39-AC11). */
+    val dicekMutasiOleh: String? = null,
+    val dicekMutasiPada: Long? = null,
+    val hasilCekMutasi: HasilCekMutasi? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val deletedAt: Long? = null,
+)
+
+/** Shift kasir (R26). Satu shift terbuka per kasir per outlet dijaga repository. */
+@Entity(
+    tableName = "shifts",
+    indices = [Index(value = ["outletId", "kasirId", "selesai"])],
+)
+data class Shift(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val kasirId: String,
+    val mulai: Long,
+    val selesai: Long? = null,
+    val modalAwal: Long,
+    val kasAkhirTercatat: Long? = null,
+    val kasAkhirSistem: Long? = null,
+    val selisih: Long? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val deletedAt: Long? = null,
+)
+
+/**
+ * Kas masuk/keluar di luar penjualan (R26-AC2) dan uang retur yang dikembalikan ke pembeli
+ * (R9-AC7, T9.6). Append-only.
+ * - [shiftId] null bila belum ada shift terbuka (data shift baru aktif di T17).
+ * - [refId] terisi id Order untuk kas keluar retur; null untuk kas masuk/keluar manual shift.
+ *   Laporan arus kas (T16) memisahkan "retur" dan "kas keluar shift" dengan kolom ini (R23-AC2).
+ */
+@Entity(
+    tableName = "cash_movements",
+    indices = [Index(value = ["shiftId"]), Index(value = ["outletId", "createdAt"]), Index(value = ["refId"])],
+)
+data class CashMovement(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val shiftId: String?,
+    val jenis: JenisKas,
+    val jumlah: Long,
+    val alasan: String,
+    val refId: String? = null,
+    val userId: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val deletedAt: Long? = null,
+)
+
+/** Pengeluaran operasional (R22-AC3). */
+@Entity(
+    tableName = "expenses",
+    indices = [Index(value = ["outletId", "tanggal"])],
+)
+data class Expense(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val kategori: String,
+    val jumlah: Long,
+    val tanggal: Long,
+    val catatan: String? = null,
+    val userId: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val deletedAt: Long? = null,
+)

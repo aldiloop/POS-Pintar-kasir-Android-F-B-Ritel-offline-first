@@ -1,0 +1,103 @@
+package com.pospintar.app.sync
+
+import com.pospintar.app.data.OperasiSync
+import com.pospintar.app.data.SyncQueue
+import com.pospintar.app.net.HttpClientPalsu
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Unit test [RestSyncApi] dengan [FakeSyncServer] (T10A.13, R43-AC12 parsial).
+ * Murni JVM, tanpa jaringan. Kasus pull-apply ke Room ada di androidTest (PenerapPullTest).
+ */
+class RestSyncApiTest {
+
+    private val server = FakeSyncServer()
+    private val konfigurasi = KonfigurasiSync("https://contoh.test", "token-oke", "dev-1", "A1")
+    private val api = RestSyncApi(server, konfigurasi)
+
+    private fun entri(id: Long, entityId: String, updatedAt: Long = 1000L) = SyncQueue(
+        id = id, entityType = "orders", entityId = entityId, outletId = "o1",
+        operasi = OperasiSync.UPSERT, payload = "{\"id\":\"$entityId\"}", updatedAt = updatedAt, createdAt = updatedAt,
+    )
+
+    @Test fun tesKoneksiBerhasil() = runBlocking {
+        val hasil = api.tesKoneksi(server.serverTime)
+        assertTrue(hasil is HasilTesKoneksi.Ok)
+        assertEquals(0L, (hasil as HasilTesKoneksi.Ok).selisihJamMs)
+    }
+
+    @Test fun tesKoneksiTokenDitolak() = runBlocking {
+        val apiSalah = RestSyncApi(server, konfigurasi.copy(token = "salah"))
+        assertTrue(apiSalah.tesKoneksi() is HasilTesKoneksi.TokenDitolak)
+    }
+
+    @Test fun tesKoneksiTanpaInternet() = runBlocking {
+        val apiMati = RestSyncApi(HttpClientPalsu(), konfigurasi)
+        assertTrue(apiMati.tesKoneksi() is HasilTesKoneksi.Gagal)
+    }
+
+    @Test fun pushSemuaDiterima() = runBlocking {
+        val hasil = api.kirimBatch(listOf(entri(1, "e1"), entri(2, "e2")))
+        assertTrue(hasil is HasilKirim.Berhasil)
+        assertEquals(2, server.rekaman.size)
+    }
+
+    @Test fun pushSebagianDitolak() = runBlocking {
+        val hasil = api.kirimBatch(listOf(entri(1, "e1"), entri(2, "tolak-e2")))
+        assertTrue(hasil is HasilKirim.Sebagian)
+        val sebagian = hasil as HasilKirim.Sebagian
+        assertEquals(listOf("e1"), sebagian.diterima)
+        assertEquals("Validasi gagal.", sebagian.ditolak["tolak-e2"])
+    }
+
+    @Test fun pushTokenDitolakJadiPermanen() = runBlocking {
+        val apiSalah = RestSyncApi(server, konfigurasi.copy(token = "salah"))
+        val hasil = apiSalah.kirimBatch(listOf(entri(1, "e1")))
+        assertTrue(hasil is HasilKirim.Permanen)
+        assertEquals("Token ditolak server.", (hasil as HasilKirim.Permanen).pesan)
+    }
+
+    @Test fun pushServer500JadiSementara() = runBlocking {
+        server.gagal500 = true
+        val hasil = api.kirimBatch(listOf(entri(1, "e1")))
+        assertTrue(hasil is HasilKirim.Sementara)
+        server.gagal500 = false
+    }
+
+    @Test fun pullMengembalikanPerubahanDenganCursor() = runBlocking {
+        api.kirimBatch(listOf(entri(1, "e1"), entri(2, "e2"), entri(3, "e3")))
+        val pertama = api.pull("o1", null, limit = 2)
+        assertTrue(pertama is HasilPull.Sukses)
+        val p1 = pertama as HasilPull.Sukses
+        assertEquals(2, p1.perubahan.size)
+        assertTrue(p1.masihAda)
+        assertEquals("e1", p1.perubahan[0].entityId)
+        val kedua = api.pull("o1", p1.cursorBerikutnya, limit = 2)
+        val p2 = kedua as HasilPull.Sukses
+        assertEquals(1, p2.perubahan.size)
+        assertEquals("e3", p2.perubahan[0].entityId)
+        assertTrue(!p2.masihAda)
+    }
+
+    @Test fun pullTokenDitolak() = runBlocking {
+        val apiSalah = RestSyncApi(server, konfigurasi.copy(token = "salah"))
+        assertTrue(apiSalah.pull("o1", null) is HasilPull.TokenDitolak)
+    }
+
+    @Test fun pullTanpaInternetJadiSementara() = runBlocking {
+        val apiMati = RestSyncApi(HttpClientPalsu(), konfigurasi)
+        assertTrue(apiMati.pull("o1", null) is HasilPull.Sementara)
+    }
+
+    @Test fun pushMengirimHeaderAuthDanDeviceId() = runBlocking {
+        api.kirimBatch(listOf(entri(1, "e1")))
+        val (metode, url, header) = server.permintaan.last()
+        assertEquals("POST", metode)
+        assertTrue(url.endsWith("/v1/sync/push"))
+        assertEquals("Bearer token-oke", header["Authorization"])
+        assertEquals("dev-1", header["X-Device-Id"])
+    }
+}

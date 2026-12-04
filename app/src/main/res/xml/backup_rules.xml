@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aturan backup Android 8–11 (fullBackupContent, R33-AC4). allowBackup="false" sudah mematikan
+     backup; file ini menjaga agar database dan preferensi terenkripsi tetap dikecualikan bila
+     pengaturan itu berubah. Android 12+ memakai data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="." />
+</full-backup-content>

@@ -1,0 +1,258 @@
+package com.pospintar.app.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.pospintar.app.R
+import com.pospintar.app.ui.screens.LayarMemuat
+import com.pospintar.app.ui.screens.LayarPesan
+import com.pospintar.app.ui.screens.auth.GantiPinScreen
+import com.pospintar.app.ui.screens.auth.KeamananAkunScreen
+import com.pospintar.app.ui.screens.auth.LoginScreen
+import com.pospintar.app.ui.screens.auth.LupaPinScreen
+import com.pospintar.app.ui.screens.backup.BackupScreen
+import com.pospintar.app.ui.screens.backup.PulihkanScreen
+import com.pospintar.app.ui.screens.beranda.BerandaScreen
+import com.pospintar.app.ui.screens.kasir.CheckoutScreen
+import com.pospintar.app.ui.screens.kasir.DitahanScreen
+import com.pospintar.app.ui.screens.kasir.KatalogKasir
+import com.pospintar.app.ui.screens.kasir.KeranjangScreen
+import com.pospintar.app.ui.screens.kasir.QrisScreen
+import com.pospintar.app.ui.screens.kasir.RiwayatScreen
+import com.pospintar.app.ui.screens.kasir.StrukScreen
+import com.pospintar.app.ui.screens.laporan.CekMutasiScreen
+import com.pospintar.app.ui.screens.meja.MejaKelolaScreen
+import com.pospintar.app.ui.screens.meja.MejaScreen
+import com.pospintar.app.ui.screens.onboarding.KeamananScreen
+import com.pospintar.app.ui.screens.onboarding.OnboardingScreen
+import com.pospintar.app.ui.screens.scan.ScanScreen
+import com.pospintar.app.ui.screens.settings.PengaturanScreen
+import com.pospintar.app.ui.screens.settings.PembayaranScreen
+import com.pospintar.app.ui.screens.settings.PrinterScreen
+import com.pospintar.app.ui.screens.settings.SinkronisasiScreen
+
+/**
+ * NavHost utama (T2.3, T5.6). Rute terlindungi dibungkus [composableTerjaga] sehingga guard peran
+ * berlaku walau rute dibuka langsung (R25-AC3). Bila sesi berakhir (keluar, restore backup),
+ * rute terlindungi mengarahkan kembali ke login dan seluruh back stack dibersihkan.
+ */
+@Composable
+fun PosNavHost(
+    ruteAwal: Rute,
+    sesi: PenyediaSesi,
+    navController: NavHostController = rememberNavController(),
+) {
+    /** Bersihkan seluruh back stack (ViewModel lama ikut dibuang) lalu buka [tujuan]. */
+    fun keAwal(tujuan: Rute) {
+        navController.navigate(tujuan.path) {
+            popUpTo(navController.graph.id) { inclusive = true }
+            launchSingleTop = true
+        }
+    }
+
+    NavHost(navController = navController, startDestination = ruteAwal.path) {
+        composable(Rute.ONBOARDING.path) {
+            OnboardingScreen(
+                onSelesai = {
+                    navController.navigate(Rute.KEAMANAN.path) {
+                        popUpTo(Rute.ONBOARDING.path) { inclusive = true }
+                    }
+                },
+                onPulihkanBackup = { navController.navigate(Rute.PULIHKAN_BACKUP.path) },
+            )
+        }
+        composable(Rute.KEAMANAN.path) {
+            KeamananScreen(onLanjut = { keAwal(Rute.LOGIN) })
+        }
+        composable(Rute.PULIHKAN_BACKUP.path) {
+            PulihkanScreen(
+                onSelesai = { keAwal(Rute.LOGIN) },
+                onKembali = { navController.popBackStack() },
+                onBuatBackupDulu = { navController.navigate(Rute.BACKUP.path) },
+            )
+        }
+        composable(Rute.LOGIN.path) {
+            LoginScreen(
+                onMasuk = { keAwal(Rute.BERANDA) },
+                onLupaPin = { navController.navigate(Rute.LUPA_PIN.path) },
+            )
+        }
+        composable(Rute.LUPA_PIN.path) {
+            LupaPinScreen(onSelesai = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.BERANDA, sesi, { keAwal(Rute.LOGIN) }) {
+            BerandaScreen(
+                onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
+                onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
+                onBackup = { navController.navigate(Rute.BACKUP.path) },
+                onKasir = { navController.navigate(Rute.KASIR.path) },
+                onMeja = { tableId -> navController.navigate(TujuanRute.meja(tableId)) },
+                onDitahan = { navController.navigate(Rute.DITAHAN.path) },
+                onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
+                onKelolaMeja = { navController.navigate(Rute.MEJA_KELOLA.path) },
+                onBawaPulang = { navController.navigate(Rute.KASIR.path) },
+                onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
+            )
+        }
+        composableTerjaga(Rute.MEJA, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
+            MejaScreen(
+                tableId = backStack.arguments?.getString("tableId") ?: "",
+                onKembali = { navController.popBackStack() },
+                onBayar = { orderId -> navController.navigate(TujuanRute.checkout(orderId)) },
+            )
+        }
+        composableTerjaga(Rute.MEJA_KELOLA, sesi, { keAwal(Rute.LOGIN) }) {
+            MejaKelolaScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.KASIR, sesi, { keAwal(Rute.LOGIN) }) {
+            KatalogKasir(
+                onKeranjang = { navController.navigate(Rute.KERANJANG.path) },
+                onScan = { navController.navigate(Rute.SCAN.path) },
+            )
+        }
+        composableTerjaga(Rute.KERANJANG, sesi, { keAwal(Rute.LOGIN) }) {
+            KeranjangScreen(
+                onKembali = { navController.popBackStack() },
+                onBayar = { navController.navigate(TujuanRute.checkout()) },
+                onDitahan = { navController.navigate(Rute.DITAHAN.path) },
+            )
+        }
+        composableTerjaga(Rute.DITAHAN, sesi, { keAwal(Rute.LOGIN) }) {
+            DitahanScreen(
+                onKembali = { navController.popBackStack() },
+                onDilanjutkan = { navController.navigate(Rute.KERANJANG.path) },
+            )
+        }
+        composableTerjaga(Rute.SCAN, sesi, { keAwal(Rute.LOGIN) }) {
+            ScanScreen(
+                onKembali = { navController.popBackStack() },
+                onTambahProduk = { barcode -> navController.navigate(TujuanRute.produkBaru(barcode)) },
+            )
+        }
+        composableTerjaga(Rute.CHECKOUT, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
+            CheckoutScreen(
+                onKembali = { navController.popBackStack() },
+                onSelesai = { orderId ->
+                    navController.navigate(TujuanRute.struk(orderId, salinan = false, baru = true)) {
+                        popUpTo(Rute.KERANJANG.path) { inclusive = true }
+                    }
+                },
+                orderId = backStack.arguments?.getString("orderId"),
+                onQris = { orderId -> navController.navigate(TujuanRute.qris(orderId)) },
+            )
+        }
+        composableTerjaga(Rute.QRIS, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
+            QrisScreen(
+                orderId = backStack.arguments?.getString("orderId") ?: "",
+                onKembali = { navController.popBackStack() },
+                onLunas = { orderId ->
+                    navController.navigate(TujuanRute.struk(orderId, salinan = false, baru = true)) {
+                        popUpTo(Rute.CHECKOUT.path) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composableTerjaga(Rute.CEK_MUTASI, sesi, { keAwal(Rute.LOGIN) }) {
+            CekMutasiScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.STRUK, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
+            val args = backStack.arguments
+            StrukScreen(
+                orderId = args?.getString("orderId") ?: "",
+                salinan = args?.getBoolean("salinan") ?: false,
+                baru = args?.getBoolean("baru") ?: false,
+                onKembali = { navController.popBackStack() },
+                onTransaksiBaru = { keAwal(Rute.BERANDA) },
+            )
+        }
+        composableTerjaga(Rute.RIWAYAT, sesi, { keAwal(Rute.LOGIN) }) {
+            RiwayatScreen(
+                onKembali = { navController.popBackStack() },
+                onBuka = { orderId -> navController.navigate(TujuanRute.struk(orderId, salinan = true, baru = false)) },
+            )
+        }
+        composableTerjaga(Rute.PRINTER, sesi, { keAwal(Rute.LOGIN) }) {
+            PrinterScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.PRODUK_BARU, sesi, { keAwal(Rute.LOGIN) }) {
+            // Placeholder sampai form produk lengkap dibuat di T14.2: jangan biarkan navigasi
+            // dari ScanScreen jatuh ke rute yang tidak terdaftar (crash).
+            LayarPesan(
+                judul = stringResource(R.string.produk_baru_judul),
+                pesan = stringResource(R.string.produk_baru_pesan),
+                teksTombol = stringResource(R.string.kembali),
+                onTombol = { navController.popBackStack() },
+            )
+        }
+        composableTerjaga(Rute.PENGATURAN, sesi, { keAwal(Rute.LOGIN) }) {
+            PengaturanScreen(
+                onKembali = { navController.popBackStack() },
+                onBackup = { navController.navigate(Rute.BACKUP.path) },
+                onKeamanan = { navController.navigate(Rute.KEAMANAN_AKUN.path) },
+                onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
+                onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
+                onPembayaran = { navController.navigate(Rute.PEMBAYARAN.path) },
+                onResetDemoSelesai = { keAwal(Rute.KEAMANAN) },
+            )
+        }
+        composableTerjaga(Rute.PEMBAYARAN, sesi, { keAwal(Rute.LOGIN) }) {
+            PembayaranScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.SINKRONISASI, sesi, { keAwal(Rute.LOGIN) }) {
+            SinkronisasiScreen(
+                onKembali = { navController.popBackStack() },
+                onBackup = { navController.navigate(Rute.BACKUP.path) },
+            )
+        }
+        composableTerjaga(Rute.BACKUP, sesi, { keAwal(Rute.LOGIN) }) {
+            BackupScreen(
+                onKembali = { navController.popBackStack() },
+                onPulihkan = { navController.navigate(Rute.PULIHKAN_BACKUP.path) },
+            )
+        }
+        composableTerjaga(Rute.KEAMANAN_AKUN, sesi, { keAwal(Rute.LOGIN) }) {
+            KeamananAkunScreen(
+                onKembali = { navController.popBackStack() },
+                onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
+            )
+        }
+        composableTerjaga(Rute.GANTI_PIN, sesi, { keAwal(Rute.LOGIN) }) {
+            GantiPinScreen(onSelesai = { navController.popBackStack() })
+        }
+    }
+}
+
+/**
+ * Mendaftarkan rute dengan pemeriksaan [Rute.boleh] sebelum isi layar dirender. Tanpa sesi →
+ * kembali ke login; peran tidak berhak → layar "Akses ditolak".
+ */
+private fun NavGraphBuilder.composableTerjaga(
+    rute: Rute,
+    sesi: PenyediaSesi,
+    keLogin: () -> Unit,
+    isi: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) {
+    composable(rute.path) { backStack ->
+        val peran by sesi.peranAktif.collectAsStateWithLifecycle()
+        when {
+            peran == null -> {
+                LaunchedEffect(Unit) { keLogin() }
+                LayarMemuat()
+            }
+            rute.boleh(peran) -> isi(backStack)
+            else -> LayarPesan(
+                judul = stringResource(R.string.akses_ditolak_judul),
+                pesan = stringResource(R.string.akses_ditolak_pesan),
+                teksTombol = null,
+                onTombol = {},
+            )
+        }
+    }
+}

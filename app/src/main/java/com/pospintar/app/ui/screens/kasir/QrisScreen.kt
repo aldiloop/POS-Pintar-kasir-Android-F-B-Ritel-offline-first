@@ -1,0 +1,167 @@
+package com.pospintar.app.ui.screens.kasir
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pospintar.app.R
+import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.payment.StatusGateway
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.viewmodel.QrisViewModel
+import com.pospintar.app.ui.viewmodel.SumberQris
+import com.pospintar.app.util.RupiahFormatter
+import kotlinx.coroutines.delay
+
+/**
+ * Layar QRIS (T13.4, T13.7, R16-AC3): QR + nominal + nama merchant + hitung mundur
+ * kedaluwarsa (default 15 menit). Label sumber jujur: nama gateway, "QRIS Statis", atau
+ * "DEMO — bukan pembayaran sungguhan". Status dicek otomatis (polling T13A.4); bila lunas,
+ * layar pindah ke struk. QRIS statis/demo dikonfirmasi lewat form manual (T13A.6).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QrisScreen(
+    orderId: String,
+    onKembali: () -> Unit,
+    onLunas: (orderId: String) -> Unit,
+    vm: QrisViewModel = viewModel(factory = QrisViewModel.factory(orderId)),
+) {
+    val order by vm.order.collectAsStateWithLifecycle()
+    val namaOutlet by vm.namaOutlet.collectAsStateWithLifecycle()
+    val s by vm.state.collectAsStateWithLifecycle()
+    val batasManual by vm.batasManual.collectAsStateWithLifecycle()
+    val totalManual by vm.totalManual.collectAsStateWithLifecycle()
+    var tampilManual by remember { mutableStateOf(false) }
+    var sekarang by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(s.lunasOrderId) {
+        s.lunasOrderId?.let {
+            vm.lunasDitangani()
+            onLunas(it)
+        }
+    }
+    LaunchedEffect(s.kedaluwarsaPada, s.status) {
+        while (s.status == StatusGateway.PENDING && s.kedaluwarsaPada != null) {
+            delay(1_000)
+            sekarang = System.currentTimeMillis()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.qris_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (s.sedangMemuat) {
+                CircularProgressIndicator()
+                return@Column
+            }
+            s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+            val total = order?.total ?: 0L
+            Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineMedium)
+            namaOutlet?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            s.qrBitmap?.let { bitmap ->
+                Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
+            }
+            when (s.sumber) {
+                SumberQris.GATEWAY -> Text(stringResource(R.string.qris_sumber_gateway, s.namaPenyedia ?: ""))
+                SumberQris.STATIS -> Text(stringResource(R.string.qris_sumber_statis))
+                SumberQris.DEMO -> Text(
+                    stringResource(R.string.qris_sumber_demo),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            s.kedaluwarsaPada?.let { kedaluwarsa ->
+                val sisaMs = (kedaluwarsa - sekarang).coerceAtLeast(0)
+                Text(
+                    stringResource(R.string.qris_sisa_waktu, sisaMs / 60_000, (sisaMs / 1_000) % 60),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            when (s.status) {
+                StatusGateway.PENDING -> {
+                    Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
+                    if (s.sumber != SumberQris.GATEWAY) {
+                        Button(
+                            onClick = { tampilManual = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) { Text(stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(total))) }
+                    }
+                    OutlinedButton(
+                        onClick = vm::batalkan,
+                        enabled = s.paymentId != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.qris_batalkan)) }
+                }
+                StatusGateway.SUCCESS -> {
+                    Text(stringResource(R.string.qris_lunas), style = MaterialTheme.typography.titleMedium)
+                }
+                else -> {
+                    Button(
+                        onClick = vm::buatUlang,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.qris_buat_ulang)) }
+                }
+            }
+        }
+    }
+
+    if (tampilManual) {
+        DialogKonfirmasiManual(
+            metode = MetodeBayar.QRIS,
+            jumlah = order?.total ?: 0L,
+            batasManual = batasManual,
+            totalManualSudahAda = totalManual,
+            onKonfirmasi = { input, label, penyetujuId ->
+                tampilManual = false
+                vm.konfirmasiManual(input, penyetujuId, label)
+            },
+            onBatal = { tampilManual = false },
+        )
+    }
+}

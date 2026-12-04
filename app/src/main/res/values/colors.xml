@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Warna jendela & ikon launcher. Palet UI lengkap ada di ui/theme/Color.kt. -->
+<resources>
+    <color name="latar_jendela">#FFF6FBF5</color>
+    <color name="ikon_latar">#FF1B6C4A</color>
+</resources>

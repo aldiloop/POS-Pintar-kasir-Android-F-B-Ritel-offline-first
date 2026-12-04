@@ -1,0 +1,622 @@
+package com.pospintar.app.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pospintar.app.AppContainer
+import com.pospintar.app.R
+import com.pospintar.app.data.Category
+import com.pospintar.app.data.Keputusan
+import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.data.Order
+import com.pospintar.app.data.OrderItem
+import com.pospintar.app.data.Payment
+import com.pospintar.app.data.Peran
+import com.pospintar.app.data.Permission
+import com.pospintar.app.data.Product
+import com.pospintar.app.data.RoleGuard
+import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.data.dao.RingkasanDitahan
+import com.pospintar.app.data.repository.HasilBayarSebagian
+import com.pospintar.app.data.repository.HasilCheckout
+import com.pospintar.app.data.repository.HasilKeranjang
+import com.pospintar.app.data.repository.HasilManual
+import com.pospintar.app.data.repository.HasilVoidRetur
+import com.pospintar.app.data.repository.ManualInput
+import com.pospintar.app.data.repository.LabelStruk
+import com.pospintar.app.printer.AlasanGagalCetak
+import com.pospintar.app.printer.DataStruk
+import com.pospintar.app.printer.HasilCetak
+import com.pospintar.app.printer.ReceiptRenderer
+import com.pospintar.app.ui.screens.auth.Pesan
+import com.pospintar.app.util.RupiahFormatter
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+private val BERBAGI = SharingStarted.WhileSubscribed(5_000)
+
+/** Jeda debounce pencarian katalog (R5-AC3, T6.3). */
+const val DEBOUNCE_CARI_MS = 300L
+
+/** Pesan "Printer tidak terhubung…" dan sejenisnya untuk [AlasanGagalCetak] (R42-AC7). */
+fun pesanGagalCetak(a: AlasanGagalCetak): Pesan = when (a) {
+    AlasanGagalCetak.BELUM_DIPILIH -> Pesan(R.string.cetak_gagal_belum_dipilih)
+    AlasanGagalCetak.IZIN_DITOLAK -> Pesan(R.string.cetak_gagal_izin)
+    AlasanGagalCetak.TANPA_BLUETOOTH -> Pesan(R.string.cetak_gagal_tanpa_bluetooth)
+    AlasanGagalCetak.BLUETOOTH_MATI, AlasanGagalCetak.KONEKSI_GAGAL -> Pesan(R.string.cetak_gagal_umum)
+}
+
+// ============================================================================ Katalog (T6)
+
+/**
+ * Katalog kasir (T6.1–T6.4, R5): filter kategori, pencarian nama/SKU/barcode dengan debounce
+ * 300 ms (query Room LIKE ber-index), stok diperbarui otomatis lewat Flow Room (R19-AC3).
+ */
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class KatalogViewModel(container: AppContainer) : ViewModel() {
+    private val repo = container.repositori
+    private val outletId = container.settingsStore.outletAktifId
+
+    private val _kata = MutableStateFlow("")
+    val kata: StateFlow<String> = _kata.asStateFlow()
+
+    private val _kategoriTerpilih = MutableStateFlow<String?>(null)
+    /** null = chip "Semua". */
+    val kategoriTerpilih: StateFlow<String?> = _kategoriTerpilih.asStateFlow()
+
+    val kategori: StateFlow<List<Category>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeKategori(id) }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
+    private val kataTenang = _kata
+        .debounce { if (it.isBlank()) 0L else DEBOUNCE_CARI_MS }
+        .map { it.trim() }
+        .distinctUntilChanged()
+
+    val produk: StateFlow<List<Product>> = combine(outletId, _kategoriTerpilih, kataTenang) { id, kat, kata -> Triple(id, kat, kata) }
+        .flatMapLatest { (id, kat, kata) ->
+            when {
+                id == null -> flowOf(emptyList())
+                kata.isNotEmpty() -> repo.produk.cari(id, kata).map { l -> if (kat == null) l else l.filter { it.categoryId == kat } }
+                kat == null -> repo.produk.observeProdukAktif(id)
+                else -> repo.produk.observeProdukPerKategori(id, kat)
+            }
+        }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
+    /**
+     * Slot badge "B1G1" (T6.4). Sengaja selalu kosong sampai promo B1G1 diaktifkan di T20;
+     * T20 mengganti sumbernya dengan id produk yang punya promo berlaku.
+     */
+    val produkB1g1: StateFlow<Set<String>> = MutableStateFlow(emptySet<String>()).asStateFlow()
+
+    fun ubahKata(k: String) {
+        _kata.value = k.take(60)
+    }
+
+    fun pilihKategori(id: String?) {
+        _kategoriTerpilih.value = id
+    }
+
+    companion object {
+        val Factory = pabrikVm { KatalogViewModel(it) }
+    }
+}
+
+// ============================================================================ Keranjang & hold (T8)
+
+/** Hasil scan untuk layar scan (T7.3, T7.4). */
+sealed interface HasilScan {
+    data class Ditambahkan(val nama: String) : HasilScan
+    data class TidakDikenal(val kode: String) : HasilScan
+    data class Ditolak(val pesan: Pesan) : HasilScan
+}
+
+/**
+ * Keranjang berbasis Order OPEN di Room (T8.1): isi keranjang bertahan walau proses dimatikan
+ * paksa karena selalu dibaca ulang dari database. Juga mengelola transaksi ditahan (T8.5).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CartViewModel(private val container: AppContainer) : ViewModel() {
+    private val repo = container.repositori
+    private val settings = container.settingsStore
+    private val sesi = container.sessionManager
+
+    val peran: StateFlow<Peran?> = sesi.peranAktif
+
+    val keranjang: StateFlow<Order?> = combine(settings.outletAktifId, sesi.sesi) { o, s -> o to s?.userId }
+        .distinctUntilChanged()
+        .flatMapLatest { (o, u) -> if (o == null || u == null) flowOf(null) else repo.kasir.observeKeranjangAktif(o, u) }
+        .stateIn(viewModelScope, BERBAGI, null)
+
+    val item: StateFlow<List<OrderItem>> = keranjang.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.kasir.observeItem(id) }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
+    val ditahan: StateFlow<List<RingkasanDitahan>> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.kasir.observeDitahan(id) }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
+    private val _pesan = MutableStateFlow<Pesan?>(null)
+    val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
+
+    /** Id transaksi ditahan yang menunggu keputusan "tahan keranjang aktif dulu?" (R8-AC3). */
+    private val _tawarTahan = MutableStateFlow<String?>(null)
+    val tawarTahan: StateFlow<String?> = _tawarTahan.asStateFlow()
+
+    /** true sekali setelah "Lanjutkan" berhasil; layar kembali ke keranjang. */
+    private val _dilanjutkan = MutableStateFlow(false)
+    val dilanjutkan: StateFlow<Boolean> = _dilanjutkan.asStateFlow()
+
+    private suspend fun konteks(): Pair<String, String>? {
+        val o = settings.outletAktifId.first() ?: return null
+        val u = sesi.sesi.value?.userId ?: return null
+        return o to u
+    }
+
+    private fun jalankan(blok: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                blok()
+            } catch (e: Exception) {
+                _pesan.value = Pesan(R.string.galat_umum)
+            }
+        }
+    }
+
+    private fun tanganiHasil(h: HasilKeranjang) {
+        _pesan.value = pesanKeranjang(h)
+    }
+
+    fun tambah(p: Product) = jalankan {
+        val (o, u) = konteks() ?: return@jalankan
+        tanganiHasil(repo.kasir.keranjang.tambahProduk(o, u, p.id, settings.izinkanStokMinus.first()))
+    }
+
+    /** Tambah lewat barcode (scan kamera atau input manual, R6-AC3/AC5). */
+    suspend fun tambahBarcode(kode: String): HasilScan {
+        val (o, u) = konteks() ?: return HasilScan.Ditolak(Pesan(R.string.galat_umum))
+        val p = repo.kasir.ambilProdukByBarcode(o, kode) ?: return HasilScan.TidakDikenal(kode)
+        return when (val h = repo.kasir.keranjang.tambahProduk(o, u, p.id, settings.izinkanStokMinus.first())) {
+            is HasilKeranjang.Berhasil -> HasilScan.Ditambahkan(p.nama)
+            HasilKeranjang.ProdukTidakTersedia -> HasilScan.TidakDikenal(kode)
+            else -> HasilScan.Ditolak(pesanKeranjang(h) ?: Pesan(R.string.galat_umum))
+        }
+    }
+
+    fun ubahQty(i: OrderItem, qty: Int) = jalankan {
+        tanganiHasil(repo.kasir.keranjang.ubahQty(i.id, i.orderId, qty, settings.izinkanStokMinus.first()))
+    }
+
+    fun hapus(i: OrderItem) = jalankan { tanganiHasil(repo.kasir.keranjang.hapusItem(i.id, i.orderId)) }
+
+    fun ubahCatatan(i: OrderItem, catatan: String) = jalankan {
+        tanganiHasil(repo.kasir.keranjang.ubahCatatan(i.id, i.orderId, catatan))
+    }
+
+    fun tahan(label: String?) = jalankan {
+        val id = keranjang.value?.id ?: return@jalankan
+        val h = repo.kasir.keranjang.tahan(id, label)
+        _pesan.value = if (h is HasilKeranjang.Berhasil) Pesan(R.string.kasir_ditahan, galat = false) else pesanKeranjang(h)
+    }
+
+    fun lanjutkan(heldId: String, tahanAktif: Boolean = false) = jalankan {
+        val (o, u) = konteks() ?: return@jalankan
+        _tawarTahan.value = null
+        when (val h = repo.kasir.keranjang.lanjutkan(heldId, o, u, tahanAktif)) {
+            HasilKeranjang.PerluTahanKeranjangAktif -> { _tawarTahan.value = heldId }
+            is HasilKeranjang.Berhasil -> { _dilanjutkan.value = true }
+            else -> { tanganiHasil(h) }
+        }
+    }
+
+    fun batalLanjutkan() {
+        _tawarTahan.value = null
+    }
+
+    fun dilanjutkanDitangani() {
+        _dilanjutkan.value = false
+    }
+
+    /** Hapus transaksi ditahan (status VOID) + AuditLog dengan nama pengguna (R8-AC4). */
+    fun hapusDitahan(heldId: String) = jalankan {
+        val u = sesi.sesi.value?.userId ?: return@jalankan
+        if (!RoleGuard.boleh(sesi.peranAktif.value, Permission.TRANSAKSI)) return@jalankan
+        tanganiHasil(repo.kasir.keranjang.hapusDitahan(heldId, u))
+    }
+
+    fun pesanDitampilkan() {
+        _pesan.value = null
+    }
+
+    companion object {
+        val Factory = pabrikVm { CartViewModel(it) }
+
+        fun pesanKeranjang(h: HasilKeranjang): Pesan? = when (h) {
+            is HasilKeranjang.Berhasil -> null
+            is HasilKeranjang.StokKurang -> Pesan(R.string.kasir_stok_kurang, h.sisa)
+            HasilKeranjang.ProdukTidakTersedia -> Pesan(R.string.kasir_produk_tidak_tersedia)
+            HasilKeranjang.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
+            HasilKeranjang.KeranjangKosong -> Pesan(R.string.kasir_keranjang_kosong)
+            HasilKeranjang.QtyTidakValid -> Pesan(R.string.kasir_qty_tidak_valid)
+            HasilKeranjang.PerluTahanKeranjangAktif -> null
+        }
+    }
+}
+
+// ============================================================================ Checkout tunai (T9.1)
+
+data class CheckoutState(
+    val diterima: Long? = null,
+    val sedangProses: Boolean = false,
+    val pesan: Pesan? = null,
+    /** Guard shift (T9.7) menolak; UI menampilkan pintasan "Buka Shift" setelah T17. */
+    val butuhShift: Boolean = false,
+    /** Diisi setelah PAID tersimpan; layar pindah ke struk. */
+    val selesaiOrderId: String? = null,
+    /** Sisa yang belum dibayar (T13.2, split tender): total − Σ Payment SUCCESS. */
+    val sisa: Long = 0,
+    /** Total konfirmasi manual pada Order — dasar batas PIN Manager (T13A.7). */
+    val totalManual: Long = 0,
+    /** Pembayaran yang sudah tercatat pada Order ini (untuk tampilan split tender). */
+    val pembayaran: List<Payment> = emptyList(),
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CheckoutViewModel(
+    private val container: AppContainer,
+    /** Bila diisi (bill meja, T11.7), checkout menargetkan Order ini; null = keranjang aktif. */
+    private val orderIdTetap: String? = null,
+) : ViewModel() {
+    private val repo = container.repositori
+    private val settings = container.settingsStore
+    private val sesi = container.sessionManager
+
+    val keranjang: StateFlow<Order?> = if (orderIdTetap != null) {
+        repo.kasir.observeOrder(orderIdTetap).stateIn(viewModelScope, BERBAGI, null)
+    } else {
+        combine(settings.outletAktifId, sesi.sesi) { o, s -> o to s?.userId }
+            .distinctUntilChanged()
+            .flatMapLatest { (o, u) -> if (o == null || u == null) flowOf(null) else repo.kasir.observeKeranjangAktif(o, u) }
+            .stateIn(viewModelScope, BERBAGI, null)
+    }
+
+    val item: StateFlow<List<OrderItem>> = keranjang.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.kasir.observeItem(id) }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
+    private val _state = MutableStateFlow(CheckoutState())
+    val state: StateFlow<CheckoutState> = _state.asStateFlow()
+
+    /** Metode bayar yang dipilih (T13.1); default Tunai. */
+    private val _metode = MutableStateFlow(MetodeBayar.CASH)
+    val metode: StateFlow<MetodeBayar> = _metode.asStateFlow()
+
+    /** Metode yang diaktifkan Owner untuk outlet ini (T13.2); default semua aktif. */
+    val metodeAktif: StateFlow<Set<MetodeBayar>> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(MetodeBayar.entries.toSet()) else settings.metodeAktif(id) }
+        .stateIn(viewModelScope, BERBAGI, MetodeBayar.entries.toSet())
+
+    /** Batas nominal konfirmasi manual (T13A.7) untuk keputusan PIN Manager di UI. */
+    val batasManual: StateFlow<Long> = settings.batasManual
+        .stateIn(viewModelScope, BERBAGI, com.pospintar.app.data.SettingsStore.BATAS_MANUAL_DEFAULT)
+
+    init {
+        // Muat sisa bayar + daftar pembayaran setiap kali Order berubah (split tender, T13.2).
+        viewModelScope.launch {
+            keranjang.map { it?.id }.distinctUntilChanged().collect { id ->
+                if (id == null) {
+                    _state.update { it.copy(sisa = 0, pembayaran = emptyList(), totalManual = 0) }
+                } else {
+                    val bayar = repo.kasir.observePayment(id).first()
+                    val sisa = repo.payment.sisaBayar(id)
+                    val manual = repo.payment.totalManual(id)
+                    _state.update { it.copy(sisa = sisa, pembayaran = bayar, totalManual = manual) }
+                }
+            }
+        }
+    }
+
+    fun pilihMetode(metode: MetodeBayar) {
+        _metode.value = metode
+        _state.update { it.copy(pesan = null) }
+    }
+
+    fun ubahDiterima(teks: String) {
+        val angka = teks.filter { it.isDigit() }.take(12)
+        _state.update { it.copy(diterima = angka.toLongOrNull(), pesan = null) }
+    }
+
+    fun nominalCepat(n: Long) = _state.update { it.copy(diterima = n, pesan = null) }
+
+    fun bayar() {
+        val order = keranjang.value ?: return
+        val kasir = sesi.sesi.value?.userId ?: return
+        val diterima = _state.value.diterima ?: return
+        if (_state.value.sedangProses) return
+        _state.update { it.copy(sedangProses = true, pesan = null) }
+        viewModelScope.launch {
+            val sisa = repo.payment.sisaBayar(order.id)
+            val adaPembayaranSebelumnya = _state.value.pembayaran.any { it.status == com.pospintar.app.data.StatusBayar.SUCCESS }
+            if (diterima < sisa || adaPembayaranSebelumnya) {
+                // Split tender (T13.2): bayar sebagian, Order tetap OPEN sampai lunas.
+                // Jalur ini juga dipakai untuk pelunasan terakhir bila sudah ada pembayaran
+                // sebelumnya (bayarTunai penuh membandingkan dengan total, bukan sisa).
+                val h = try {
+                    repo.payment.bayarTunaiSebagian(order.id, kasir, diterima, settings.izinkanStokMinus.first())
+                } catch (e: Exception) {
+                    null
+                }
+                _state.update {
+                    when (h) {
+                        is HasilBayarSebagian.Berhasil -> {
+                            if (h.lunas) {
+                                container.jadwalkanSyncSekali()
+                                repo.billMeja.kosongkanMejaUntukOrder(order.id)
+                                it.copy(sedangProses = false, selesaiOrderId = order.id, sisa = 0)
+                            } else {
+                                it.copy(
+                                    sedangProses = false,
+                                    sisa = repo.payment.sisaBayar(order.id),
+                                    pembayaran = repo.kasir.observePayment(order.id).first(),
+                                    pesan = Pesan(R.string.checkout_sebagian, RupiahFormatter.format(diterima), galat = false),
+                                )
+                            }
+                        }
+                        is HasilBayarSebagian.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                        HasilBayarSebagian.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
+                        else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
+                    }
+                }
+                return@launch
+            }
+            val h = try {
+                repo.kasir.checkout.bayarTunai(order.id, kasir, diterima, settings.izinkanStokMinus.first())
+            } catch (e: Exception) {
+                null
+            }
+            _state.update {
+                when (h) {
+                    is HasilCheckout.Berhasil -> {
+                        // Transaksi tersimpan + antrean sync terisi (T9.2): minta kirim sekali jalan.
+                        container.jadwalkanSyncSekali()
+                        // Bill meja lunas → meja kembali Kosong (T11.7, R11-AC3).
+                        repo.billMeja.kosongkanMejaUntukOrder(h.orderId)
+                        it.copy(sedangProses = false, selesaiOrderId = h.orderId)
+                    }
+                    is HasilCheckout.UangKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_uang_kurang, RupiahFormatter.format(h.total)))
+                    is HasilCheckout.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    HasilCheckout.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
+                    HasilCheckout.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
+                    HasilCheckout.TidakDitemukan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_tidak_ditemukan))
+                    null -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
+                }
+            }
+        }
+    }
+
+    fun selesaiDitangani() = _state.update { it.copy(selesaiOrderId = null) }
+
+    /** T13A.6–T13A.7 — konfirmasi manual dari layar checkout (kartu EDC / transfer / e-wallet / QRIS statis). */
+    fun konfirmasiManual(
+        metode: MetodeBayar,
+        labelMetode: String?,
+        jumlah: Long,
+        input: ManualInput,
+        penyetujuId: String?,
+    ) {
+        val order = keranjang.value ?: return
+        val kasir = sesi.sesi.value?.userId ?: return
+        if (_state.value.sedangProses) return
+        _state.update { it.copy(sedangProses = true, pesan = null) }
+        viewModelScope.launch {
+            val gatewayTersedia = container.gatewayTersedia()
+            val batas = settings.batasManual.first()
+            val h = try {
+                repo.payment.konfirmasiManual(
+                    order.id, kasir, metode, labelMetode, jumlah, input, penyetujuId,
+                    gatewayTersedia, batas, demo = false,
+                    izinkanStokMinus = settings.izinkanStokMinus.first(),
+                )
+            } catch (e: Exception) {
+                null
+            }
+            _state.update {
+                when (h) {
+                    is HasilManual.Berhasil -> {
+                        if (h.lunas) {
+                            container.jadwalkanSyncSekali()
+                            repo.billMeja.kosongkanMejaUntukOrder(order.id)
+                            it.copy(sedangProses = false, selesaiOrderId = order.id, sisa = 0)
+                        } else {
+                            it.copy(
+                                sedangProses = false,
+                                sisa = repo.payment.sisaBayar(order.id),
+                                pembayaran = repo.kasir.observePayment(order.id).first(),
+                                pesan = Pesan(R.string.manual_berhasil_sebagian, galat = false),
+                            )
+                        }
+                    }
+                    HasilManual.InputTidakLengkap -> it.copy(sedangProses = false, pesan = Pesan(R.string.manual_input_kurang))
+                    HasilManual.ManualDitolakGatewayTersedia -> it.copy(sedangProses = false, pesan = Pesan(R.string.manual_ditolak_gateway))
+                    HasilManual.ButuhPersetujuanManager -> it.copy(sedangProses = false, pesan = Pesan(R.string.manual_butuh_manager))
+                    is HasilManual.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    HasilManual.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
+                    else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
+                }
+            }
+        }
+    }
+
+    companion object {
+        val Factory = pabrikVm { CheckoutViewModel(it) }
+
+        /** Checkout satu Order tertentu (bill meja, T11.7). */
+        fun factory(orderId: String?) = pabrikVm { CheckoutViewModel(it, orderId) }
+
+        /** Tombol nominal cepat selain "Uang pas" (R15-AC2). */
+        val NOMINAL_CEPAT = listOf(20_000L, 50_000L, 100_000L)
+    }
+}
+
+// ============================================================================ Struk, void, retur, cetak (T9.4–T9.6, T9A.6–T9A.7)
+
+sealed interface StatusCetak {
+    data object Diam : StatusCetak
+    data object Mencetak : StatusCetak
+    data object Berhasil : StatusCetak
+    data class Gagal(val pesan: Pesan) : StatusCetak
+}
+
+/**
+ * Detail transaksi + struk. [salinan] true saat dibuka dari riwayat (cetak ulang berlabel
+ * "SALINAN", R42-AC8). [baru] true tepat setelah checkout: cetak otomatis bila diaktifkan.
+ * Pencetakan selalu terjadi setelah PAID tersimpan dan tidak pernah mengubah transaksi (R42-AC7).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class StrukViewModel(
+    private val container: AppContainer,
+    private val app: Application,
+    private val orderId: String,
+    private val salinan: Boolean,
+    val baru: Boolean,
+) : ViewModel() {
+    private val repo = container.repositori
+    private val sesi = container.sessionManager
+
+    val peran: StateFlow<Peran?> = sesi.peranAktif
+    val order: StateFlow<Order?> = repo.kasir.observeOrder(orderId).stateIn(viewModelScope, BERBAGI, null)
+    val item: StateFlow<List<OrderItem>> = repo.kasir.observeItem(orderId).stateIn(viewModelScope, BERBAGI, emptyList())
+
+    /** Data struk dibaca ulang setiap Order berubah (contoh setelah void/retur). */
+    val data: StateFlow<DataStruk?> = repo.kasir.observeOrder(orderId)
+        .flatMapLatest { flowOf(if (it == null) null else repo.kasir.dataStruk(orderId, label(), salinan)) }
+        .stateIn(viewModelScope, BERBAGI, null)
+
+    private val _cetak = MutableStateFlow<StatusCetak>(StatusCetak.Diam)
+    val statusCetak: StateFlow<StatusCetak> = _cetak.asStateFlow()
+
+    private val _pesan = MutableStateFlow<Pesan?>(null)
+    val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
+
+    private var otomatisSudahDicek = false
+
+    private fun label() = LabelStruk(
+        tunai = app.getString(R.string.metode_tunai),
+        kartu = app.getString(R.string.metode_kartu),
+        eWallet = app.getString(R.string.metode_ewallet),
+        qris = app.getString(R.string.metode_qris),
+        potonganPromo = app.getString(R.string.potongan_b1g1),
+        diskonMember = app.getString(R.string.potongan_member),
+        voucher = app.getString(R.string.potongan_voucher),
+        poin = app.getString(R.string.potongan_poin),
+        footer = app.getString(R.string.struk_footer),
+    )
+
+    /** Teks struk untuk layar dan dibagikan (T9.4). */
+    fun baris(d: DataStruk): List<String> = ReceiptRenderer.keBaris(ReceiptRenderer.tataLetak(d), KOLOM_LAYAR)
+
+    fun teks(d: DataStruk): String = baris(d).joinToString("\n")
+
+    /** true sekali bila struk baru dan "Cetak otomatis setelah bayar" aktif dengan printer terpilih. */
+    suspend fun perluCetakOtomatis(): Boolean {
+        if (!baru || otomatisSudahDicek) return false
+        otomatisSudahDicek = true
+        val p = container.printerStore.ambil()
+        return p.cetakOtomatis && p.dipilih
+    }
+
+    fun cetak() {
+        if (_cetak.value == StatusCetak.Mencetak) return
+        _cetak.value = StatusCetak.Mencetak
+        viewModelScope.launch {
+            val d = data.value ?: data.first { it != null }
+            val h = d?.let { container.layananCetak.cetakStruk(it) } ?: HasilCetak.Gagal(AlasanGagalCetak.KONEKSI_GAGAL)
+            _cetak.value = when (h) {
+                HasilCetak.Berhasil -> StatusCetak.Berhasil
+                is HasilCetak.Gagal -> StatusCetak.Gagal(pesanGagalCetak(h.alasan))
+            }
+        }
+    }
+
+    fun izinCetakDitolak() {
+        _cetak.value = StatusCetak.Gagal(pesanGagalCetak(AlasanGagalCetak.IZIN_DITOLAK))
+    }
+
+    fun tutupStatusCetak() {
+        _cetak.value = StatusCetak.Diam
+    }
+
+    /** Kasir butuh persetujuan PIN Manager untuk void/retur (R25-AC2). */
+    fun keputusanVoidRetur(): Keputusan = RoleGuard.cek(sesi.peranAktif.value, Permission.VOID_RETUR)
+
+    fun void(alasan: String, penyetujuId: String?) {
+        val u = sesi.sesi.value?.userId ?: return
+        viewModelScope.launch {
+            val h = runCatching { repo.kasir.checkout.void(orderId, u, penyetujuId, alasan) }.getOrNull()
+            if (h is HasilVoidRetur.Berhasil) repo.billMeja.kosongkanMejaUntukOrder(orderId)
+            _pesan.value = pesanVoidRetur(h, R.string.void_berhasil)
+        }
+    }
+
+    fun retur(qty: Map<String, Int>, alasan: String, penyetujuId: String?) {
+        val u = sesi.sesi.value?.userId ?: return
+        viewModelScope.launch {
+            val h = runCatching { repo.kasir.checkout.retur(orderId, u, penyetujuId, qty, alasan) }.getOrNull()
+            _pesan.value = pesanVoidRetur(h, R.string.retur_berhasil)
+        }
+    }
+
+    fun pesanDitampilkan() {
+        _pesan.value = null
+    }
+
+    fun bolehVoidRetur(): Boolean = order.value?.status == StatusOrder.PAID
+
+    companion object {
+        /** Lebar teks struk di layar dan saat dibagikan (sama dengan kertas 58 mm). */
+        const val KOLOM_LAYAR = 32
+
+        fun factory(orderId: String, salinan: Boolean, baru: Boolean) =
+            pabrikVmApp { c, app -> StrukViewModel(c, app, orderId, salinan, baru) }
+
+        private fun pesanVoidRetur(h: HasilVoidRetur?, berhasil: Int): Pesan = when (h) {
+            HasilVoidRetur.Berhasil -> Pesan(berhasil, galat = false)
+            is HasilVoidRetur.BerhasilRetur -> Pesan(R.string.retur_berhasil_nominal, RupiahFormatter.format(h.uangKembali), galat = false)
+            HasilVoidRetur.AlasanWajib -> Pesan(R.string.alasan_wajib)
+            HasilVoidRetur.ButuhPersetujuanManager -> Pesan(R.string.butuh_persetujuan_manager)
+            HasilVoidRetur.BukanTransaksiLunas -> Pesan(R.string.bukan_transaksi_lunas)
+            HasilVoidRetur.QtyTidakValid -> Pesan(R.string.kasir_qty_tidak_valid)
+            HasilVoidRetur.SudahAdaRetur -> Pesan(R.string.void_sudah_ada_retur)
+            HasilVoidRetur.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
+            null -> Pesan(R.string.galat_umum)
+        }
+    }
+}
+
+/** Riwayat transaksi untuk cetak ulang, void, dan retur (T9A.7). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class RiwayatViewModel(container: AppContainer) : ViewModel() {
+    private val repo = container.repositori
+    val riwayat: StateFlow<List<Order>> = container.settingsStore.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.kasir.observeRiwayat(id) }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
+    companion object {
+        val Factory = pabrikVm { RiwayatViewModel(it) }
+    }
+}

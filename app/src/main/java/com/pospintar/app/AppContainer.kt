@@ -1,0 +1,181 @@
+package com.pospintar.app
+
+import android.content.Context
+import android.os.SystemClock
+import com.pospintar.app.backup.BackupExporter
+import com.pospintar.app.backup.BackupRestorer
+import com.pospintar.app.data.AppDatabase
+import com.pospintar.app.data.DemoSeeder
+import com.pospintar.app.data.PenyediaGateway
+import com.pospintar.app.data.SettingsStore
+import kotlinx.coroutines.flow.first
+import com.pospintar.app.data.crypto.DatabaseKeyProvider
+import com.pospintar.app.data.crypto.DatabaseManager
+import com.pospintar.app.data.repository.AuditRepository
+import com.pospintar.app.data.repository.AuthRepository
+import com.pospintar.app.data.repository.BillMejaUseCase
+import com.pospintar.app.data.repository.CrmRepository
+import com.pospintar.app.data.repository.InventoryRepository
+import com.pospintar.app.data.repository.KasirRepository
+import com.pospintar.app.data.repository.LaporanRepository
+import com.pospintar.app.data.repository.MejaRepository
+import com.pospintar.app.data.repository.MergeSplitUseCase
+import com.pospintar.app.data.repository.OrderRepository
+import com.pospintar.app.data.repository.OutletRepository
+import com.pospintar.app.data.repository.PaymentUseCase
+import com.pospintar.app.data.repository.ProdukRepository
+import com.pospintar.app.data.repository.RoomPortKasir
+import com.pospintar.app.data.repository.RoomPortMeja
+import com.pospintar.app.data.repository.UserRepository
+import com.pospintar.app.printer.LayananCetak
+import com.pospintar.app.printer.PengaturanPrinterStore
+import com.pospintar.app.printer.PrinterManager
+import com.pospintar.app.net.HttpClientNyata
+import com.pospintar.app.payment.KunciGatewayStore
+import com.pospintar.app.payment.MidtransGateway
+import com.pospintar.app.payment.PaymentGateway
+import com.pospintar.app.payment.XenditGateway
+import com.pospintar.app.sync.KonfigurasiSyncStore
+import com.pospintar.app.sync.PenyediaSyncApi
+import com.pospintar.app.sync.StatusKoneksi
+import com.pospintar.app.sync.SyncWorker
+import com.pospintar.app.ui.navigation.SessionManager
+import com.pospintar.app.util.EncryptedPrefsSecureStore
+import com.pospintar.app.util.Jam
+import com.pospintar.app.util.KredensialStore
+import com.pospintar.app.util.LayananKodePemulihan
+import com.pospintar.app.util.LayananPin
+import com.pospintar.app.util.Pbkdf2PinHasher
+import com.pospintar.app.util.PinHasher
+import com.pospintar.app.util.SecureStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * DI manual (T2.2, spec §2.1: tanpa Hilt/Dagger). Satu instance per proses, dibuat di [PosPintarApp].
+ *
+ * Objek ringan (SecureStore, DataStore, DatabaseManager, SessionManager) dibuat langsung. Database
+ * baru tersedia setelah [DatabaseManager.buka] sukses (dipanggil di luar main thread oleh
+ * StartupViewModel); [repositori] dibuat sesudahnya dan dibuat ulang otomatis bila database
+ * diganti (contoh setelah restore backup).
+ */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    /** Scope proses untuk kerja yang tidak boleh ikut batal saat layar ditutup. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val secureStore: SecureStore = EncryptedPrefsSecureStore(appContext)
+    val kredensial = KredensialStore(secureStore)
+    val databaseKeyProvider = DatabaseKeyProvider(secureStore)
+    val databaseManager = DatabaseManager(appContext, secureStore, databaseKeyProvider)
+    val settingsStore = SettingsStore(appContext)
+    val pinHasher: PinHasher = Pbkdf2PinHasher()
+    val layananPin = LayananPin(kredensial, pinHasher)
+    val layananKode = LayananKodePemulihan(kredensial, pinHasher)
+
+    /** Sesi login (T5.5); jam monoton agar mengubah jam HP tidak memperpanjang sesi. */
+    val sessionManager = SessionManager(
+        scope = appScope,
+        timeoutMenit = settingsStore.timeoutSesiMenit,
+        jamMonoton = Jam { SystemClock.elapsedRealtime() },
+    )
+
+    /** Printer thermal Bluetooth opsional (T9A); tidak membuka koneksi apa pun saat dibuat. */
+    val printerStore = PengaturanPrinterStore(appContext)
+    val printerManager = PrinterManager(appContext)
+    val layananCetak = LayananCetak(printerManager, printerStore)
+
+    /** Status koneksi internet untuk indikator online/offline (T10.5). */
+    val statusKoneksi = StatusKoneksi(appContext, appScope)
+
+    /** Klien HTTP + konfigurasi sync (T10A.1–T10A.3). */
+    val httpClient = HttpClientNyata()
+    val konfigurasiSync = KonfigurasiSyncStore(settingsStore, secureStore)
+
+    /** Kunci gateway pembayaran (T13.6): Server Key Midtrans / Secret Key Xendit. */
+    val kunciGateway = KunciGatewayStore(secureStore)
+
+    /** Gateway aktif sesuai pengaturan Owner (T13.7): gateway nyata bila kunci ada, stub demo bila tidak. */
+    suspend fun gatewayAktif(): PaymentGateway? {
+        val penyedia = settingsStore.gatewayPenyedia.first() ?: return null
+        val kunci = kunciGateway.ambil(penyedia) ?: return null
+        val sandbox = settingsStore.gatewaySandbox.first()
+        return when (penyedia) {
+            PenyediaGateway.MIDTRANS -> MidtransGateway(httpClient, kunci, sandbox)
+            PenyediaGateway.XENDIT -> XenditGateway(httpClient, kunci)
+        }
+    }
+
+    /** true bila gateway nyata tersedia (penyedia + kunci terisi). */
+    suspend fun gatewayTersedia(): Boolean = gatewayAktif() != null
+
+    /** Kode perangkat aktif untuk nomor struk (T10A.9): diset saat sync diaktifkan (R43-AC10). */
+    @Volatile
+    var kodePerangkatAktif: String? = null
+        private set
+
+    /** Terapkan konfigurasi sync terbaru ke [PenyediaSyncApi] (T10A.3). Dipanggil saat aplikasi
+     *  start dan setiap kali Owner mengubah/menghapus konfigurasi sync. */
+    fun perbaruiSync() {
+        appScope.launch {
+            val konfigurasi = konfigurasiSync.baca()
+            val aktif = settingsStore.syncAktif.first()
+            kodePerangkatAktif = if (aktif) konfigurasi?.kodePerangkat else null
+            PenyediaSyncApi.perbarui(if (aktif) konfigurasi else null, httpClient)
+        }
+    }
+
+    /** Jadwalkan satu kali jalan SyncWorker setelah transaksi berhasil (T10.3). */
+    fun jadwalkanSyncSekali() = SyncWorker.jadwalkanSekali(appContext)
+
+    val backupExporter = BackupExporter(appContext, databaseManager, kredensial, settingsStore)
+    val backupRestorer = BackupRestorer(appContext, databaseManager, databaseKeyProvider, kredensial, settingsStore)
+
+    @Volatile
+    private var cache: Repositori? = null
+
+    /** Repository untuk database yang sedang terbuka. Melempar bila database belum dibuka. */
+    val repositori: Repositori
+        get() {
+            val db = databaseManager.database ?: error("Database belum dibuka")
+            cache?.takeIf { it.db === db }?.let { return it }
+            synchronized(this) {
+                cache?.takeIf { it.db === db }?.let { return it }
+                return Repositori(db, settingsStore, secureStore, pinHasher, kredensial, layananPin, layananKode, kodePerangkat = { kodePerangkatAktif })
+                    .also { cache = it }
+            }
+        }
+}
+
+/** Kumpulan repository per domain (T4.1) untuk satu instance database. */
+class Repositori(
+    val db: AppDatabase,
+    settingsStore: SettingsStore,
+    secureStore: SecureStore,
+    pinHasher: PinHasher,
+    kredensial: KredensialStore,
+    layananPin: LayananPin,
+    layananKode: LayananKodePemulihan,
+    /** Kode perangkat 2 karakter bila sync aktif (T10A.9, R43-AC10). */
+    kodePerangkat: () -> String? = { null },
+) {
+    val audit = AuditRepository(db)
+    val outlet = OutletRepository(db, settingsStore, audit)
+    val user = UserRepository(db, secureStore)
+    val auth = AuthRepository(db, kredensial, layananPin, layananKode, audit, settingsStore)
+    val produk = ProdukRepository(db)
+    val inventory = InventoryRepository(db, audit)
+    val order = OrderRepository(db)
+    val kasir = KasirRepository(db, kodePerangkat = kodePerangkat)
+    val meja = MejaRepository(db)
+    val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db))
+    val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db))
+    val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout)
+    val laporan = LaporanRepository(db)
+    val crm = CrmRepository(db)
+    val demoSeeder = DemoSeeder(db, user, pinHasher)
+}

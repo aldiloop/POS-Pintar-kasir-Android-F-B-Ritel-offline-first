@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Konfigurasi keamanan jaringan (T10A.12, R44-AC7): lalu lintas cleartext (http://)
+     dilarang di semua build rilis. Sync (R43) dan gateway pembayaran (R17) hanya memakai
+     https://; URL http:// ditolak sejak validasi konfigurasi di layar Sinkronisasi/Pembayaran. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar depan ikon launcher: kanvas 108dp, konten di zona aman 66dp tengah. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Badan keranjang -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M33,40 L75,40 L70,62 Q69,66 65,66 L43,66 Q39,66 38,62 Z" />
+    <!-- Pegangan -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M27,34 L33,34 L35,40" />
+    <!-- Roda -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M45,74 m-4,0 a4,4 0,1 1,8 0 a4,4 0,1 1,-8 0" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M63,74 m-4,0 a4,4 0,1 1,8 0 a4,4 0,1 1,-8 0" />
+</vector>

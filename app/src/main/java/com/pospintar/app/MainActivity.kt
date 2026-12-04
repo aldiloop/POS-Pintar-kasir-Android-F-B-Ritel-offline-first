@@ -1,0 +1,107 @@
+package com.pospintar.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pospintar.app.ui.navigation.PosNavHost
+import com.pospintar.app.ui.screens.LayarMemuat
+import com.pospintar.app.ui.screens.LayarPesan
+import com.pospintar.app.ui.screens.auth.KunciSesiOverlay
+import com.pospintar.app.ui.screens.backup.PulihkanScreen
+import com.pospintar.app.ui.screens.database.DatabaseTerkunciScreen
+import com.pospintar.app.ui.theme.PosPintarTheme
+import com.pospintar.app.ui.viewmodel.StartupViewModel
+import com.pospintar.app.ui.viewmodel.StatusAwal
+
+/**
+ * Satu-satunya Activity (T2.3). Seluruh UI Compose (R1-AC2).
+ * Urutan: buka database terenkripsi (di luar main thread) → layar sesuai status → NavHost.
+ *
+ * Sesi (T5.5): setiap sentuhan dicatat sebagai aktivitas; saat sesi terkunci, layar PIN tampil
+ * DI ATAS NavHost (NavHost tetap dalam komposisi) sehingga keranjang dan isian tidak hilang.
+ */
+class MainActivity : ComponentActivity() {
+
+    private val startupViewModel: StartupViewModel by viewModels { StartupViewModel.Factory }
+
+    private val container: AppContainer get() = (application as PosPintarApp).container
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val sessionManager = container.sessionManager
+        setContent {
+            PosPintarTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val status by startupViewModel.status.collectAsStateWithLifecycle()
+                    when (val s = status) {
+                        StatusAwal.Memuat -> LayarMemuat()
+                        StatusAwal.KunciTidakTerbaca -> {
+                            var pulihkan by rememberSaveable { mutableStateOf(false) }
+                            if (pulihkan) {
+                                // T4A.10: restore dari layar database terkunci (R40-AC5).
+                                PulihkanScreen(
+                                    onSelesai = startupViewModel::buka,
+                                    onKembali = { pulihkan = false },
+                                    onBuatBackupDulu = null,
+                                )
+                            } else {
+                                DatabaseTerkunciScreen(
+                                    onPulihkan = { pulihkan = true },
+                                    onMulaiDariKosong = startupViewModel::mulaiDariKosong,
+                                )
+                            }
+                        }
+                        StatusAwal.MigrasiGagal -> LayarPesan(
+                            judul = stringResource(R.string.migrasi_gagal_judul),
+                            pesan = stringResource(R.string.migrasi_gagal_pesan),
+                            teksTombol = stringResource(R.string.coba_lagi),
+                            onTombol = startupViewModel::buka,
+                        )
+                        StatusAwal.Gagal -> LayarPesan(
+                            judul = stringResource(R.string.galat_buka_judul),
+                            pesan = stringResource(R.string.galat_buka_pesan),
+                            teksTombol = stringResource(R.string.coba_lagi),
+                            onTombol = startupViewModel::buka,
+                        )
+                        is StatusAwal.Siap -> {
+                            val sesi by sessionManager.sesi.collectAsStateWithLifecycle()
+                            val terkunci by sessionManager.terkunci.collectAsStateWithLifecycle()
+                            val aktif = sesi
+                            val tertutup = terkunci && aktif != null
+                            Box(Modifier.fillMaxSize()) {
+                                // Saat terkunci, isi di bawah tidak terbaca pembaca layar.
+                                Box(if (tertutup) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
+                                    PosNavHost(ruteAwal = s.ruteAwal, sesi = sessionManager)
+                                }
+                                if (terkunci && aktif != null) KunciSesiOverlay(namaPengguna = aktif.nama)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        container.sessionManager.catatAktivitas()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        container.sessionManager.periksaTimeout()
+    }
+}

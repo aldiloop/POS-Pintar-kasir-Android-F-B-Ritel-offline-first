@@ -1,0 +1,122 @@
+package com.pospintar.app.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.pospintar.app.AppContainer
+import com.pospintar.app.PosPintarApp
+import com.pospintar.app.backup.BackupExporter
+import com.pospintar.app.backup.PengingatBackupAndroid
+import com.pospintar.app.data.crypto.DatabaseManager
+import com.pospintar.app.ui.navigation.Rute
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Factory ViewModel yang mengambil [AppContainer] dari [PosPintarApp] (DI manual). */
+inline fun <reified VM : ViewModel> pabrikVm(crossinline buat: (AppContainer) -> VM): ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PosPintarApp
+            buat(app.container)
+        }
+    }
+
+/** Seperti [pabrikVm], untuk ViewModel yang juga butuh context aplikasi (SAF, WorkManager). */
+inline fun <reified VM : ViewModel> pabrikVmApp(crossinline buat: (AppContainer, PosPintarApp) -> VM): ViewModelProvider.Factory =
+    viewModelFactory {
+        initializer {
+            val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PosPintarApp
+            buat(app.container, app)
+        }
+    }
+
+sealed interface StatusAwal {
+    data object Memuat : StatusAwal
+    data object KunciTidakTerbaca : StatusAwal
+    data object MigrasiGagal : StatusAwal
+    data object Gagal : StatusAwal
+    data class Siap(val ruteAwal: Rute) : StatusAwal
+}
+
+/**
+ * Membuka database terenkripsi di luar main thread lalu menentukan layar awal:
+ * onboarding (belum pernah), layar keamanan (data sudah dibuat tetapi peringatan belum dicentang),
+ * atau login (R2-AC3).
+ */
+class StartupViewModel(private val container: AppContainer, private val app: Application) : ViewModel() {
+
+    private val _status = MutableStateFlow<StatusAwal>(StatusAwal.Memuat)
+    val status: StateFlow<StatusAwal> = _status.asStateFlow()
+
+    init {
+        buka()
+    }
+
+    private var sisaDibersihkan = false
+
+    fun buka() {
+        viewModelScope.launch {
+            _status.value = StatusAwal.Memuat
+            if (!sisaDibersihkan) {
+                sisaDibersihkan = true
+                // Sisa restore yang terhenti + file bagikan backup lama (keduanya terenkripsi).
+                withContext(Dispatchers.IO) {
+                    try {
+                        container.backupRestorer.bersihkanSisa()
+                        BackupExporter.bersihkanFolderBagikan(app)
+                    } catch (diabaikan: Exception) {
+                    }
+                }
+            }
+            val hasil = container.databaseManager.buka()
+            _status.value = keStatusAwal(hasil)
+            if (hasil is DatabaseManager.Status.Siap && container.settingsStore.onboardingSelesai.first()) {
+                try {
+                    PengingatBackupAndroid.jadwalkanHarian(app)
+                } catch (diabaikan: Exception) {
+                }
+            }
+        }
+    }
+
+    /** "Mulai dari kosong" (R40-AC5). Hanya berjalan bila [konfirmasi] persis "HAPUS". */
+    fun mulaiDariKosong(konfirmasi: String): Boolean {
+        if (konfirmasi != KONFIRMASI_HAPUS) return false
+        viewModelScope.launch {
+            _status.value = StatusAwal.Memuat
+            val hasil = container.databaseManager.mulaiDariKosong()
+            if (hasil is DatabaseManager.Status.Siap) container.settingsStore.resetSemua()
+            _status.value = keStatusAwal(hasil)
+        }
+        return true
+    }
+
+    private suspend fun keStatusAwal(s: DatabaseManager.Status): StatusAwal = when (s) {
+        is DatabaseManager.Status.Siap -> StatusAwal.Siap(ruteAwal())
+        DatabaseManager.Status.KunciTidakTerbaca -> StatusAwal.KunciTidakTerbaca
+        DatabaseManager.Status.MigrasiGagal -> StatusAwal.MigrasiGagal
+        DatabaseManager.Status.Gagal -> StatusAwal.Gagal
+    }
+
+    private suspend fun ruteAwal(): Rute {
+        val settings = container.settingsStore
+        return when {
+            settings.onboardingSelesai.first() -> Rute.LOGIN
+            settings.outletAktifId.first() != null -> Rute.KEAMANAN
+            else -> Rute.ONBOARDING
+        }
+    }
+
+    companion object {
+        const val KONFIRMASI_HAPUS = "HAPUS"
+        val Factory = pabrikVmApp { c, app -> StartupViewModel(c, app) }
+    }
+}
