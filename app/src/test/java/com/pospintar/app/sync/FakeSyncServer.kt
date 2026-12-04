@@ -36,7 +36,7 @@ class FakeSyncServer(
     /** Semua perubahan yang pernah diterima server, urut kedatangan (= urutan pull). */
     val rekaman = mutableListOf<Rekaman>()
     val pushDiterima = mutableListOf<List<Rekaman>>()
-    val permintaan = mutableListOf<Triple<String, String, String?>>()
+    val permintaan = mutableListOf<Triple<String, String, Map<String, String>>>()
 
     private fun sah(header: Map<String, String>): Boolean =
         header["Authorization"] == "Bearer $tokenValid"
@@ -44,7 +44,7 @@ class FakeSyncServer(
     private fun ok(isi: String) = HasilHttp.Ok(ResponHttp(200, isi))
 
     override suspend fun get(url: String, header: Map<String, String>): HasilHttp {
-        permintaan += Triple("GET", url, null)
+        permintaan += Triple("GET", url, header)
         if (gagal500) return HasilHttp.Ok(ResponHttp(500, "{}"))
         if (!sah(header)) return HasilHttp.Ok(ResponHttp(401, "{}"))
         val path = url.substringAfter("/v1/", "")
@@ -87,7 +87,7 @@ class FakeSyncServer(
     }
 
     override suspend fun post(url: String, header: Map<String, String>, body: String): HasilHttp {
-        permintaan += Triple("POST", url, body)
+        permintaan += Triple("POST", url, header)
         if (gagal500) return HasilHttp.Ok(ResponHttp(500, "{}"))
         if (!sah(header)) return HasilHttp.Ok(ResponHttp(401, "{}"))
         val isi = JsonSederhana.parseObjek(body) ?: return HasilHttp.Ok(ResponHttp(400, "{}"))
