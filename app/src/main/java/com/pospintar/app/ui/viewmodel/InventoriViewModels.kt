@@ -1,0 +1,284 @@
+package com.pospintar.app.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.pospintar.app.AppContainer
+import com.pospintar.app.R
+import com.pospintar.app.data.Category
+import com.pospintar.app.data.Product
+import com.pospintar.app.data.StockMovement
+import com.pospintar.app.data.TipeProduk
+import com.pospintar.app.data.repository.HasilSimpan
+import com.pospintar.app.ui.screens.auth.Pesan
+import com.pospintar.app.util.idBaru
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Pesan kesalahan simpan produk/kategori dari [HasilSimpan.Alasan]. */
+fun pesanHasilSimpan(hasil: HasilSimpan): Pesan? = when (hasil) {
+    HasilSimpan.Berhasil -> null
+    is HasilSimpan.Ditolak -> Pesan(
+        when (hasil.alasan) {
+            HasilSimpan.Alasan.BARCODE_DUPLIKAT -> R.string.produk_barcode_duplikat
+            HasilSimpan.Alasan.NAMA_KOSONG -> R.string.produk_nama_kosong
+            HasilSimpan.Alasan.HARGA_TIDAK_VALID -> R.string.produk_harga_tidak_valid
+            HasilSimpan.Alasan.KATEGORI_MASIH_BERISI -> R.string.kategori_hapus_gagal
+            else -> R.string.produk_gagal
+        }
+    )
+}
+
+/**
+ * Inventori: produk, kategori, stok menipis (T14, R18–R20). Guard rute memakai
+ * KELOLA_INVENTORI (Owner/Manager); kasir hanya membaca lewat layar kasir.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProdukViewModel(private val container: AppContainer) : ViewModel() {
+    private val repo = container.repositori
+    private val settings = container.settingsStore
+
+    private val outletId = settings.outletAktifId
+
+    val produk: StateFlow<List<Product>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeProdukAktif(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val kategori: StateFlow<List<Category>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeKategori(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val stokMenipis: StateFlow<List<Product>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeStokMenipis(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _riwayatStok = MutableStateFlow<List<StockMovement>>(emptyList())
+    val riwayatStok: StateFlow<List<StockMovement>> = _riwayatStok.asStateFlow()
+
+    private val _pesan = MutableStateFlow<Pesan?>(null)
+    val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
+    fun pesanDitampilkan() { _pesan.value = null }
+
+    fun muatRiwayatStok(productId: String) {
+        viewModelScope.launch {
+            repo.inventory.observeRiwayat(productId).collect { _riwayatStok.value = it }
+        }
+    }
+
+    /** Simpan produk baru atau ubah yang sudah ada (T14.2, R18-AC2/AC3). */
+    fun simpanProduk(
+        ada: Product?,
+        nama: String,
+        hargaJual: Long,
+        hpp: Long,
+        stok: Int,
+        stokMinimum: Int,
+        barcode: String?,
+        sku: String?,
+        categoryId: String?,
+        tipe: TipeProduk,
+        lacakStok: Boolean,
+    ) {
+        viewModelScope.launch {
+            val outlet = settings.outletAktifId.first()
+                ?: container.repositori.db.outletDao().ambilPertama()?.id ?: return@launch
+            // Product.categoryId non-null: tanpa kategori dipilih, pakai kategori pertama,
+            // atau buat kategori "Umum" bila belum ada (T14.2).
+            val katId = categoryId ?: run {
+                val daftar = repo.produk.observeKategori(outlet).first()
+                daftar.firstOrNull { it.nama.equals("Umum", ignoreCase = true) }?.id
+                    ?: daftar.firstOrNull()?.id
+                    ?: run {
+                        val t = System.currentTimeMillis()
+                        val baru = Category(id = idBaru(), outletId = outlet, nama = "Umum", urutan = 1, createdAt = t, updatedAt = t)
+                        repo.produk.simpanKategori(baru)
+                        baru.id
+                    }
+            }
+            val produk = (ada ?: Product(
+                id = idBaru(), outletId = outlet, categoryId = categoryId,
+                nama = "", hargaJual = 0, hpp = 0, stokAwal = stok, stok = stok,
+                createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
+            )).copy(
+                nama = nama.trim(), hargaJual = hargaJual, hpp = hpp, stok = stok,
+                stokMinimum = stokMinimum, barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
+                sku = sku?.trim()?.takeIf { it.isNotEmpty() }, categoryId = katId,
+                tipe = tipe, lacakStok = lacakStok,
+                updatedAt = System.currentTimeMillis(),
+            )
+            val hasil = runCatching { repo.produk.simpanProdukLengkap(produk) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
+        }
+    }
+
+    /** Arsipkan produk (nonaktif) — riwayat tetap ada (T14.1, R18-AC1). */
+    fun arsipkanProduk(produk: Product) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.produk.nonaktifkanProduk(produk) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
+        }
+    }
+
+    /** Hapus permanen bila belum pernah terjual; bila sudah, diarsipkan (T14.1). */
+    fun hapusProduk(produk: Product) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.produk.hapusProduk(produk) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
+        }
+    }
+
+    /** Penyesuaian stok dengan alasan wajib (T14.5, R19-AC4). */
+    fun sesuaikanStok(productId: String, stokBaru: Int, alasan: String, userId: String?) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.inventory.sesuaikanStok(productId, stokBaru, alasan, userId) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.ALASAN_WAJIB) }
+            _pesan.value = when (hasil) {
+                HasilSimpan.Berhasil -> Pesan(R.string.produk_stok_tersimpan, galat = false)
+                is HasilSimpan.Ditolak -> Pesan(
+                    if (hasil.alasan == HasilSimpan.Alasan.ALASAN_WAJIB) R.string.produk_alasan_kosong
+                    else R.string.produk_gagal
+                )
+            }
+        }
+    }
+
+    fun simpanKategori(nama: String) {
+        viewModelScope.launch {
+            val outlet = settings.outletAktifId.first()
+                ?: container.repositori.db.outletDao().ambilPertama()?.id ?: return@launch
+            if (nama.isBlank()) {
+                _pesan.value = Pesan(R.string.produk_nama_kosong)
+                return@launch
+            }
+            val urutan = (kategori.value.maxOfOrNull { it.urutan } ?: 0) + 1
+            val t = System.currentTimeMillis()
+            repo.produk.simpanKategori(
+                Category(id = idBaru(), outletId = outlet, nama = nama.trim(), urutan = urutan, createdAt = t, updatedAt = t)
+            )
+            _pesan.value = Pesan(R.string.kategori_tersimpan, galat = false)
+        }
+    }
+
+    fun hapusKategori(kategori: Category) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.produk.hapusKategori(kategori) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.KATEGORI_MASIH_BERISI) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.kategori_tersimpan, galat = false)
+        }
+    }
+
+    fun geserKategori(kategori: Category, naik: Boolean) {
+        viewModelScope.launch { repo.produk.geserKategori(kategori, naik) }
+    }
+
+    /** Buat PO DRAFT dari stok menipis ke supplier (T14.6 + T15.4, R20-AC3). */
+    fun buatPoDariStokMenipis(supplierId: String) {
+        viewModelScope.launch {
+            val outlet = settings.outletAktifId.first() ?: return@launch
+            val hasil = runCatching { repo.pembelian.buatPoDariStokMenipis(outlet, supplierId) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.po_buat, galat = false)
+        }
+    }
+
+    companion object {
+        val Factory = pabrikVm { ProdukViewModel(it) }
+    }
+}
+
+/**
+ * Supplier & Purchase Order (T15, R20–R21). Guard rute memakai KELOLA_INVENTORI.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PembelianViewModel(private val container: AppContainer) : ViewModel() {
+    private val repo = container.repositori
+    private val settings = container.settingsStore
+
+    val supplier: StateFlow<List<com.pospintar.app.data.Supplier>> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.pembelian.observeSupplier(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val po: StateFlow<List<com.pospintar.app.data.PurchaseOrder>> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.pembelian.observePo(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _pesan = MutableStateFlow<Pesan?>(null)
+    val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
+    fun pesanDitampilkan() { _pesan.value = null }
+
+    fun simpanSupplier(nama: String, telepon: String?, alamat: String?) {
+        viewModelScope.launch {
+            val outlet = settings.outletAktifId.first() ?: return@launch
+            val t = System.currentTimeMillis()
+            val hasil = runCatching {
+                repo.pembelian.simpanSupplier(
+                    com.pospintar.app.data.Supplier(
+                        id = idBaru(), outletId = outlet, nama = nama.trim(),
+                        telepon = telepon?.trim()?.takeIf { it.isNotEmpty() },
+                        alamat = alamat?.trim()?.takeIf { it.isNotEmpty() },
+                        createdAt = t, updatedAt = t,
+                    )
+                )
+            }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.supplier_tersimpan, galat = false)
+        }
+    }
+
+    fun hapusSupplier(supplierId: String) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.pembelian.hapusSupplier(supplierId) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.supplier_tersimpan, galat = false)
+        }
+    }
+
+    /** Buat PO DRAFT (T15.2); [baris] = (productId, qty, hargaBeli). */
+    fun buatPo(supplierId: String, baris: List<Triple<String, Int, Long>>, catatan: String?) {
+        viewModelScope.launch {
+            val outlet = settings.outletAktifId.first() ?: return@launch
+            val hasil = runCatching { repo.pembelian.buatPo(outlet, supplierId, baris, catatan) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.po_buat, galat = false)
+        }
+    }
+
+    fun tandaiDipesan(poId: String) {
+        viewModelScope.launch {
+            repo.pembelian.ubahStatusPo(poId, com.pospintar.app.data.StatusPo.ORDERED)
+        }
+    }
+
+    fun batalkanPo(poId: String) {
+        viewModelScope.launch {
+            repo.pembelian.ubahStatusPo(poId, com.pospintar.app.data.StatusPo.CANCELLED)
+        }
+    }
+
+    /** Terima barang (T15.3): stok bertambah atomik, opsional bayar + perbarui HPP. */
+    fun terimaBarang(poId: String, qtyDiterima: Map<String, Int>, perbaruiHpp: Boolean, bayar: Boolean) {
+        viewModelScope.launch {
+            val userId = container.sessionManager.sesi.value?.userId
+            val hasil = runCatching {
+                repo.pembelian.terimaBarang(poId, qtyDiterima, perbaruiHpp, bayar, userId)
+            }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = when (hasil) {
+                HasilSimpan.Berhasil -> Pesan(R.string.po_diterima, galat = false)
+                is HasilSimpan.Ditolak -> Pesan(R.string.po_gagal)
+            }
+        }
+    }
+
+    companion object {
+        val Factory = pabrikVm { PembelianViewModel(it) }
+    }
+}

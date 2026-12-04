@@ -29,6 +29,8 @@ data class SinkronisasiState(
     val tesOk: Boolean = false,
     val selisihJamMs: Long? = null,
     val sedangAktifkan: Boolean = false,
+    /** Jumlah entri yang didaftarkan push awal (T10A.10); null = belum pernah diaktifkan. */
+    val jumlahDidaftarkan: Int? = null,
     val tampilHapus: Boolean = false,
     val pesan: Int? = null,
 )
@@ -153,12 +155,12 @@ class SinkronisasiViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             try {
                 val db = container.repositori.db
-                PendaftaranAwal(db).daftarkanSemua(System.currentTimeMillis())
+                val jumlah = PendaftaranAwal(db).daftarkanSemua(System.currentTimeMillis())
                 settings.setSyncAktif(true)
                 settings.setSyncDitolak(0)
                 container.perbaruiSync()
                 container.jadwalkanSyncSekali()
-                _state.update { it.copy(sedangAktifkan = false, aktif = true, pesan = R.string.sync_aktifkan_selesai) }
+                _state.update { it.copy(sedangAktifkan = false, aktif = true, jumlahDidaftarkan = jumlah, pesan = R.string.sync_aktifkan_selesai) }
             } catch (e: Exception) {
                 _state.update { it.copy(sedangAktifkan = false, pesan = R.string.sync_tes_gagal) }
             }

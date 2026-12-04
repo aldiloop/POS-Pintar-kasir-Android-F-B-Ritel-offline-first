@@ -33,17 +33,10 @@ jobs:
       - name: Validasi Gradle wrapper
         uses: gradle/actions/wrapper-validation@v3
 
-      # T23.3 — pemindaian secret sebelum build. Skrip khusus T21.5 akan menggantikan
-      # grep ini; polanya sama dengan yang dipakai saat review manual (batch 2).
+      # T23.3 + T21.5 — pemindaian secret sebelum build lewat skrip khusus (Batch 6:
+      # pola menuntut sufiks panjang, jadi validasi format kunci di kode/UI tidak false-positive).
       - name: Pindai secret
-        run: |
-          set -euo pipefail
-          if grep -rnE 'SB-Mid-server-|xnd_[A-Za-z0-9]|-----BEGIN (RSA )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}' \
-              app/src/main --include='*.kt' --include='*.xml'; then
-            echo "Ditemukan pola secret di source — build digagalkan."
-            exit 1
-          fi
-          echo "OK: tidak ada pola secret di source"
+        run: bash scripts/pindai-secret.sh
 
       - name: Cek teks UI hardcode
         run: bash scripts/cek-string-hardcode.sh

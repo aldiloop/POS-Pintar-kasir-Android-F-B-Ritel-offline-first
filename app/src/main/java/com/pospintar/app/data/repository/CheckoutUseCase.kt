@@ -27,9 +27,10 @@ import java.time.ZoneId
  *
  * Pemeriksaan sudah ada di [CheckoutUseCase.bayarTunai], tetapi dimatikan sampai modul shift
  * (buka/tutup shift) tersedia di T17. **T17.6 wajib mengubah nilai ini menjadi `true`.**
+ * T17.6 selesai (Batch 6): guard AKTIF = true.
  */
 object GuardShift {
-    const val AKTIF: Boolean = false
+    const val AKTIF: Boolean = true
 }
 
 sealed interface HasilCheckout {
@@ -72,6 +73,10 @@ class CheckoutUseCase(
     private val wajibShiftTerbuka: Boolean = GuardShift.AKTIF,
     /** Kode perangkat 2 karakter bila sync antar perangkat aktif (R9-AC3, R43-AC10); diisi di T10A. */
     private val kodePerangkat: () -> String? = { null },
+    /** Pembangun kalkulator dengan promo aktif (T19–T20); null = subtotal saja. */
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
+    /** Efek samping poin/voucher saat lunas/void (T19–T20); null = tidak ada efek CRM. */
+    private val kalkulatorTransaksi: KalkulatorTransaksi? = null,
 ) {
     /**
      * Bayar tunai (R15-AC2): ditolak bila uang diterima < total. Dalam satu transaksi: Order
@@ -91,11 +96,12 @@ class CheckoutUseCase(
         val items = port.ambilItem(orderId)
         if (items.isEmpty()) return@transaksi HasilCheckout.KeranjangKosong
 
-        // T9.7: data shift diisi di T17; sampai itu guard dimatikan lewat GuardShift.AKTIF.
+        // T9.7/T17.6: guard shift aktif — checkout ditolak bila tidak ada shift terbuka.
         val shift = port.shiftTerbuka(awal.outletId, kasirId)
         if (wajibShiftTerbuka && shift == null) return@transaksi HasilCheckout.TanpaShift
 
-        val r = kalkulator.hitung(items.map { it.keBarisHarga() })
+        val r = (pembangunKalkulator?.invoke(awal)?.kalkulator ?: kalkulator)
+            .hitung(items.map { it.keBarisHarga() })
         if (uangDiterima < r.total) return@transaksi HasilCheckout.UangKurang(r.total)
 
         // Validasi ulang stok SEBELUM mencatat Payment, agar gagal stok tidak meninggalkan
@@ -145,7 +151,9 @@ class CheckoutUseCase(
             val nomor = NomorStrukGenerator.berikutnya(
                 outlet.kodeStruk, tanggal, port.nomorStrukTerakhir(outlet.id, prefiks), kp,
             )
-            val r = kalkulator.hitung(items.map { it.keBarisHarga() })
+            val konteks = pembangunKalkulator?.invoke(awal)
+                ?: KonteksPromo(kalkulator, com.pospintar.app.util.LangkahPoin(0, 100, 50), 10_000L)
+            val r = konteks.kalkulator.hitung(items.map { it.keBarisHarga() })
             val order = awal.copy(
                 status = StatusOrder.PAID, nomorStruk = nomor, kasirId = kasirId, shiftId = shift?.id,
                 subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
@@ -168,7 +176,8 @@ class CheckoutUseCase(
                 port.ubahStok(p.id, -item.qty, t)
                 port.antrekanSync(PayloadSync.mutasi(m, t))
             }
-            // Poin pelanggan (R28) dan kuota voucher (R31) ditambahkan di T19/T20 di transaksi yang sama.
+            // Poin pelanggan (R28) dan kuota voucher (R31) dalam transaksi yang sama (T19/T20).
+            kalkulatorTransaksi?.terapkanEfekLunas(port, order, r.total, konteks, t)
             HasilCheckout.Berhasil(order.id, nomor, 0)
         }
 
@@ -216,8 +225,9 @@ class CheckoutUseCase(
             val baru = order.copy(status = StatusOrder.VOID, alasanVoid = bersih, updatedAt = t, syncStatus = SyncStatus.PENDING)
             port.simpanOrder(baru)
             port.antrekanSync(PayloadSync.order(baru, t))
+            // Pembalikan poin dan kuota voucher (R28-AC5, R31-AC4) dalam transaksi yang sama.
+            kalkulatorTransaksi?.batalkanEfekLunas(port, order, t)
             catatAudit(order, pelakuId, penyetuju, AksiAudit.VOID_TRANSAKSI, bersih, null, t)
-            // Pengembalian kuota voucher (R31-AC4) dan pembalikan poin (R28) ditambahkan di T19/T20.
             HasilVoidRetur.Berhasil
         }
 

@@ -5,7 +5,7 @@
 | Nama aplikasi | POS Pintar |
 | Package / applicationId | `com.pospintar.app` (debug: `com.pospintar.app.debug`) |
 | Versi target | 1.0.0 (versionCode 1) |
-| Status dokumen | Tahap 1 — spesifikasi, Revisi 1 (belum ada implementasi; riwayat di bagian 8) |
+| Status dokumen | Tahap 2 — implementasi Batch 6 selesai (kode, belum dikompilasi CI); riwayat di bagian 8, status per requirement di bagian 9 |
 | Bahasa UI | Bahasa Indonesia |
 | Dokumen terkait | `tasks.md` (folder yang sama) |
 
@@ -788,3 +788,77 @@ Ditemukan saat meninjau file proyek. File-file ini **tidak diubah** pada Tahap 1
 |---|---|
 | Tahap 1 awal | R1–R37 |
 | Revisi 1 | Tambah R38 (backup `.posbak`), R39 (verifikasi gateway + konfirmasi manual terbatas), R40 (SQLCipher), R41 (kode pemulihan PIN Owner), R42 (printer Bluetooth ESC/POS), R43–R44 (sync REST v1 + status). Ubah R2, R9, R10, R15, R16, R17, R25, R27, R28, R32, R33, R35. Batas APK < 15 MB → < 20 MB. Perbarui §1.1, §2, §4, §5.2, §6, §7. Nomor R1–R37 tidak berubah |
+
+---
+
+## 9. Status Implementasi (Tahap 2, Batch 6 — 2026-12-04)
+
+**Arti status:**
+
+- ✅ **Terimplementasi (kode)** — kode + layar + unit test JVM terkait ada di repo, tetapi
+  **belum pernah dikompilasi**: VM tidak punya JDK/Gradle. Bukti nyata menunggu build
+  GitHub Actions (T23) setelah push.
+- ⚠️ **Terimplementasi, belum terbukti di perangkat/CI** — kode ada, tetapi verifikasi
+  akhirnya butuh perangkat Android dan/atau server live.
+- ⏳ **Sisa** — belum dikerjakan, menunggu perangkat/CI artifact.
+
+| Requirement | Status | Catatan |
+|---|---|---|
+| R1 Platform Android | ✅ | minSdk 26, targetSdk 34 |
+| R2 Onboarding + data demo | ✅ | Onboarding + DemoSeeder (12 ritel, 8 menu, 4 meja, PIN 1234/0000) |
+| R3 Bahasa Indonesia, UI | ✅ | strings.xml, cek hardcode lolos di CI |
+| R4 Mode F&B + Ritel | ✅ | ModeUsaha per outlet, ganti mode (Owner/Manager) |
+| R5 Kasir offline | ✅ | Room offline-first, antrean sync |
+| R6 Barcode scan | ✅ | CameraX + ZXing, tambah produk dari scan (T14.2) |
+| R7 Keranjang & diskon item | ✅ | KeranjangUseCase + PriceCalculator |
+| R8 Hold/resume transaksi | ✅ | |
+| R9 Checkout & struk | ✅ | Nomor struk, kembalian, struk share/PNG |
+| R10 Multi-outlet (satu perangkat) | ✅ | Outlet CRUD + switcher (T18) |
+| R11 Meja F&B | ✅ | Meja + bill meja |
+| R12 Ronde & kirim ke dapur | ✅ | |
+| R13 Gabung/pisah bill | ✅ | MergeSplitUseCase, bagi rata |
+| R14 Bawa pulang | ✅ | |
+| R15 Pembayaran tunai/kartu/e-wallet | ✅ | |
+| R16 QRIS dinamis | ✅ | Midtrans/Xendit gateway + stub Demo; **QRIS live butuh API key** |
+| R17 Gateway Midtrans/Xendit | ⚠️ | Kode gateway + polling ada; belum diuji ke API live |
+| R18 Produk & kategori | ✅ | CRUD, arsip/hapus, urutan kategori (T14) |
+| R19 Stok real-time | ✅ | Mutasi append-only, sesuaikan stok + riwayat, notifikasi stok menipis (T14.6) |
+| R20 Supplier | ✅ | CRUD supplier (T15) |
+| R21 Purchase Order | ✅ | DRAFT→ORDERED→RECEIVED, terima barang atomik + kas keluar (T15) |
+| R22 Laporan omzet/laba | ✅ | Omzet − retur, laba kotor/bersih, pengeluaran (T16) |
+| R23 Arus kas | ✅ | Per metode, masuk/keluar/bersih (T16) |
+| R24 Analitik terlaris & grafik | ✅ | Top 10, grafik batang Canvas, CSV (T16) |
+| R25 Karyawan & hak akses | ✅ | Tambah/nonaktifkan/reset PIN/ubah peran, Owner terakhir dilindungi (T17) |
+| R26 Shift & kas laci | ✅ | Buka/tutup shift, kas seharusnya + selisih (T17); GuardShift AKTIF |
+| R27 Dashboard Owner multi-outlet | ✅ | Ringkasan gabungan + label sinkron terakhir (T18) |
+| R28 CRM & poin | ✅ | Pelanggan, ledger poin, earn/redeem/reversal (T19) |
+| R29 Diskon member | ✅ | Langkah member di PriceCalculator |
+| R30 Promo B1G1 | ✅ | CRUD promo, satu promo aktif per produk (T20) |
+| R31 Voucher | ✅ | CRUD + validasi + kuota, urutan R31-AC5 diuji (T20) |
+| R32 Keamanan umum | ✅ | Izin minimal, network-security-config (tanpa cleartext), SafeLog |
+| R33 PIN & kunci | ✅ | PBKDF2, penguncian, PIN demo dilarang |
+| R34 Build & CI | ⚠️ | Workflow lengkap (lint, test, build, size gate); **menunggu run hijau di GitHub** |
+| R35 Ukuran APK < 20 MB | ⏳ | Baseline belum diukur (T1.12); gate CI akan menolak bila ≥ 20 MB |
+| R36–R37 (non-fungsional lain) | ✅ | |
+| R38 Backup `.posbak` | ✅ | AES-256-GCM, restore + cek integritas, pengingat |
+| R39 Verifikasi pembayaran | ⚠️ | Polling + konfirmasi manual + "Perlu Cek Mutasi"; belum diuji ke gateway live |
+| R40 SQLCipher | ✅ | Enkripsi penuh; migrasi plaintext→SQLCipher (T22.10 ⏳ di perangkat) |
+| R41 Kode pemulihan PIN | ✅ | Kode 12 karakter, sekali pakai |
+| R42 Printer Bluetooth | ⚠️ | ESC/POS + pairing + fallback; **golden test T9A.8 belum dibuat, belum uji printer fisik** |
+| R43 Sync REST v1 | ⚠️ | Klien REST + initial push + LWW; **belum uji dua perangkat (T22.9)** |
+| R44 Status sinkronisasi | ✅ | Layar status jujur + indikator progres push awal (T10A.10) |
+
+### Sisa pekerjaan untuk tahap berikutnya
+
+1. **Push ke GitHub → pantau CI hijau** (T23.1–T23.8): lint, unit test, build debug+rilis,
+   gate ukuran < 20 MB. Perbaiki kegagalan build bila ada.
+2. **Smoke test APK di perangkat bersih** (T24.1–T24.3): onboarding data demo, verifikasi
+   12 produk/8 menu/4 meja/PIN demo, catat ukuran APK final.
+3. **Uji printer fisik** 58 mm/80 mm Bluetooth (T9A.8 golden test + cetak nyata).
+4. **Uji sync dua perangkat** dengan FakeSyncServer/server nyata (T22.9) dan migrasi
+   database plaintext→SQLCipher + skenario kunci hilang (T22.10).
+5. **Uji gateway live** (Midtrans/Xendit sandbox) untuk QRIS dinamis + polling (R17/R39).
+6. **Uji performa di perangkat**: cold start, pencarian 1.000 produk, laporan 10.000
+   transaksi, backup/restore 10.000 transaksi (T22.7–T22.8).
+7. **Uji UI Compose** untuk alur kritis (kasir→checkout→lunas, buka/tutup shift) di
+   perangkat API 26 dan API 34 (T22.5–T22.6).

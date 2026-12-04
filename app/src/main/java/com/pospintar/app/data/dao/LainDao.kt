@@ -88,6 +88,12 @@ interface PelangganDao {
 
     @Query("SELECT * FROM point_ledger WHERE id = :id")
     suspend fun ambilLedger(id: String): PointLedger?
+
+    @Query("SELECT * FROM point_ledger WHERE orderId = :orderId AND deletedAt IS NULL ORDER BY createdAt")
+    suspend fun daftarLedgerOrder(orderId: String): List<PointLedger>
+
+    @Query("SELECT * FROM point_ledger WHERE customerId = :customerId AND deletedAt IS NULL ORDER BY createdAt DESC")
+    suspend fun daftarLedgerPelanggan(customerId: String): List<PointLedger>
 }
 
 @Dao

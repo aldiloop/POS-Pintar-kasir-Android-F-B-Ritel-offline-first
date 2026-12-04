@@ -23,6 +23,15 @@ data class RingkasanDitahan(
     val jumlahItem: Int,
 )
 
+/** Kas masuk bersih satu metode pembayaran (T16, R23-AC2). */
+data class KasPerMetode(val metode: com.pospintar.app.data.MetodeBayar, val total: Long)
+
+/** Satu baris produk terlaris (T16, R24-AC1). */
+data class ProdukTerlaris(val productId: String, val nama: String, val qty: Long, val omzet: Long)
+
+/** Omzet satu hari untuk grafik batang (T16, R24-AC2). Tanggal format `yyyy-MM-dd`. */
+data class OmzetHarian(val tanggal: String, val omzet: Long)
+
 @Dao
 interface OrderDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
@@ -99,8 +108,17 @@ interface OrderDao {
     fun observeRiwayat(outletId: String, batas: Int): Flow<List<Order>>
 
     // --- Item ---
-    @Query("SELECT * FROM orders WHERE outletId = :outletId AND status IN ('PAID', 'VOID', 'MERGED') AND deletedAt IS NULL")
+    @Query(
+        "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND status IN ('PAID', 'VOID', 'MERGED') AND deletedAt IS NULL"
+    )
     suspend fun daftarOrderFinal(outletId: String): List<Order>
+
+    /** Order OPEN tanpa meja milik kasir (T17.4): tutup shift ditolak bila masih ada. */
+    @Query(
+        "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND kasirId = :kasirId AND status = 'OPEN' " +
+            "AND tableId IS NULL AND deletedAt IS NULL"
+    )
+    suspend fun jumlahOpenTanpaMeja(outletId: String, kasirId: String): Int
 
     /** Jumlah bill OPEN pada satu meja (T12.4: meja kosong hanya bila tidak ada sisa bill). */
     @Query("SELECT COUNT(*) FROM orders WHERE tableId = :tableId AND status = 'OPEN' AND deletedAt IS NULL")
@@ -200,6 +218,47 @@ interface ShiftDao {
 
     @Query("SELECT * FROM cash_movements WHERE id = :id")
     suspend fun ambilKas(id: String): CashMovement?
+
+    // --- Agregasi tutup shift (T17.4, R26-AC3) ---
+    /** Penjualan tunai bersih shift = Σ (jumlah − kembalian) Payment CASH SUCCESS. */
+    @Query(
+        "SELECT COALESCE(SUM(p.jumlah - p.kembalian), 0) FROM payments p JOIN orders o ON o.id = p.orderId " +
+            "WHERE o.shiftId = :shiftId AND p.metode = 'CASH' AND p.status = 'SUCCESS' " +
+            "AND p.deletedAt IS NULL AND o.deletedAt IS NULL"
+    )
+    suspend fun tunaiBersihShift(shiftId: String): Long
+
+    /** Kas masuk/keluar non-penjualan shift (refId null; retur punya refId dan dipisah). */
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE shiftId = :shiftId AND jenis = 'IN' " +
+            "AND refId IS NULL AND deletedAt IS NULL"
+    )
+    suspend fun kasMasukShift(shiftId: String): Long
+
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE shiftId = :shiftId AND jenis = 'OUT' " +
+            "AND refId IS NULL AND deletedAt IS NULL"
+    )
+    suspend fun kasKeluarShift(shiftId: String): Long
+
+    /** Uang retur tunai yang keluar dari laci selama shift (CashMovement OUT ber-refId Order). */
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE shiftId = :shiftId AND jenis = 'OUT' " +
+            "AND refId IS NOT NULL AND deletedAt IS NULL"
+    )
+    suspend fun returShift(shiftId: String): Long
+
+    /** Penjualan bersih per metode selama shift (T17.5). */
+    @Query(
+        "SELECT p.metode AS metode, COALESCE(SUM(p.jumlah - p.kembalian), 0) AS total FROM payments p " +
+            "JOIN orders o ON o.id = p.orderId WHERE o.shiftId = :shiftId AND p.status = 'SUCCESS' " +
+            "AND p.deletedAt IS NULL AND o.deletedAt IS NULL GROUP BY p.metode"
+    )
+    suspend fun penjualanPerMetodeShift(shiftId: String): List<KasPerMetode>
+
+    /** Jumlah transaksi PAID selama shift (T17.5). */
+    @Query("SELECT COUNT(*) FROM orders WHERE shiftId = :shiftId AND status = 'PAID' AND deletedAt IS NULL")
+    suspend fun jumlahTransaksiShift(shiftId: String): Int
 }
 
 @Dao
@@ -255,6 +314,67 @@ interface LaporanDao {
         "SELECT COUNT(*) FROM orders WHERE outletId = :outletId AND perluCekMutasi = 1 AND deletedAt IS NULL"
     )
     fun observeJumlahPerluCekMutasi(outletId: String): Flow<Int>
+
+    // --- T16: retur, arus kas, produk terlaris, grafik (R22–R24) ---
+    /** Total uang retur tunai periode (CashMovement OUT berawalan "Retur ", R22-AC1). */
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE outletId = :outletId AND jenis = 'OUT' " +
+            "AND alasan LIKE 'Retur %' AND deletedAt IS NULL AND createdAt BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalRetur(outletId: String, dari: Long, sampai: Long): Long
+
+    /** Kas masuk bersih per metode pembayaran dari transaksi PAID periode (R23-AC2). */
+    @Query(
+        "SELECT p.metode AS metode, COALESCE(SUM(p.jumlah - p.kembalian), 0) AS total FROM payments p " +
+            "JOIN orders o ON o.id = p.orderId WHERE o.outletId = :outletId AND o.status = 'PAID' " +
+            "AND o.deletedAt IS NULL AND p.status = 'SUCCESS' AND p.deletedAt IS NULL " +
+            "AND o.dibayarPada BETWEEN :dari AND :sampai GROUP BY p.metode"
+    )
+    suspend fun kasMasukPerMetode(outletId: String, dari: Long, sampai: Long): List<KasPerMetode>
+
+    /** Total pembayaran PO pada periode (arus kas keluar, R21-AC5). */
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE outletId = :outletId AND jenis = 'OUT' " +
+            "AND alasan LIKE 'Bayar PO %' AND deletedAt IS NULL AND createdAt BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalBayarPo(outletId: String, dari: Long, sampai: Long): Long
+
+    /** Kas keluar shift non-penjualan periode (R23-AC2). */
+    @Query(
+        "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE outletId = :outletId AND jenis = 'OUT' " +
+            "AND refId IS NULL AND deletedAt IS NULL AND createdAt BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalKasKeluarShift(outletId: String, dari: Long, sampai: Long): Long
+
+    /** 10 produk terlaris periode, diurutkan qty (R24-AC1). */
+    @Query(
+        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty), 0) AS qty, " +
+            "COALESCE(SUM(oi.hargaSnapshot * oi.qty), 0) AS omzet FROM order_items oi " +
+            "JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
+            "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
+            "AND oi.deletedAt IS NULL AND o.dibayarPada BETWEEN :dari AND :sampai " +
+            "GROUP BY oi.productId, p.nama ORDER BY qty DESC LIMIT 10"
+    )
+    suspend fun topProdukQty(outletId: String, dari: Long, sampai: Long): List<ProdukTerlaris>
+
+    /** 10 produk terlaris periode, diurutkan omzet (R24-AC1). */
+    @Query(
+        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty), 0) AS qty, " +
+            "COALESCE(SUM(oi.hargaSnapshot * oi.qty), 0) AS omzet FROM order_items oi " +
+            "JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
+            "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
+            "AND oi.deletedAt IS NULL AND o.dibayarPada BETWEEN :dari AND :sampai " +
+            "GROUP BY oi.productId, p.nama ORDER BY omzet DESC LIMIT 10"
+    )
+    suspend fun topProdukOmzet(outletId: String, dari: Long, sampai: Long): List<ProdukTerlaris>
+
+    /** Omzet per hari periode untuk grafik batang (R24-AC2). */
+    @Query(
+        "SELECT date(dibayarPada / 1000, 'unixepoch', 'localtime') AS tanggal, " +
+            "COALESCE(SUM(total), 0) AS omzet FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai GROUP BY tanggal ORDER BY tanggal"
+    )
+    suspend fun omzetPerHari(outletId: String, dari: Long, sampai: Long): List<OmzetHarian>
 
     /** Daftar transaksi yang perlu dicek mutasinya (T13A.9). */
     @Query(

@@ -48,6 +48,23 @@ enum class Rute(val path: String, val izin: Permission?) {
     QRIS("kasir/qris/{orderId}", Permission.TRANSAKSI),
     /** Daftar transaksi yang perlu dicek mutasi (R39-AC11). */
     CEK_MUTASI("laporan/cek-mutasi", Permission.TANDAI_CEK_MUTASI),
+    // --- Inventori (T14–T15) ---
+    /** Daftar produk + kategori + stok menipis (T14). */
+    PRODUK("produk", Permission.KELOLA_INVENTORI),
+    /** Supplier & Purchase Order (T15). */
+    PEMBELIAN("pembelian", Permission.KELOLA_INVENTORI),
+    // --- Laporan (T16) ---
+    /** Laporan & analitik (T16). Manager: outlet sendiri; Owner: boleh gabungan. */
+    LAPORAN("laporan", Permission.LAPORAN_OUTLET_SENDIRI),
+    // --- Shift & karyawan (T17) ---
+    /** Shift & karyawan (T17). Kasir: shift sendiri; tab karyawan hanya Owner/Manager. */
+    SHIFT("shift", Permission.TRANSAKSI),
+    // --- Outlet (T18) ---
+    /** Outlet & dashboard Owner (T18). */
+    OUTLET("pengaturan/outlet", Permission.PENGATURAN_OUTLET),
+    // --- CRM & promo (T19–T20) ---
+    /** Pelanggan, promo B1G1 & voucher (T19–T20). */
+    CRM("pelanggan", Permission.KELOLA_PROMO_PELANGGAN),
     ;
 
     /** Boleh dibuka oleh [peran]? Rute terlindungi tanpa sesi selalu ditolak. */

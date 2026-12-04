@@ -29,6 +29,9 @@ import kotlinx.coroutines.withContext
  */
 object BagikanStruk {
 
+    /** Huruf patokan lebar font monospace untuk kanvas struk (bukan teks UI). */
+    private const val HURUF_UKUR = "M"
+
     fun teks(context: Context, teks: String, judul: String) {
         val kirim = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -62,7 +65,8 @@ object BagikanStruk {
         }
         val pad = 24
         val kolom = baris.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
-        val lebar = (paint.measureText("M") * kolom).toInt() + pad * 2
+        // Huruf "M" hanya patokan lebar font monospace untuk kanvas struk (bukan teks UI).
+        val lebar = (paint.measureText(HURUF_UKUR) * kolom).toInt() + pad * 2
         val tinggiBaris = paint.fontSpacing
         val tinggi = (tinggiBaris * baris.size).toInt() + pad * 2
         val bmp = Bitmap.createBitmap(lebar, tinggi.coerceAtLeast(1), Bitmap.Config.ARGB_8888)

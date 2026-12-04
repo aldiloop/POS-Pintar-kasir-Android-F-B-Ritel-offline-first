@@ -185,6 +185,20 @@ fun SinkronisasiScreen(
                 ) {
                     if (state.sedangAktifkan) CircularProgressIndicator() else Text(stringResource(R.string.sync_aktifkan))
                 }
+                // T10A.10: indikator progres push awal — proses berjalan dalam satu transaksi,
+                // jadi tampilkan progres tak tentu + jumlah entri yang didaftarkan setelah selesai.
+                if (state.sedangAktifkan) {
+                    Text(
+                        stringResource(R.string.sync_push_awal_berjalan),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                state.jumlahDidaftarkan?.let { jumlah ->
+                    Text(
+                        stringResource(R.string.sync_push_awal_selesai, jumlah),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             } else {
                 Button(
                     onClick = vm::sinkronkanSekarang,

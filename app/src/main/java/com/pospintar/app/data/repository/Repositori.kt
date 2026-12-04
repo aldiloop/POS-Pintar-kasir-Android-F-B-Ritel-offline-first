@@ -6,8 +6,11 @@ import com.pospintar.app.data.AksiAudit
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.Category
+import com.pospintar.app.data.CashMovement
 import com.pospintar.app.data.Customer
 import com.pospintar.app.data.DiningTable
+import com.pospintar.app.data.Expense
+import com.pospintar.app.data.JenisKas
 import com.pospintar.app.data.JenisMutasiStok
 import com.pospintar.app.data.JenisPoin
 import com.pospintar.app.data.ModeUsaha
@@ -16,20 +19,27 @@ import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Outlet
 import com.pospintar.app.data.Payment
 import com.pospintar.app.data.Permission
+import com.pospintar.app.data.PurchaseOrder
+import com.pospintar.app.data.PurchaseOrderItem
 import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.Peran
 import com.pospintar.app.data.PointLedger
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.Promo
 import com.pospintar.app.data.SettingsStore
+import com.pospintar.app.data.Shift
 import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.data.StatusPo
 import com.pospintar.app.data.StockMovement
+import com.pospintar.app.data.Supplier
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.data.User
 import com.pospintar.app.data.Voucher
+import com.pospintar.app.data.dao.KasPerMetode
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.KredensialStore
+import com.pospintar.app.util.LayananPin
 import com.pospintar.app.util.NomorStrukGenerator
 import com.pospintar.app.util.SecureStore
 import com.pospintar.app.util.idBaru
@@ -49,7 +59,7 @@ sealed interface HasilSimpan {
     data object Berhasil : HasilSimpan
     data class Ditolak(val alasan: Alasan) : HasilSimpan
 
-    enum class Alasan { BARCODE_DUPLIKAT, NOMOR_MEJA_DUPLIKAT, KATEGORI_MASIH_BERISI, ALASAN_WAJIB, TIDAK_DITEMUKAN, MEJA_TERISI }
+    enum class Alasan { BARCODE_DUPLIKAT, NOMOR_MEJA_DUPLIKAT, KATEGORI_MASIH_BERISI, ALASAN_WAJIB, TIDAK_DITEMUKAN, MEJA_TERISI, PRODUK_PUNYA_RIWAYAT, TELEPON_DUPLIKAT, NAMA_KOSONG, HARGA_TIDAK_VALID }
 }
 
 class AuditRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
@@ -129,6 +139,34 @@ class OutletRepository(
         settings.setOutletAktif(outletId, mode)
     }
 
+    /** Tambah outlet baru (T18.1, R27-AC1); hanya Owner. */
+    suspend fun tambahOutlet(nama: String, mode: ModeUsaha, userId: String): Outlet {
+        pastikanIzin(userId, Permission.PENGATURAN_OUTLET)
+        val outlet = buat(nama, mode)
+        val t = jam.sekarang()
+        db.syncDao().antrekan(PayloadSync.outlet(outlet, t))
+        audit.catat(outlet.id, userId, AksiAudit.TAMBAH_OUTLET, refId = outlet.id)
+        return outlet
+    }
+
+    /** Nonaktifkan outlet (T18.1); ditolak bila ini satu-satunya outlet aktif. */
+    suspend fun nonaktifkanOutlet(outletId: String, userId: String): HasilSimpan {
+        pastikanIzin(userId, Permission.PENGATURAN_OUTLET)
+        return db.withTransaction {
+            val aktif = db.outletDao().jumlah()
+            if (aktif <= 1) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+            val o = db.outletDao().ambil(outletId)
+                ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+            val t = jam.sekarang()
+            val tersimpan = o.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            db.outletDao().upsert(tersimpan)
+            db.syncDao().antrekan(PayloadSync.outlet(tersimpan, t))
+            HasilSimpan.Berhasil
+        }
+    }
+
+    suspend fun ambilSemua(): List<Outlet> = db.outletDao().daftarId().mapNotNull { db.outletDao().ambil(it) }
+
     private suspend fun pastikanIzin(userId: String, izin: Permission) {
         val user = db.userDao().ambil(userId)?.takeIf { it.aktif && it.deletedAt == null }
             ?: throw AksesDitolakException(izin)
@@ -204,6 +242,51 @@ class ProdukRepository(private val db: AppDatabase, private val jam: Jam = Jam.S
     suspend fun simpanKategori(kategori: Category) = db.withTransaction {
         val t = jam.sekarang()
         val tersimpan = kategori.copy(updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.produkDao().upsertKategori(tersimpan)
+        db.syncDao().antrekan(PayloadSync.kategori(tersimpan, t))
+    }
+
+    /** Validasi + simpan produk lengkap (T14.1, R18-AC2/AC3). */
+    suspend fun simpanProdukLengkap(produk: Product): HasilSimpan {
+        if (produk.nama.isBlank() || produk.nama.length > 60) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
+        }
+        if (produk.hargaJual < 0 || produk.hpp < 0) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
+        return simpan(produk)
+    }
+
+    /** Nonaktifkan produk (arsip): tidak tampil di kasir, riwayat tetap ada (R18-AC1). */
+    suspend fun nonaktifkanProduk(produk: Product): HasilSimpan = db.withTransaction {
+        val p = db.produkDao().ambil(produk.id)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val tersimpan = p.copy(aktif = false, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.produkDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.produk(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    /** Hapus permanen hanya bila produk belum pernah dipakai transaksi (R18-AC1);
+     *  bila sudah ada riwayat, produk diarsipkan (nonaktif) sebagai gantinya. */
+    suspend fun hapusProduk(produk: Product): HasilSimpan = db.withTransaction {
+        val p = db.produkDao().ambil(produk.id)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        if (db.produkDao().jumlahOrderItemPerProduk(p.id) > 0) {
+            return@withTransaction nonaktifkanProduk(p)
+        }
+        val t = jam.sekarang()
+        val terhapus = p.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.produkDao().upsert(terhapus)
+        db.syncDao().antrekan(PayloadSync.produk(terhapus, t))
+        HasilSimpan.Berhasil
+    }
+
+    /** Urutan kategori: geser satu langkah (T14.3). */
+    suspend fun geserKategori(kategori: Category, naik: Boolean) = db.withTransaction {
+        val t = jam.sekarang()
+        val tersimpan = kategori.copy(urutan = kategori.urutan + if (naik) -1 else 1, updatedAt = t, syncStatus = SyncStatus.PENDING)
         db.produkDao().upsertKategori(tersimpan)
         db.syncDao().antrekan(PayloadSync.kategori(tersimpan, t))
     }
@@ -334,11 +417,12 @@ data class RingkasanLaporan(
     val jumlahTransaksi: Int,
 )
 
-class LaporanRepository(private val db: AppDatabase) {
+class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
     /** Semua angka dibaca dalam satu transaksi agar konsisten satu sama lain. */
     suspend fun ringkasan(outletId: String, dari: Long, sampai: Long): RingkasanLaporan = db.withTransaction {
         val dao = db.laporanDao()
-        val omzet = dao.omzet(outletId, dari, sampai)
+        // R22-AC1: omzet = Σ total transaksi PAID dikurangi retur periode yang sama.
+        val omzet = dao.omzet(outletId, dari, sampai) - dao.totalRetur(outletId, dari, sampai)
         val hpp = dao.totalHpp(outletId, dari, sampai)
         val pengeluaran = dao.totalPengeluaran(outletId, dari, sampai)
         RingkasanLaporan(
@@ -349,11 +433,64 @@ class LaporanRepository(private val db: AppDatabase) {
         )
     }
 
+    /** Ringkasan gabungan semua outlet (dashboard Owner, T18.5) — dijumlahkan per outlet. */
+    suspend fun ringkasanSemua(outletIds: List<String>, dari: Long, sampai: Long): RingkasanLaporan {
+        var gab = RingkasanLaporan(0, 0, 0, 0)
+        for (id in outletIds) {
+            val r = ringkasan(id, dari, sampai)
+            gab = RingkasanLaporan(
+                gab.omzet + r.omzet, gab.labaKotor + r.labaKotor,
+                gab.labaBersih + r.labaBersih, gab.jumlahTransaksi + r.jumlahTransaksi,
+            )
+        }
+        return gab
+    }
+
+    /** Arus kas periode (T16.2, R23): masuk per metode, keluar (PO + kas shift), bersih. */
+    suspend fun arusKas(outletId: String, dari: Long, sampai: Long): ArusKas = db.withTransaction {
+        val dao = db.laporanDao()
+        val perMetode = dao.kasMasukPerMetode(outletId, dari, sampai)
+        val masuk = perMetode.sumOf { it.total }
+        val keluar = dao.totalBayarPo(outletId, dari, sampai) +
+            dao.totalKasKeluarShift(outletId, dari, sampai) +
+            dao.totalRetur(outletId, dari, sampai) +
+            dao.totalPengeluaran(outletId, dari, sampai)
+        ArusKas(perMetode = perMetode, totalMasuk = masuk, totalKeluar = keluar, bersih = masuk - keluar)
+    }
+
+    /** 10 produk terlaris periode (T16.3, R24-AC1); urutQty = true → qty, false → omzet. */
+    suspend fun topProduk(outletId: String, dari: Long, sampai: Long, urutQty: Boolean = true): List<ProdukTerlaris> =
+        if (urutQty) db.laporanDao().topProdukQty(outletId, dari, sampai)
+        else db.laporanDao().topProdukOmzet(outletId, dari, sampai)
+
+    /** Omzet per hari periode untuk grafik batang (T16.4, R24-AC2). */
+    suspend fun omzetPerHari(outletId: String, dari: Long, sampai: Long): List<OmzetHarian> =
+        db.laporanDao().omzetPerHari(outletId, dari, sampai)
+
+    /** Catat pengeluaran operasional (T16.1, R22-AC2); masuk ke laba bersih. */
+    suspend fun catatPengeluaran(pengeluaran: Expense): HasilSimpan = db.withTransaction {
+        if (pengeluaran.jumlah <= 0) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        val t = jam.sekarang()
+        db.expenseDao().upsert(pengeluaran.copy(createdAt = t, updatedAt = t))
+        HasilSimpan.Berhasil
+    }
+
+    fun observePengeluaran(outletId: String, dari: Long, sampai: Long): Flow<List<Expense>> =
+        db.expenseDao().observeRentang(outletId, dari, sampai)
+
     fun observeJumlahPerluCekMutasi(outletId: String): Flow<Int> = db.laporanDao().observeJumlahPerluCekMutasi(outletId)
 
     /** Daftar transaksi yang perlu dicek mutasinya (T13A.9). */
     fun observePerluCekMutasi(outletId: String): Flow<List<Order>> = db.laporanDao().observePerluCekMutasi(outletId)
 }
+
+/** Arus kas periode (T16.2, R23-AC2). */
+data class ArusKas(
+    val perMetode: List<KasPerMetode>,
+    val totalMasuk: Long,
+    val totalKeluar: Long,
+    val bersih: Long,
+)
 
 class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
     fun cariPelanggan(kata: String): Flow<List<Customer>> {
@@ -382,4 +519,434 @@ class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIST
 
     /** Cari voucher tanpa peka huruf besar/kecil (R31-AC1). Validasi lengkap di T20. */
     suspend fun ambilVoucher(kode: String): Voucher? = db.promoDao().ambilVoucher(kode.trim())
+
+    // --- T19: CRUD pelanggan (R28) ---
+    /** Simpan pelanggan; telepon unik per outlet (R28-AC1) — duplikat ditolak. */
+    suspend fun simpanPelanggan(customer: Customer): HasilSimpan = db.withTransaction {
+        val t = jam.sekarang()
+        val telepon = customer.telepon?.trim()?.takeIf { it.isNotEmpty() }
+        if (telepon != null) {
+            val duplikat = db.pelangganDao().ambilByTelepon(telepon)
+            if (duplikat != null && duplikat.id != customer.id) {
+                return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TELEPON_DUPLIKAT)
+            }
+        }
+        val tersimpan = customer.copy(telepon = telepon, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.pelangganDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.pelanggan(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    /** Nonaktifkan pelanggan (soft delete); ledger poin tetap ada (R28-AC7). */
+    suspend fun nonaktifkanPelanggan(customer: Customer): HasilSimpan = db.withTransaction {
+        val c = db.pelangganDao().ambil(customer.id)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val tersimpan = c.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.pelangganDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.pelanggan(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    suspend fun daftarPelanggan(outletId: String): List<Customer> = db.pelangganDao().daftarPelanggan(outletId)
+
+    /** Riwayat ledger poin pelanggan (T19.6). */
+    suspend fun riwayatPoin(customerId: String): List<PointLedger> =
+        db.pelangganDao().daftarLedgerPelanggan(customerId)
+
+    // --- T20: CRUD promo & voucher (R30, R31) ---
+    /** Simpan promo B1G1 (R30-AC1); satu produk hanya satu promo aktif (R30-AC2). */
+    suspend fun simpanPromo(promo: Promo): HasilSimpan = db.withTransaction {
+        val t = jam.sekarang()
+        if (promo.aktif) {
+            for (p in db.promoDao().ambilPromoBerlaku(promo.outletId, t)) {
+                if (p.productId == promo.productId && p.id != promo.id) {
+                    db.promoDao().upsertPromo(p.copy(aktif = false, updatedAt = t, syncStatus = SyncStatus.PENDING))
+                }
+            }
+        }
+        val tersimpan = promo.copy(updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.promoDao().upsertPromo(tersimpan)
+        db.syncDao().antrekan(PayloadSync.promo(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    suspend fun hapusPromo(promoId: String): HasilSimpan = db.withTransaction {
+        val p = db.promoDao().ambilPromoById(promoId)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val tersimpan = p.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.promoDao().upsertPromo(tersimpan)
+        db.syncDao().antrekan(PayloadSync.promo(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    /** Simpan voucher (R31-AC1); validasi nilai/kode dilakukan UI + langkahVoucher saat checkout. */
+    suspend fun simpanVoucher(voucher: Voucher): HasilSimpan = db.withTransaction {
+        if (voucher.kode.isBlank()) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
+        if (voucher.nilai <= 0 || voucher.kuota <= 0) {
+            return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
+        val t = jam.sekarang()
+        val tersimpan = voucher.copy(kode = voucher.kode.trim().uppercase(), updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.promoDao().upsertVoucher(tersimpan)
+        db.syncDao().antrekan(PayloadSync.voucher(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    suspend fun hapusVoucher(voucherId: String): HasilSimpan = db.withTransaction {
+        val v = db.promoDao().ambilVoucherById(voucherId)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val tersimpan = v.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.promoDao().upsertVoucher(tersimpan)
+        db.syncDao().antrekan(PayloadSync.voucher(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    suspend fun daftarVoucher(outletId: String): List<Voucher> = db.promoDao().daftarVoucher(outletId)
+}
+
+/** Supplier & Purchase Order (T15, R20–R21). */
+class PembelianRepository(
+    private val db: AppDatabase,
+    private val audit: AuditRepository,
+    private val jam: Jam = Jam.SISTEM,
+) {
+    fun observeSupplier(outletId: String): Flow<List<Supplier>> = db.pembelianDao().observeSupplier(outletId)
+    fun observePo(outletId: String): Flow<List<PurchaseOrder>> = db.pembelianDao().observePo(outletId)
+    suspend fun ambilPo(id: String): PurchaseOrder? = db.pembelianDao().ambilPo(id)
+    suspend fun ambilItemPo(poId: String): List<PurchaseOrderItem> = db.pembelianDao().ambilItemPo(poId)
+
+    suspend fun simpanSupplier(supplier: Supplier): HasilSimpan = db.withTransaction {
+        if (supplier.nama.isBlank()) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
+        val t = jam.sekarang()
+        val tersimpan = supplier.copy(updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.pembelianDao().upsertSupplier(tersimpan)
+        db.syncDao().antrekan(PayloadSync.supplier(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    suspend fun hapusSupplier(supplierId: String): HasilSimpan = db.withTransaction {
+        val s = db.pembelianDao().ambilSupplier(supplierId)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val tersimpan = s.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.pembelianDao().upsertSupplier(tersimpan)
+        db.syncDao().antrekan(PayloadSync.supplier(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    /** Buat PO DRAFT dari daftar (productId, qty, hargaBeli); total dihitung otomatis (T15.2). */
+    suspend fun buatPo(
+        outletId: String, supplierId: String, baris: List<Triple<String, Int, Long>>, catatan: String? = null,
+    ): HasilSimpan = db.withTransaction {
+        if (baris.isEmpty() || baris.any { it.second <= 0 || it.third < 0 }) {
+            return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
+        val t = jam.sekarang()
+        val po = PurchaseOrder(
+            id = idBaru(), outletId = outletId, supplierId = supplierId, status = StatusPo.DRAFT,
+            tanggal = t, total = baris.sumOf { it.second.toLong() * it.third }, catatan = catatan,
+            createdAt = t, updatedAt = t,
+        )
+        db.pembelianDao().upsertPo(po)
+        db.syncDao().antrekan(PayloadSync.purchaseOrder(po, t))
+        for ((productId, qty, harga) in baris) {
+            val item = PurchaseOrderItem(
+                id = idBaru(), outletId = outletId, poId = po.id, productId = productId,
+                qtyPesan = qty, hargaBeli = harga, createdAt = t, updatedAt = t,
+            )
+            db.pembelianDao().upsertItemPo(item)
+            db.syncDao().antrekan(PayloadSync.purchaseOrderItem(item, t))
+        }
+        audit.catat(outletId, null, AksiAudit.BUAT_PO, refId = po.id)
+        HasilSimpan.Berhasil
+    }
+
+    /** Ubah status PO DRAFT → ORDERED atau apa pun → CANCELLED (kecuali RECEIVED). */
+    suspend fun ubahStatusPo(poId: String, statusBaru: StatusPo): HasilSimpan = db.withTransaction {
+        val po = db.pembelianDao().ambilPo(poId)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val boleh = when (statusBaru) {
+            StatusPo.ORDERED -> po.status == StatusPo.DRAFT
+            StatusPo.CANCELLED -> po.status != StatusPo.RECEIVED
+            else -> false
+        }
+        if (!boleh) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        val tersimpan = po.copy(status = statusBaru, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.pembelianDao().upsertPo(tersimpan)
+        db.syncDao().antrekan(PayloadSync.purchaseOrder(tersimpan, t))
+        HasilSimpan.Berhasil
+    }
+
+    /**
+     * Terima barang (T15.3, R21-AC3/AC4): per item catat mutasi PURCHASE + tambah stok,
+     * opsional perbarui HPP ke harga beli, PO jadi RECEIVED. Bila [bayar] true, catat juga
+     * kas keluar "Bayar PO …" (R21-AC5) — seluruhnya satu transaksi.
+     */
+    suspend fun terimaBarang(
+        poId: String, qtyDiterima: Map<String, Int>, perbaruiHpp: Boolean, bayar: Boolean, userId: String?,
+    ): HasilSimpan = db.withTransaction {
+        val po = db.pembelianDao().ambilPo(poId)
+            ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        if (po.status != StatusPo.ORDERED && po.status != StatusPo.DRAFT) {
+            return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        }
+        val items = db.pembelianDao().ambilItemPo(poId)
+        if (items.isEmpty()) return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        var total = 0L
+        for (item in items) {
+            val diterima = (qtyDiterima[item.id] ?: item.qtyPesan).coerceIn(0, item.qtyPesan)
+            total += diterima.toLong() * item.hargaBeli
+            val tersimpan = item.copy(qtyDiterima = diterima, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            db.pembelianDao().upsertItemPo(tersimpan)
+            db.syncDao().antrekan(PayloadSync.purchaseOrderItem(tersimpan, t))
+            if (diterima > 0) {
+                val p = db.produkDao().ambil(item.productId)
+                if (p != null) {
+                    val mutasi = StockMovement(
+                        id = idBaru(), outletId = po.outletId, productId = p.id,
+                        jenis = JenisMutasiStok.PURCHASE, qty = diterima, refId = po.id,
+                        catatan = "Terima PO", userId = userId, createdAt = t, updatedAt = t,
+                    )
+                    db.stokDao().insert(mutasi)
+                    db.syncDao().antrekan(PayloadSync.mutasi(mutasi, t))
+                    if (perbaruiHpp) {
+                        db.produkDao().upsert(p.copy(hpp = item.hargaBeli, updatedAt = t, syncStatus = SyncStatus.PENDING))
+                    }
+                    db.produkDao().tambahStok(p.id, diterima, t)
+                }
+            }
+        }
+        val poBaru = po.copy(
+            status = StatusPo.RECEIVED, total = total, diterimaPada = t,
+            dibayarPada = if (bayar) t else null, updatedAt = t, syncStatus = SyncStatus.PENDING,
+        )
+        db.pembelianDao().upsertPo(poBaru)
+        db.syncDao().antrekan(PayloadSync.purchaseOrder(poBaru, t))
+        if (bayar && total > 0) {
+            val kas = CashMovement(
+                id = idBaru(), outletId = po.outletId, shiftId = null, jenis = JenisKas.OUT,
+                jumlah = total, alasan = "Bayar PO ${po.id.take(8)}", refId = po.id,
+                userId = userId, createdAt = t, updatedAt = t,
+            )
+            db.shiftDao().insertKas(kas)
+            db.syncDao().antrekan(PayloadSync.kas(kas, t))
+        }
+        audit.catat(po.outletId, userId, AksiAudit.TERIMA_BARANG, refId = po.id)
+        HasilSimpan.Berhasil
+    }
+
+    /** Buat PO DRAFT dari daftar stok menipis (T15.4, R20-AC3): qty = 2× stokMinimum − stok. */
+    suspend fun buatPoDariStokMenipis(outletId: String, supplierId: String): HasilSimpan {
+        val menipis = db.produkDao().observeStokMenipis(outletId)
+        val baris = menipis.first().mapNotNull { p ->
+            val qty = (p.stokMinimum * 2 - p.stok).coerceAtLeast(1)
+            if (p.lacakStok) Triple(p.id, qty, p.hpp) else null
+        }
+        if (baris.isEmpty()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        return buatPo(outletId, supplierId, baris, catatan = "Otomatis dari stok menipis")
+    }
+}
+
+/** Hasil operasi shift/karyawan (T17). */
+sealed interface HasilShift {
+    data object Berhasil : HasilShift
+    data class Ditolak(val alasan: Alasan) : HasilShift
+    enum class Alasan { SUDAH_ADA_SHIFT_TERBUKA, TIDAK_ADA_SHIFT_TERBUKA, MASIH_ADA_TRANSAKSI_TERBUKA, MODAL_TIDAK_VALID, TIDAK_DITEMUKAN, PIN_TIDAK_VALID, OWNER_TERAKHIR, BUKAN_OWNER }
+}
+
+/** Ringkasan tutup shift (T17.5, R26-AC3). */
+data class RingkasanShift(
+    val shift: Shift,
+    val penjualanPerMetode: List<KasPerMetode>,
+    val jumlahTransaksi: Int,
+    val tunaiBersih: Long,
+    val kasMasuk: Long,
+    val kasKeluar: Long,
+    val retur: Long,
+    val kasSeharusnya: Long,
+    val selisih: Long,
+)
+
+/** Shift & kas laci (T17, R26). */
+class ShiftRepository(
+    private val db: AppDatabase,
+    private val audit: AuditRepository,
+    private val jam: Jam = Jam.SISTEM,
+) {
+    fun observeShiftTerbuka(outletId: String, kasirId: String): Flow<Shift?> =
+        db.shiftDao().observeShiftTerbuka(outletId, kasirId)
+
+    suspend fun shiftTerbuka(outletId: String, kasirId: String): Shift? =
+        db.shiftDao().ambilShiftTerbuka(outletId, kasirId)
+
+    fun observeRiwayat(outletId: String): Flow<List<Shift>> = db.shiftDao().observeRiwayat(outletId)
+    fun observeKas(shiftId: String): Flow<List<CashMovement>> = db.shiftDao().observeKas(shiftId)
+
+    /** Buka shift dengan modal awal (T17.2, R26-AC1); satu shift terbuka per kasir. */
+    suspend fun bukaShift(outletId: String, kasirId: String, modalAwal: Long): HasilShift = db.withTransaction {
+        if (modalAwal < 0) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.MODAL_TIDAK_VALID)
+        if (db.shiftDao().ambilShiftTerbuka(outletId, kasirId) != null) {
+            return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.SUDAH_ADA_SHIFT_TERBUKA)
+        }
+        val t = jam.sekarang()
+        val shift = Shift(id = idBaru(), outletId = outletId, kasirId = kasirId, mulai = t, modalAwal = modalAwal, createdAt = t, updatedAt = t)
+        db.shiftDao().insert(shift)
+        db.syncDao().antrekan(PayloadSync.shift(shift, t))
+        audit.catat(outletId, kasirId, AksiAudit.BUKA_SHIFT, refId = shift.id)
+        HasilShift.Berhasil
+    }
+
+    /** Kas masuk/keluar manual di luar penjualan (T17.3, R26-AC2); alasan wajib. */
+    suspend fun catatKas(shiftId: String, jenis: JenisKas, jumlah: Long, alasan: String, userId: String?): HasilShift = db.withTransaction {
+        if (jumlah <= 0 || alasan.isBlank()) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.MODAL_TIDAK_VALID)
+        val shift = db.shiftDao().ambilShift(shiftId)
+            ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        if (shift.selesai != null) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_ADA_SHIFT_TERBUKA)
+        val t = jam.sekarang()
+        val kas = CashMovement(
+            id = idBaru(), outletId = shift.outletId, shiftId = shiftId, jenis = jenis,
+            jumlah = jumlah, alasan = alasan.trim().take(120), userId = userId, createdAt = t, updatedAt = t,
+        )
+        db.shiftDao().insertKas(kas)
+        db.syncDao().antrekan(PayloadSync.kas(kas, t))
+        HasilShift.Berhasil
+    }
+
+    /** Kas seharusnya di laci saat tutup (R26-AC3), tanpa hitung kas akhir. */
+    suspend fun hitungKasSeharusnya(shiftId: String): Long = db.withTransaction {
+        val shift = db.shiftDao().ambilShift(shiftId) ?: return@withTransaction 0L
+        shift.modalAwal + db.shiftDao().tunaiBersihShift(shiftId) +
+            db.shiftDao().kasMasukShift(shiftId) - db.shiftDao().kasKeluarShift(shiftId) -
+            db.shiftDao().returShift(shiftId)
+    }
+
+    /**
+     * Tutup shift (T17.4, R26-AC3/AC4): hitung kas seharusnya, simpan kas akhir tercatat +
+     * selisih. Ditolak bila masih ada transaksi OPEN tanpa meja milik kasir — transaksi meja
+     * tetap boleh terbuka (bill meja ditutup esok hari oleh shift berikutnya).
+     */
+    suspend fun tutupShift(shiftId: String, kasAkhir: Long): HasilShift = db.withTransaction {
+        val shift = db.shiftDao().ambilShift(shiftId)
+            ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        if (shift.selesai != null) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_ADA_SHIFT_TERBUKA)
+        val terbuka = db.orderDao().jumlahOpenTanpaMeja(shift.outletId, shift.kasirId)
+        if (terbuka > 0) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.MASIH_ADA_TRANSAKSI_TERBUKA)
+        val t = jam.sekarang()
+        val seharusnya = shift.modalAwal + db.shiftDao().tunaiBersihShift(shiftId) +
+            db.shiftDao().kasMasukShift(shiftId) - db.shiftDao().kasKeluarShift(shiftId) -
+            db.shiftDao().returShift(shiftId)
+        val tersimpan = shift.copy(
+            selesai = t, kasAkhirTercatat = kasAkhir, kasAkhirSistem = seharusnya,
+            selisih = kasAkhir - seharusnya, updatedAt = t, syncStatus = SyncStatus.PENDING,
+        )
+        db.shiftDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.shift(tersimpan, t))
+        audit.catat(shift.outletId, shift.kasirId, AksiAudit.TUTUP_SHIFT, refId = shift.id, detail = "selisih=${kasAkhir - seharusnya}")
+        HasilShift.Berhasil
+    }
+
+    /** Ringkasan shift untuk layar tutup shift & riwayat (T17.5). */
+    suspend fun ringkasanShift(shiftId: String): RingkasanShift? = db.withTransaction {
+        val shift = db.shiftDao().ambilShift(shiftId) ?: return@withTransaction null
+        val tunai = db.shiftDao().tunaiBersihShift(shiftId)
+        val masuk = db.shiftDao().kasMasukShift(shiftId)
+        val keluar = db.shiftDao().kasKeluarShift(shiftId)
+        val retur = db.shiftDao().returShift(shiftId)
+        val seharusnya = shift.modalAwal + tunai + masuk - keluar - retur
+        RingkasanShift(
+            shift = shift,
+            penjualanPerMetode = db.shiftDao().penjualanPerMetodeShift(shiftId),
+            jumlahTransaksi = db.shiftDao().jumlahTransaksiShift(shiftId),
+            tunaiBersih = tunai, kasMasuk = masuk, kasKeluar = keluar, retur = retur,
+            kasSeharusnya = seharusnya,
+            selisih = (shift.kasAkhirTercatat ?: seharusnya) - seharusnya,
+        )
+    }
+}
+
+/** Karyawan: tambah, nonaktifkan, reset PIN, ubah peran (T17.1, R25). */
+class KaryawanRepository(
+    private val db: AppDatabase,
+    private val layananPin: LayananPin,
+    private val audit: AuditRepository,
+    private val jam: Jam = Jam.SISTEM,
+) {
+    fun observeAktif(outletId: String): Flow<List<User>> = db.userDao().observeAktif(outletId)
+
+    suspend fun daftarSemua(outletId: String): List<User> =
+        db.userDao().ambilSemua().filter { it.outletId == outletId || (it.outletId == null && it.peran == Peran.OWNER) }
+
+    /** Tambah karyawan (T17.1): Manager hanya boleh menambah Kasir (R25-AC2); PIN wajib valid. */
+    suspend fun tambah(nama: String, peran: Peran, outletId: String?, pin: CharArray, pembuatId: String): HasilShift {
+        val pembuat = db.userDao().ambil(pembuatId)?.takeIf { it.aktif && it.deletedAt == null }
+            ?: return HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        if (pembuat.peran == Peran.MANAGER && peran != Peran.CASHIER) {
+            return HasilShift.Ditolak(HasilShift.Alasan.BUKAN_OWNER)
+        }
+        if (pembuat.peran == Peran.CASHIER) return HasilShift.Ditolak(HasilShift.Alasan.BUKAN_OWNER)
+        if (!LayananPin.pinBaruValid(pin)) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
+        if (nama.isBlank()) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
+        val t = jam.sekarang()
+        val user = User(
+            id = idBaru(), outletId = outletId, nama = nama.trim(), peran = peran,
+            createdAt = t, updatedAt = t,
+        )
+        db.withTransaction {
+            db.userDao().upsert(user)
+            db.syncDao().antrekan(PayloadSync.pengguna(user, t))
+            audit.catat(outletId ?: "", pembuatId, AksiAudit.TAMBAH_KARYAWAN, refId = user.id, detail = peran.name)
+        }
+        layananPin.simpanPin(user.id, pin)
+        return HasilShift.Berhasil
+    }
+
+    /** Nonaktifkan karyawan; Owner terakhir yang aktif tidak boleh dinonaktifkan (R25-AC3). */
+    suspend fun nonaktifkan(userId: String, pelakuId: String): HasilShift = db.withTransaction {
+        val target = db.userDao().ambil(userId)
+            ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        if (target.peran == Peran.OWNER) {
+            val ownerAktif = db.userDao().ambilAktifPerPeran(Peran.OWNER)
+            if (ownerAktif.size <= 1) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.OWNER_TERAKHIR)
+        }
+        val t = jam.sekarang()
+        val tersimpan = target.copy(aktif = false, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.userDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.pengguna(tersimpan, t))
+        audit.catat(target.outletId ?: "", pelakuId, AksiAudit.NONAKTIFKAN_KARYAWAN, refId = userId)
+        HasilShift.Berhasil
+    }
+
+    /** Reset PIN karyawan (T17.1, R25-AC4); PIN lama tidak diperlukan, PIN baru wajib valid. */
+    suspend fun resetPin(userId: String, pinBaru: CharArray, pelakuId: String): HasilShift {
+        if (!LayananPin.pinBaruValid(pinBaru)) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
+        val target = db.userDao().ambil(userId)
+            ?: return HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        layananPin.simpanPin(userId, pinBaru)
+        db.withTransaction {
+            db.userDao().tandaiPinDiganti(userId, jam.sekarang())
+            audit.catat(target.outletId ?: "", pelakuId, AksiAudit.RESET_PIN_KARYAWAN, refId = userId)
+        }
+        return HasilShift.Berhasil
+    }
+
+    /** Ubah peran; Owner terakhir tidak boleh diturunkan perannya (R25-AC3). */
+    suspend fun ubahPeran(userId: String, peranBaru: Peran, pelakuId: String): HasilShift = db.withTransaction {
+        val target = db.userDao().ambil(userId)
+            ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        if (target.peran == Peran.OWNER && peranBaru != Peran.OWNER) {
+            val ownerAktif = db.userDao().ambilAktifPerPeran(Peran.OWNER)
+            if (ownerAktif.size <= 1) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.OWNER_TERAKHIR)
+        }
+        val t = jam.sekarang()
+        val tersimpan = target.copy(peran = peranBaru, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.userDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.pengguna(tersimpan, t))
+        audit.catat(target.outletId ?: "", pelakuId, AksiAudit.UBAH_PERAN, refId = userId, detail = peranBaru.name)
+        HasilShift.Berhasil
+    }
 }

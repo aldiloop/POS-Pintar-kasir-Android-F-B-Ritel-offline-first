@@ -1,0 +1,368 @@
+package com.pospintar.app.ui.screens.shift
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pospintar.app.R
+import com.pospintar.app.data.JenisKas
+import com.pospintar.app.data.Peran
+import com.pospintar.app.data.User
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.viewmodel.KaryawanViewModel
+import com.pospintar.app.ui.viewmodel.ShiftViewModel
+import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.TanggalFormatter
+
+/**
+ * Shift & Karyawan (T17, R25–R26): buka shift (modal awal), kas masuk/keluar,
+ * tutup shift (kas seharusnya + selisih), riwayat shift; tambah/nonaktifkan karyawan,
+ * reset PIN, ubah peran. Guard rute: KELOLA_KARYAWAN / TRANSAKSI (shift sendiri).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShiftScreen(
+    onKembali: () -> Unit,
+    vm: ShiftViewModel = viewModel(factory = ShiftViewModel.Factory),
+    karyawanVm: KaryawanViewModel = viewModel(factory = KaryawanViewModel.Factory),
+) {
+    val shift by vm.shiftTerbuka.collectAsStateWithLifecycle()
+    val riwayat by vm.riwayat.collectAsStateWithLifecycle()
+    val ringkasan by vm.ringkasan.collectAsStateWithLifecycle()
+    val pesan by vm.pesan.collectAsStateWithLifecycle()
+    val karyawan by karyawanVm.karyawan.collectAsStateWithLifecycle()
+    val pesanKaryawan by karyawanVm.pesan.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var tab by remember { mutableIntStateOf(0) }
+    var bukaDialog by remember { mutableStateOf(false) }
+    var tutupDialog by remember { mutableStateOf(false) }
+    var kasDialog by remember { mutableStateOf(false) }
+    var tambahKaryawan by remember { mutableStateOf(false) }
+    var resetPinUser by remember { mutableStateOf<User?>(null) }
+
+    LaunchedEffect(pesan) {
+        pesan?.let {
+            snackbar.showSnackbar(teksPesan(it))
+            vm.pesanDitampilkan()
+        }
+    }
+    LaunchedEffect(pesanKaryawan) {
+        pesanKaryawan?.let {
+            snackbar.showSnackbar(teksPesan(it))
+            karyawanVm.pesanDitampilkan()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.shift_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            TabRow(selectedTabIndex = tab) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.shift_tab_shift)) })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.shift_tab_karyawan)) })
+            }
+            if (tab == 0) {
+                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (shift == null) {
+                        Text(stringResource(R.string.shift_tidak_ada), style = MaterialTheme.typography.bodyMedium)
+                        Button(onClick = { bukaDialog = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.shift_buka))
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.shift_terbuka, TanggalFormatter.tanggalJam(shift!!.mulai)),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(stringResource(R.string.shift_modal_awal) + ": " + RupiahFormatter.format(shift!!.modalAwal))
+                        ringkasan?.let { r ->
+                            Text(stringResource(R.string.shift_kas_seharusnya) + ": " + RupiahFormatter.format(r.kasSeharusnya))
+                            Text(stringResource(R.string.shift_selisih) + ": " + RupiahFormatter.format(r.selisih))
+                            Text(stringResource(R.string.shift_penjualan) + ": " + r.jumlahTransaksi + " transaksi")
+                        }
+                        Button(
+                            onClick = { vm.muatRingkasan(shift!!.id); tutupDialog = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.shift_tutup)) }
+                        OutlinedButton(
+                            onClick = { kasDialog = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.shift_catat_kas)) }
+                    }
+                    Text(stringResource(R.string.shift_riwayat), style = MaterialTheme.typography.titleMedium)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(riwayat, key = { it.id }) { s ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(TanggalFormatter.tanggalJam(s.mulai), style = MaterialTheme.typography.titleMedium)
+                                    s.selesai?.let {
+                                        Text(
+                                            stringResource(R.string.shift_selisih) + ": " +
+                                                RupiahFormatter.format(s.selisih ?: 0),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { tambahKaryawan = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.karyawan_tambah)) }
+                    if (karyawan.isEmpty()) {
+                        Text(stringResource(R.string.karyawan_kosong))
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(karyawan, key = { it.id }) { u ->
+                                Card(modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(u.nama, style = MaterialTheme.typography.titleMedium)
+                                        Text(u.peran.name, style = MaterialTheme.typography.bodyMedium)
+                                        if (!u.aktif) {
+                                            Text(stringResource(R.string.karyawan_nonaktif), color = MaterialTheme.colorScheme.error)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { resetPinUser = u }) {
+                                                Text(stringResource(R.string.karyawan_reset_pin))
+                                            }
+                                            OutlinedButton(onClick = { karyawanVm.nonaktifkan(u.id) }) {
+                                                Text(stringResource(R.string.karyawan_nonaktifkan))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (bukaDialog) {
+        var modal by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { bukaDialog = false },
+            title = { Text(stringResource(R.string.shift_buka)) },
+            text = {
+                OutlinedTextField(
+                    value = modal,
+                    onValueChange = { modal = it.filter(Char::isDigit) },
+                    label = { Text(stringResource(R.string.shift_modal_awal)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.bukaShift(modal.toLongOrNull() ?: 0); bukaDialog = false }) {
+                    Text(stringResource(R.string.shift_buka))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { bukaDialog = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+    if (tutupDialog && shift != null) {
+        var kasAkhir by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { tutupDialog = false },
+            title = { Text(stringResource(R.string.shift_tutup)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ringkasan?.let { r ->
+                        Text(stringResource(R.string.shift_kas_seharusnya) + ": " + RupiahFormatter.format(r.kasSeharusnya))
+                        Text(stringResource(R.string.shift_penjualan) + ": " + r.jumlahTransaksi + " transaksi")
+                        r.penjualanPerMetode.forEach { baris ->
+                            Text(baris.metode.name + ": " + RupiahFormatter.format(baris.total))
+                        }
+                    }
+                    OutlinedTextField(
+                        value = kasAkhir,
+                        onValueChange = { kasAkhir = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.shift_kas_akhir)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.tutupShift(kasAkhir.toLongOrNull() ?: 0); tutupDialog = false }) {
+                    Text(stringResource(R.string.shift_tutup))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { tutupDialog = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+    if (kasDialog) {
+        var jumlah by remember { mutableStateOf("") }
+        var alasan by remember { mutableStateOf("") }
+        var masuk by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { kasDialog = false },
+            title = { Text(stringResource(R.string.shift_catat_kas)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = masuk, onCheckedChange = { masuk = true })
+                        Text(stringResource(R.string.shift_kas_masuk))
+                        Checkbox(checked = !masuk, onCheckedChange = { masuk = false })
+                        Text(stringResource(R.string.shift_kas_keluar))
+                    }
+                    OutlinedTextField(
+                        value = jumlah,
+                        onValueChange = { jumlah = it.filter(Char::isDigit) },
+                        label = { Text(stringResource(R.string.shift_jumlah)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = alasan,
+                        onValueChange = { alasan = it },
+                        label = { Text(stringResource(R.string.produk_alasan)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.catatKas(if (masuk) JenisKas.IN else JenisKas.OUT, jumlah.toLongOrNull() ?: 0, alasan)
+                        kasDialog = false
+                    },
+                    enabled = alasan.isNotBlank(),
+                ) { Text(stringResource(R.string.simpan)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { kasDialog = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+    if (tambahKaryawan) {
+        var nama by remember { mutableStateOf("") }
+        var pin by remember { mutableStateOf("") }
+        var peranKasir by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { tambahKaryawan = false },
+            title = { Text(stringResource(R.string.karyawan_tambah)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.karyawan_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                        label = { Text(stringResource(R.string.karyawan_pin)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = peranKasir, onCheckedChange = { peranKasir = true })
+                        Text(Peran.CASHIER.name)
+                        Checkbox(checked = !peranKasir, onCheckedChange = { peranKasir = false })
+                        Text(Peran.MANAGER.name)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        karyawanVm.tambah(nama, if (peranKasir) Peran.CASHIER else Peran.MANAGER, pin.toCharArray())
+                        tambahKaryawan = false
+                    },
+                    enabled = nama.isNotBlank(),
+                ) { Text(stringResource(R.string.simpan)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { tambahKaryawan = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+    resetPinUser?.let { u ->
+        var pinBaru by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { resetPinUser = null },
+            title = { Text(stringResource(R.string.karyawan_reset_pin)) },
+            text = {
+                OutlinedTextField(
+                    value = pinBaru,
+                    onValueChange = { pinBaru = it.filter(Char::isDigit).take(6) },
+                    label = { Text(stringResource(R.string.karyawan_pin_baru)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { karyawanVm.resetPin(u.id, pinBaru.toCharArray()); resetPinUser = null }) {
+                    Text(stringResource(R.string.simpan))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { resetPinUser = null }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+}

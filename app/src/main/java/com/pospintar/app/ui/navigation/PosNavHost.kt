@@ -20,6 +20,9 @@ import com.pospintar.app.ui.screens.auth.LupaPinScreen
 import com.pospintar.app.ui.screens.backup.BackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
 import com.pospintar.app.ui.screens.beranda.BerandaScreen
+import com.pospintar.app.ui.screens.crm.CrmScreen
+import com.pospintar.app.ui.screens.inventori.PembelianScreen
+import com.pospintar.app.ui.screens.inventori.ProdukScreen
 import com.pospintar.app.ui.screens.kasir.CheckoutScreen
 import com.pospintar.app.ui.screens.kasir.DitahanScreen
 import com.pospintar.app.ui.screens.kasir.KatalogKasir
@@ -28,8 +31,11 @@ import com.pospintar.app.ui.screens.kasir.QrisScreen
 import com.pospintar.app.ui.screens.kasir.RiwayatScreen
 import com.pospintar.app.ui.screens.kasir.StrukScreen
 import com.pospintar.app.ui.screens.laporan.CekMutasiScreen
+import com.pospintar.app.ui.screens.laporan.LaporanScreen
 import com.pospintar.app.ui.screens.meja.MejaKelolaScreen
 import com.pospintar.app.ui.screens.meja.MejaScreen
+import com.pospintar.app.ui.screens.outlet.OutletScreen
+import com.pospintar.app.ui.screens.shift.ShiftScreen
 import com.pospintar.app.ui.screens.onboarding.KeamananScreen
 import com.pospintar.app.ui.screens.onboarding.OnboardingScreen
 import com.pospintar.app.ui.screens.scan.ScanScreen
@@ -99,6 +105,12 @@ fun PosNavHost(
                 onKelolaMeja = { navController.navigate(Rute.MEJA_KELOLA.path) },
                 onBawaPulang = { navController.navigate(Rute.KASIR.path) },
                 onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
+                onProduk = { navController.navigate(Rute.PRODUK.path) },
+                onPembelian = { navController.navigate(Rute.PEMBELIAN.path) },
+                onLaporan = { navController.navigate(Rute.LAPORAN.path) },
+                onShift = { navController.navigate(Rute.SHIFT.path) },
+                onOutlet = { navController.navigate(Rute.OUTLET.path) },
+                onCrm = { navController.navigate(Rute.CRM.path) },
             )
         }
         composableTerjaga(Rute.MEJA, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
@@ -162,6 +174,30 @@ fun PosNavHost(
         composableTerjaga(Rute.CEK_MUTASI, sesi, { keAwal(Rute.LOGIN) }) {
             CekMutasiScreen(onKembali = { navController.popBackStack() })
         }
+        composableTerjaga(Rute.PRODUK, sesi, { keAwal(Rute.LOGIN) }) {
+            ProdukScreen(
+                onKembali = { navController.popBackStack() },
+                onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
+            )
+        }
+        composableTerjaga(Rute.PEMBELIAN, sesi, { keAwal(Rute.LOGIN) }) {
+            PembelianScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.LAPORAN, sesi, { keAwal(Rute.LOGIN) }) {
+            LaporanScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.SHIFT, sesi, { keAwal(Rute.LOGIN) }) {
+            ShiftScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.OUTLET, sesi, { keAwal(Rute.LOGIN) }) {
+            OutletScreen(
+                onKembali = { navController.popBackStack() },
+                onLaporan = { navController.navigate(Rute.LAPORAN.path) },
+            )
+        }
+        composableTerjaga(Rute.CRM, sesi, { keAwal(Rute.LOGIN) }) {
+            CrmScreen(onKembali = { navController.popBackStack() })
+        }
         composableTerjaga(Rute.STRUK, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
             val args = backStack.arguments
             StrukScreen(
@@ -181,14 +217,12 @@ fun PosNavHost(
         composableTerjaga(Rute.PRINTER, sesi, { keAwal(Rute.LOGIN) }) {
             PrinterScreen(onKembali = { navController.popBackStack() })
         }
-        composableTerjaga(Rute.PRODUK_BARU, sesi, { keAwal(Rute.LOGIN) }) {
-            // Placeholder sampai form produk lengkap dibuat di T14.2: jangan biarkan navigasi
-            // dari ScanScreen jatuh ke rute yang tidak terdaftar (crash).
-            LayarPesan(
-                judul = stringResource(R.string.produk_baru_judul),
-                pesan = stringResource(R.string.produk_baru_pesan),
-                teksTombol = stringResource(R.string.kembali),
-                onTombol = { navController.popBackStack() },
+        composableTerjaga(Rute.PRODUK_BARU, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
+            // Form produk lengkap (T14.2): barcode dari hasil scan sudah terisi di form.
+            ProdukScreen(
+                onKembali = { navController.popBackStack() },
+                onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
+                barcodeAwal = backStack.arguments?.getString("barcode"),
             )
         }
         composableTerjaga(Rute.PENGATURAN, sesi, { keAwal(Rute.LOGIN) }) {

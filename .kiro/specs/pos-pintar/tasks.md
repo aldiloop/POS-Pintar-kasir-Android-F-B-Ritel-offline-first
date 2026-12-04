@@ -230,7 +230,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T10A.7 Data append-only disisipkan saja; hitung ulang stok, saldo poin (`PointLedger`), dan kuota voucher terpakai setelah pull (R43-AC6, R28-AC7).
 - [x] T10A.8 Filter cakupan data: master + transaksi final; bill `OPEN`/`HELD` dan status meja tidak dikirim; hash PIN dan hash kode pemulihan tidak pernah masuk payload; akun karyawan baru di perangkat lain butuh PIN diatur Owner (R43-AC7).
 - [x] T10A.9 `deviceId` UUID + kode perangkat 2 karakter; sisipkan ke nomor struk saat sync aktif (R43-AC10, R9-AC3).
-- [ ] T10A.10 Layar Pengaturan → Sinkronisasi (Owner): URL `https://` wajib, token tersamar di `SecureStore` (4 karakter terakhir), kode perangkat, "Tes Koneksi" + selisih jam, aktifkan hanya setelah tes sukses, push awal dengan progres, hapus konfigurasi → kembali ke NoOp tanpa hapus data (R44-AC1–AC3).
+- [x] T10A.10 Layar Pengaturan → Sinkronisasi (Owner): URL `https://` wajib, token tersamar di `SecureStore` (4 karakter terakhir), kode perangkat, "Tes Koneksi" + selisih jam, aktifkan hanya setelah tes sukses, push awal dengan progres, hapus konfigurasi → kembali ke NoOp tanpa hapus data (R44-AC1–AC3).
 - [x] T10A.11 Status jujur: teks "Sinkronisasi antar perangkat belum aktif…" + tombol "Buat Backup" (T4A) saat belum dikonfigurasi; status, waktu sync per outlet, pending, ditolak, "Sinkronkan Sekarang" saat aktif; peringatan jam HP > 5 menit (R44-AC4, AC5, R43-AC9).
 - [x] T10A.12 Network security config `cleartextTrafficPermitted="false"` di rilis; token/URL tidak pernah di log atau pesan error (R44-AC6, AC7).
 - [x] T10A.13 `FakeSyncServer` in-memory untuk test (bukan untuk rilis).
@@ -303,12 +303,12 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T14 — Inventory: produk, kategori, stok, low-stock alert
 **Bergantung pada:** T9, T7 · **Requirements:** R18, R19, R20
 
-- [ ] T14.1 Daftar dan form produk (CRUD, nonaktif/arsip, hapus permanen hanya tanpa riwayat) dengan validasi R18-AC3.
-- [ ] T14.2 Isi barcode via scan (pakai ulang `BarcodeScanner`) atau manual; tolak barcode duplikat.
-- [ ] T14.3 CRUD kategori dengan urutan dan larangan hapus kategori berisi produk.
-- [ ] T14.4 Penyesuaian stok / stok opname (`ADJUSTMENT` wajib alasan) dan riwayat mutasi per produk dengan filter.
+- [x] T14.1 Daftar dan form produk (CRUD, nonaktif/arsip, hapus permanen hanya tanpa riwayat) dengan validasi R18-AC3.
+- [x] T14.2 Isi barcode via scan (pakai ulang `BarcodeScanner`) atau manual; tolak barcode duplikat.
+- [x] T14.3 CRUD kategori dengan urutan dan larangan hapus kategori berisi produk.
+- [x] T14.4 Penyesuaian stok / stok opname (`ADJUSTMENT` wajib alasan) dan riwayat mutasi per produk dengan filter.
 - [ ] T14.5 Badge "Stok Menipis" dan kartu di dashboard.
-- [ ] T14.6 Notifikasi lokal sekali per kejadian melewati batas; izin `POST_NOTIFICATIONS` diminta hanya saat diaktifkan di Pengaturan.
+- [x] T14.6 Notifikasi lokal sekali per kejadian melewati batas; izin `POST_NOTIFICATIONS` diminta hanya saat diaktifkan di Pengaturan.
 
 **Kriteria selesai:** unit test invarian stok (stok = awal + Σ mutasi) untuk kombinasi jual/retur/pasok/penyesuaian; notifikasi tidak berulang untuk produk yang sama sampai stok pulih.
 
@@ -317,11 +317,11 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T15 — Supplier dan Purchase Order
 **Bergantung pada:** T14 · **Requirements:** R21, R20
 
-- [ ] T15.1 CRUD supplier.
-- [ ] T15.2 Form PO (supplier, item, qty, harga beli, total) dengan alur status `DRAFT → ORDERED → RECEIVED / CANCELLED`.
-- [ ] T15.3 "Terima Barang" atomik: qty diterima, `StockMovement PURCHASE`, opsi perbarui HPP.
+- [x] T15.1 CRUD supplier.
+- [x] T15.2 Form PO (supplier, item, qty, harga beli, total) dengan alur status `DRAFT → ORDERED → RECEIVED / CANCELLED`.
+- [x] T15.3 "Terima Barang" atomik: qty diterima, `StockMovement PURCHASE`, opsi perbarui HPP.
 - [ ] T15.4 "Buat PO" dari daftar stok menipis; bagikan PO sebagai teks.
-- [ ] T15.5 Catat pembayaran PO sebagai arus kas keluar.
+- [x] T15.5 Catat pembayaran PO sebagai arus kas keluar.
 
 **Kriteria selesai:** menerima PO menambah stok tepat sesuai qty diterima; PO `RECEIVED` terkunci dari perubahan (diuji).
 
@@ -330,11 +330,11 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T16 — Laporan dan grafik
 **Bergantung pada:** T9, T12, T15 · **Requirements:** R22, R23, R24
 
-- [ ] T16.1 Query agregasi SQL di DAO: omzet, HPP, laba kotor, pengeluaran, laba bersih per periode/outlet.
+- [x] T16.1 Query agregasi SQL di DAO: omzet, HPP, laba kotor, pengeluaran, laba bersih per periode/outlet.
 - [ ] T16.2 CRUD pengeluaran operasional (`Expense`) dengan kategori.
-- [ ] T16.3 Arus kas: kas masuk per metode, kas keluar (pengeluaran, PO, retur, kas keluar shift), saldo bersih.
+- [x] T16.3 Arus kas: kas masuk per metode, kas keluar (pengeluaran, PO, retur, kas keluar shift), saldo bersih.
 - [ ] T16.4 Filter periode (hari ini, minggu ini Senin–Minggu, bulan ini, kustom) dan filter outlet.
-- [ ] T16.5 Top 10 produk terlaris (urut qty/omzet).
+- [x] T16.5 Top 10 produk terlaris (urut qty/omzet).
 - [ ] T16.6 Komponen grafik batang Compose Canvas (per hari, per jam) dengan label Rupiah ringkas dan `contentDescription`.
 - [ ] T16.7 Bagikan laporan sebagai teks dan ekspor CSV via share sheet, dengan peringatan "File CSV tidak terenkripsi" (R38-AC12).
 
@@ -345,12 +345,12 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T17 — Karyawan dan shift kasir
 **Bergantung pada:** T5, T9 · **Requirements:** R25, R26
 
-- [ ] T17.1 Kelola karyawan: tambah, nonaktifkan, reset PIN, ubah peran (aturan minimal satu Owner aktif; Manager hanya kelola Kasir).
-- [ ] T17.2 Buka shift dengan modal awal; satu shift terbuka per kasir per outlet.
-- [ ] T17.3 Kas masuk/keluar non-penjualan dengan alasan.
-- [ ] T17.4 Tutup shift: input kas akhir, hitung kas seharusnya dan selisih sesuai rumus R26-AC3; tolak jika ada transaksi `OPEN` di luar bill meja.
+- [x] T17.1 Kelola karyawan: tambah, nonaktifkan, reset PIN, ubah peran (aturan minimal satu Owner aktif; Manager hanya kelola Kasir).
+- [x] T17.2 Buka shift dengan modal awal; satu shift terbuka per kasir per outlet.
+- [x] T17.3 Kas masuk/keluar non-penjualan dengan alasan.
+- [x] T17.4 Tutup shift: input kas akhir, hitung kas seharusnya dan selisih sesuai rumus R26-AC3; tolak jika ada transaksi `OPEN` di luar bill meja.
 - [ ] T17.5 Ringkasan shift per metode pembayaran yang dapat dibagikan; riwayat shift untuk Owner/Manager.
-- [ ] T17.6 Aktifkan guard "harus ada shift terbuka" di checkout (dari T9.7).
+- [x] T17.6 Aktifkan guard "harus ada shift terbuka" di checkout (dari T9.7).
 
 **Kriteria selesai:** unit test rumus selisih (lebih, kurang, pas) termasuk retur tunai dan kas keluar; checkout ditolak tanpa shift terbuka.
 
@@ -363,7 +363,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [ ] T18.2 Outlet switcher di app bar (Owner, Manager multi-outlet) yang memperbarui `SettingsStore` dan memuat ulang data.
 - [ ] T18.3 Dashboard Owner: omzet hari ini, jumlah transaksi, laba kotor, stok menipis per outlet + total gabungan.
 - [ ] T18.4 Audit semua query transaksional agar difilter `outletId`.
-- [ ] T18.5 *(Rev. 1)* Dashboard dan laporan "Semua Outlet" memakai data outlet dari perangkat lain yang sudah tersinkron, dengan label "Data per [waktu sync terakhir]" per outlet (R27-AC4, AC6).
+- [x] T18.5 *(Rev. 1)* Dashboard dan laporan "Semua Outlet" memakai data outlet dari perangkat lain yang sudah tersinkron, dengan label "Data per [waktu sync terakhir]" per outlet (R27-AC4, AC6).
 - [ ] T18.6 *(Rev. 1)* Bila sync belum aktif, dashboard menampilkan "Sinkronisasi antar perangkat belum aktif — data outlet lain tidak terlihat" + tombol ke backup (R27-AC4, R44-AC4).
 
 **Kriteria selesai:** test isolasi: transaksi di outlet A tidak muncul di kasir/laporan outlet B; total gabungan dashboard = jumlah per outlet; dengan `FakeSyncServer`, transaksi outlet B dari perangkat lain muncul di dashboard Owner setelah sync dan totalnya cocok; tanpa sync, pesan "belum aktif" tampil dan tidak ada angka perkiraan.
@@ -374,10 +374,10 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 **Bergantung pada:** T9 · **Requirements:** R28, R29
 
 - [ ] T19.1 CRUD pelanggan (nomor HP unik) dan pemilihan/penambahan cepat dari keranjang.
-- [ ] T19.2 Perolehan poin saat `PAID` (default 1 poin / Rp10.000, rasio dapat diatur), dicatat sebagai `PointLedger`; saldo = Σ ledger (R28-AC7).
-- [ ] T19.3 Penukaran poin (default 1 poin = Rp100, maks 50% total) sebagai langkah 5 `PriceCalculator`.
-- [ ] T19.4 Diskon member persen per outlet sebagai langkah 3 `PriceCalculator`, tidak berlaku pada item gratis B1G1.
-- [ ] T19.5 Void membatalkan poin diperoleh dan mengembalikan poin dipakai; riwayat poin per pelanggan.
+- [x] T19.2 Perolehan poin saat `PAID` (default 1 poin / Rp10.000, rasio dapat diatur), dicatat sebagai `PointLedger`; saldo = Σ ledger (R28-AC7).
+- [x] T19.3 Penukaran poin (default 1 poin = Rp100, maks 50% total) sebagai langkah 5 `PriceCalculator`.
+- [x] T19.4 Diskon member persen per outlet sebagai langkah 3 `PriceCalculator`, tidak berlaku pada item gratis B1G1.
+- [x] T19.5 Void membatalkan poin diperoleh dan mengembalikan poin dipakai; riwayat poin per pelanggan.
 
 **Kriteria selesai:** unit test perolehan/penukaran/pembatalan poin lulus; nomor HP pelanggan tidak pernah muncul di log.
 
@@ -388,9 +388,9 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 
 - [ ] T20.1 CRUD promo B1G1 per produk dengan periode dan status aktif; badge "B1G1" di grid.
 - [ ] T20.2 Langkah 2 `PriceCalculator`: setiap 2 unit → 1 gratis, baris "Promo B1G1" di keranjang dan struk.
-- [ ] T20.3 CRUD voucher (nominal/persen, minimal belanja, maks potongan, kuota, kedaluwarsa, kode tidak peka huruf besar/kecil).
-- [ ] T20.4 Validasi voucher dengan alasan penolakan yang jelas; satu voucher per transaksi (langkah 4).
-- [ ] T20.5 Kuota voucher bertambah saat `PAID`, dikembalikan saat void.
+- [x] T20.3 CRUD voucher (nominal/persen, minimal belanja, maks potongan, kuota, kedaluwarsa, kode tidak peka huruf besar/kecil).
+- [x] T20.4 Validasi voucher dengan alasan penolakan yang jelas; satu voucher per transaksi (langkah 4).
+- [x] T20.5 Kuota voucher bertambah saat `PAID`, dikembalikan saat void.
 
 **Kriteria selesai:** unit test kombinasi B1G1 + member + voucher + poin mengikuti urutan R31-AC5 dan total tidak pernah negatif; voucher kedaluwarsa/kuota habis ditolak.
 
@@ -399,13 +399,13 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 ## T21 — Hardening keamanan
 **Bergantung pada:** T13A, T17, T20, T4A, T5A, T9A, T10A · **Requirements:** R32, R33, R34, R35, R38, R40, R41, R44
 
-- [ ] T21.1 Audit manifest: hanya `CAMERA` (required=false), `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH` (`maxSdkVersion="30"`); tidak ada `BLUETOOTH_ADMIN`, izin lokasi, kontak, penyimpanan, SMS, telepon (R32-AC1).
-- [ ] T21.2 `dataExtractionRules`/`fullBackupContent` mengecualikan DB dan prefs terenkripsi; `allowBackup="false"`.
-- [ ] T21.3 Wrapper `SafeLog` (nonaktif di rilis) dan ganti semua pemanggilan log langsung; aturan R8 `-assumenosideeffects` untuk `android.util.Log`.
+- [x] T21.1 Audit manifest: hanya `CAMERA` (required=false), `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH` (`maxSdkVersion="30"`); tidak ada `BLUETOOTH_ADMIN`, izin lokasi, kontak, penyimpanan, SMS, telepon (R32-AC1).
+- [x] T21.2 `dataExtractionRules`/`fullBackupContent` mengecualikan DB dan prefs terenkripsi; `allowBackup="false"`.
+- [x] T21.3 Wrapper `SafeLog` (nonaktif di rilis) dan ganti semua pemanggilan log langsung; aturan R8 `-assumenosideeffects` untuk `android.util.Log`.
 - [ ] T21.4 Lengkapi `proguard-rules.pro` (Room, SQLCipher, ZXing, model sync/payment) dan uji build rilis.
-- [ ] T21.5 Skrip pemindaian secret (pola Midtrans/Xendit/kunci privat, token Bearer, URL server sync) untuk dijalankan lokal dan di CI.
-- [ ] T21.6 Pastikan pesan error ke pengguna tidak menampilkan stack trace; tinjau semua `catch`.
-- [ ] T21.7 Checklist review manual: tidak ada data sensitif di `toString()` entity yang mungkin tercatat.
+- [x] T21.5 Skrip pemindaian secret (pola Midtrans/Xendit/kunci privat, token Bearer, URL server sync) untuk dijalankan lokal dan di CI.
+- [x] T21.6 Pastikan pesan error ke pengguna tidak menampilkan stack trace; tinjau semua `catch`.
+- [x] T21.7 Checklist review manual: tidak ada data sensitif di `toString()` entity yang mungkin tercatat.
 - [ ] T21.8 *(Rev. 1)* Verifikasi di perangkat: file DB terenkripsi (R40-AC3), tidak ada salinan DB/backup tanpa enkripsi di penyimpanan aplikasi, `SecureStore` tidak memuat kode pemulihan atau PIN dalam bentuk asli (R41-AC3).
 - [ ] T21.9 *(Rev. 1)* Verifikasi network security config menolak HTTP polos di rilis dan pesan error sync/gateway tidak membocorkan token/header (R44-AC6, AC7).
 
@@ -453,8 +453,8 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [ ] T24.1 Pasang APK rilis dari artifact CI di perangkat bersih; jalankan onboarding dengan data demo.
 - [ ] T24.2 Verifikasi data demo (12 produk ritel, 8 menu, 4 meja, 1 outlet, login Owner 1234 / Kasir 0000).
 - [ ] T24.3 Catat ukuran APK final dan hasil smoke test.
-- [ ] T24.4 Tulis `README.md`: cara build, cara isi API key gateway di Pengaturan (bukan di kode), cara backup/restore `.posbak`, pentingnya kode pemulihan, kontrak API sync lengkap dengan contoh JSON (R43-AC1), daftar printer yang diuji, dan batasan v1.0 (§5.2).
-- [ ] T24.5 Tandai requirement yang lulus di `spec.md` dan catat sisa pekerjaan untuk tahap berikutnya.
+- [x] T24.4 Tulis `README.md`: cara build, cara isi API key gateway di Pengaturan (bukan di kode), cara backup/restore `.posbak`, pentingnya kode pemulihan, kontrak API sync lengkap dengan contoh JSON (R43-AC1), daftar printer yang diuji, dan batasan v1.0 (§5.2).
+- [x] T24.5 Tandai requirement yang lulus di `spec.md` dan catat sisa pekerjaan untuk tahap berikutnya.
 
 **Kriteria selesai:** APK rilis < 20 MB, semua alur utama (termasuk backup/restore, cetak struk, verifikasi QRIS sandbox, dan sync dengan server uji) berjalan di perangkat fisik, README tersedia.
 

@@ -73,6 +73,12 @@ fun BerandaScreen(
     onKelolaMeja: () -> Unit,
     onBawaPulang: () -> Unit,
     onCekMutasi: () -> Unit,
+    onProduk: () -> Unit,
+    onPembelian: () -> Unit,
+    onLaporan: () -> Unit,
+    onShift: () -> Unit,
+    onOutlet: () -> Unit,
+    onCrm: () -> Unit,
     vm: BerandaViewModel = viewModel(factory = BerandaViewModel.Factory),
 ) {
     val mode by vm.mode.collectAsStateWithLifecycle()
@@ -82,6 +88,7 @@ fun BerandaScreen(
     val bannerPinDemo by vm.bannerGantiPinDemo.collectAsStateWithLifecycle()
     val pengingat by vm.pengingatBackup.collectAsStateWithLifecycle()
     val jumlahCekMutasi by vm.jumlahPerluCekMutasi.collectAsStateWithLifecycle()
+    val shiftTerbuka by vm.shiftTerbuka.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
@@ -128,6 +135,43 @@ fun BerandaScreen(
                                 text = { Text(stringResource(R.string.ganti_pin_judul)) },
                                 onClick = { menu = false; onGantiPin() },
                             )
+                            // Menu modul T14–T20; guard rute tetap berlaku saat dibuka.
+                            if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_produk)) },
+                                    onClick = { menu = false; onProduk() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_pembelian)) },
+                                    onClick = { menu = false; onPembelian() },
+                                )
+                            }
+                            if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_laporan)) },
+                                    onClick = { menu = false; onLaporan() },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.menu_shift)) },
+                                onClick = { menu = false; onShift() },
+                            )
+                            if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_outlet)) },
+                                    onClick = { menu = false; onOutlet() },
+                                )
+                            }
+                            if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_pelanggan)) },
+                                    onClick = { menu = false; onCrm() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_promo)) },
+                                    onClick = { menu = false; onCrm() },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.kunci_layar)) },
                                 onClick = { menu = false; vm.kunci() },
@@ -156,6 +200,14 @@ fun BerandaScreen(
                     teks = stringResource(R.string.banner_cek_mutasi, jumlahCekMutasi),
                     tombol = stringResource(R.string.cek_mutasi_judul),
                     onTombol = onCekMutasi,
+                )
+            }
+            // Banner "Buka shift dulu" (T17.2, R26-AC1): tanpa shift terbuka, kasir ditolak.
+            if (shiftTerbuka == null) {
+                Banner(
+                    teks = stringResource(R.string.shift_tidak_ada),
+                    tombol = stringResource(R.string.shift_buka),
+                    onTombol = onShift,
                 )
             }
             val alasan = pengingat

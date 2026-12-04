@@ -42,6 +42,8 @@ class KeranjangUseCase(
     private val port: PortKasir,
     private val jam: Jam = Jam.SISTEM,
     private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
+    /** Pembangun kalkulator dengan promo aktif (T19–T20); null = subtotal saja. */
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
     /** Tambah [jumlah] unit produk ke keranjang aktif (R5-AC5, R6-AC3). */
     suspend fun tambahProduk(
@@ -194,7 +196,8 @@ class KeranjangUseCase(
     /** Hitung ulang subtotal/diskon/total Order dari barisnya (R7-AC5). */
     suspend fun hitungUlang(orderId: String): Order? {
         val order = port.ambilOrder(orderId) ?: return null
-        val r = kalkulator.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
+        val kalk = pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator
+        val r = kalk.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
         val baru = order.copy(
             subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
             diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
@@ -206,6 +209,27 @@ class KeranjangUseCase(
 
     private suspend fun orderTerbuka(orderId: String): Order? =
         port.ambilOrder(orderId)?.takeIf { it.status == StatusOrder.OPEN && it.deletedAt == null }
+
+    /** Pasang/lepas pelanggan di keranjang aktif (T19.1); total dihitung ulang (diskon member). */
+    suspend fun aturPelanggan(orderId: String, customerId: String?): Order? = port.transaksi {
+        val order = orderTerbuka(orderId) ?: return@transaksi null
+        port.simpanOrder(order.copy(customerId = customerId, updatedAt = jam.sekarang()))
+        hitungUlang(orderId)
+    }
+
+    /** Pasang/lepas voucher di keranjang aktif (T20.4); total dihitung ulang. */
+    suspend fun aturVoucher(orderId: String, voucherId: String?): Order? = port.transaksi {
+        val order = orderTerbuka(orderId) ?: return@transaksi null
+        port.simpanOrder(order.copy(voucherId = voucherId, updatedAt = jam.sekarang()))
+        hitungUlang(orderId)
+    }
+
+    /** Jumlah poin yang ingin ditukar di transaksi ini (T19.3); 0 = tidak tukar poin. */
+    suspend fun aturPoinDitukar(orderId: String, jumlah: Long): Order? = port.transaksi {
+        val order = orderTerbuka(orderId) ?: return@transaksi null
+        port.simpanOrder(order.copy(poinDitukar = jumlah.coerceAtLeast(0), updatedAt = jam.sekarang()))
+        hitungUlang(orderId)
+    }
 
     companion object {
         const val BATAS_CATATAN = 120

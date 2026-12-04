@@ -68,6 +68,15 @@ interface PortKasir {
     /** Shift terbuka milik kasir. Data shift diisi mulai T17. */
     suspend fun shiftTerbuka(outletId: String, kasirId: String): Shift?
 
+    // --- CRM / promo untuk checkout (T19–T20, R28, R31) ---
+    suspend fun ambilCustomer(id: String): Customer?
+    suspend fun ambilVoucherById(id: String): Voucher?
+    suspend fun ambilPromoBerlaku(outletId: String, sekarang: Long): List<Promo>
+    suspend fun saldoPoin(customerId: String): Long
+    suspend fun tambahLedger(ledger: PointLedger)
+    suspend fun daftarLedgerOrder(orderId: String): List<PointLedger>
+    suspend fun simpanTerpakaiVoucher(id: String, terpakai: Int, waktu: Long)
+
     suspend fun antrekanSync(item: SyncQueue)
     suspend fun catatAudit(log: AuditLog)
 }
@@ -102,6 +111,14 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
         db.orderDao().nomorStrukTerakhir(outletId, "$prefiks%")
 
     override suspend fun shiftTerbuka(outletId: String, kasirId: String) = db.shiftDao().ambilShiftTerbuka(outletId, kasirId)
+
+    override suspend fun ambilCustomer(id: String) = db.pelangganDao().ambil(id)
+    override suspend fun ambilVoucherById(id: String) = db.promoDao().ambilVoucherById(id)
+    override suspend fun ambilPromoBerlaku(outletId: String, sekarang: Long) = db.promoDao().ambilPromoBerlaku(outletId, sekarang)
+    override suspend fun saldoPoin(customerId: String) = db.pelangganDao().saldoPoin(customerId)
+    override suspend fun tambahLedger(ledger: PointLedger) = db.pelangganDao().insertLedger(ledger)
+    override suspend fun daftarLedgerOrder(orderId: String) = db.pelangganDao().daftarLedgerOrder(orderId)
+    override suspend fun simpanTerpakaiVoucher(id: String, terpakai: Int, waktu: Long) = db.promoDao().simpanTerpakai(id, terpakai, waktu)
 
     override suspend fun antrekanSync(item: SyncQueue) {
         db.syncDao().antrekan(item)

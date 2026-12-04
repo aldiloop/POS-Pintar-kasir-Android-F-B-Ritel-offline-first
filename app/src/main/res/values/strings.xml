@@ -7,7 +7,8 @@
     <string name="lanjut">Lanjut</string>
     <string name="kembali">Kembali</string>
     <string name="batal">Batal</string>
-    <string name="tutup">Tutup</string>
+    <string name="tombol_kurang">−</string>
+    <string name="tombol_tambah">+</string>
     <string name="coba_lagi">Coba Lagi</string>
     <string name="galat_umum">Terjadi kendala. Silakan coba lagi.</string>
     <string name="ketik_untuk_konfirmasi">Ketik %1$s</string>
@@ -522,4 +523,227 @@
     <string name="printer_lupakan">Lupakan printer</string>
     <string name="printer_izin_ditolak">Izin Bluetooth ditolak. Printer tidak bisa dicari atau dipakai.</string>
     <string name="printer_bluetooth_mati">Bluetooth mati. Nyalakan Bluetooth dulu.</string>
+
+    <!-- T10A.10: indikator progres push awal -->
+    <string name="sync_push_awal_berjalan">Mendaftarkan semua data ke antrean kirim… Jangan tutup aplikasi.</string>
+    <string name="sync_push_awal_selesai">Push awal selesai: %1$d data didaftarkan ke antrean kirim.</string>
+
+    <!-- T14.6: notifikasi stok menipis -->
+    <string name="stok_kanal">Peringatan stok</string>
+    <string name="stok_judul">Stok menipis</string>
+    <string name="stok_teks">%1$d produk stoknya menipis, contoh: %2$s. Cek Inventori untuk buat PO.</string>
+
+    <!-- T14: produk & kategori -->
+    <string name="produk_judul">Produk</string>
+    <string name="produk_kosong">Belum ada produk. Tambah produk pertama.</string>
+    <string name="produk_tambah">Tambah Produk</string>
+    <string name="produk_edit_judul">Ubah Produk</string>
+    <string name="produk_nama">Nama produk</string>
+    <string name="produk_harga_jual">Harga jual (Rp)</string>
+    <string name="produk_hpp">Harga beli / HPP (Rp)</string>
+    <string name="produk_stok">Stok</string>
+    <string name="produk_stok_minimum">Stok minimum (peringatan)</string>
+    <string name="produk_barcode">Barcode (opsional)</string>
+    <string name="produk_sku">SKU (opsional)</string>
+    <string name="produk_kategori">Kategori</string>
+    <string name="produk_tipe">Jenis</string>
+    <string name="produk_tipe_retail">Ritel</string>
+    <string name="produk_tipe_menu">Menu F&amp;B</string>
+    <string name="produk_lacak_stok">Lacak stok produk ini</string>
+    <string name="produk_arsip">Arsipkan</string>
+    <string name="produk_arsip_judul">Arsipkan produk?</string>
+    <string name="produk_arsip_pesan">Produk tidak tampil di kasir, tapi riwayat penjualan tetap tersimpan.</string>
+    <string name="produk_hapus_judul">Hapus produk?</string>
+    <string name="produk_hapus_pesan">Produk yang sudah pernah terjual tidak bisa dihapus permanen — akan diarsipkan.</string>
+    <string name="produk_tersimpan">Produk tersimpan.</string>
+    <string name="produk_gagal">Produk gagal disimpan. Periksa nama dan harga.</string>
+    <string name="produk_nama_kosong">Nama produk wajib diisi.</string>
+    <string name="produk_harga_tidak_valid">Harga harus angka dan tidak negatif.</string>
+    <string name="produk_barcode_duplikat">Barcode sudah dipakai produk lain.</string>
+    <string name="produk_stok_menipis">Stok menipis</string>
+    <string name="produk_riwayat_stok">Riwayat stok</string>
+    <string name="produk_sesuaikan_stok">Sesuaikan stok</string>
+    <string name="produk_stok_baru">Stok baru</string>
+    <string name="produk_alasan">Alasan (wajib)</string>
+    <string name="produk_alasan_kosong">Alasan wajib diisi.</string>
+    <string name="produk_stok_tersimpan">Stok disesuaikan dan dicatat di riwayat.</string>
+    <string name="kategori_judul">Kategori</string>
+    <string name="kategori_tambah">Tambah Kategori</string>
+    <string name="kategori_nama">Nama kategori</string>
+    <string name="kategori_kosong">Belum ada kategori.</string>
+    <string name="kategori_hapus_gagal">Kategori masih berisi produk, tidak bisa dihapus.</string>
+    <string name="kategori_tersimpan">Kategori tersimpan.</string>
+    <string name="inventori_tab_produk">Produk</string>
+    <string name="inventori_tab_kategori">Kategori</string>
+    <string name="inventori_tab_stok">Stok Menipis</string>
+    <string name="inventori_stok_kosong">Tidak ada produk yang stoknya menipis.</string>
+    <string name="inventori_buat_po">Buat PO dari daftar ini</string>
+
+    <!-- T15: supplier & PO -->
+    <string name="pembelian_judul">Supplier &amp; Pembelian</string>
+    <string name="pembelian_tab_supplier">Supplier</string>
+    <string name="pembelian_tab_po">Purchase Order</string>
+    <string name="supplier_tambah">Tambah Supplier</string>
+    <string name="supplier_nama">Nama supplier</string>
+    <string name="supplier_telepon">Telepon (opsional)</string>
+    <string name="supplier_alamat">Alamat (opsional)</string>
+    <string name="supplier_kosong">Belum ada supplier.</string>
+    <string name="supplier_tersimpan">Supplier tersimpan.</string>
+    <string name="po_buat">Buat PO</string>
+    <string name="po_kosong">Belum ada purchase order.</string>
+    <string name="po_total">Total PO</string>
+    <string name="po_status_draft">Draf</string>
+    <string name="po_status_ordered">Dipesan</string>
+    <string name="po_status_received">Diterima</string>
+    <string name="po_status_cancelled">Dibatalkan</string>
+    <string name="po_tandai_dipesan">Tandai Dipesan</string>
+    <string name="po_terima_barang">Terima Barang</string>
+    <string name="po_batalkan">Batalkan PO</string>
+    <string name="po_bayar_sekaligus">Bayar PO ini sekaligus (kas keluar)</string>
+    <string name="po_perbarui_hpp">Perbarui HPP produk ke harga beli PO</string>
+    <string name="po_diterima">Barang diterima, stok bertambah.</string>
+    <string name="po_gagal">PO gagal disimpan.</string>
+    <string name="po_tambah_item">Tambah item</string>
+    <string name="po_qty_pesan">Qty pesan</string>
+    <string name="po_qty_diterima">Qty diterima</string>
+    <string name="po_harga_beli">Harga beli / item (Rp)</string>
+
+    <!-- T16: laporan -->
+    <string name="laporan_judul">Laporan</string>
+    <string name="laporan_periode_hari_ini">Hari ini</string>
+    <string name="laporan_periode_minggu_ini">Minggu ini</string>
+    <string name="laporan_periode_bulan_ini">Bulan ini</string>
+    <string name="laporan_omzet">Omzet</string>
+    <string name="laporan_laba_kotor">Laba kotor</string>
+    <string name="laporan_laba_bersih">Laba bersih</string>
+    <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
+    <string name="laporan_arus_kas">Arus kas</string>
+    <string name="laporan_kas_masuk">Kas masuk</string>
+    <string name="laporan_kas_keluar">Kas keluar</string>
+    <string name="laporan_kas_bersih">Kas bersih</string>
+    <string name="laporan_top_produk">Produk terlaris</string>
+    <string name="laporan_top_qty">Urut: jumlah terjual</string>
+    <string name="laporan_top_omzet">Urut: omzet</string>
+    <string name="laporan_grafik">Omzet per hari</string>
+    <string name="laporan_grafik_kosong">Belum ada penjualan pada periode ini.</string>
+    <string name="laporan_grafik_total">Total %1$d hari: %2$s</string>
+    <string name="laporan_ekspor_csv">Ekspor CSV</string>
+    <string name="laporan_csv_peringatan">File CSV tidak terenkripsi. Jangan dibagikan sembarangan.</string>
+    <string name="laporan_csv_tersimpan">File CSV dibuat. Pilih lokasi penyimpanan.</string>
+    <string name="laporan_pengeluaran">Pengeluaran</string>
+    <string name="laporan_pengeluaran_tambah">Catat Pengeluaran</string>
+    <string name="laporan_pengeluaran_kategori">Kategori pengeluaran</string>
+    <string name="laporan_pengeluaran_jumlah">Jumlah (Rp)</string>
+    <string name="laporan_pengeluaran_tersimpan">Pengeluaran dicatat.</string>
+    <string name="laporan_semua_outlet">Semua Outlet</string>
+    <string name="laporan_outlet_ini">Outlet ini</string>
+    <string name="laporan_sync_belum_aktif">Data outlet lain hanya dari sinkronisasi. Sinkronisasi belum aktif — yang tampil hanya outlet ini.</string>
+
+    <!-- T17: shift & karyawan -->
+    <string name="shift_judul">Shift &amp; Kasir</string>
+    <string name="shift_tab_shift">Shift</string>
+    <string name="shift_tab_karyawan">Karyawan</string>
+    <string name="shift_buka">Buka Shift</string>
+    <string name="shift_modal_awal">Modal awal di laci (Rp)</string>
+    <string name="shift_terbuka">Shift terbuka sejak %1$s</string>
+    <string name="shift_tidak_ada">Tidak ada shift terbuka. Buka shift dulu sebelum kasir.</string>
+    <string name="shift_sudah_ada">Sudah ada shift terbuka.</string>
+    <string name="shift_tutup">Tutup Shift</string>
+    <string name="shift_kas_akhir">Kas akhir di laci (Rp, hitung uangnya)</string>
+    <string name="shift_kas_seharusnya">Kas seharusnya</string>
+    <string name="shift_selisih">Selisih</string>
+    <string name="shift_selisih_pas">Pas, tidak ada selisih.</string>
+    <string name="shift_selisih_kurang">Kurang %1$s dari seharusnya.</string>
+    <string name="shift_selisih_lebih">Lebih %1$s dari seharusnya.</string>
+    <string name="shift_tutup_gagal_transaksi">Masih ada transaksi terbuka (bukan bill meja). Selesaikan dulu.</string>
+    <string name="shift_tutup_selesai">Shift ditutup. Selisih dicatat.</string>
+    <string name="shift_kas_masuk">Kas masuk</string>
+    <string name="shift_kas_keluar">Kas keluar</string>
+    <string name="shift_catat_kas">Catat Kas Masuk/Keluar</string>
+    <string name="shift_jenis">Jenis</string>
+    <string name="shift_jumlah">Jumlah (Rp)</string>
+    <string name="shift_riwayat">Riwayat shift</string>
+    <string name="shift_penjualan">Penjualan shift ini</string>
+    <string name="karyawan_tambah">Tambah Karyawan</string>
+    <string name="karyawan_nama">Nama karyawan</string>
+    <string name="karyawan_peran">Peran</string>
+    <string name="karyawan_pin">PIN (4–6 digit, bukan 1234/0000)</string>
+    <string name="karyawan_nonaktifkan">Nonaktifkan</string>
+    <string name="karyawan_reset_pin">Reset PIN</string>
+    <string name="karyawan_pin_baru">PIN baru</string>
+    <string name="karyawan_tersimpan">Karyawan tersimpan.</string>
+    <string name="karyawan_pin_tidak_valid">PIN harus 4–6 digit dan bukan 1234/0000.</string>
+    <string name="karyawan_owner_terakhir">Owner terakhir yang aktif tidak bisa dinonaktifkan atau diturunkan.</string>
+    <string name="karyawan_nonaktif">Nonaktif</string>
+    <string name="karyawan_kosong">Belum ada karyawan.</string>
+
+    <!-- T18: outlet -->
+    <string name="outlet_judul">Outlet</string>
+    <string name="outlet_tambah">Tambah Outlet</string>
+    <string name="outlet_nama">Nama outlet</string>
+    <string name="outlet_aktif">Outlet aktif</string>
+    <string name="outlet_ganti">Ganti outlet aktif</string>
+    <string name="outlet_kosong">Belum ada outlet.</string>
+    <string name="outlet_tersimpan">Outlet tersimpan.</string>
+    <string name="outlet_dashboard">Dashboard Owner</string>
+    <string name="outlet_total_gabungan">Total gabungan semua outlet</string>
+    <string name="outlet_sync_terakhir">Sinkron terakhir: %1$s</string>
+    <string name="outlet_nonaktifkan">Nonaktifkan outlet</string>
+    <string name="outlet_satu_sisa">Tidak bisa menonaktifkan satu-satunya outlet aktif.</string>
+
+    <!-- T19: pelanggan -->
+    <string name="pelanggan_judul">Pelanggan</string>
+    <string name="pelanggan_tambah">Tambah Pelanggan</string>
+    <string name="pelanggan_nama">Nama pelanggan</string>
+    <string name="pelanggan_telepon">No. HP</string>
+    <string name="pelanggan_member">Member (dapat diskon member)</string>
+    <string name="pelanggan_poin">Poin</string>
+    <string name="pelanggan_kosong">Belum ada pelanggan. Cari nama atau nomor HP.</string>
+    <string name="pelanggan_cari">Cari pelanggan…</string>
+    <string name="pelanggan_tersimpan">Pelanggan tersimpan.</string>
+    <string name="pelanggan_telepon_duplikat">Nomor HP sudah dipakai pelanggan lain.</string>
+    <string name="pelanggan_nonaktifkan">Nonaktifkan pelanggan</string>
+    <string name="pelanggan_riwayat_poin">Riwayat poin</string>
+    <string name="pelanggan_poin_baris">%1$s: %2$d</string>
+
+    <!-- T20: promo & voucher -->
+    <string name="promo_judul">Promo &amp; Voucher</string>
+    <string name="promo_tab_b1g1">Beli 1 Gratis 1</string>
+    <string name="promo_tab_voucher">Voucher</string>
+    <string name="promo_tambah">Tambah Promo</string>
+    <string name="promo_produk">Produk promo</string>
+    <string name="promo_aktif">Promo aktif</string>
+    <string name="promo_kosong">Belum ada promo Beli 1 Gratis 1.</string>
+    <string name="promo_tersimpan">Promo tersimpan.</string>
+    <string name="promo_hapus">Hapus promo</string>
+    <string name="voucher_tambah">Tambah Voucher</string>
+    <string name="voucher_kode">Kode voucher</string>
+    <string name="voucher_jenis">Jenis</string>
+    <string name="voucher_jenis_nominal">Potongan nominal (Rp)</string>
+    <string name="voucher_jenis_persen">Potongan persen (%)</string>
+    <string name="voucher_nilai">Nilai potongan</string>
+    <string name="voucher_min_belanja">Min. belanja (Rp, 0 = tanpa minimum)</string>
+    <string name="voucher_maks_potongan">Maks. potongan (Rp, kosong = tanpa batas)</string>
+    <string name="voucher_kuota">Kuota pemakaian</string>
+    <string name="voucher_terpakai">Terpakai %1$d dari %2$d</string>
+    <string name="voucher_kosong">Belum ada voucher.</string>
+    <string name="voucher_tersimpan">Voucher tersimpan.</string>
+    <string name="voucher_hapus">Hapus voucher</string>
+    <string name="voucher_tidak_valid">Kode atau nilai voucher tidak valid.</string>
+
+    <!-- Umum -->
+    <string name="simpan">Simpan</string>
+    <string name="hapus">Hapus</string>
+    <string name="edit">Ubah</string>
+    <string name="tutup">Tutup</string>
+    <string name="ya">Ya</string>
+    <string name="tidak">Tidak</string>
+    <string name="cari">Cari…</string>
+    <string name="menu_produk">Produk</string>
+    <string name="menu_pembelian">Supplier &amp; PO</string>
+    <string name="menu_laporan">Laporan</string>
+    <string name="menu_shift">Shift &amp; Karyawan</string>
+    <string name="menu_outlet">Outlet</string>
+    <string name="menu_pelanggan">Pelanggan</string>
+    <string name="menu_promo">Promo &amp; Voucher</string>
 </resources>

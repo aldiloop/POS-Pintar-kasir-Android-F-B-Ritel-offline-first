@@ -16,6 +16,7 @@ import com.pospintar.app.data.repository.AuthRepository
 import com.pospintar.app.data.repository.BillMejaUseCase
 import com.pospintar.app.data.repository.CrmRepository
 import com.pospintar.app.data.repository.InventoryRepository
+import com.pospintar.app.data.repository.KaryawanRepository
 import com.pospintar.app.data.repository.KasirRepository
 import com.pospintar.app.data.repository.LaporanRepository
 import com.pospintar.app.data.repository.MejaRepository
@@ -23,9 +24,11 @@ import com.pospintar.app.data.repository.MergeSplitUseCase
 import com.pospintar.app.data.repository.OrderRepository
 import com.pospintar.app.data.repository.OutletRepository
 import com.pospintar.app.data.repository.PaymentUseCase
+import com.pospintar.app.data.repository.PembelianRepository
 import com.pospintar.app.data.repository.ProdukRepository
 import com.pospintar.app.data.repository.RoomPortKasir
 import com.pospintar.app.data.repository.RoomPortMeja
+import com.pospintar.app.data.repository.ShiftRepository
 import com.pospintar.app.data.repository.UserRepository
 import com.pospintar.app.printer.LayananCetak
 import com.pospintar.app.printer.PengaturanPrinterStore
@@ -170,12 +173,15 @@ class Repositori(
     val produk = ProdukRepository(db)
     val inventory = InventoryRepository(db, audit)
     val order = OrderRepository(db)
-    val kasir = KasirRepository(db, kodePerangkat = kodePerangkat)
+    val kasir = KasirRepository(db, kodePerangkat = kodePerangkat, settingsStore = settingsStore)
     val meja = MejaRepository(db)
     val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db))
     val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db))
     val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout)
     val laporan = LaporanRepository(db)
     val crm = CrmRepository(db)
+    val pembelian = PembelianRepository(db, audit)
+    val shift = ShiftRepository(db, audit)
+    val karyawan = KaryawanRepository(db, layananPin, audit)
     val demoSeeder = DemoSeeder(db, user, pinHasher)
 }

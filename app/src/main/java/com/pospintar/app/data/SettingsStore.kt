@@ -173,6 +173,52 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     /** Batas nominal konfirmasi manual di atas batas ini butuh PIN Manager (default Rp500.000). */
     val batasManual: Flow<Long> = dataStore.data.map { it[BATAS_MANUAL] ?: BATAS_MANUAL_DEFAULT }
 
+    // --- CRM / promo (T19–T20, R28–R29) ---
+    /** Diskon member persen per outlet aktif (R29-AC1, default 0%). */
+    val diskonMemberPersen: Flow<Int> = dataStore.data.map { (it[DISKON_MEMBER] ?: 0).coerceIn(0, 100) }
+    /** Poin diperoleh 1 poin per sekian Rupiah total (R28-AC3, default Rp10.000). */
+    val poinPerRupiah: Flow<Long> = dataStore.data.map { (it[POIN_PER_RUPIAH] ?: 10_000L).coerceAtLeast(1L) }
+    /** Nilai tukar 1 poin dalam Rupiah (R28-AC4, default Rp100). */
+    val nilaiPoinRupiah: Flow<Long> = dataStore.data.map { (it[NILAI_POIN] ?: 100L).coerceAtLeast(1L) }
+    /** Batas penukaran poin sebagai persen total transaksi (R28-AC4, default 50%). */
+    val maksTukarPoinPersen: Flow<Int> = dataStore.data.map { (it[MAKS_TUKAR_POIN] ?: 50).coerceIn(0, 100) }
+
+    /** Notifikasi stok menipis aktif (T14.6, R20-AC3): izin POST_NOTIFICATIONS baru diminta
+     *  saat Owner mengaktifkan ini di Pengaturan; peringatan dalam aplikasi tetap jalan. */
+    val notifikasiStokAktif: Flow<Boolean> = dataStore.data.map { it[NOTIFIKASI_STOK] ?: false }
+
+    /**
+     * Id produk stok menipis yang sudah diberitahu (T14.6): notifikasi tidak berulang untuk
+     * produk yang sama sampai stoknya pulih (id keluar dari daftar menipis → dihapus dari sini).
+     */
+    val stokMenipisDiberitahu: Flow<Set<String>> = dataStore.data.map {
+        it[STOK_DIBERITAHU]?.split(",")?.filter { id -> id.isNotBlank() }?.toSet() ?: emptySet()
+    }
+
+    suspend fun setStokMenipisDiberitahu(ids: Set<String>) {
+        dataStore.edit { it[STOK_DIBERITAHU] = ids.joinToString(",") }
+    }
+
+    suspend fun setDiskonMemberPersen(persen: Int) {
+        dataStore.edit { it[DISKON_MEMBER] = persen.coerceIn(0, 100) }
+    }
+
+    suspend fun setPoinPerRupiah(perRupiah: Long) {
+        dataStore.edit { it[POIN_PER_RUPIAH] = perRupiah.coerceAtLeast(1L) }
+    }
+
+    suspend fun setNilaiPoinRupiah(nilai: Long) {
+        dataStore.edit { it[NILAI_POIN] = nilai.coerceAtLeast(1L) }
+    }
+
+    suspend fun setMaksTukarPoinPersen(persen: Int) {
+        dataStore.edit { it[MAKS_TUKAR_POIN] = persen.coerceIn(0, 100) }
+    }
+
+    suspend fun setNotifikasiStokAktif(aktif: Boolean) {
+        dataStore.edit { it[NOTIFIKASI_STOK] = aktif }
+    }
+
     suspend fun setGatewayPenyedia(penyedia: PenyediaGateway?) {
         dataStore.edit { if (penyedia == null) it.remove(GATEWAY_PENYEDIA) else it[GATEWAY_PENYEDIA] = penyedia.name }
     }
@@ -226,5 +272,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val GATEWAY_SANDBOX = booleanPreferencesKey("gateway_sandbox")
         private val QRIS_STATIS = stringPreferencesKey("qris_statis")
         private val BATAS_MANUAL = longPreferencesKey("batas_manual")
+        private val DISKON_MEMBER = intPreferencesKey("diskon_member_persen")
+        private val POIN_PER_RUPIAH = longPreferencesKey("poin_per_rupiah")
+        private val NILAI_POIN = longPreferencesKey("nilai_poin_rupiah")
+        private val MAKS_TUKAR_POIN = intPreferencesKey("maks_tukar_poin_persen")
+        private val NOTIFIKASI_STOK = booleanPreferencesKey("notifikasi_stok_aktif")
+        private val STOK_DIBERITAHU = stringPreferencesKey("stok_menipis_diberitahu")
     }
 }

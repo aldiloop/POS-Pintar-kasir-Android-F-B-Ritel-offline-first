@@ -314,9 +314,9 @@ private fun BarisItemMeja(baris: OrderItem, onKurangi: () -> Unit, onTambah: () 
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onKurangi, enabled = baris.qty > 0) { Text("−") }
+                OutlinedButton(onClick = onKurangi, enabled = baris.qty > 0) { Text(stringResource(R.string.tombol_kurang)) }
                 Text(baris.qty.toString(), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = onTambah, enabled = !baris.rondeTerkirim) { Text("+") }
+                OutlinedButton(onClick = onTambah, enabled = !baris.rondeTerkirim) { Text(stringResource(R.string.tombol_tambah)) }
             }
         }
     }
@@ -362,9 +362,9 @@ private fun DialogTambahPesanan(
                                 OutlinedButton(onClick = {
                                     val baru = (qty - 1).coerceAtLeast(0)
                                     if (baru == 0) pilihan.remove(p.id) else pilihan[p.id] = baru
-                                }) { Text("−") }
+                                }) { Text(stringResource(R.string.tombol_kurang)) }
                                 Text(qty.toString())
-                                OutlinedButton(onClick = { pilihan[p.id] = qty + 1 }) { Text("+") }
+                                OutlinedButton(onClick = { pilihan[p.id] = qty + 1 }) { Text(stringResource(R.string.tombol_tambah)) }
                             }
                         }
                     }
@@ -510,12 +510,12 @@ private fun DialogSplitBill(
                             IconButton(
                                 onClick = { qtyPindah = qtyPindah + (baris.id to (pindah - 1).coerceAtLeast(0)) },
                                 enabled = pindah > 0,
-                            ) { Text("−") }
-                            Text("$pindah")
+                            ) { Text(stringResource(R.string.tombol_kurang)) }
+                            Text(pindah.toString())
                             IconButton(
                                 onClick = { qtyPindah = qtyPindah + (baris.id to (pindah + 1).coerceAtMost(baris.qty)) },
                                 enabled = pindah < baris.qty,
-                            ) { Text("+") }
+                            ) { Text(stringResource(R.string.tombol_tambah)) }
                         }
                     }
                 }
@@ -548,8 +548,8 @@ private fun DialogBagiRata(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.bagi_rata_orang, jumlah))
-                    IconButton(onClick = { jumlah = (jumlah - 1).coerceAtLeast(2) }, enabled = jumlah > 2) { Text("−") }
-                    IconButton(onClick = { jumlah = (jumlah + 1).coerceAtMost(20) }, enabled = jumlah < 20) { Text("+") }
+                    IconButton(onClick = { jumlah = (jumlah - 1).coerceAtLeast(2) }, enabled = jumlah > 2) { Text(stringResource(R.string.tombol_kurang)) }
+                    IconButton(onClick = { jumlah = (jumlah + 1).coerceAtMost(20) }, enabled = jumlah < 20) { Text(stringResource(R.string.tombol_tambah)) }
                 }
                 bagian.forEachIndexed { i, nominal ->
                     Text(stringResource(R.string.bagi_rata_bagian, i + 1, RupiahFormatter.format(nominal)))

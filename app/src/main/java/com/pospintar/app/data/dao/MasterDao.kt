@@ -153,6 +153,10 @@ interface ProdukDao {
     @Query("SELECT COUNT(*) FROM products WHERE outletId = :outletId AND tipe = :tipe AND deletedAt IS NULL")
     suspend fun jumlah(outletId: String, tipe: TipeProduk): Int
 
+    /** Jumlah baris OrderItem yang memakai produk (T14.1: hapus permanen hanya tanpa riwayat). */
+    @Query("SELECT COUNT(*) FROM order_items WHERE productId = :productId AND deletedAt IS NULL")
+    suspend fun jumlahOrderItemPerProduk(productId: String): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSemua(produk: List<Product>)
 

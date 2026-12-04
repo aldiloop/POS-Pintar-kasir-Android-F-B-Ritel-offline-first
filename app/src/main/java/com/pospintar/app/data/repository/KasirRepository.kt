@@ -5,6 +5,7 @@ import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.Order
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Payment
+import com.pospintar.app.data.SettingsStore
 import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.Verifikasi
@@ -41,10 +42,18 @@ class KasirRepository(
     jam: Jam = Jam.SISTEM,
     /** Kode perangkat 2 karakter bila sync aktif (T10A.9, R43-AC10, R9-AC3); null bila tidak aktif. */
     kodePerangkat: () -> String? = { null },
+    /** SettingsStore untuk rasio promo/poin (T19–T20); null = checkout subtotal saja. */
+    settingsStore: SettingsStore? = null,
 ) {
     private val port = RoomPortKasir(db)
-    val keranjang = KeranjangUseCase(port, jam)
-    val checkout = CheckoutUseCase(port, jam, kodePerangkat = kodePerangkat)
+    private val kalkulatorTransaksi = settingsStore?.let { KalkulatorTransaksi(db, it) }
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? =
+        kalkulatorTransaksi?.let { kt -> { order: Order -> kt.bangun(order) } }
+    val keranjang = KeranjangUseCase(port, jam, pembangunKalkulator = pembangunKalkulator)
+    val checkout = CheckoutUseCase(
+        port, jam, kodePerangkat = kodePerangkat,
+        pembangunKalkulator = pembangunKalkulator, kalkulatorTransaksi = kalkulatorTransaksi,
+    )
 
     fun observeKeranjangAktif(outletId: String, kasirId: String): Flow<Order?> =
         db.orderDao().observeKeranjangAktif(outletId, kasirId)

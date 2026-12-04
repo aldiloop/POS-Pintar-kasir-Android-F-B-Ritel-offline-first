@@ -10,6 +10,7 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.PosPintarApp
 import com.pospintar.app.backup.BackupExporter
 import com.pospintar.app.backup.PengingatBackupAndroid
+import com.pospintar.app.backup.PengingatStokMenipisWorker
 import com.pospintar.app.data.crypto.DatabaseManager
 import com.pospintar.app.ui.navigation.Rute
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,7 @@ class StartupViewModel(private val container: AppContainer, private val app: App
             if (hasil is DatabaseManager.Status.Siap && container.settingsStore.onboardingSelesai.first()) {
                 try {
                     PengingatBackupAndroid.jadwalkanHarian(app)
+                    PengingatStokMenipisWorker.jadwalkanHarian(app)
                 } catch (diabaikan: Exception) {
                 }
             }
