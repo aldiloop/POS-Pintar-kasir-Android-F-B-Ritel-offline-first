@@ -759,7 +759,6 @@
     <string name="pengeluaran_edit">Ubah pengeluaran</string>
     <string name="promo_mulai">Mulai (yyyy-MM-dd, kosong = sekarang)</string>
     <string name="promo_selesai">Selesai (yyyy-MM-dd, kosong = tanpa batas)</string>
-</resources>
     <string name="ya">Ya</string>
     <string name="tidak">Tidak</string>
     <string name="cari">Cari…</string>
