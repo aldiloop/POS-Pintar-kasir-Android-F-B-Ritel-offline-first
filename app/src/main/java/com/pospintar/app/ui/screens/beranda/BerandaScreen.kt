@@ -714,7 +714,7 @@ private fun LembarAkun(
                             when (peran) {
                                 Peran.OWNER -> R.string.peran_owner
                                 Peran.MANAGER -> R.string.peran_manager
-                                Peran.KASIR -> R.string.peran_kasir
+                                Peran.CASHIER -> R.string.peran_kasir
                                 null -> R.string.peran_kasir
                             }
                         ),
