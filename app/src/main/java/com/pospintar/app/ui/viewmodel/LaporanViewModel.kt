@@ -14,6 +14,8 @@ import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.EksporCsv
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
+import com.pospintar.app.util.formatPersen
+import com.pospintar.app.util.hitungFoodCostPersen
 import com.pospintar.app.util.idBaru
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,6 +35,8 @@ data class LaporanState(
     val periode: PeriodeLaporan = PeriodeLaporan.HARI_INI,
     val semuaOutlet: Boolean = false,
     val ringkasan: RingkasanLaporan? = null,
+    /** Food cost % periode ini (HPP / omzet × 100); null bila belum ada omzet. */
+    val foodCostPersen: Double? = null,
     val arusKas: ArusKas? = null,
     val topProduk: List<ProdukTerlaris> = emptyList(),
     val omzetHarian: List<OmzetHarian> = emptyList(),
@@ -177,6 +181,7 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
             _state.value = _state.value.copy(
                 ringkasan = ringkasan, arusKas = kasMasuk, topProduk = top,
                 omzetHarian = harian, omzetPerJam = perJam, pengeluaran = pengeluaran,
+                foodCostPersen = hitungFoodCostPersen(ringkasan.omzet, ringkasan.hpp),
             )
         }
     }
@@ -241,6 +246,9 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
         sb.appendLine("Omzet: " + RupiahFormatter.format(r.omzet))
         sb.appendLine("Laba kotor: " + RupiahFormatter.format(r.labaKotor))
         sb.appendLine("Laba bersih: " + RupiahFormatter.format(r.labaBersih))
+        s.foodCostPersen?.let { persen ->
+            sb.appendLine("Food cost: " + formatPersen(persen) + " (HPP " + RupiahFormatter.format(r.hpp) + ")")
+        }
         sb.appendLine("Transaksi: " + r.jumlahTransaksi)
         s.arusKas?.let { a ->
             sb.appendLine("Kas masuk: " + RupiahFormatter.format(a.totalMasuk))

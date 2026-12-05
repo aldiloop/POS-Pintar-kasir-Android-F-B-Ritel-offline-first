@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import com.pospintar.app.data.dao.AuditDao
 import com.pospintar.app.data.dao.BahanBakuDao
+import com.pospintar.app.data.dao.PembelianBahanDao
 import com.pospintar.app.data.dao.ResepDao
 import com.pospintar.app.data.dao.ExpenseDao
 import com.pospintar.app.data.dao.LaporanDao
@@ -35,6 +36,8 @@ import com.pospintar.app.data.dao.UserDao
  * - Tanpa `allowMainThreadQueries` (R37-AC3).
  * - Di aplikasi, database selalu dibuka lewat SQLCipher (lihat data/crypto/DatabaseManager, R40-AC1).
  * - v2: tabel `bahan_baku` + `resep_item` (HPP menu otomatis dari resep bahan baku).
+ * - v3: kolom konversi satuan di `bahan_baku` (`satuanBeli`, `faktorKonversi`) +
+ *   tabel `pembelian_bahan` (nota kulakan + harga rata-rata tertimbang).
  */
 @Database(
     entities = [
@@ -43,7 +46,7 @@ import com.pospintar.app.data.dao.UserDao
         CashMovement::class, Expense::class, Supplier::class, PurchaseOrder::class,
         PurchaseOrderItem::class, Customer::class, Promo::class, Voucher::class, SyncQueue::class,
         SyncCursor::class, PointLedger::class, AuditLog::class, AppMeta::class,
-        BahanBaku::class, ResepItem::class,
+        BahanBaku::class, ResepItem::class, PembelianBahan::class,
     ],
     version = AppDatabase.VERSI,
     exportSchema = true,
@@ -68,9 +71,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun resetDao(): ResetDao
     abstract fun bahanBakuDao(): BahanBakuDao
     abstract fun resepDao(): ResepDao
+    abstract fun pembelianBahanDao(): PembelianBahanDao
 
     companion object {
-        const val VERSI = 2
+        const val VERSI = 3
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -106,8 +110,38 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 2 → 3: konversi satuan bahan + tabel pembelian bahan.
+         * Kolom baru dibuat NULLABLE (tanpa DEFAULT) agar cocok dengan skema Room
+         * hasil KSP; baris lama langsung di-backfill (satuan beli = satuan pakai,
+         * faktor 1) sehingga perilakunya tidak berubah.
+         * (Deklarasi ini WAJIB sebelum [MIGRASI]: companion object diinisialisasi
+         * mengikuti urutan deklarasi.)
+         */
+        val MIGRASI_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `bahan_baku` ADD COLUMN `satuanBeli` TEXT")
+                db.execSQL("ALTER TABLE `bahan_baku` ADD COLUMN `faktorKonversi` REAL")
+                db.execSQL(
+                    "UPDATE `bahan_baku` SET `satuanBeli` = `satuan`, `faktorKonversi` = 1.0"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pembelian_bahan` (" +
+                        "`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, `bahanId` TEXT NOT NULL, " +
+                        "`qtyBeli` REAL NOT NULL, `satuanBeli` TEXT NOT NULL, " +
+                        "`hargaPerSatuanBeli` INTEGER NOT NULL, `totalHarga` INTEGER NOT NULL, " +
+                        "`hargaRataBaru` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, " +
+                        "`deletedAt` INTEGER, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pembelian_bahan_outletId` ON `pembelian_bahan` (`outletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pembelian_bahan_bahanId` ON `pembelian_bahan` (`bahanId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_pembelian_bahan_outletId_createdAt` ON `pembelian_bahan` (`outletId`, `createdAt`)")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2)
+        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

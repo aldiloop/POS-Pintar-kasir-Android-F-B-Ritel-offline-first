@@ -43,7 +43,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val sessionManager = container.sessionManager
         setContent {
-            PosPintarTheme {
+            // Tema default terang (putih); gelap hanya bila pengguna mengaktifkannya.
+            val temaGelap by container.settingsStore.temaGelap.collectAsStateWithLifecycle(initialValue = false)
+            PosPintarTheme(gelap = temaGelap) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val status by startupViewModel.status.collectAsStateWithLifecycle()
                     when (val s = status) {

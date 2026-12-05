@@ -55,6 +55,16 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[MODE_PEMULA] = aktif }
     }
 
+    /**
+     * Tema gelap (default MATI = putih/terang). Tidak mengikuti sistem HP: walau
+     * sistem HP gelap, aplikasi tetap terang sampai pengguna mengaktifkan saklar ini.
+     */
+    val temaGelap: Flow<Boolean> = dataStore.data.map { it[TEMA_GELAP] ?: false }
+
+    suspend fun setTemaGelap(aktif: Boolean) {
+        dataStore.edit { it[TEMA_GELAP] = aktif }
+    }
+
     /** Waktu sinkronisasi sukses terakhir (T10.3). null = belum pernah terkirim. */
     val syncTerakhir: Flow<Long?> = dataStore.data.map { it[SYNC_TERAKHIR] }
 
@@ -270,6 +280,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val SYNC_TERAKHIR = longPreferencesKey("sync_terakhir")
         private val IZINKAN_STOK_MINUS = booleanPreferencesKey("izinkan_stok_minus")
         private val MODE_PEMULA = booleanPreferencesKey("mode_pemula")
+        private val TEMA_GELAP = booleanPreferencesKey("tema_gelap")
         private val PENGINGAT_AKTIF = booleanPreferencesKey("pengingat_backup_aktif")
         private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
         private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")

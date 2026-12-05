@@ -1,6 +1,5 @@
 package com.pospintar.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -92,12 +91,14 @@ val BentukPosPintar = Shapes(
 )
 
 /**
- * Tema Material 3 POS Pintar (T2.1, R37-AC6): tema terang, tema gelap mengikuti pengaturan sistem.
- * Warna dinamis (Material You) sengaja tidak dipakai agar identitas warna konsisten di semua HP.
+ * Tema Material 3 POS Pintar (T2.1, R37-AC6): default TERANG (putih bersih), tema gelap
+ * hanya aktif bila pengguna mengaktifkannya di Pengaturan — tidak lagi mengikuti
+ * pengaturan sistem HP. Warna dinamis (Material You) sengaja tidak dipakai agar
+ * identitas warna konsisten di semua HP. Skema gelap tidak diubah, hanya jadi pilihan.
  */
 @Composable
 fun PosPintarTheme(
-    gelap: Boolean = isSystemInDarkTheme(),
+    gelap: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(

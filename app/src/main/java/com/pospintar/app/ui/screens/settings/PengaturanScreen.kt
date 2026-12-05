@@ -71,6 +71,7 @@ fun PengaturanScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val peran by vm.peran.collectAsStateWithLifecycle()
     val modePemula by vm.modePemula.collectAsStateWithLifecycle()
+    val temaGelap by vm.temaGelap.collectAsStateWithLifecycle()
     val jumlahPending by vm.jumlahPending.collectAsStateWithLifecycle()
     val syncTerakhir by vm.syncTerakhir.collectAsStateWithLifecycle()
     val resetSelesai by vm.resetSelesai.collectAsStateWithLifecycle()
@@ -120,6 +121,22 @@ fun PengaturanScreen(
                 MenuPengaturan(stringResource(R.string.pembayaran_judul), onPembayaran)
             }
             MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
+            HorizontalDivider()
+
+            // Tampilan (semua peran): tema gelap pilihan, default putih/terang.
+            Text(stringResource(R.string.pengaturan_tampilan_judul), style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.pengaturan_tema_keterangan),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f).padding(end = 12.dp),
+                )
+                Switch(checked = temaGelap, onCheckedChange = vm::setTemaGelap)
+            }
             HorizontalDivider()
 
             Text(stringResource(R.string.pengaturan_mode_judul), style = MaterialTheme.typography.titleMedium)

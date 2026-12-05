@@ -99,7 +99,12 @@ fun GantiPinScreen(
         }
         IndikatorPin(s.panjangPin)
         TeksPesan(s.pesan)
-        PapanPin(vm::tekan, vm::hapus, vm::ok, okAktif = s.panjangPin >= 4, aktif = !s.sedangProses, teksOk = R.string.lanjut)
+        PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
+        Button(
+            onClick = vm::ok,
+            enabled = !s.sedangProses && s.panjangPin >= 4,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) { Text(stringResource(R.string.lanjut)) }
     }
 }
 
@@ -147,7 +152,12 @@ fun LupaPinScreen(
                 Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium)
                 IndikatorPin(s.panjangPin)
                 TeksPesan(s.pesan)
-                PapanPin(vm::tekan, vm::hapus, vm::okPin, okAktif = s.panjangPin >= 4, aktif = !s.sedangProses, teksOk = R.string.lanjut)
+                PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
+                Button(
+                    onClick = vm::okPin,
+                    enabled = !s.sedangProses && s.panjangPin >= 4,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.lanjut)) }
             }
             TahapLupaPin.KODE_BARU, TahapLupaPin.SELESAI -> {
                 Text(stringResource(R.string.lupa_pin_berhasil), style = MaterialTheme.typography.titleMedium)

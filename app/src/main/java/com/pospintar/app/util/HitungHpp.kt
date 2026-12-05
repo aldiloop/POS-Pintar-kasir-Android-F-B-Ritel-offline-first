@@ -18,6 +18,56 @@ data class BarisResep(
     val hargaPerSatuan: Long,
 )
 
+/**
+ * Harga rata-rata tertimbang (Average) per satuan pakai setelah pembelian bahan.
+ *
+ * hargaBaru = (stokLama × hargaLama + qtyBaru × hargaBaruPerSatuan) / (stokLama + qtyBaru),
+ * dibulatkan ke Rupiah terdekat. Stok lama 0 → harga beli baru dipakai langsung;
+ * qty beli 0/negatif → harga lama tidak berubah. FIFO sengaja tidak dipakai:
+ * rata-rata tertimbang membuat HPP tidak loncat-loncat saat harga pasar berubah.
+ */
+fun hitungHargaRataRata(
+    stokLama: Double,
+    hargaLama: Long,
+    qtyBaru: Double,
+    hargaBaruPerSatuan: Double,
+): Long {
+    if (qtyBaru <= 0) return hargaLama.coerceAtLeast(0)
+    if (stokLama <= 0) return hargaBaruPerSatuan.roundToLong().coerceAtLeast(0)
+    val penyebut = stokLama + qtyBaru
+    if (penyebut <= 0) return hargaLama.coerceAtLeast(0)
+    val total = stokLama * hargaLama.toDouble() + qtyBaru * hargaBaruPerSatuan
+    return (total / penyebut).roundToLong().coerceAtLeast(0)
+}
+
+/** Food cost % = HPP / omzet × 100; null bila belum ada omzet di periode itu. */
+fun hitungFoodCostPersen(omzet: Long, hpp: Long): Double? {
+    if (omzet <= 0) return null
+    return hpp.toDouble() / omzet.toDouble() * 100.0
+}
+
+/** Status food cost terhadap target 30%: ≤ 30% aman, 30–35% waspada, > 35% terlalu tinggi. */
+enum class StatusFoodCost { AMAN, WASPADA, TERLALU_TINGGI }
+
+fun statusFoodCost(persen: Double): StatusFoodCost = when {
+    persen <= 30.0 -> StatusFoodCost.AMAN
+    persen <= 35.0 -> StatusFoodCost.WASPADA
+    else -> StatusFoodCost.TERLALU_TINGGI
+}
+
+/**
+ * Format persen 1 desimal dengan koma ("27,5%", "30%"). Nol di belakang koma dibuang.
+ */
+fun formatPersen(nilai: Double): String {
+    if (!nilai.isFinite()) return "0%"
+    val dibulatkan = kotlin.math.round(nilai * 10) / 10.0
+    val teks = if (dibulatkan == kotlin.math.floor(dibulatkan)) {
+        dibulatkan.toLong().toString()
+    } else {
+        dibulatkan.toString().replace('.', ',')
+    }
+    return "$teks%"
+}
 /** HPP 1 porsi menu dari daftar baris resep; 0 bila resep kosong/tidak valid. */
 fun hitungHppMenu(baris: List<BarisResep>): Long {
     val total = baris

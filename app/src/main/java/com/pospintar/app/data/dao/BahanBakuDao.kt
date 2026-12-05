@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import com.pospintar.app.data.BahanBaku
+import com.pospintar.app.data.PembelianBahan
 import com.pospintar.app.data.ResepItem
 import kotlinx.coroutines.flow.Flow
 
@@ -74,5 +75,25 @@ interface ResepDao {
     suspend fun hapus(id: String)
 
     @Query("UPDATE resep_item SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt AND syncStatus = 'PENDING'")
+    suspend fun tandaiSynced(id: String, updatedAt: Long)
+
+    /** Id produk (menu) yang resepnya memakai bahan — untuk hitung ulang HPP setelah beli. */
+    @Query("SELECT DISTINCT productId FROM resep_item WHERE bahanId = :bahanId AND deletedAt IS NULL")
+    suspend fun produkPemakaiBahan(bahanId: String): List<String>
+}
+
+@Dao
+interface PembelianBahanDao {
+    /** Riwayat pembelian bahan satu outlet, terbaru dulu. */
+    @Query(
+        "SELECT * FROM pembelian_bahan WHERE outletId = :outletId AND deletedAt IS NULL " +
+            "ORDER BY createdAt DESC LIMIT :batas"
+    )
+    fun observeTerakhir(outletId: String, batas: Int = 50): Flow<List<PembelianBahan>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(pembelian: PembelianBahan)
+
+    @Query("UPDATE pembelian_bahan SET syncStatus = 'SYNCED' WHERE id = :id AND updatedAt = :updatedAt AND syncStatus = 'PENDING'")
     suspend fun tandaiSynced(id: String, updatedAt: Long)
 }

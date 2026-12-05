@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.view.WindowManager
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
@@ -117,7 +119,7 @@ fun bagikanTeks(context: Context, teks: String, judul: String) {
     context.startActivity(Intent.createChooser(kirim, judul).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** Titik PIN: hanya panjang yang ditampilkan, digit tidak pernah dirender. */
+/** Titik PIN ala BigPOS Locked: besar (20 dp), terisi = primer penuh, kosong = cincin abu-abu. */
 @Composable
 fun IndikatorPin(panjang: Int, maks: Int = 6) {
     val deskripsi = stringResource(R.string.pin_terisi, panjang)
@@ -126,61 +128,91 @@ fun IndikatorPin(panjang: Int, maks: Int = 6) {
         modifier = Modifier.semantics { contentDescription = deskripsi },
     ) {
         repeat(maks) { i ->
+            val terisi = i < panjang
             Surface(
                 shape = CircleShape,
-                color = if (i < panjang) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(16.dp),
+                color = if (terisi) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                border = if (terisi) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.size(20.dp),
             ) {}
         }
     }
 }
 
-/** Papan angka PIN 4–6 digit (R25-AC1). Tombol ≥ 56 dp (R37-AC5). */
+/**
+ * Papan angka PIN ala BigPOS Locked (R25-AC1): tombol abu-abu muda bentuk persegi membulat,
+ * angka hitam besar, tinggi min 64 dp, jarak lega. Baris bawah: Clear (hapus semua) | 0 |
+ * hapus satu digit. Tombol utama (Masuk/Buka/Lanjut) dirender pemanggil sebagai tombol
+ * full width di bawah keypad, bukan di dalam papan ini.
+ */
 @Composable
 fun PapanPin(
     onAngka: (Char) -> Unit,
     onHapus: () -> Unit,
-    onOk: () -> Unit,
-    okAktif: Boolean,
+    onBersihkan: (() -> Unit)? = null,
     aktif: Boolean = true,
-    @StringRes teksOk: Int = R.string.masuk,
 ) {
     val baris = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'))
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.widthIn(max = 360.dp),
     ) {
         baris.forEach { r ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 r.forEach { c -> TombolAngka(c, aktif, onAngka, Modifier.weight(1f)) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(
-                onClick = onHapus,
-                enabled = aktif,
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = stringResource(R.string.hapus_digit))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (onBersihkan != null) {
+                Button(
+                    onClick = onBersihkan,
+                    enabled = aktif,
+                    modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) { Text(stringResource(R.string.pin_bersihkan), style = MaterialTheme.typography.titleMedium) }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             TombolAngka('0', aktif, onAngka, Modifier.weight(1f))
             Button(
-                onClick = onOk,
-                enabled = aktif && okAktif,
-                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-            ) { Text(stringResource(teksOk)) }
+                onClick = onHapus,
+                enabled = aktif,
+                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = stringResource(R.string.hapus_digit))
+            }
         }
     }
 }
 
 @Composable
 private fun TombolAngka(c: Char, aktif: Boolean, onAngka: (Char) -> Unit, modifier: Modifier) {
-    OutlinedButton(
+    Button(
         onClick = { onAngka(c) },
         enabled = aktif,
-        modifier = modifier.heightIn(min = 56.dp),
-    ) { Text(c.toString(), style = MaterialTheme.typography.titleLarge) }
+        modifier = modifier.heightIn(min = 64.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Text(
+            c.toString(),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
 }
 
 /**

@@ -113,6 +113,7 @@ fun PosNavHost(
                 onShift = { navController.navigate(Rute.SHIFT.path) },
                 onOutlet = { navController.navigate(Rute.OUTLET.path) },
                 onCrm = { navController.navigate(Rute.CRM.path) },
+                onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
             )
         }
         composableTerjaga(Rute.MEJA, sesi, { keAwal(Rute.LOGIN) }) { backStack ->

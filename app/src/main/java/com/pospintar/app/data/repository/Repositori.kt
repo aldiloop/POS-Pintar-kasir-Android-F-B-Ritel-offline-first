@@ -436,6 +436,8 @@ data class RingkasanLaporan(
     val labaKotor: Long,
     val labaBersih: Long,
     val jumlahTransaksi: Int,
+    /** Total HPP tercatat periode ini (Σ hppSnapshot × qty) — dasar food cost %. */
+    val hpp: Long = 0,
 )
 
 class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
@@ -451,6 +453,7 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
             labaKotor = omzet - hpp,
             labaBersih = omzet - hpp - pengeluaran,
             jumlahTransaksi = dao.jumlahTransaksi(outletId, dari, sampai),
+            hpp = hpp,
         )
     }
 
@@ -462,6 +465,7 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
             gab = RingkasanLaporan(
                 gab.omzet + r.omzet, gab.labaKotor + r.labaKotor,
                 gab.labaBersih + r.labaBersih, gab.jumlahTransaksi + r.jumlahTransaksi,
+                gab.hpp + r.hpp,
             )
         }
         return gab

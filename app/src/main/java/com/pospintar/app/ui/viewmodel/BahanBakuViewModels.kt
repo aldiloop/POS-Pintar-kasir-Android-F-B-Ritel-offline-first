@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.BahanBaku
+import com.pospintar.app.data.PembelianBahan
 import com.pospintar.app.data.ResepDenganBahan
 import com.pospintar.app.data.repository.HasilSimpan
 import com.pospintar.app.ui.screens.auth.Pesan
@@ -44,6 +45,11 @@ class BahanBakuViewModel(private val container: AppContainer) : ViewModel() {
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.bahanBaku.observeBahanAktif(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Riwayat pembelian bahan (nota kulakan), terbaru dulu. */
+    val riwayatPembelian: StateFlow<List<PembelianBahan>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.bahanBaku.observePembelianTerakhir(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val produkResepId = MutableStateFlow<String?>(null)
 
     /** Baris resep produk yang sedang dibuka (beserta data bahannya). */
@@ -74,11 +80,13 @@ class BahanBakuViewModel(private val container: AppContainer) : ViewModel() {
         produkResepId.value = productId
     }
 
-    /** Simpan bahan baru atau ubah yang sudah ada. */
+    /** Simpan bahan baru atau ubah yang sudah ada (termasuk satuan beli + faktor konversi). */
     fun simpanBahan(
         ada: BahanBaku?,
         nama: String,
         satuan: String,
+        satuanBeli: String,
+        faktorKonversi: Double,
         hargaPerSatuan: Long,
         stok: Double,
         stokMinimum: Double,
@@ -92,6 +100,8 @@ class BahanBakuViewModel(private val container: AppContainer) : ViewModel() {
                 hargaPerSatuan = 0, createdAt = t, updatedAt = t,
             )).copy(
                 nama = nama.trim(), satuan = satuan.trim().ifEmpty { "pcs" },
+                satuanBeli = satuanBeli.trim().ifEmpty { null },
+                faktorKonversi = faktorKonversi.takeIf { it > 0 },
                 hargaPerSatuan = hargaPerSatuan, stok = stok, stokMinimum = stokMinimum,
                 updatedAt = t,
             )
@@ -105,6 +115,18 @@ class BahanBakuViewModel(private val container: AppContainer) : ViewModel() {
                         else -> R.string.produk_harga_tidak_valid
                     }
                 )
+            }
+        }
+    }
+
+    /** Beli bahan dari supplier: stok bertambah, harga rata-rata tertimbang dihitung ulang. */
+    fun beliBahan(bahan: BahanBaku, qtyBeli: Double, hargaPerSatuanBeli: Long) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.bahanBaku.beliBahan(bahan.id, qtyBeli, hargaPerSatuanBeli) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            _pesan.value = when (hasil) {
+                HasilSimpan.Berhasil -> Pesan(R.string.bahan_beli_tersimpan, galat = false)
+                is HasilSimpan.Ditolak -> Pesan(R.string.produk_harga_tidak_valid)
             }
         }
     }

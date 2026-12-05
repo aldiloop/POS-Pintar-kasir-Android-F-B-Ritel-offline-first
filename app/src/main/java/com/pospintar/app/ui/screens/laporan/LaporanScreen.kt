@@ -52,7 +52,10 @@ import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.LaporanViewModel
 import com.pospintar.app.ui.viewmodel.PeriodeLaporan
 import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.StatusFoodCost
 import com.pospintar.app.util.TanggalFormatter
+import com.pospintar.app.util.formatPersen
+import com.pospintar.app.util.statusFoodCost
 
 /**
  * Laporan & analitik (T16, R22–R24): ringkasan (omzet − retur, laba kotor/bersih),
@@ -187,6 +190,45 @@ fun LaporanScreen(
                         Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
                         Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
                         Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
+                    }
+                }
+            }
+
+            // Kartu Food Cost: HPP tercatat / omzet periode ini (target 30%).
+            state.ringkasan?.let { r ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.laporan_food_cost_judul), style = MaterialTheme.typography.titleMedium)
+                        val persen = state.foodCostPersen
+                        if (persen == null) {
+                            Text(stringResource(R.string.laporan_food_cost_kosong), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            val status = statusFoodCost(persen)
+                            Text(
+                                stringResource(R.string.laporan_food_cost_persen, formatPersen(persen)),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = when (status) {
+                                    StatusFoodCost.AMAN -> MaterialTheme.colorScheme.primary
+                                    StatusFoodCost.WASPADA -> MaterialTheme.colorScheme.tertiary
+                                    StatusFoodCost.TERLALU_TINGGI -> MaterialTheme.colorScheme.error
+                                },
+                            )
+                            Text(
+                                stringResource(
+                                    when (status) {
+                                        StatusFoodCost.AMAN -> R.string.laporan_food_cost_aman
+                                        StatusFoodCost.WASPADA -> R.string.laporan_food_cost_waspada
+                                        StatusFoodCost.TERLALU_TINGGI -> R.string.laporan_food_cost_tinggi
+                                    }
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(stringResource(R.string.laporan_food_cost_hpp) + ": " + RupiahFormatter.format(r.hpp))
+                        }
+                        Text(
+                            stringResource(R.string.laporan_food_cost_catatan),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }

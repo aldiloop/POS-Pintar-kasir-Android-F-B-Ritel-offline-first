@@ -1,15 +1,21 @@
 package com.pospintar.app.data.repository
 
+import androidx.room.withTransaction
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.BahanBaku
+import com.pospintar.app.data.PembelianBahan
 import com.pospintar.app.data.ResepItem
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.data.TipeProduk
+import com.pospintar.app.data.faktorKonversiEfektif
+import com.pospintar.app.data.satuanBeliEfektif
 import com.pospintar.app.util.Jam
+import com.pospintar.app.util.hitungHargaRataRata
 import com.pospintar.app.util.hitungHppMenu
 import com.pospintar.app.util.BarisResep
 import com.pospintar.app.util.idBaru
 import kotlinx.coroutines.flow.Flow
+import kotlin.math.roundToLong
 
 /**
  * Bahan baku & resep menu (HPP otomatis).
@@ -33,19 +39,31 @@ class BahanBakuRepository(
 
     fun observeResep(productId: String): Flow<List<ResepItem>> = db.resepDao().observePerProduk(productId)
 
+    /** Riwayat pembelian bahan satu outlet, terbaru dulu (nota kulakan). */
+    fun observePembelianTerakhir(outletId: String): Flow<List<PembelianBahan>> =
+        db.pembelianBahanDao().observeTerakhir(outletId)
+
     suspend fun ambilBahan(id: String): BahanBaku? = db.bahanBakuDao().ambil(id)
 
     suspend fun ambilResep(productId: String): List<ResepItem> = db.resepDao().ambilPerProduk(productId)
 
-    /** Simpan bahan baru atau ubah yang sudah ada. */
+    /** Simpan bahan baru atau ubah yang sudah ada (termasuk satuan beli + faktor konversi). */
     suspend fun simpanBahan(bahan: BahanBaku): HasilSimpan {
         if (bahan.nama.isBlank()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
         if (bahan.hargaPerSatuan < 0 || bahan.stok < 0 || bahan.stokMinimum < 0) {
             return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
         }
+        if (bahan.faktorKonversi != null && bahan.faktorKonversi <= 0) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
         val t = jam.sekarang()
         db.bahanBakuDao().upsert(
-            bahan.copy(nama = bahan.nama.trim(), satuan = bahan.satuan.trim(), updatedAt = t, syncStatus = SyncStatus.PENDING)
+            bahan.copy(
+                nama = bahan.nama.trim(), satuan = bahan.satuan.trim(),
+                satuanBeli = bahan.satuanBeli?.trim()?.ifEmpty { null },
+                faktorKonversi = bahan.faktorKonversi?.takeIf { it > 0 },
+                updatedAt = t, syncStatus = SyncStatus.PENDING,
+            )
         )
         return HasilSimpan.Berhasil
     }
@@ -56,6 +74,51 @@ class BahanBakuRepository(
             ?: return HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
         val t = jam.sekarang()
         db.bahanBakuDao().upsert(lama.copy(aktif = false, updatedAt = t, syncStatus = SyncStatus.PENDING))
+        return HasilSimpan.Berhasil
+    }
+
+    /**
+     * Beli bahan dari supplier (nota kulakan) — harga rata-rata tertimbang (Average).
+     *
+     * [qtyBeli] dalam satuan beli, [hargaPerSatuanBeli] Rupiah per 1 satuan beli.
+     * Stok bertambah `qtyBeli × faktorKonversi` (satuan pakai); harga per satuan pakai
+     * dihitung ulang rata-rata tertimbang; HPP semua menu yang memakai bahan ini
+     * dihitung ulang. Satu transaksi atomik: nota + stok + harga + HPP menu.
+     */
+    suspend fun beliBahan(bahanId: String, qtyBeli: Double, hargaPerSatuanBeli: Long): HasilSimpan {
+        if (qtyBeli <= 0 || hargaPerSatuanBeli < 0) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
+        val bahan = db.bahanBakuDao().ambil(bahanId)
+            ?: return HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        if (!bahan.aktif || bahan.deletedAt != null) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        }
+        val faktor = bahan.faktorKonversiEfektif
+        val qtyPakai = qtyBeli * faktor
+        val hargaPakaiBaru = hargaPerSatuanBeli.toDouble() / faktor
+        val hargaRata = hitungHargaRataRata(bahan.stok, bahan.hargaPerSatuan, qtyPakai, hargaPakaiBaru)
+        val t = jam.sekarang()
+        val total = (qtyBeli * hargaPerSatuanBeli).roundToLong().coerceAtLeast(0)
+        db.withTransaction {
+            db.pembelianBahanDao().insert(
+                PembelianBahan(
+                    id = idBaru(), outletId = bahan.outletId, bahanId = bahan.id,
+                    qtyBeli = qtyBeli, satuanBeli = bahan.satuanBeliEfektif,
+                    hargaPerSatuanBeli = hargaPerSatuanBeli, totalHarga = total,
+                    hargaRataBaru = hargaRata, createdAt = t, updatedAt = t,
+                )
+            )
+            db.bahanBakuDao().upsert(
+                bahan.copy(
+                    stok = bahan.stok + qtyPakai, hargaPerSatuan = hargaRata,
+                    updatedAt = t, syncStatus = SyncStatus.PENDING,
+                )
+            )
+            for (productId in db.resepDao().produkPemakaiBahan(bahanId)) {
+                perbaruiHppDariResep(productId)
+            }
+        }
         return HasilSimpan.Berhasil
     }
 

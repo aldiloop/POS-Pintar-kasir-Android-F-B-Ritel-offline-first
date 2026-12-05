@@ -159,6 +159,7 @@ class DemoSeeder(
         val bahan = DataDemo.BAHAN_BAKU.map { b ->
             BahanBaku(
                 id = idBaru(), outletId = outletId, nama = b.nama, satuan = b.satuan,
+                satuanBeli = b.satuanBeli, faktorKonversi = b.faktorKonversi,
                 hargaPerSatuan = b.hargaPerSatuan, stok = b.stok, stokMinimum = b.stokMinimum,
                 createdAt = t, updatedAt = t,
             )

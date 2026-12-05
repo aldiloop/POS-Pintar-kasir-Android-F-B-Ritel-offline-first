@@ -80,6 +80,8 @@
     <!-- Login PIN, sesi, hak akses (R25, R33, T5) -->
     <string name="login_judul">Masuk</string>
     <string name="login_pilih_pengguna">Pilih pengguna</string>
+    <string name="login_pengguna_terpilih">Pengguna terpilih</string>
+    <string name="login_petunjuk_pin">Masukkan PIN kasir untuk membuka POS.</string>
     <string name="login_tidak_ada_pengguna">Belum ada pengguna aktif.</string>
     <string name="login_buat_pin_owner">Buat PIN Owner</string>
     <string name="login_buat_pin_owner_info">Akun Owner belum punya PIN. Buat PIN 4–6 digit.</string>
@@ -88,6 +90,7 @@
     <string name="login_tidak_aktif">Akun ini tidak aktif.</string>
     <string name="login_lupa_pin_owner">Lupa PIN Owner?</string>
     <string name="pin_terisi">%1$d digit PIN terisi</string>
+    <string name="pin_bersihkan">Clear</string>
     <string name="hapus_digit">Hapus satu digit</string>
     <string name="pin_salah">PIN salah.</string>
     <string name="pin_salah_sisa">PIN salah. Sisa %1$d percobaan.</string>
@@ -105,7 +108,6 @@
     <string name="sesi_terkunci_judul">Layar terkunci</string>
     <string name="sesi_terkunci_pesan">Masukkan PIN %1$s untuk melanjutkan. Keranjang tetap tersimpan.</string>
     <string name="ganti_pengguna">Ganti pengguna</string>
-    <string name="menu_akun">Menu akun</string>
     <string name="kunci_layar">Kunci layar</string>
     <string name="ganti_pin_judul">Ganti PIN</string>
     <string name="ganti_pin_lama">Masukkan PIN saat ini</string>
@@ -208,6 +210,13 @@
     <string name="pengaturan_mode_keterangan">Mengganti jenis usaha tidak menghapus data.</string>
     <string name="pengaturan_mode_pemula_judul">Mode Pemula</string>
     <string name="pengaturan_mode_pemula_keterangan">Sembunyikan menu lanjutan. Matikan untuk Mode Lanjutan.</string>
+    <string name="pengaturan_tampilan_judul">Tampilan</string>
+    <string name="pengaturan_tema_keterangan">Tema Gelap — aktifkan tampilan gelap. Default: putih.</string>
+    <string name="nav_beranda">Beranda</string>
+    <string name="nav_kasir">Kasir</string>
+    <string name="nav_produk">Produk</string>
+    <string name="nav_lainnya">Lainnya</string>
+    <string name="nav_akun">Akun</string>
     <string name="pengaturan_mode_diganti_ritel">Jenis usaha diganti ke Ritel.</string>
     <string name="pengaturan_mode_diganti_fnb">Jenis usaha diganti ke F&amp;B.</string>
     <string name="pengaturan_bill_terbuka_judul">Masih ada bill terbuka</string>
@@ -574,7 +583,21 @@
     <string name="bahan_tambah">Tambah Bahan</string>
     <string name="bahan_edit_judul">Ubah Bahan</string>
     <string name="bahan_nama">Nama bahan</string>
-    <string name="bahan_satuan">Satuan (gram, ml, pcs)</string>
+    <string name="bahan_satuan_pakai">Satuan pakai (gram, ml, pcs)</string>
+    <string name="bahan_satuan_beli">Satuan beli (kg, liter, dus)</string>
+    <string name="bahan_faktor">Isi per satuan beli</string>
+    <string name="bahan_konversi_info">Beli per %1$s (1 %1$s = %2$s %3$s)</string>
+    <string name="bahan_beli">Beli</string>
+    <string name="bahan_beli_judul">Beli Bahan</string>
+    <string name="bahan_beli_qty">Jumlah dibeli (%1$s)</string>
+    <string name="bahan_beli_harga">Harga per %1$s (Rp)</string>
+    <string name="bahan_beli_total">Total bayar</string>
+    <string name="bahan_beli_harga_baru">Harga rata-rata baru</string>
+    <string name="bahan_beli_tersimpan">Pembelian bahan tersimpan.</string>
+    <string name="bahan_riwayat_judul">Riwayat Pembelian Bahan</string>
+    <string name="bahan_riwayat_kosong">Belum ada pembelian bahan.</string>
+    <string name="bahan_riwayat_total">Total</string>
+    <string name="bahan_riwayat_harga_baru">Harga rata baru</string>
     <string name="bahan_harga">Harga per satuan (Rp)</string>
     <string name="bahan_stok">Stok</string>
     <string name="bahan_stok_minimum">Stok minimum (peringatan)</string>
@@ -639,6 +662,14 @@
     <string name="laporan_periode_bulan_ini">Bulan ini</string>
     <string name="laporan_omzet">Omzet</string>
     <string name="laporan_laba_kotor">Laba kotor</string>
+    <string name="laporan_food_cost_judul">Food Cost</string>
+    <string name="laporan_food_cost_persen">Food cost: %1$s</string>
+    <string name="laporan_food_cost_aman">Aman — di bawah target 30%</string>
+    <string name="laporan_food_cost_waspada">Waspada — mendekati batas 30%</string>
+    <string name="laporan_food_cost_tinggi">Terlalu tinggi — di atas 35%</string>
+    <string name="laporan_food_cost_hpp">HPP</string>
+    <string name="laporan_food_cost_catatan">Dihitung dari HPP tercatat dibagi omzet periode ini.</string>
+    <string name="laporan_food_cost_kosong">Belum ada penjualan di periode ini.</string>
     <string name="laporan_laba_bersih">Laba bersih</string>
     <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
     <string name="laporan_arus_kas">Arus kas</string>

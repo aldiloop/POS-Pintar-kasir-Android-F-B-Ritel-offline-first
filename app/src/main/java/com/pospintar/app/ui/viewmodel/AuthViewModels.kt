@@ -134,6 +134,12 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(panjangPin = buffer.panjang) }
     }
 
+    /** Hapus semua digit PIN (tombol "Clear" di keypad). Logika PIN tidak berubah. */
+    fun bersihkan() {
+        buffer.bersihkan()
+        _state.update { it.copy(panjangPin = 0) }
+    }
+
     fun ok() {
         val s = _state.value
         val user = s.terpilih ?: return
@@ -267,6 +273,12 @@ class KunciSesiViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(panjangPin = buffer.panjang) }
     }
 
+    /** Hapus semua digit PIN (tombol "Clear" di keypad). Logika PIN tidak berubah. */
+    fun bersihkan() {
+        buffer.bersihkan()
+        _state.update { it.copy(panjangPin = 0) }
+    }
+
     fun ok() {
         val sesi = container.sessionManager.sesi.value ?: return
         if (buffer.panjang < 4 || _state.value.sedangProses) return
@@ -334,6 +346,12 @@ class GantiPinViewModel(private val container: AppContainer) : ViewModel() {
     fun hapus() {
         buffer.hapus()
         _state.update { it.copy(panjangPin = buffer.panjang) }
+    }
+
+    /** Hapus semua digit PIN (tombol "Clear" di keypad). Logika PIN tidak berubah. */
+    fun bersihkan() {
+        buffer.bersihkan()
+        _state.update { it.copy(panjangPin = 0) }
     }
 
     fun ok() {
@@ -472,6 +490,12 @@ class LupaPinViewModel(private val container: AppContainer) : ViewModel() {
     fun hapus() {
         buffer.hapus()
         _state.update { it.copy(panjangPin = buffer.panjang) }
+    }
+
+    /** Hapus semua digit PIN (tombol "Clear" di keypad). Logika PIN tidak berubah. */
+    fun bersihkan() {
+        buffer.bersihkan()
+        _state.update { it.copy(panjangPin = 0) }
     }
 
     fun okPin() {
@@ -651,6 +675,12 @@ class KeamananAkunViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(panjangPin = buffer.panjang) }
     }
 
+    /** Hapus semua digit PIN (tombol "Clear" di keypad). Logika PIN tidak berubah. */
+    fun bersihkan() {
+        buffer.bersihkan()
+        _state.update { it.copy(panjangPin = 0) }
+    }
+
     fun ok() {
         val sesi = container.sessionManager.sesi.value ?: return
         if (sesi.peran != Peran.OWNER || buffer.panjang < 4 || _state.value.sedangProses) return
@@ -739,6 +769,12 @@ class PersetujuanViewModel(private val container: AppContainer) : ViewModel() {
     fun hapus() {
         buffer.hapus()
         _state.update { it.copy(panjangPin = buffer.panjang) }
+    }
+
+    /** Hapus semua digit PIN (tombol "Clear" di keypad). Logika PIN tidak berubah. */
+    fun bersihkan() {
+        buffer.bersihkan()
+        _state.update { it.copy(panjangPin = 0) }
     }
 
     fun ok() {

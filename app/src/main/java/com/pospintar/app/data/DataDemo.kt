@@ -70,20 +70,22 @@ object DataDemo {
     /** R36-AC5: Meja 1–4, semua Kosong. */
     val NOMOR_MEJA = listOf(1, 2, 3, 4)
 
-    /** Bahan baku demo untuk resep Ayam Geprek. Satuan pemakaian gram/ml. */
+    /** Bahan baku demo untuk resep Ayam Geprek. Satuan pemakaian gram/ml; dibeli per kg/liter. */
     data class BahanDemo(
         val nama: String,
         val satuan: String,
         val hargaPerSatuan: Long,
         val stok: Double,
         val stokMinimum: Double,
+        val satuanBeli: String,
+        val faktorKonversi: Double,
     )
 
     val BAHAN_BAKU = listOf(
-        BahanDemo("Ayam", "gram", 60, 5000.0, 500.0),
-        BahanDemo("Minyak Goreng", "ml", 20, 2000.0, 200.0),
-        BahanDemo("Beras", "gram", 12, 10000.0, 1000.0),
-        BahanDemo("Sambal", "gram", 20, 1000.0, 100.0),
+        BahanDemo("Ayam", "gram", 60, 5000.0, 500.0, "kg", 1000.0),
+        BahanDemo("Minyak Goreng", "ml", 20, 2000.0, 200.0, "liter", 1000.0),
+        BahanDemo("Beras", "gram", 12, 10000.0, 1000.0, "kg", 1000.0),
+        BahanDemo("Sambal", "gram", 20, 1000.0, 100.0, "kg", 1000.0),
     )
 
     /** Resep Ayam Geprek demo: HPP terhitung = 120×60 + 15×20 + 150×12 + 10×20 = Rp9.500. */

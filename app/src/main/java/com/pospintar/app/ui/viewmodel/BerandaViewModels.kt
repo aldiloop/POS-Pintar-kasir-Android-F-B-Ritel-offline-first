@@ -126,6 +126,16 @@ class BerandaViewModel(private val container: AppContainer, private val app: App
     val modePemula: StateFlow<Boolean> = settings.modePemula
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    /** Ubah Mode Pemula dari lembar Akun (hanya Owner, seperti Pengaturan). */
+    fun setModePemula(aktif: Boolean) {
+        if (sesi.peranAktif.value != Peran.OWNER) return
+        viewModelScope.launch { settings.setModePemula(aktif) }
+    }
+
+    /** Pengguna yang sedang login (nama + peran untuk lembar Akun di bottom nav). */
+    val sesiAktif: StateFlow<com.pospintar.app.ui.navigation.Sesi?> = sesi.sesi
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /**
      * Mode Pemula: tombol Buka Kasir membuka shift modal Rp0 dulu bila belum ada shift
      * terbuka, lalu lanjut ke kasir — pemula tidak perlu paham shift. Bila shift sudah
@@ -255,6 +265,14 @@ class PengaturanViewModel(private val container: AppContainer) : ViewModel() {
     fun setModePemula(aktif: Boolean) {
         if (sesi.peranAktif.value != Peran.OWNER) return
         viewModelScope.launch { settings.setModePemula(aktif) }
+    }
+
+    /** Tema gelap (default mati = terang/putih); saklar boleh dipakai semua peran. */
+    val temaGelap: StateFlow<Boolean> = settings.temaGelap
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setTemaGelap(aktif: Boolean) {
+        viewModelScope.launch { settings.setTemaGelap(aktif) }
     }
 
     /** Waktu sync sukses terakhir; null bila belum pernah terkirim (T10.5). */
