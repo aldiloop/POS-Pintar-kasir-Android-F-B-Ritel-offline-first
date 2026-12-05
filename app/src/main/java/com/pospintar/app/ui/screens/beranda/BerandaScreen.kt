@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory
@@ -113,6 +114,7 @@ fun BerandaScreen(
     onCekMutasi: () -> Unit,
     onProduk: () -> Unit,
     onBahanBaku: () -> Unit,
+    onHitungHpp: () -> Unit,
     onPembelian: () -> Unit,
     onLaporan: () -> Unit,
     onShift: () -> Unit,
@@ -363,6 +365,7 @@ fun BerandaScreen(
             onLaporan = { tampilLainnya = false; onLaporan() },
             onPembelian = { tampilLainnya = false; onPembelian() },
             onBahanBaku = { tampilLainnya = false; onBahanBaku() },
+            onHitungHpp = { tampilLainnya = false; onHitungHpp() },
             onShift = { tampilLainnya = false; onShift() },
             onOutlet = { tampilLainnya = false; onOutlet() },
             onSinkronisasi = { tampilLainnya = false; onSinkronisasi() },
@@ -626,7 +629,7 @@ private fun BarisLembar(
 }
 
 /**
- * Lembar "Lainnya": menu-menu lain. Mode Pemula hanya Laporan + Pengaturan.
+ * Lembar "Lainnya": menu-menu lain. Mode Pemula hanya Laporan + Hitung HPP + Pengaturan.
  * Guard peran sama seperti dropdown lama; guard rute tetap berlaku saat dibuka.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -638,6 +641,7 @@ private fun LembarLainnya(
     onLaporan: () -> Unit,
     onPembelian: () -> Unit,
     onBahanBaku: () -> Unit,
+    onHitungHpp: () -> Unit,
     onShift: () -> Unit,
     onOutlet: () -> Unit,
     onSinkronisasi: () -> Unit,
@@ -652,6 +656,10 @@ private fun LembarLainnya(
             Text(stringResource(R.string.nav_lainnya), style = MaterialTheme.typography.titleMedium)
             if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
                 BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
+            }
+            // Hitung HPP tampil di Mode Pemula juga (alat sederhana, cocok buat pemula).
+            if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+                BarisLembar(Icons.Filled.Calculate, stringResource(R.string.hpp_judul), onHitungHpp)
             }
             if (!modePemula) {
                 if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {

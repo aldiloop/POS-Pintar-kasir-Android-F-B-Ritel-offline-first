@@ -839,4 +839,26 @@
     <string name="menu_outlet">Outlet</string>
     <string name="menu_pelanggan">Pelanggan</string>
     <string name="menu_promo">Promo &amp; Voucher</string>
+    <string name="hpp_judul">Hitung HPP</string>
+    <string name="hpp_pilih_menu">Pilih menu</string>
+    <string name="hpp_menu_kosong">Belum ada menu</string>
+    <string name="hpp_tanpa_resep">Menu ini belum punya resep</string>
+    <string name="hpp_tanpa_resep_petunjuk">Tambah resep di menu Bahan Baku.</string>
+    <string name="hpp_per_porsi">per porsi</string>
+    <string name="hpp_harga_jual_saat_ini">Harga jual saat ini</string>
+    <string name="hpp_laba_per_porsi">Laba per porsi</string>
+    <string name="hpp_target_judul">Target harga jual</string>
+    <string name="hpp_target_persen">Target (%)</string>
+    <string name="hpp_harga_tersimpan">Harga jual disimpan</string>
+    <string name="hpp_target_laba_judul">Target penjualan</string>
+    <string name="hpp_target_laba">Target laba per hari (Rp)</string>
+    <string name="hpp_porsi_per_hari">porsi per hari</string>
+    <string name="hpp_belanja_judul">Kebutuhan belanja</string>
+    <string name="hpp_belanja_porsi">Mau jual berapa porsi</string>
+    <string name="hpp_belanja_total">Perkiraan biaya belanja</string>
+    <string name="hpp_promo_judul">Simulasi promo</string>
+    <string name="hpp_promo_diskon">Diskon (%)</string>
+    <string name="hpp_promo_harga">Harga setelah diskon</string>
+    <string name="hpp_promo_laba">Laba per porsi setelah diskon</string>
+    <string name="hpp_rugi">Rugi</string>
 </resources>
