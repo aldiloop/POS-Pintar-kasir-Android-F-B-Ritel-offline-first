@@ -12,7 +12,7 @@ import java.math.RoundingMode
  */
 
 /** Bulatkan ke Rupiah penuh terdekat, setengah ke genap (banker's rounding). */
-private fun bulatGenap(x: Double): Long =
+fun bulatGenap(x: Double): Long =
     BigDecimal.valueOf(x).setScale(0, RoundingMode.HALF_EVEN).toLong()
 
 /** Satu baris resep untuk perhitungan HPP. */

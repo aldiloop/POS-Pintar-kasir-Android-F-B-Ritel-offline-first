@@ -1,6 +1,5 @@
 package com.pospintar.app.util
 
-import kotlin.math.rint
 /*
  * Kalkulator Harga Jual (murni, tanpa Android/DB — dapat diuji di JVM).
  *
@@ -12,8 +11,8 @@ import kotlin.math.rint
  * - Laba per pcs = hargaJual − HPP − biayaLain
  *
  * Harga saran dibulatkan KE ATAS ke kelipatan Rp500 terdekat (ramah tunai).
- * Pembulatan tengah (x,5) memakai setengah ke genap (rint), konsisten dengan
- * pembulatan HPP di file ini dan di [hitungHargaRataRata].
+ * Pembulatan tengah (x,5) memakai setengah ke genap (bulatGenap),
+ * konsisten dengan pembulatan HPP di [hitungHargaRataRata].
  */
 
 /** Bulatkan harga ke atas ke kelipatan Rp500 terdekat; 0 bila harga ≤ 0. */
@@ -52,9 +51,9 @@ fun hargaDariMarkup(hpp: Long, markupPersen: Double): Long {
     if (hpp <= 0 || markupPersen < 0 || !markupPersen.isFinite()) return 0
     val mentah = hpp.toDouble() * (1.0 + markupPersen / 100.0)
     if (!mentah.isFinite() || mentah <= 0) return 0
-    // rint dulu untuk membersihkan noise floating-point (mis. 19000.000000000004),
+    // bulatGenap dulu untuk membersihkan noise floating-point (mis. 19000.000000000004),
     // baru bulatkan ke atas ke kelipatan 500.
-    return bulatkanKe500Naik(rint(mentah).toLong())
+    return bulatkanKe500Naik(bulatGenap(mentah))
 }
 
 /**
@@ -68,5 +67,5 @@ fun hargaDariMarginBersih(hpp: Long, biayaLain: Long, marginPersen: Double): Lon
     if (modal <= 0) return 0
     val mentah = modal.toDouble() / (1.0 - marginPersen / 100.0)
     if (!mentah.isFinite() || mentah <= 0) return 0
-    return bulatkanKe500Naik(rint(mentah).toLong())
+    return bulatkanKe500Naik(bulatGenap(mentah))
 }
