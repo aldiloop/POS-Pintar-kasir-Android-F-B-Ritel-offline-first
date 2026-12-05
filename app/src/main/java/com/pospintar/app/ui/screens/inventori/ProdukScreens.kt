@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -135,32 +137,76 @@ fun ProdukScreen(
                 0 -> {
                     Button(
                         onClick = { tambahBaru = true },
-                        modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.produk_tambah)) }
                     if (produk.isEmpty()) {
-                        Text(stringResource(R.string.produk_kosong), modifier = Modifier.padding(16.dp))
+                        Text(stringResource(R.string.produk_kosong), modifier = Modifier.padding(12.dp))
                     } else {
+                        // Daftar padat: 1 baris per produk (nama + stok di kiri, harga di
+                        // kanan, menu titik-tiga untuk aksi) — muat ~11 produk per layar.
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             items(produk, key = { it.id }) { p ->
-                                Card(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(p.nama, style = MaterialTheme.typography.titleMedium)
-                                        Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.bodyMedium)
+                                var menuBuka by remember { mutableStateOf(false) }
+                                val menipis = p.lacakStok && p.stok <= p.stokMinimum
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { editProduk = p },
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 48.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                p.nama,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                stringResource(R.string.produk_stok) + ": " + p.stok +
+                                                    if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                         Text(
-                                            stringResource(R.string.produk_stok) + ": " + p.stok +
-                                                if (p.lacakStok && p.stok <= p.stokMinimum) " — " + stringResource(R.string.produk_stok_menipis) else "",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (p.lacakStok && p.stok <= p.stokMinimum) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                                            RupiahFormatter.format(p.hargaJual),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.padding(start = 8.dp),
+                                            maxLines = 1,
                                         )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = { editProduk = p }) { Text(stringResource(R.string.edit)) }
-                                            OutlinedButton(onClick = { sesuaikanProduk = p }) { Text(stringResource(R.string.produk_sesuaikan_stok)) }
-                                            OutlinedButton(onClick = { riwayatProduk = p; vm.muatRiwayatStok(p.id) }) { Text(stringResource(R.string.produk_riwayat_stok)) }
-                                            OutlinedButton(onClick = { arsipProduk = p }) { Text(stringResource(R.string.produk_arsip)) }
-                                            OutlinedButton(onClick = { hapusProduk = p }) { Text(stringResource(R.string.hapus)) }
+                                        Box {
+                                            IconButton(onClick = { menuBuka = true }) {
+                                                Icon(Icons.Filled.MoreVert, contentDescription = null)
+                                            }
+                                            DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.edit)) },
+                                                    onClick = { menuBuka = false; editProduk = p },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },
+                                                    onClick = { menuBuka = false; sesuaikanProduk = p },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.produk_riwayat_stok)) },
+                                                    onClick = { menuBuka = false; riwayatProduk = p; vm.muatRiwayatStok(p.id) },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.produk_arsip)) },
+                                                    onClick = { menuBuka = false; arsipProduk = p },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.hapus)) },
+                                                    onClick = { menuBuka = false; hapusProduk = p },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -220,17 +266,23 @@ fun ProdukScreen(
                             OutlinedButton(onClick = { pilihSupplierPo = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.inventori_buat_po))
                             }
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(menipis, key = { it.id }) { p ->
                                     Card(modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(p.nama, style = MaterialTheme.typography.titleMedium)
-                                            Text(
-                                                stringResource(R.string.produk_stok) + ": " + p.stok +
-                                                    " (min. " + p.stokMinimum + ")",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.error,
-                                            )
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 48.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(p.nama, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(
+                                                    stringResource(R.string.produk_stok) + ": " + p.stok +
+                                                        " (min. " + p.stokMinimum + ")",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    maxLines = 1,
+                                                )
+                                            }
                                             OutlinedButton(onClick = { sesuaikanProduk = p }) {
                                                 Text(stringResource(R.string.produk_sesuaikan_stok))
                                             }
