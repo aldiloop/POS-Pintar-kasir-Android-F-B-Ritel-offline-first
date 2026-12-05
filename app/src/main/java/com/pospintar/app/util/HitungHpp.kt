@@ -1,6 +1,7 @@
 package com.pospintar.app.util
 
-import kotlin.math.rint
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 /*
  * Hitung HPP menu dari resep bahan baku (murni, tanpa Android/DB — dapat diuji di JVM).
@@ -9,6 +10,10 @@ import kotlin.math.rint
  * Baris dengan qty atau harga tidak positif diabaikan; resep kosong → HPP 0
  * (pemanggil memakai HPP manual bila resep kosong).
  */
+
+/** Bulatkan ke Rupiah penuh terdekat, setengah ke genap (banker's rounding). */
+private fun bulatGenap(x: Double): Long =
+    BigDecimal.valueOf(x).setScale(0, RoundingMode.HALF_EVEN).toLong()
 
 /** Satu baris resep untuk perhitungan HPP. */
 data class BarisResep(
@@ -33,12 +38,12 @@ fun hitungHargaRataRata(
     hargaBaruPerSatuan: Double,
 ): Long {
     if (qtyBaru <= 0) return hargaLama.coerceAtLeast(0)
-    if (stokLama <= 0) return rint(hargaBaruPerSatuan).toLong().coerceAtLeast(0)
+    if (stokLama <= 0) return bulatGenap(hargaBaruPerSatuan).coerceAtLeast(0)
     val penyebut = stokLama + qtyBaru
     if (penyebut <= 0) return hargaLama.coerceAtLeast(0)
     val total = stokLama * hargaLama.toDouble() + qtyBaru * hargaBaruPerSatuan
     // Pembulatan setengah ke genap (banker's rounding), sesuai HargaRataRataTest.
-    return rint(total / penyebut).toLong().coerceAtLeast(0)
+    return bulatGenap(total / penyebut).coerceAtLeast(0)
 }
 
 /** Food cost % = HPP / omzet × 100; null bila belum ada omzet di periode itu. */
@@ -75,7 +80,7 @@ fun hitungHppMenu(baris: List<BarisResep>): Long {
         .filter { it.qtyPerPorsi > 0 && it.hargaPerSatuan > 0 }
         .sumOf { it.qtyPerPorsi * it.hargaPerSatuan }
     if (total <= 0) return 0
-    return rint(total).toLong().coerceAtLeast(0)
+    return bulatGenap(total).coerceAtLeast(0)
 }
 
 /**
