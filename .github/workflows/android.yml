@@ -17,6 +17,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Secret kode aktivasi (hanya dipakai BuildConfig prod; demo mengabaikannya).
+    # Bila Secret belum dibuat di repo, build memakai fallback "DEV" (lihat build.gradle.kts).
+    env:
+      AKTIVASI_SECRET: ${{ secrets.AKTIVASI_SECRET }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

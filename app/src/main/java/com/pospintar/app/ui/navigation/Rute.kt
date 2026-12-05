@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
  * dibuka langsung lewat navigasi (R25-AC3).
  */
 enum class Rute(val path: String, val izin: Permission?) {
+    /** Kode aktivasi (hanya flavor prod, sebelum onboarding/login). */
+    AKTIVASI("aktivasi", null),
     ONBOARDING("onboarding", null),
     KEAMANAN("onboarding/keamanan", null),
     /** Restore dari onboarding (R2-AC5). ViewModel tetap memeriksa konteks (lihat PulihkanViewModel). */

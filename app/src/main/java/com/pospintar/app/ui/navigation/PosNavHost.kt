@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.pospintar.app.R
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.LayarPesan
+import com.pospintar.app.ui.screens.auth.AktivasiScreen
 import com.pospintar.app.ui.screens.auth.GantiPinScreen
 import com.pospintar.app.ui.screens.auth.KeamananAkunScreen
 import com.pospintar.app.ui.screens.auth.LoginScreen
@@ -116,6 +117,22 @@ fun PosNavHost(
         },
     ) { padding ->
     NavHost(navController = navController, startDestination = ruteAwal.path, modifier = Modifier.padding(padding)) {
+        composable(Rute.AKTIVASI.path) {
+            val onboardingSelesai by navVm.onboardingSelesai.collectAsStateWithLifecycle()
+            val outletId by navVm.outletAktifId.collectAsStateWithLifecycle()
+            AktivasiScreen(
+                onSelesai = {
+                    // Lanjut ke alur normal seperti bila aplikasi baru dibuka.
+                    keAwal(
+                        when {
+                            onboardingSelesai -> Rute.LOGIN
+                            outletId != null -> Rute.KEAMANAN
+                            else -> Rute.ONBOARDING
+                        },
+                    )
+                },
+            )
+        }
         composable(Rute.ONBOARDING.path) {
             OnboardingScreen(
                 onSelesai = {

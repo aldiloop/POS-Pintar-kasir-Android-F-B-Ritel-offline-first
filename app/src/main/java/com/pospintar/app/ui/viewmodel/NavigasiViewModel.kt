@@ -31,6 +31,14 @@ class NavigasiViewModel(private val container: AppContainer) : ViewModel() {
     val mode: StateFlow<ModeUsaha?> = settings.mode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Onboarding selesai; dipakai layar aktivasi untuk memilih tujuan setelah aktivasi. */
+    val onboardingSelesai: StateFlow<Boolean> = settings.onboardingSelesai
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Outlet sudah dibuat; dipakai layar aktivasi untuk memilih tujuan setelah aktivasi. */
+    val outletAktifId: StateFlow<String?> = settings.outletAktifId
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** Mode Pemula (default aktif): UI disederhanakan + tema putih bersih. */
     val modePemula: StateFlow<Boolean> = settings.modePemula
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)

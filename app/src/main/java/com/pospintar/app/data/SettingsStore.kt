@@ -65,6 +65,22 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[TEMA_GELAP] = aktif }
     }
 
+    /**
+     * Kode aktivasi (hanya flavor prod). Status aktif + Device ID yang dipakai saat
+     * aktivasi; bila data aplikasi dihapus, aktivasi diulang dengan kode yang sama
+     * karena Device ID tidak berubah. `resetSemua()` (mulai dari kosong) ikut
+     * menghapus status ini, jadi HP itu harus aktivasi ulang.
+     */
+    val aktivasiSelesai: Flow<Boolean> = dataStore.data.map { it[AKTIVASI_SELESAI] ?: false }
+    val aktivasiDeviceId: Flow<String?> = dataStore.data.map { it[AKTIVASI_DEVICE_ID] }
+
+    suspend fun setAktivasi(deviceId: String) {
+        dataStore.edit {
+            it[AKTIVASI_SELESAI] = true
+            it[AKTIVASI_DEVICE_ID] = deviceId
+        }
+    }
+
     /** Waktu sinkronisasi sukses terakhir (T10.3). null = belum pernah terkirim. */
     val syncTerakhir: Flow<Long?> = dataStore.data.map { it[SYNC_TERAKHIR] }
 
@@ -281,6 +297,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val IZINKAN_STOK_MINUS = booleanPreferencesKey("izinkan_stok_minus")
         private val MODE_PEMULA = booleanPreferencesKey("mode_pemula")
         private val TEMA_GELAP = booleanPreferencesKey("tema_gelap")
+        private val AKTIVASI_SELESAI = booleanPreferencesKey("aktivasi_selesai")
+        private val AKTIVASI_DEVICE_ID = stringPreferencesKey("aktivasi_device_id")
         private val PENGINGAT_AKTIF = booleanPreferencesKey("pengingat_backup_aktif")
         private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
         private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")

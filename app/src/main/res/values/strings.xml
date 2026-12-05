@@ -871,4 +871,16 @@
     <string name="hpp_promo_harga">Harga setelah diskon</string>
     <string name="hpp_promo_laba">Laba per porsi setelah diskon</string>
     <string name="hpp_rugi">Rugi</string>
+
+    <!-- Kode aktivasi (hanya flavor prod) -->
+    <string name="aktivasi_judul">Aktivasi POS Pintar</string>
+    <string name="aktivasi_penjelasan">Aplikasi ini perlu diaktivasi di HP ini sebelum dipakai. Kirim ID perangkat di bawah ini ke penjual, lalu masukkan kode aktivasi yang kamu terima.</string>
+    <string name="aktivasi_device_id">ID perangkat HP ini</string>
+    <string name="aktivasi_salin_id">Salin ID</string>
+    <string name="aktivasi_disalin">ID disalin</string>
+    <string name="aktivasi_kode">Kode aktivasi</string>
+    <string name="aktivasi_kode_contoh">Contoh: ABCD-1234</string>
+    <string name="aktivasi_tombol">Aktifkan</string>
+    <string name="aktivasi_kode_salah">Kode salah, periksa lagi atau minta kode baru.</string>
+    <string name="aktivasi_bantuan">Kode hanya berlaku di HP ini. Bila data aplikasi dihapus, aktivasi bisa diulang dengan kode yang sama.</string>
 </resources>

@@ -1,12 +1,14 @@
 package com.pospintar.app.ui.viewmodel
 
 import android.app.Application
+import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.pospintar.app.AppContainer
+import com.pospintar.app.BuildConfig
 import com.pospintar.app.PosPintarApp
 import com.pospintar.app.backup.BackupExporter
 import com.pospintar.app.backup.PengingatBackupAndroid
@@ -111,10 +113,25 @@ class StartupViewModel(private val container: AppContainer, private val app: App
     private suspend fun ruteAwal(): Rute {
         val settings = container.settingsStore
         return when {
+            // Flavor prod yang belum aktivasi: layar aktivasi dulu, sebelum apa pun.
+            // Flavor demo tidak pakai aktivasi.
+            !aktivasiValid() -> Rute.AKTIVASI
             settings.onboardingSelesai.first() -> Rute.LOGIN
             settings.outletAktifId.first() != null -> Rute.KEAMANAN
             else -> Rute.ONBOARDING
         }
+    }
+
+    /** true bila aktivasi tidak diperlukan (demo) atau sudah aktif di HP ini. */
+    private suspend fun aktivasiValid(): Boolean {
+        if (BuildConfig.IS_DEMO) return true
+        val deviceId = runCatching {
+            Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
+        }.getOrDefault("")
+        if (deviceId.isBlank()) return false
+        val settings = container.settingsStore
+        return settings.aktivasiSelesai.first() &&
+            settings.aktivasiDeviceId.first() == deviceId
     }
 
     companion object {

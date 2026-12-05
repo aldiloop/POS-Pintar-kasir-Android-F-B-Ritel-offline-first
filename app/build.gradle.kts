@@ -22,6 +22,11 @@ android {
         resourceConfigurations += "id"
         // Label default; tiap flavor menimpa lewat manifestPlaceholders di bawah.
         manifestPlaceholders["appLabel"] = "POS Pintar"
+        // Kode aktivasi (hanya flavor prod; demo mengabaikannya). Secret diisi CI dari
+        // environment variable AKTIVASI_SECRET (GitHub Secret); fallback "DEV" supaya
+        // build lokal tetap jalan. JANGAN tulis secret asli di sini — repo ini publik.
+        val aktivasiSecret = System.getenv("AKTIVASI_SECRET")?.takeIf { it.isNotBlank() } ?: "DEV"
+        buildConfigField("String", "AKTIVASI_SECRET", "\"$aktivasiSecret\"")
     }
 
     // Dua varian APK: demo (data contoh) dan prod (kosong, siap jualan).
