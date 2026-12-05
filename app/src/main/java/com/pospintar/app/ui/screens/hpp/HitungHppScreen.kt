@@ -4,16 +4,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,29 +48,40 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
-import com.pospintar.app.ui.screens.auth.teksPesan
-import com.pospintar.app.ui.viewmodel.HitungHppViewModel
+import com.pospintar.app.data.BahanBaku
+import com.pospintar.app.data.ResepDenganBahan
 import com.pospintar.app.data.faktorKonversiEfektif
 import com.pospintar.app.data.satuanBeliEfektif
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.viewmodel.HitungHppViewModel
 import com.pospintar.app.util.BahanBelanjaInput
+import com.pospintar.app.util.BarisResep
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.formatJumlah
+import com.pospintar.app.util.formatPersen
 import com.pospintar.app.util.hargaDariMarginBersih
 import com.pospintar.app.util.hargaDariMarkup
 import com.pospintar.app.util.hargaSetelahDiskon
+import com.pospintar.app.util.hitungHppMenu
+import com.pospintar.app.util.hitungHppTotal
 import com.pospintar.app.util.kebutuhanBelanja
 import com.pospintar.app.util.labaPerPcs
 import com.pospintar.app.util.labaSetelahDiskon
+import com.pospintar.app.util.marginBersihDariHarga
+import com.pospintar.app.util.markupDariHarga
 import com.pospintar.app.util.parseJumlahDesimal
 import com.pospintar.app.util.porsiUntukTargetLaba
 import com.pospintar.app.util.totalBiayaBelanja
+import kotlinx.coroutines.delay
 
 /**
- * Hitung HPP ala Kalkuliner: satu layar, alur lurus ke bawah.
- * 1) Pilih menu (yang sudah punya resep) → 2) HPP otomatis + biaya lain →
- * 3) Target margin/markup → harga jual saran → 4) Target laba per hari →
- * 5) Kebutuhan belanja → 6) Simulasi promo. Sesimple mungkin: angka besar,
- * satu aksi utama per bagian, semua hitungan langsung berubah saat input berubah.
+ * Hitung HPP gabungan Bahan Baku + HPP ala Kalkuliner: satu layar, alur lurus
+ * ke bawah, kartu putih bersih, angka besar, tanpa grafik.
+ * 1) Data produk → 2) Biaya bahan baku (tabel resep, bisa diubah langsung) →
+ * 3) Biaya tenaga kerja → 4) Biaya overhead → 5) HPP total → 6) Penentuan
+ * harga jual → 7) Analisa margin → 8) Ringkasan → 9) Target penjualan →
+ * 10) Kebutuhan belanja → 11) Simulasi promo. Semua hitungan langsung berubah
+ * saat input berubah; tenaga kerja/overhead tersimpan otomatis per produk.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,7 +91,8 @@ fun HitungHppScreen(
 ) {
     val menu by vm.menu.collectAsStateWithLifecycle()
     val resep by vm.resep.collectAsStateWithLifecycle()
-    val hpp by vm.hppTerhitung.collectAsStateWithLifecycle()
+    val biayaBahan by vm.biayaBahan.collectAsStateWithLifecycle()
+    val bahanAktif by vm.bahanAktif.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
@@ -94,32 +111,46 @@ fun HitungHppScreen(
     LaunchedEffect(menu) {
         if (menuPilihId == null) menuPilihId = menu.firstOrNull()?.id
     }
-    var biayaLain by remember { mutableStateOf("") }
+    var jumlahProduksi by remember { mutableStateOf("1") }
+    var tenagaKerja by remember { mutableStateOf("") }
+    var overhead by remember { mutableStateOf("") }
     var targetMargin by remember { mutableStateOf(true) }
     var targetPersen by remember { mutableStateOf("") }
     var targetLaba by remember { mutableStateOf("") }
     var porsiBelanja by remember { mutableStateOf("") }
     var diskon by remember { mutableStateOf("") }
     var pilihMenu by remember { mutableStateOf(false) }
-    // Muat resep + isi biaya lain dari menu setiap ganti menu.
+    var pilihBahan by remember { mutableStateOf(false) }
+    var bahanPilih by remember { mutableStateOf<BahanBaku?>(null) }
+    var qtyBaru by remember { mutableStateOf("") }
+    // Muat resep + isi tenaga kerja/overhead dari menu setiap ganti menu.
+    // Overhead lama: bila kolom baru masih 0, pakai nilai lama biayaLain.
     LaunchedEffect(menuPilih?.id) {
         val pilih = menuPilih
         if (pilih != null) {
             vm.muatResep(pilih.id)
-            biayaLain = pilih.biayaLain.takeIf { it > 0 }?.toString() ?: ""
+            tenagaKerja = pilih.biayaTenagaKerja.takeIf { it > 0 }?.toString() ?: ""
+            overhead = (pilih.biayaOverhead.takeIf { it > 0 } ?: pilih.biayaLain.takeIf { it > 0 })
+                ?.toString() ?: ""
         }
     }
 
     // Semua hitungan di bawah ini murni dari input; berubah langsung saat diketik.
-    val hppVal = hpp ?: 0L
-    val biayaLainVal = RupiahFormatter.parse(biayaLain) ?: 0L
+    val biayaBahanVal = biayaBahan
+    val tenagaKerjaVal = RupiahFormatter.parse(tenagaKerja) ?: 0L
+    val overheadVal = RupiahFormatter.parse(overhead) ?: 0L
+    val biayaLainEfektif = tenagaKerjaVal + overheadVal
+    val hppTotal = hitungHppTotal(biayaBahanVal, tenagaKerjaVal, overheadVal)
     val targetVal = parseJumlahDesimal(targetPersen)
-    val hargaSaran = if (menuPilih != null && hpp != null && targetVal != null) {
-        if (targetMargin) hargaDariMarginBersih(hppVal, biayaLainVal, targetVal)
-        else hargaDariMarkup(hppVal, targetVal)
+    val hargaSaran = if (menuPilih != null && targetVal != null) {
+        if (targetMargin) hargaDariMarginBersih(biayaBahanVal, biayaLainEfektif, targetVal)
+        else hargaDariMarkup(hppTotal, targetVal)
     } else 0L
     val hargaEfektif = if (hargaSaran > 0) hargaSaran else (menuPilih?.hargaJual ?: 0L)
-    val labaPerPorsi = if (hpp != null) labaPerPcs(hppVal, hargaEfektif, biayaLainVal) else 0L
+    val labaPerPorsi = labaPerPcs(biayaBahanVal, hargaEfektif, biayaLainEfektif)
+    val marginBersih = marginBersihDariHarga(biayaBahanVal, hargaEfektif, biayaLainEfektif)
+    val markup = markupDariHarga(hppTotal, hargaEfektif)
+    val jumlahProduksiVal = jumlahProduksi.toLongOrNull()?.coerceAtLeast(1) ?: 1
     val targetLabaVal = RupiahFormatter.parse(targetLaba) ?: 0L
     val porsiTarget = porsiUntukTargetLaba(targetLabaVal, labaPerPorsi)
     val porsiBelanjaVal = porsiBelanja.toLongOrNull() ?: 0L
@@ -137,7 +168,19 @@ fun HitungHppScreen(
     )
     val diskonVal = diskon.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
     val hargaDiskon = hargaSetelahDiskon(hargaEfektif, diskonVal)
-    val labaDiskon = if (hpp != null) labaSetelahDiskon(hargaDiskon, hppVal, biayaLainVal) else 0L
+    val labaDiskon = labaSetelahDiskon(hargaDiskon, biayaBahanVal, biayaLainEfektif)
+
+    // Simpan otomatis (tunda 600 mdtk) bila tenaga kerja/overhead berubah dari
+    // nilai tersimpan; dibatalkan bila ganti menu atau terus mengetik.
+    LaunchedEffect(menuPilih?.id, tenagaKerjaVal, overheadVal) {
+        val produk = menuPilih ?: return@LaunchedEffect
+        val overheadTersimpan = produk.biayaOverhead.takeIf { it > 0 } ?: produk.biayaLain
+        if (tenagaKerjaVal == produk.biayaTenagaKerja && overheadVal == overheadTersimpan) {
+            return@LaunchedEffect
+        }
+        delay(600)
+        vm.simpanBiayaProduk(produk.id, tenagaKerjaVal, overheadVal)
+    }
 
     Scaffold(
         topBar = {
@@ -157,12 +200,11 @@ fun HitungHppScreen(
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 1) Pilih menu.
+            // 1) Data produk: pilih menu + jumlah produksi.
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    JudulBagian(stringResource(R.string.hpp_pilih_menu))
+                KartuBagian(stringResource(R.string.hpp_data_produk_judul)) {
                     if (menu.isEmpty()) {
                         Text(stringResource(R.string.hpp_menu_kosong), style = MaterialTheme.typography.bodyMedium)
                     } else {
@@ -182,53 +224,132 @@ fun HitungHppScreen(
                                 }
                             }
                         }
-                    }
-                }
-            }
-            // Menu tanpa resep: hanya pesan singkat, tanpa bagian lain.
-            if (menuPilih != null && hpp == null) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            stringResource(R.string.hpp_tanpa_resep),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            stringResource(R.string.hpp_tanpa_resep_petunjuk),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            }
-            if (menuPilih != null && hpp != null) {
-                // 2) HPP otomatis + biaya lain.
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(RupiahFormatter.format(hppVal), style = MaterialTheme.typography.displaySmall)
-                        Text(stringResource(R.string.hpp_per_porsi), style = MaterialTheme.typography.bodyMedium)
                         OutlinedTextField(
-                            value = biayaLain,
-                            onValueChange = { biayaLain = it.filter(Char::isDigit) },
-                            label = { Text(stringResource(R.string.harga_biaya_lain)) },
+                            value = jumlahProduksi,
+                            onValueChange = { jumlahProduksi = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(R.string.hpp_jumlah_produksi)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
                         )
+                    }
+                }
+            }
+            if (menuPilih != null) {
+                // 2) Biaya bahan baku: tabel resep, bisa diubah langsung.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_bahan_judul)) {
+                        if (resep.isEmpty()) {
+                            Text(stringResource(R.string.resep_kosong), style = MaterialTheme.typography.bodyMedium)
+                        } else {
+                            resep.forEach { baris ->
+                                BarisResepEdit(
+                                    baris = baris,
+                                    onQty = { qty -> vm.ubahQtyResep(baris.resep.id, qty) },
+                                    onHapus = { vm.hapusResep(baris.resep.id) },
+                                )
+                            }
+                            BarisAngka(
+                                stringResource(R.string.hpp_bahan_total),
+                                RupiahFormatter.format(biayaBahanVal),
+                            )
+                        }
+                        // Tambah bahan ke resep (bahan yang sudah ada: qty ditimpa).
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box {
+                                OutlinedButton(
+                                    onClick = { pilihBahan = true },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text(bahanPilih?.nama ?: stringResource(R.string.resep_pilih_bahan))
+                                }
+                                DropdownMenu(expanded = pilihBahan, onDismissRequest = { pilihBahan = false }) {
+                                    if (bahanAktif.isEmpty()) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.bahan_kosong)) },
+                                            onClick = { pilihBahan = false },
+                                        )
+                                    } else {
+                                        bahanAktif.forEach { b ->
+                                            DropdownMenuItem(
+                                                text = { Text(b.nama + " (" + b.satuan + ")") },
+                                                onClick = { bahanPilih = b; pilihBahan = false },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = qtyBaru,
+                                onValueChange = { qtyBaru = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
+                                label = { Text(stringResource(R.string.resep_qty)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                val produk = menuPilih
+                                val bahan = bahanPilih
+                                val qty = parseJumlahDesimal(qtyBaru)
+                                if (produk != null && bahan != null && qty != null) {
+                                    val sudahAda = resep.firstOrNull { it.bahan.id == bahan.id }
+                                    if (sudahAda != null) vm.ubahQtyResep(sudahAda.resep.id, qty)
+                                    else vm.tambahResep(produk.id, bahan.id, qty)
+                                    bahanPilih = null
+                                    qtyBaru = ""
+                                }
+                            },
+                            enabled = bahanPilih != null && parseJumlahDesimal(qtyBaru) != null,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.resep_tambah)) }
+                    }
+                }
+                // 3) Biaya tenaga kerja per porsi.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_tenaga_kerja_judul)) {
+                        OutlinedTextField(
+                            value = tenagaKerja,
+                            onValueChange = { tenagaKerja = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(R.string.hpp_tenaga_kerja)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                // 4) Biaya overhead per porsi.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_overhead_judul)) {
+                        OutlinedTextField(
+                            value = overhead,
+                            onValueChange = { overhead = it.filter(Char::isDigit) },
+                            label = { Text(stringResource(R.string.hpp_overhead)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(stringResource(R.string.hpp_overhead_info), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                // 5) HPP total per porsi.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_hpp_judul)) {
+                        Text(RupiahFormatter.format(hppTotal), style = MaterialTheme.typography.displaySmall)
+                        Text(stringResource(R.string.hpp_per_porsi), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                // 6) Penentuan harga jual.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_target_judul)) {
                         BarisAngka(
                             stringResource(R.string.hpp_harga_jual_saat_ini),
                             RupiahFormatter.format(menuPilih.hargaJual),
                         )
-                        BarisAngka(
-                            stringResource(R.string.hpp_laba_per_porsi),
-                            RupiahFormatter.format(labaPerPorsi),
-                        )
-                    }
-                }
-                // 3) Target margin/markup → harga jual saran.
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JudulBagian(stringResource(R.string.hpp_target_judul))
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -259,7 +380,11 @@ fun HitungHppScreen(
                                 style = MaterialTheme.typography.titleLarge,
                             )
                             Button(
-                                onClick = { vm.terapkanHargaJual(menuPilih.id, hargaSaran, biayaLainVal) },
+                                onClick = {
+                                    vm.terapkanHargaJual(
+                                        menuPilih.id, hargaSaran, tenagaKerjaVal, overheadVal,
+                                    )
+                                },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                             ) {
                                 Text(stringResource(R.string.harga_pakai_harga))
@@ -267,10 +392,58 @@ fun HitungHppScreen(
                         }
                     }
                 }
-                // 4) Target penjualan: berapa porsi per hari.
+                // 7) Analisa margin.
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JudulBagian(stringResource(R.string.hpp_target_laba_judul))
+                    KartuBagian(stringResource(R.string.hpp_margin_judul)) {
+                        Text(RupiahFormatter.format(labaPerPorsi), style = MaterialTheme.typography.displaySmall)
+                        Text(stringResource(R.string.hpp_laba_per_porsi), style = MaterialTheme.typography.bodyMedium)
+                        marginBersih?.let {
+                            BarisAngka(
+                                stringResource(R.string.harga_margin_bersih),
+                                formatPersen(it),
+                            )
+                        }
+                        markup?.let {
+                            BarisAngka(stringResource(R.string.harga_markup), formatPersen(it))
+                        }
+                    }
+                }
+                // 8) Ringkasan.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_ringkasan_judul)) {
+                        BarisAngka(
+                            stringResource(R.string.hpp_bahan_total),
+                            RupiahFormatter.format(biayaBahanVal),
+                        )
+                        BarisAngka(
+                            stringResource(R.string.hpp_tenaga_kerja_judul),
+                            RupiahFormatter.format(tenagaKerjaVal),
+                        )
+                        BarisAngka(
+                            stringResource(R.string.hpp_overhead_judul),
+                            RupiahFormatter.format(overheadVal),
+                        )
+                        BarisAngka(
+                            stringResource(R.string.hpp_hpp_judul),
+                            RupiahFormatter.format(hppTotal),
+                        )
+                        BarisAngka(
+                            stringResource(R.string.hpp_ringkasan_harga_jual),
+                            RupiahFormatter.format(hargaEfektif),
+                        )
+                        BarisAngka(
+                            stringResource(R.string.hpp_laba_per_porsi),
+                            RupiahFormatter.format(labaPerPorsi),
+                        )
+                        BarisAngka(
+                            stringResource(R.string.hpp_ringkasan_total_produksi, jumlahProduksiVal),
+                            RupiahFormatter.format(hppTotal * jumlahProduksiVal),
+                        )
+                    }
+                }
+                // 9) Target penjualan: berapa porsi per hari.
+                item {
+                    KartuBagian(stringResource(R.string.hpp_target_laba_judul)) {
                         OutlinedTextField(
                             value = targetLaba,
                             onValueChange = { targetLaba = it.filter(Char::isDigit) },
@@ -285,10 +458,9 @@ fun HitungHppScreen(
                         }
                     }
                 }
-                // 5) Kebutuhan belanja untuk sejumlah porsi.
+                // 10) Kebutuhan belanja untuk sejumlah porsi.
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JudulBagian(stringResource(R.string.hpp_belanja_judul))
+                    KartuBagian(stringResource(R.string.hpp_belanja_judul)) {
                         OutlinedTextField(
                             value = porsiBelanja,
                             onValueChange = { porsiBelanja = it.filter(Char::isDigit) },
@@ -297,7 +469,7 @@ fun HitungHppScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        if (porsiBelanjaVal > 0) {
+                        if (porsiBelanjaVal > 0 && barisBelanja.isNotEmpty()) {
                             barisBelanja.forEach { b ->
                                 BarisAngka(
                                     b.nama + " — " + formatJumlah(b.jumlahBeli) + " " + b.satuanBeli,
@@ -311,10 +483,9 @@ fun HitungHppScreen(
                         }
                     }
                 }
-                // 6) Simulasi promo.
+                // 11) Simulasi promo.
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        JudulBagian(stringResource(R.string.hpp_promo_judul))
+                    KartuBagian(stringResource(R.string.hpp_promo_judul)) {
                         OutlinedTextField(
                             value = diskon,
                             onValueChange = { diskon = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
@@ -346,10 +517,71 @@ fun HitungHppScreen(
     }
 }
 
+/** Satu kartu bagian layar: judul + isi, padding rapi. */
+@Composable
+private fun KartuBagian(
+    judul: String,
+    isi: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            JudulBagian(judul)
+            isi()
+        }
+    }
+}
+
 /** Judul tiap bagian layar. */
 @Composable
 private fun JudulBagian(teks: String) {
     Text(teks, style = MaterialTheme.typography.titleMedium)
+}
+
+/** Satu baris resep: nama + subtotal, lalu jumlah per porsi yang bisa diubah. */
+@Composable
+private fun BarisResepEdit(
+    baris: ResepDenganBahan,
+    onQty: (Double) -> Unit,
+    onHapus: () -> Unit,
+) {
+    var qtyTeks by remember(baris.resep.id) { mutableStateOf(formatJumlah(baris.resep.qtyPerPorsi)) }
+    val subtotal = hitungHppMenu(listOf(BarisResep(baris.resep.qtyPerPorsi, baris.bahan.hargaPerSatuan)))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                baris.bahan.nama,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(RupiahFormatter.format(subtotal), style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = onHapus) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.hapus))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = qtyTeks,
+                onValueChange = {
+                    qtyTeks = it.filter { c -> c.isDigit() || c == ',' || c == '.' }
+                    parseJumlahDesimal(qtyTeks)?.let { qty -> onQty(qty) }
+                },
+                label = { Text(stringResource(R.string.resep_qty)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.width(140.dp),
+            )
+            Text(
+                baris.bahan.satuan + " × " + RupiahFormatter.format(baris.bahan.hargaPerSatuan),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
 }
 
 /** Satu baris label + angka besar rata kanan; [merah] untuk angka rugi. */

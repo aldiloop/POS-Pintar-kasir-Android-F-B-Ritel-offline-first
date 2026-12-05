@@ -84,6 +84,16 @@ fun hitungHppMenu(baris: List<BarisResep>): Long {
 }
 
 /**
+ * HPP total 1 porsi = biaya bahan baku + biaya tenaga kerja + biaya overhead.
+ * Semua komponen dijepit ke ≥ 0 (nilai negatif dari input lama diabaikan);
+ * hasil 0 bila ketiganya 0. Dipakai layar Hitung HPP (gabungan Bahan Baku + HPP);
+ * [Product.hpp] sendiri tetap HPP bahan saja (diperbarui dari resep).
+ */
+fun hitungHppTotal(biayaBahan: Long, biayaTenagaKerja: Long, biayaOverhead: Long): Long =
+    (biayaBahan.coerceAtLeast(0) + biayaTenagaKerja.coerceAtLeast(0) + biayaOverhead.coerceAtLeast(0))
+        .coerceAtLeast(0)
+
+/**
  * Parse jumlah pecahan dari input pengguna ("0,15", "120", "120.5") menjadi Double;
  * null bila kosong/tidak valid/≤ 0. Koma desimal Indonesia diterima.
  */

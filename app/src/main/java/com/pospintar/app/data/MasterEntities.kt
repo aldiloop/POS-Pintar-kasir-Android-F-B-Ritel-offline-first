@@ -93,9 +93,29 @@ data class Product(
      * Biaya lain per porsi di luar HPP bahan (gas, kemasan, listrik, dsb.), dipakai
      * margin bersih di Kalkulator Harga. Default 0; migrasi 3 → 4 mengisi 0 untuk
      * produk lama (kolom `DEFAULT 0`, cocok dengan [ColumnInfo.defaultValue]).
+     *
+     * LEGASI sejak v5: artinya sama dengan [biayaOverhead] (overhead per porsi).
+     * Layar Hitung HPP memakai [biayaOverhead] sebagai kanonik dan selalu menulis
+     * nilai yang sama ke kolom ini, supaya DialogProduk (Kalkulator Harga) yang
+     * masih membaca kolom ini tetap sepakat. Jangan tambah field ketiga yang
+     * artinya sama.
      */
     @ColumnInfo(defaultValue = "0")
     val biayaLain: Long = 0,
+    /**
+     * Biaya tenaga kerja per porsi (Rp), di luar HPP bahan. Ditambah di v5;
+     * dipakai HPP total layar Hitung HPP (bahan + tenaga kerja + overhead).
+     */
+    @ColumnInfo(defaultValue = "0")
+    val biayaTenagaKerja: Long = 0,
+    /**
+     * Biaya overhead per porsi (Rp): listrik, gas, kemasan, dll. Ditambah di v5;
+     * kanonik untuk overhead — lihat catatan di [biayaLain]. Nilai lama
+     * [biayaLain] dipakai sebagai nilai awal field ini saat pertama dibuka
+     * di layar Hitung HPP (bila kolom ini masih 0).
+     */
+    @ColumnInfo(defaultValue = "0")
+    val biayaOverhead: Long = 0,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

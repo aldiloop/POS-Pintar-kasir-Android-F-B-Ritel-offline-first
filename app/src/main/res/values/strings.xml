@@ -551,9 +551,9 @@
     <string name="produk_nama">Nama produk</string>
     <string name="produk_harga_jual">Harga jual (Rp)</string>
     <string name="produk_hpp">Harga beli / HPP (Rp)</string>
-    <string name="harga_biaya_lain">Biaya lain per porsi (Rp)</string>
+    <string name="harga_biaya_lain">Biaya overhead per porsi (Rp)</string>
     <string name="harga_kalkulator_judul">Kalkulator Harga</string>
-    <string name="harga_rumus_info">Markup = (Harga − HPP) ÷ HPP. Margin bersih = (Harga − HPP − biaya lain) ÷ Harga.</string>
+    <string name="harga_rumus_info">Markup = (Harga − HPP) ÷ HPP. Margin bersih = (Harga − HPP − biaya overhead) ÷ Harga.</string>
     <string name="harga_laba_per_pcs">Laba per pcs</string>
     <string name="harga_margin_kotor">Margin kotor</string>
     <string name="harga_markup">Markup</string>
@@ -839,11 +839,23 @@
     <string name="menu_outlet">Outlet</string>
     <string name="menu_pelanggan">Pelanggan</string>
     <string name="menu_promo">Promo &amp; Voucher</string>
-    <string name="hpp_judul">Hitung HPP</string>
+    <string name="hpp_judul">HPP &amp; Bahan Baku</string>
     <string name="hpp_pilih_menu">Pilih menu</string>
     <string name="hpp_menu_kosong">Belum ada menu</string>
-    <string name="hpp_tanpa_resep">Menu ini belum punya resep</string>
-    <string name="hpp_tanpa_resep_petunjuk">Tambah resep di menu Bahan Baku.</string>
+    <string name="hpp_data_produk_judul">Data produk</string>
+    <string name="hpp_jumlah_produksi">Jumlah produksi (porsi)</string>
+    <string name="hpp_bahan_judul">Biaya bahan baku</string>
+    <string name="hpp_bahan_total">Total biaya bahan baku</string>
+    <string name="hpp_tenaga_kerja_judul">Biaya tenaga kerja</string>
+    <string name="hpp_tenaga_kerja">Biaya tenaga kerja per porsi (Rp)</string>
+    <string name="hpp_overhead_judul">Biaya overhead</string>
+    <string name="hpp_overhead">Biaya overhead per porsi (Rp)</string>
+    <string name="hpp_overhead_info">Listrik, gas, kemasan, dll.</string>
+    <string name="hpp_hpp_judul">HPP</string>
+    <string name="hpp_margin_judul">Analisa margin</string>
+    <string name="hpp_ringkasan_judul">Ringkasan</string>
+    <string name="hpp_ringkasan_harga_jual">Harga jual</string>
+    <string name="hpp_ringkasan_total_produksi">Total HPP untuk %1$d porsi</string>
     <string name="hpp_per_porsi">per porsi</string>
     <string name="hpp_harga_jual_saat_ini">Harga jual saat ini</string>
     <string name="hpp_laba_per_porsi">Laba per porsi</string>

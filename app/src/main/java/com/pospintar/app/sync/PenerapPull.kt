@@ -208,6 +208,10 @@ class PenerapPull(private val db: AppDatabase) {
             hargaJual = n(p, "hargaJual") ?: lokal?.hargaJual ?: 0,
             hpp = n(p, "hpp") ?: lokal?.hpp ?: 0,
             biayaLain = n(p, "biayaLain") ?: lokal?.biayaLain ?: 0,
+            biayaTenagaKerja = n(p, "biayaTenagaKerja") ?: lokal?.biayaTenagaKerja ?: 0,
+            // Payload perangkat lama tidak punya biayaOverhead: biayaLain di sana
+            // artinya sama (overhead), jadi dipakai sebagai fallback.
+            biayaOverhead = n(p, "biayaOverhead") ?: n(p, "biayaLain") ?: lokal?.biayaOverhead ?: 0,
             stokAwal = n(p, "stokAwal")?.toInt() ?: lokal?.stokAwal ?: 0,
             stokMinimum = n(p, "stokMinimum")?.toInt() ?: lokal?.stokMinimum ?: 0,
             lacakStok = b(p, "lacakStok") ?: lokal?.lacakStok ?: true,

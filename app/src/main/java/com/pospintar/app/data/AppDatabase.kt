@@ -39,6 +39,9 @@ import com.pospintar.app.data.dao.UserDao
  * - v3: kolom konversi satuan di `bahan_baku` (`satuanBeli`, `faktorKonversi`) +
  *   tabel `pembelian_bahan` (nota kulakan + harga rata-rata tertimbang).
  * - v4: kolom `biayaLain` di `products` (biaya lain per porsi untuk margin bersih).
+ * - v5: kolom `biayaTenagaKerja` + `biayaOverhead` di `products` (HPP total layar
+ *   Hitung HPP: bahan + tenaga kerja + overhead; `biayaOverhead` kanonik,
+ *   `biayaLain` dipertahankan sebagai cermin nilainya — lihat MasterEntities.kt).
  */
 @Database(
     entities = [
@@ -75,7 +78,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pembelianBahanDao(): PembelianBahanDao
 
     companion object {
-        const val VERSI = 4
+        const val VERSI = 5
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -154,8 +157,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 4 → 5: kolom `biayaTenagaKerja` + `biayaOverhead` di `products`
+         * (HPP total layar Hitung HPP). Kolom NOT NULL dengan `DEFAULT 0` agar
+         * cocok dengan skema Room hasil KSP (`@ColumnInfo(defaultValue = "0")`
+         * di [Product]) dan produk lama terisi 0.
+         * (Deklarasi ini WAJIB sebelum [MIGRASI]: companion object diinisialisasi
+         * mengikuti urutan deklarasi.)
+         */
+        val MIGRASI_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `biayaTenagaKerja` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `biayaOverhead` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4)
+        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

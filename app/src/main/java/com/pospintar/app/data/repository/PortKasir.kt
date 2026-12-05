@@ -240,7 +240,9 @@ object PayloadSync {
         PRODUCT, p.id, p.outletId,
         JsonRingkas().str("id", p.id).str("outletId", p.outletId).str("categoryId", p.categoryId)
             .str("nama", p.nama).str("sku", p.sku).str("barcode", p.barcode)
-            .num("hargaJual", p.hargaJual).num("hpp", p.hpp).num("biayaLain", p.biayaLain).num("stokAwal", p.stokAwal)
+            .num("hargaJual", p.hargaJual).num("hpp", p.hpp).num("biayaLain", p.biayaLain)
+            .num("biayaTenagaKerja", p.biayaTenagaKerja).num("biayaOverhead", p.biayaOverhead)
+            .num("stokAwal", p.stokAwal)
             .num("stokMinimum", p.stokMinimum).bool("lacakStok", p.lacakStok)
             .str("tipe", p.tipe.name).bool("aktif", p.aktif)
             .num("updatedAt", p.updatedAt).num("deletedAt", p.deletedAt).selesai(),

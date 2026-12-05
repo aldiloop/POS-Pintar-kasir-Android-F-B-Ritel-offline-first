@@ -25,9 +25,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * Hitung HPP ala Kalkuliner: satu layar untuk HPP dari resep, harga jual saran,
+ * Hitung HPP gabungan Bahan Baku + HPP ala Kalkuliner: satu layar untuk resep
+ * (tambah/ubah/hapus bahan langsung mengubah HPP), biaya tenaga kerja +
+ * overhead per porsi, HPP total, harga jual saran, analisa margin, ringkasan,
  * target penjualan, kebutuhan belanja, dan simulasi promo. Guard rute memakai
  * KELOLA_INVENTORI (Owner/Manager); tampil di Mode Pemula juga.
+ *
+ * Biaya overhead: kolom kanonik [Product.biayaOverhead]; [Product.biayaLain]
+ * selalu ditulis dengan nilai yang sama (cermin) supaya DialogProduk
+ * (Kalkulator Harga) yang masih membaca `biayaLain` tetap sepakat — keduanya
+ * satu arti, bukan dua biaya berbeda.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
@@ -46,6 +53,11 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.bahanBaku.observeBahan(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Bahan aktif untuk penambah resep. */
+    val bahanAktif: StateFlow<List<BahanBaku>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.bahanBaku.observeBahanAktif(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val produkId = MutableStateFlow<String?>(null)
 
     /** Baris resep menu yang dipilih (beserta data bahannya). */
@@ -60,13 +72,10 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** HPP terhitung menu yang dipilih; null bila menu belum punya resep. */
-    val hppTerhitung: StateFlow<Long?> = resep
-        .map { baris ->
-            if (baris.isEmpty()) null
-            else hitungHppMenu(baris.map { BarisResep(it.resep.qtyPerPorsi, it.bahan.hargaPerSatuan) })
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    /** Total biaya bahan baku 1 porsi menu yang dipilih; 0 bila belum ada resep. */
+    val biayaBahan: StateFlow<Long> = resep
+        .map { baris -> hitungHppMenu(baris.map { BarisResep(it.resep.qtyPerPorsi, it.bahan.hargaPerSatuan) }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     private val _pesan = MutableStateFlow<Pesan?>(null)
     val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
@@ -76,12 +85,68 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
         produkId.value = productId
     }
 
-    /** Terapkan harga jual saran (+ biaya lain) ke menu; dipakai tombol "Pakai harga ini". */
-    fun terapkanHargaJual(productId: String, hargaBaru: Long, biayaLain: Long) {
+    /** Tambah bahan ke resep menu (atau timpa qty bila sudah ada). */
+    fun tambahResep(productId: String, bahanId: String, qtyPerPorsi: Double) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.bahanBaku.tambahResep(productId, bahanId, qtyPerPorsi) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            if (hasil is HasilSimpan.Ditolak) _pesan.value = Pesan(R.string.produk_gagal)
+        }
+    }
+
+    /** Ubah qty satu baris resep (qty ≤ 0 menghapus baris). */
+    fun ubahQtyResep(resepId: String, qtyPerPorsi: Double) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.bahanBaku.ubahQtyResep(resepId, qtyPerPorsi) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            if (hasil is HasilSimpan.Ditolak) _pesan.value = Pesan(R.string.produk_gagal)
+        }
+    }
+
+    /** Hapus satu baris resep. */
+    fun hapusResep(resepId: String) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.bahanBaku.hapusResep(resepId) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            if (hasil is HasilSimpan.Ditolak) _pesan.value = Pesan(R.string.produk_gagal)
+        }
+    }
+
+    /**
+     * Simpan biaya tenaga kerja + overhead per porsi ke produk. Overhead juga
+     * dicerminkan ke `biayaLain` (satu arti, lihat KDoc kelas). Tidak menulis
+     * bila nilainya tidak berubah.
+     */
+    fun simpanBiayaProduk(productId: String, biayaTenagaKerja: Long, biayaOverhead: Long) {
         viewModelScope.launch {
             val produk = repo.produk.ambil(productId) ?: return@launch
+            val tk = biayaTenagaKerja.coerceAtLeast(0)
+            val oh = biayaOverhead.coerceAtLeast(0)
+            if (tk == produk.biayaTenagaKerja && oh == produk.biayaOverhead) return@launch
             val hasil = runCatching {
-                repo.produk.simpan(produk.copy(hargaJual = hargaBaru, biayaLain = biayaLain))
+                repo.produk.simpan(produk.copy(biayaTenagaKerja = tk, biayaOverhead = oh, biayaLain = oh))
+            }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            if (hasil is HasilSimpan.Ditolak) _pesan.value = Pesan(R.string.produk_gagal)
+        }
+    }
+
+    /**
+     * Terapkan harga jual saran ke menu, sekaligus menyimpan biaya tenaga kerja
+     * + overhead per porsi saat itu (dipakai tombol "Pakai harga ini").
+     */
+    fun terapkanHargaJual(productId: String, hargaBaru: Long, biayaTenagaKerja: Long, biayaOverhead: Long) {
+        viewModelScope.launch {
+            val produk = repo.produk.ambil(productId) ?: return@launch
+            val oh = biayaOverhead.coerceAtLeast(0)
+            val hasil = runCatching {
+                repo.produk.simpan(
+                    produk.copy(
+                        hargaJual = hargaBaru,
+                        biayaTenagaKerja = biayaTenagaKerja.coerceAtLeast(0),
+                        biayaOverhead = oh,
+                        biayaLain = oh,
+                    )
+                )
             }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
             _pesan.value = when (hasil) {
                 HasilSimpan.Berhasil -> Pesan(R.string.hpp_harga_tersimpan, galat = false)

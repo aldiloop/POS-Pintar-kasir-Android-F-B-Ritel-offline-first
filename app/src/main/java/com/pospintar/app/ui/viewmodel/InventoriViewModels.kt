@@ -116,6 +116,8 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
                 createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
             )).copy(
                 nama = nama.trim(), hargaJual = hargaJual, hpp = hpp, biayaLain = biayaLain,
+                // Overhead kanonik (v5) dicerminkan dari biayaLain: satu arti, lihat Product.
+                biayaOverhead = biayaLain,
                 stok = stok,
                 stokMinimum = stokMinimum, barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
                 sku = sku?.trim()?.takeIf { it.isNotEmpty() }, categoryId = katId,
