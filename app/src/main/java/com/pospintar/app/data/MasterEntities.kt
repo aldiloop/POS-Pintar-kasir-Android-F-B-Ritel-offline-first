@@ -89,6 +89,13 @@ data class Product(
     val barcode: String? = null,
     val hargaJual: Long,
     val hpp: Long = 0,
+    /**
+     * Biaya lain per porsi di luar HPP bahan (gas, kemasan, listrik, dsb.), dipakai
+     * margin bersih di Kalkulator Harga. Default 0; migrasi 3 → 4 mengisi 0 untuk
+     * produk lama (kolom `DEFAULT 0`, cocok dengan [ColumnInfo.defaultValue]).
+     */
+    @ColumnInfo(defaultValue = "0")
+    val biayaLain: Long = 0,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

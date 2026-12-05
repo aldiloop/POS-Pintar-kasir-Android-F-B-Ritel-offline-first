@@ -63,6 +63,13 @@ import com.pospintar.app.ui.viewmodel.ProdukViewModel
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 import com.pospintar.app.util.formatJumlah
+import com.pospintar.app.util.formatPersen
+import com.pospintar.app.util.hargaDariMarginBersih
+import com.pospintar.app.util.hargaDariMarkup
+import com.pospintar.app.util.labaPerPcs
+import com.pospintar.app.util.marginBersihDariHarga
+import com.pospintar.app.util.marginKotorDariHarga
+import com.pospintar.app.util.markupDariHarga
 import com.pospintar.app.util.parseJumlahDesimal
 
 /**
@@ -244,8 +251,8 @@ fun ProdukScreen(
             kategori = kategori,
             barcodeAwal = barcodeAwal,
             vmBahan = vmBahan,
-            onSimpan = { nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak ->
-                vm.simpanProduk(editProduk, nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak)
+            onSimpan = { nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak, biayaLain ->
+                vm.simpanProduk(editProduk, nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak, biayaLain)
                 tambahBaru = false
                 editProduk = null
             },
@@ -354,12 +361,13 @@ private fun DialogProduk(
     kategori: List<Category>,
     barcodeAwal: String? = null,
     vmBahan: BahanBakuViewModel,
-    onSimpan: (String, Long, Long, Int, Int, String?, String?, String?, TipeProduk, Boolean) -> Unit,
+    onSimpan: (String, Long, Long, Int, Int, String?, String?, String?, TipeProduk, Boolean, Long) -> Unit,
     onBatal: () -> Unit,
 ) {
     var nama by remember { mutableStateOf(ada?.nama ?: "") }
     var hargaJual by remember { mutableStateOf(ada?.hargaJual?.toString() ?: "") }
     var hpp by remember { mutableStateOf(ada?.hpp?.toString() ?: "") }
+    var biayaLain by remember { mutableStateOf(ada?.biayaLain?.toString() ?: "") }
     var stok by remember { mutableStateOf(ada?.stok?.toString() ?: "0") }
     var stokMin by remember { mutableStateOf(ada?.stokMinimum?.toString() ?: "0") }
     var barcode by remember { mutableStateOf(ada?.barcode ?: barcodeAwal ?: "") }
@@ -371,9 +379,17 @@ private fun DialogProduk(
     var pilihBahan by remember { mutableStateOf(false) }
     var bahanPilih by remember { mutableStateOf<BahanBaku?>(null) }
     var qtyBaru by remember { mutableStateOf("") }
+    // Kalkulator Harga: target margin bersih (default) atau markup + harga saran.
+    var targetMargin by remember { mutableStateOf(true) }
+    var targetPersen by remember { mutableStateOf("") }
+    var hargaSaran by remember { mutableStateOf<Long?>(null) }
 
     val resep by vmBahan.resep.collectAsStateWithLifecycle()
     val hppTerhitung by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+    // HPP efektif: HPP resep menang atas isian manual bila menu punya resep.
+    val hppEfektif = hppTerhitung ?: hpp.toLongOrNull() ?: 0
+    val hargaEfektif = hargaJual.toLongOrNull() ?: 0
+    val biayaEfektif = biayaLain.toLongOrNull()?.coerceAtLeast(0) ?: 0
     val bahanAktif by vmBahan.bahanAktif.collectAsStateWithLifecycle()
     LaunchedEffect(ada?.id) {
         ada?.let { vmBahan.muatResep(it.id) }
@@ -385,8 +401,92 @@ private fun DialogProduk(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.produk_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = hargaJual, onValueChange = { hargaJual = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_harga_jual)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = hpp, onValueChange = { hpp = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_hpp)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), readOnly = hppTerhitung != null)
+                OutlinedTextField(value = hargaJual, onValueChange = { hargaJual = it.filter(Char::isDigit); hargaSaran = null }, label = { Text(stringResource(R.string.produk_harga_jual)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = hpp, onValueChange = { hpp = it.filter(Char::isDigit); hargaSaran = null }, label = { Text(stringResource(R.string.produk_hpp)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), readOnly = hppTerhitung != null)
+                // Kartu Kalkulator Harga: margin, markup, dan harga saran (update otomatis).
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.harga_kalkulator_judul), style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.harga_rumus_info), style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = biayaLain,
+                            onValueChange = { biayaLain = it.filter(Char::isDigit); hargaSaran = null },
+                            label = { Text(stringResource(R.string.harga_biaya_lain)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (hppEfektif > 0 && hargaEfektif > 0) {
+                            Text(
+                                stringResource(R.string.harga_laba_per_pcs) + ": " +
+                                    RupiahFormatter.format(labaPerPcs(hppEfektif, hargaEfektif, biayaEfektif)),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            marginKotorDariHarga(hppEfektif, hargaEfektif)?.let {
+                                Text(
+                                    stringResource(R.string.harga_margin_kotor) + ": " + formatPersen(it),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            markupDariHarga(hppEfektif, hargaEfektif)?.let {
+                                Text(
+                                    stringResource(R.string.harga_markup) + ": " + formatPersen(it),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            marginBersihDariHarga(hppEfektif, hargaEfektif, biayaEfektif)?.let {
+                                Text(
+                                    stringResource(R.string.harga_margin_bersih) + ": " + formatPersen(it),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        } else {
+                            Text(stringResource(R.string.harga_belum_bisa), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = targetMargin, onCheckedChange = { targetMargin = true; hargaSaran = null })
+                            Text(stringResource(R.string.harga_target_margin))
+                            Checkbox(checked = !targetMargin, onCheckedChange = { targetMargin = false; hargaSaran = null })
+                            Text(stringResource(R.string.harga_target_markup))
+                        }
+                        OutlinedTextField(
+                            value = targetPersen,
+                            onValueChange = { targetPersen = it.filter { c -> c.isDigit() || c == ',' || c == '.' }; hargaSaran = null },
+                            label = { Text(stringResource(R.string.harga_target_persen)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        // Target 0% boleh (harga = modal, dibulatkan ke 500); margin harus < 100%.
+                        val pctTarget = targetPersen.trim().replace(',', '.').toDoubleOrNull()
+                        val targetValid = pctTarget != null && pctTarget.isFinite() && pctTarget >= 0 &&
+                            (!targetMargin || pctTarget < 100)
+                        Button(
+                            onClick = {
+                                val pct = pctTarget ?: return@Button
+                                hargaSaran = if (targetMargin) {
+                                    hargaDariMarginBersih(hppEfektif, biayaEfektif, pct)
+                                } else {
+                                    hargaDariMarkup(hppEfektif, pct)
+                                }
+                            },
+                            enabled = hppEfektif > 0 && targetValid,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.harga_hitung_saran)) }
+                        hargaSaran?.let { saran ->
+                            if (saran > 0) {
+                                Text(
+                                    stringResource(R.string.harga_saran, RupiahFormatter.format(saran)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                OutlinedButton(
+                                    onClick = { hargaJual = saran.toString() },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) { Text(stringResource(R.string.harga_pakai_harga)) }
+                            }
+                        }
+                    }
+                }
                 OutlinedTextField(value = stok, onValueChange = { stok = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_stok)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = stokMin, onValueChange = { stokMin = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_stok_minimum)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text(stringResource(R.string.produk_barcode)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -505,6 +605,7 @@ private fun DialogProduk(
                         barcode, sku, katId,
                         if (tipeRetail) TipeProduk.RETAIL else TipeProduk.MENU,
                         lacak,
+                        biayaLain.toLongOrNull()?.coerceAtLeast(0) ?: 0,
                     )
                 },
                 enabled = nama.isNotBlank(),

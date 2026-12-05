@@ -38,6 +38,7 @@ import com.pospintar.app.data.dao.UserDao
  * - v2: tabel `bahan_baku` + `resep_item` (HPP menu otomatis dari resep bahan baku).
  * - v3: kolom konversi satuan di `bahan_baku` (`satuanBeli`, `faktorKonversi`) +
  *   tabel `pembelian_bahan` (nota kulakan + harga rata-rata tertimbang).
+ * - v4: kolom `biayaLain` di `products` (biaya lain per porsi untuk margin bersih).
  */
 @Database(
     entities = [
@@ -74,7 +75,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pembelianBahanDao(): PembelianBahanDao
 
     companion object {
-        const val VERSI = 3
+        const val VERSI = 4
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -140,8 +141,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 3 → 4: kolom `biayaLain` di `products` (Kalkulator Harga).
+         * Kolom NOT NULL dengan `DEFAULT 0` agar cocok dengan skema Room hasil KSP
+         * (`@ColumnInfo(defaultValue = "0")` di [Product]) dan produk lama terisi 0.
+         * (Deklarasi ini WAJIB sebelum [MIGRASI]: companion object diinisialisasi
+         * mengikuti urutan deklarasi.)
+         */
+        val MIGRASI_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `biayaLain` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3)
+        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

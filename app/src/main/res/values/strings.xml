@@ -551,6 +551,20 @@
     <string name="produk_nama">Nama produk</string>
     <string name="produk_harga_jual">Harga jual (Rp)</string>
     <string name="produk_hpp">Harga beli / HPP (Rp)</string>
+    <string name="harga_biaya_lain">Biaya lain per porsi (Rp)</string>
+    <string name="harga_kalkulator_judul">Kalkulator Harga</string>
+    <string name="harga_rumus_info">Markup = (Harga − HPP) ÷ HPP. Margin bersih = (Harga − HPP − biaya lain) ÷ Harga.</string>
+    <string name="harga_laba_per_pcs">Laba per pcs</string>
+    <string name="harga_margin_kotor">Margin kotor</string>
+    <string name="harga_markup">Markup</string>
+    <string name="harga_margin_bersih">Margin bersih</string>
+    <string name="harga_target_margin">Target margin bersih</string>
+    <string name="harga_target_markup">Target markup</string>
+    <string name="harga_target_persen">Target (%)</string>
+    <string name="harga_hitung_saran">Hitung harga saran</string>
+    <string name="harga_saran">Harga jual saran: %1$s</string>
+    <string name="harga_pakai_harga">Pakai harga ini</string>
+    <string name="harga_belum_bisa">Isi HPP dan harga jual dulu untuk melihat margin.</string>
     <string name="produk_stok">Stok</string>
     <string name="produk_stok_minimum">Stok minimum (peringatan)</string>
     <string name="produk_barcode">Barcode (opsional)</string>

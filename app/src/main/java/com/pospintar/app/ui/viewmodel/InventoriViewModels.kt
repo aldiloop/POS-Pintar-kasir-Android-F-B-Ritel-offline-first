@@ -92,6 +92,7 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
         categoryId: String?,
         tipe: TipeProduk,
         lacakStok: Boolean,
+        biayaLain: Long,
     ) {
         viewModelScope.launch {
             val outlet = settings.outletAktifId.first()
@@ -114,7 +115,8 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
                 nama = "", hargaJual = 0, hpp = 0, stokAwal = stok, stok = stok,
                 createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
             )).copy(
-                nama = nama.trim(), hargaJual = hargaJual, hpp = hpp, stok = stok,
+                nama = nama.trim(), hargaJual = hargaJual, hpp = hpp, biayaLain = biayaLain,
+                stok = stok,
                 stokMinimum = stokMinimum, barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
                 sku = sku?.trim()?.takeIf { it.isNotEmpty() }, categoryId = katId,
                 tipe = tipe, lacakStok = lacakStok,

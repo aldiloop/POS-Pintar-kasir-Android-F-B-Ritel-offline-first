@@ -207,6 +207,7 @@ class PenerapPull(private val db: AppDatabase) {
             barcode = s(p, "barcode") ?: lokal?.barcode,
             hargaJual = n(p, "hargaJual") ?: lokal?.hargaJual ?: 0,
             hpp = n(p, "hpp") ?: lokal?.hpp ?: 0,
+            biayaLain = n(p, "biayaLain") ?: lokal?.biayaLain ?: 0,
             stokAwal = n(p, "stokAwal")?.toInt() ?: lokal?.stokAwal ?: 0,
             stokMinimum = n(p, "stokMinimum")?.toInt() ?: lokal?.stokMinimum ?: 0,
             lacakStok = b(p, "lacakStok") ?: lokal?.lacakStok ?: true,
