@@ -185,21 +185,27 @@ private fun LangkahNamaOutlet(
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { onLanjut() }),
         modifier = Modifier.fillMaxWidth(),
     )
-    AssistChip(
-        onClick = onPakaiDemo,
-        label = { Text(stringResource(R.string.onboarding_pakai_nama_demo)) },
-    )
+    // Chip "Pakai nama demo" hanya di flavor demo; prod tidak menawarkan nama demo.
+    if (state.demoTersedia) {
+        AssistChip(
+            onClick = onPakaiDemo,
+            label = { Text(stringResource(R.string.onboarding_pakai_nama_demo)) },
+        )
+    }
 }
 
 @Composable
 private fun LangkahData(state: OnboardingState, onPilih: (Boolean) -> Unit) {
     Judul(stringResource(R.string.onboarding_data_judul))
-    KartuPilihan(
-        judul = stringResource(R.string.onboarding_data_demo),
-        keterangan = stringResource(R.string.onboarding_data_demo_keterangan),
-        terpilih = state.pakaiDemo == true,
-        onPilih = { onPilih(true) },
-    )
+    // Kartu demo hanya di flavor demo; prod hanya menampilkan "Mulai kosong".
+    if (state.demoTersedia) {
+        KartuPilihan(
+            judul = stringResource(R.string.onboarding_data_demo),
+            keterangan = stringResource(R.string.onboarding_data_demo_keterangan),
+            terpilih = state.pakaiDemo == true,
+            onPilih = { onPilih(true) },
+        )
+    }
     KartuPilihan(
         judul = stringResource(R.string.onboarding_data_kosong),
         keterangan = stringResource(R.string.onboarding_data_kosong_keterangan),

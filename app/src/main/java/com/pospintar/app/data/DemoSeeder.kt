@@ -1,6 +1,7 @@
 package com.pospintar.app.data
 
 import androidx.room.withTransaction
+import com.pospintar.app.BuildConfig
 import com.pospintar.app.data.repository.UserRepository
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.PinHasher
@@ -30,8 +31,9 @@ class DemoSeeder(
 
     private class AkunSiap(val ownerId: String, val kasirId: String)
 
-    /** Seed bila belum pernah. Mengembalikan id outlet demo. */
+    /** Seed bila belum pernah. Mengembalikan id outlet demo. Hanya flavor demo. */
     suspend fun seedJikaPerlu(mode: ModeUsaha, namaOutlet: String = DataDemo.NAMA_OUTLET): String {
+        check(BuildConfig.IS_DEMO) { "Seed demo hanya tersedia di flavor demo, bukan prod." }
         sudahDiSeed()?.let { return it }
         val akun = siapkanAkun()
         return db.withTransaction {
@@ -39,8 +41,9 @@ class DemoSeeder(
         }
     }
 
-    /** Reset Data Demo. [konfirmasi] harus persis "RESET"; hanya Owner (T5.6). */
+    /** Reset Data Demo. [konfirmasi] harus persis "RESET"; hanya Owner (T5.6). Hanya flavor demo. */
     suspend fun resetDataDemo(konfirmasi: String, mode: ModeUsaha, userId: String): HasilReset {
+        check(BuildConfig.IS_DEMO) { "Reset data demo hanya tersedia di flavor demo, bukan prod." }
         if (konfirmasi != KONFIRMASI_RESET) return HasilReset.KonfirmasiSalah
         userRepository.pastikanIzin(userId, Permission.RESET_DATA_DEMO)
         val userLama = db.userDao().ambilSemua()

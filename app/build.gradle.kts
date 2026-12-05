@@ -20,6 +20,26 @@ android {
         vectorDrawables { useSupportLibrary = true }
         // T1.7: hanya resource bahasa Indonesia + default yang dipertahankan
         resourceConfigurations += "id"
+        // Label default; tiap flavor menimpa lewat manifestPlaceholders di bawah.
+        manifestPlaceholders["appLabel"] = "POS Pintar"
+    }
+
+    // Dua varian APK: demo (data contoh) dan prod (kosong, siap jualan).
+    // applicationId berbeda tiap varian (+ sufiks .debug di build debug), sehingga
+    // kedua APK bisa terpasang bersamaan di satu HP.
+    flavorDimensions += "versi"
+    productFlavors {
+        create("demo") {
+            dimension = "versi"
+            applicationIdSuffix = ".demo"
+            manifestPlaceholders["appLabel"] = "POS Pintar Demo"
+            buildConfigField("boolean", "IS_DEMO", "true")
+        }
+        create("prod") {
+            dimension = "versi"
+            manifestPlaceholders["appLabel"] = "POS Pintar"
+            buildConfigField("boolean", "IS_DEMO", "false")
+        }
     }
 
     // T23.5 — signing rilis dari env (diisi workflow dari GitHub Secrets). Tanpa env,

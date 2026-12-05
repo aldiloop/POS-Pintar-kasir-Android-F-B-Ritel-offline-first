@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
+import com.pospintar.app.BuildConfig
 import com.pospintar.app.R
 import com.pospintar.app.data.DataDemo
 import com.pospintar.app.data.ModeUsaha
@@ -21,6 +22,8 @@ data class OnboardingState(
     val sedangProses: Boolean = false,
     @StringRes val galat: Int? = null,
     val selesai: Boolean = false,
+    /** Pilihan data demo hanya ada di flavor demo; prod selalu "Mulai kosong". */
+    val demoTersedia: Boolean = BuildConfig.IS_DEMO,
 ) {
     val bolehLanjut: Boolean
         get() = when (langkah) {
@@ -42,7 +45,11 @@ data class OnboardingState(
  */
 class OnboardingViewModel(private val container: AppContainer) : ViewModel() {
 
-    private val _state = MutableStateFlow(OnboardingState())
+    // Prod: langsung "Mulai kosong" (pakaiDemo = false) supaya langkah 3 bisa dilanjut
+    // tanpa memilih; pilihan demo tidak pernah ditawarkan di prod.
+    private val _state = MutableStateFlow(
+        OnboardingState(pakaiDemo = if (BuildConfig.IS_DEMO) null else false)
+    )
     val state: StateFlow<OnboardingState> = _state.asStateFlow()
 
     fun pilihMode(mode: ModeUsaha) = _state.update { it.copy(mode = mode) }
@@ -52,7 +59,9 @@ class OnboardingViewModel(private val container: AppContainer) : ViewModel() {
 
     fun pakaiNamaDemo() = ubahNama(DataDemo.NAMA_OUTLET)
 
-    fun pilihData(pakaiDemo: Boolean) = _state.update { it.copy(pakaiDemo = pakaiDemo) }
+    /** Abaikan pilihan demo di flavor prod (tombolnya juga tidak ditampilkan). */
+    fun pilihData(pakaiDemo: Boolean) =
+        _state.update { it.copy(pakaiDemo = pakaiDemo && BuildConfig.IS_DEMO) }
 
     fun kembali() = _state.update { if (it.langkah > 1) it.copy(langkah = it.langkah - 1, galat = null) else it }
 
@@ -72,7 +81,8 @@ class OnboardingViewModel(private val container: AppContainer) : ViewModel() {
     private fun selesaikan() {
         val s = _state.value
         val mode = s.mode ?: return
-        val pakaiDemo = s.pakaiDemo ?: return
+        // Pertahanan terakhir: prod tidak pernah seed demo walau state sempat berisi true.
+        val pakaiDemo = s.pakaiDemo == true && BuildConfig.IS_DEMO
         val nama = s.namaOutlet.trim()
         _state.update { it.copy(sedangProses = true, galat = null) }
         viewModelScope.launch {

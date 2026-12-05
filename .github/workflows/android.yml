@@ -44,11 +44,12 @@ jobs:
       - name: Lint
         run: ./gradlew lint --no-daemon
 
+      # Dua flavor (demo + prod): testDebugUnitTest menjadi test<Flavor>DebugUnitTest.
       - name: Unit test (JVM)
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testDemoDebugUnitTest testProdDebugUnitTest --no-daemon
 
-      - name: Build APK debug
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Build APK debug (demo + prod)
+        run: ./gradlew assembleDemoDebug assembleProdDebug --no-daemon
 
       # T23.5 — signing rilis dari Secrets; tanpa secret, rilis tetap dibangun unsigned.
       - name: Siapkan keystore rilis (bila Secrets tersedia)
@@ -74,34 +75,47 @@ jobs:
             echo "Tidak ada Secrets signing — APK rilis dibangun unsigned."
           fi
 
-      - name: Build APK rilis
-        run: ./gradlew assembleRelease --no-daemon
+      - name: Build APK rilis (demo + prod)
+        run: ./gradlew assembleDemoRelease assembleProdRelease --no-daemon
 
       # T23.6 — gagalkan bila APK rilis >= 20 MB; laporkan libsqlcipher.so per ABI.
+      # Dua flavor rilis dicek satu per satu (demo dan prod).
       - name: Periksa ukuran APK
         run: |
           set -euo pipefail
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          BYTES=$(stat -c%s "$APK")
-          MB=$(awk "BEGIN {printf \"%.2f\", $BYTES/1048576}")
-          echo "APK rilis: $APK ($MB MB)"
           echo "## Ukuran APK" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Rilis: **$MB MB** (\`$APK\`)" >> "$GITHUB_STEP_SUMMARY"
-          echo "### libsqlcipher.so per ABI" >> "$GITHUB_STEP_SUMMARY"
-          unzip -l "$APK" | grep 'libsqlcipher.so' | tee -a "$GITHUB_STEP_SUMMARY" || echo "(tidak ada libsqlcipher.so)" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$BYTES" -ge 20971520 ]; then
-            echo "APK rilis $MB MB >= 20 MB (R35-AC2) — build digagalkan."
-            exit 1
-          fi
+          for APK in app/build/outputs/apk/demo/release/*.apk app/build/outputs/apk/prod/release/*.apk; do
+            BYTES=$(stat -c%s "$APK")
+            MB=$(awk "BEGIN {printf \"%.2f\", $BYTES/1048576}")
+            echo "APK rilis: $APK ($MB MB)"
+            echo "- Rilis: **$MB MB** (\`$APK\`)" >> "$GITHUB_STEP_SUMMARY"
+            unzip -l "$APK" | grep 'libsqlcipher.so' | tee -a "$GITHUB_STEP_SUMMARY" || echo "(tidak ada libsqlcipher.so)" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$BYTES" -ge 20971520 ]; then
+              echo "APK rilis $APK $MB MB >= 20 MB (R35-AC2) — build digagalkan."
+              exit 1
+            fi
+          done
 
-      - name: Unggah APK debug
+      - name: Unggah APK debug demo
         uses: actions/upload-artifact@v4
         with:
-          name: pos-pintar-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: pos-pintar-demo-debug
+          path: app/build/outputs/apk/demo/debug/*.apk
 
-      - name: Unggah APK rilis
+      - name: Unggah APK debug prod
         uses: actions/upload-artifact@v4
         with:
-          name: pos-pintar-release
-          path: app/build/outputs/apk/release/*.apk
+          name: pos-pintar-prod-debug
+          path: app/build/outputs/apk/prod/debug/*.apk
+
+      - name: Unggah APK rilis demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: pos-pintar-demo-release
+          path: app/build/outputs/apk/demo/release/*.apk
+
+      - name: Unggah APK rilis prod
+        uses: actions/upload-artifact@v4
+        with:
+          name: pos-pintar-prod-release
+          path: app/build/outputs/apk/prod/release/*.apk
