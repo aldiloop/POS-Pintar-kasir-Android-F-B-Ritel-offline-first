@@ -113,7 +113,6 @@
     <string name="ganti_pin_lama">Masukkan PIN saat ini</string>
     <string name="ganti_pin_baru">Masukkan PIN baru</string>
     <string name="ganti_pin_ulangi">Ulangi PIN baru</string>
-    <string name="banner_ganti_pin_demo">Anda masih memakai PIN demo. Ganti PIN demo agar orang lain tidak bisa masuk.</string>
     <string name="persetujuan_judul">Persetujuan PIN Manager</string>
     <string name="persetujuan_keterangan">Aksi ini butuh persetujuan Manager atau Owner.</string>
     <string name="persetujuan_tidak_ada">Belum ada Manager atau Owner dengan PIN.</string>
@@ -143,9 +142,6 @@
 
     <!-- Beranda (R4-AC2/AC3) -->
     <string name="beranda_produk_kosong">Belum ada produk. Tambahkan produk di menu Produk.</string>
-    <string name="beranda_buka_kasir">Buka Kasir</string>
-    <string name="beranda_panduan_pemula_judul">Cara pakai</string>
-    <string name="beranda_panduan_pemula_isi">1. Buka Kasir\n2. Pilih produk lalu Bayar\n3. Lihat Riwayat kalau mau cek penjualan</string>
     <string name="produk_baru_judul">Tambah produk baru</string>
     <string name="produk_baru_pesan">Form produk lengkap dibuat di T14. Untuk sementara, produk baru ditambahkan lewat menu Produk.</string>
     <!-- Meja F&B (T11–T12, R11–R14) -->
@@ -212,7 +208,6 @@
     <string name="pengaturan_mode_pemula_keterangan">Sembunyikan menu lanjutan. Matikan untuk Mode Lanjutan.</string>
     <string name="pengaturan_tampilan_judul">Tampilan</string>
     <string name="pengaturan_tema_keterangan">Tema Gelap — aktifkan tampilan gelap. Default: putih.</string>
-    <string name="nav_beranda">Beranda</string>
     <string name="nav_kasir">Kasir</string>
     <string name="nav_produk">Produk</string>
     <string name="nav_lainnya">Lainnya</string>
@@ -288,7 +283,6 @@
     <string name="pulihkan_tombol">Pulihkan</string>
     <string name="pulihkan_berhasil">Data berhasil dipulihkan. Silakan masuk dengan PIN dari backup.</string>
     <string name="pulihkan_gagal_data_utuh">Pemulihan gagal. Data lama di HP ini tetap utuh.</string>
-    <string name="sync_offline">Offline</string>
     <string name="sync_judul">Sinkronisasi antar perangkat</string>
     <string name="sync_belum_aktif">Belum aktif — sinkronisasi antar perangkat belum dikonfigurasi. Data tersimpan di HP ini dan tetap bisa dicadangkan lewat Backup.</string>
     <string name="sync_menunggu">Menunggu dikirim: %1$d</string>
@@ -458,7 +452,6 @@
     <string name="cek_mutasi_tidak_ditemukan">Tidak ditemukan</string>
     <string name="cek_mutasi_tersimpan">Hasil cek mutasi tersimpan.</string>
     <string name="cek_mutasi_gagal">Gagal menyimpan. Coba lagi.</string>
-    <string name="banner_cek_mutasi">Ada %1$d transaksi yang perlu dicek mutasinya.</string>
     <string name="checkout_uang_kurang">Uang diterima kurang dari total %1$s.</string>
     <string name="checkout_butuh_shift">Buka shift dulu sebelum checkout.</string>
     <string name="checkout_gagal_data_utuh">Checkout gagal. Data transaksi tetap utuh, silakan coba lagi.</string>
@@ -805,9 +798,7 @@
     <string name="tutup">Tutup</string>
 
     <!-- Batch 7: string baru untuk sisa tugas -->
-    <string name="beranda_stok_menipis_judul">Stok Menipis</string>
     <string name="beranda_stok_menipis_isi">%1$d produk di bawah stok minimum.</string>
-    <string name="beranda_lihat_produk">Lihat Produk</string>
     <string name="inventori_po_supplier_pilih">Pilih supplier untuk PO dari stok menipis</string>
     <string name="po_bagikan">Bagikan PO</string>
     <string name="laporan_bagikan">Bagikan Laporan</string>
@@ -820,7 +811,6 @@
     <string name="outlet_edit">Ubah outlet</string>
     <string name="outlet_alamat">Alamat</string>
     <string name="outlet_kode_struk">Kode struk</string>
-    <string name="outlet_sync_belum_aktif">Sinkronisasi antar perangkat belum aktif — data outlet lain tidak terlihat.</string>
     <string name="keranjang_pelanggan">Pelanggan</string>
     <string name="keranjang_pelanggan_cari">Cari nama atau nomor HP…</string>
     <string name="keranjang_pelanggan_lepas">Lepas pelanggan</string>

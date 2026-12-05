@@ -57,7 +57,7 @@ class RoleGuardTest {
         assertFalse(Rute.PENGATURAN.boleh(K))
         assertFalse(Rute.BACKUP.boleh(K))
         assertFalse(Rute.KEAMANAN_AKUN.boleh(K))
-        assertTrue(Rute.BERANDA.boleh(K))
+        assertTrue(Rute.KASIR.boleh(K))
         assertTrue(Rute.GANTI_PIN.boleh(K))
     }
 

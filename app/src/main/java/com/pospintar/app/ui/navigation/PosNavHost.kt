@@ -1,14 +1,22 @@
 package com.pospintar.app.ui.navigation
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.pospintar.app.R
 import com.pospintar.app.ui.screens.LayarMemuat
@@ -19,7 +27,6 @@ import com.pospintar.app.ui.screens.auth.LoginScreen
 import com.pospintar.app.ui.screens.auth.LupaPinScreen
 import com.pospintar.app.ui.screens.backup.BackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
-import com.pospintar.app.ui.screens.beranda.BerandaScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
 import com.pospintar.app.ui.screens.hpp.HitungHppScreen
 import com.pospintar.app.ui.screens.inventori.PembelianScreen
@@ -33,6 +40,7 @@ import com.pospintar.app.ui.screens.kasir.RiwayatScreen
 import com.pospintar.app.ui.screens.kasir.StrukScreen
 import com.pospintar.app.ui.screens.laporan.CekMutasiScreen
 import com.pospintar.app.ui.screens.laporan.LaporanScreen
+import com.pospintar.app.ui.screens.meja.MejaDaftarScreen
 import com.pospintar.app.ui.screens.meja.MejaKelolaScreen
 import com.pospintar.app.ui.screens.meja.MejaScreen
 import com.pospintar.app.ui.screens.outlet.OutletScreen
@@ -44,11 +52,15 @@ import com.pospintar.app.ui.screens.settings.PengaturanScreen
 import com.pospintar.app.ui.screens.settings.PembayaranScreen
 import com.pospintar.app.ui.screens.settings.PrinterScreen
 import com.pospintar.app.ui.screens.settings.SinkronisasiScreen
+import com.pospintar.app.ui.viewmodel.NavigasiViewModel
 
 /**
  * NavHost utama (T2.3, T5.6). Rute terlindungi dibungkus [composableTerjaga] sehingga guard peran
  * berlaku walau rute dibuka langsung (R25-AC3). Bila sesi berakhir (keluar, restore backup),
  * rute terlindungi mengarahkan kembali ke login dan seluruh back stack dibersihkan.
+ *
+ * Bottom nav utama (Kasir, Produk, HPP & Bahan Baku, Lainnya, Akun) tinggal di shell ini dan
+ * hanya tampil di layar tab; Kasir adalah layar utama aplikasi (pengganti Beranda yang dihapus).
  */
 @Composable
 fun PosNavHost(
@@ -56,6 +68,22 @@ fun PosNavHost(
     sesi: PenyediaSesi,
     navController: NavHostController = rememberNavController(),
 ) {
+    val navVm: NavigasiViewModel = viewModel(factory = NavigasiViewModel.Factory)
+    val peran by navVm.peran.collectAsStateWithLifecycle()
+    val mode by navVm.mode.collectAsStateWithLifecycle()
+    val modePemula by navVm.modePemula.collectAsStateWithLifecycle()
+    val sesiAktif by navVm.sesiAktif.collectAsStateWithLifecycle()
+    val shiftTerbuka by navVm.shiftTerbuka.collectAsStateWithLifecycle()
+    var tampilLainnya by remember { mutableStateOf(false) }
+    var tampilAkun by remember { mutableStateOf(false) }
+    val entriSekarang by navController.currentBackStackEntryAsState()
+    val tabAktif = when (entriSekarang?.destination?.route) {
+        Rute.KASIR.path -> Rute.KASIR
+        Rute.PRODUK.path -> Rute.PRODUK
+        Rute.HITUNG_HPP.path -> Rute.HITUNG_HPP
+        else -> null
+    }
+
     /** Bersihkan seluruh back stack (ViewModel lama ikut dibuang) lalu buka [tujuan]. */
     fun keAwal(tujuan: Rute) {
         navController.navigate(tujuan.path) {
@@ -64,7 +92,30 @@ fun PosNavHost(
         }
     }
 
-    NavHost(navController = navController, startDestination = ruteAwal.path) {
+    /** Pindah tab: kembali ke Kasir bila perlu, tanpa menumpuk back stack. */
+    fun keTab(tujuan: Rute) {
+        navController.navigate(tujuan.path) {
+            popUpTo(Rute.KASIR.path) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    Scaffold(
+        bottomBar = {
+            if (tabAktif != null) {
+                BarNavigasiUtama(
+                    ruteAktif = tabAktif,
+                    onKasir = { keTab(Rute.KASIR) },
+                    onProduk = { keTab(Rute.PRODUK) },
+                    onHpp = { keTab(Rute.HITUNG_HPP) },
+                    onLainnya = { tampilLainnya = true },
+                    onAkun = { tampilAkun = true },
+                )
+            }
+        },
+    ) { padding ->
+    NavHost(navController = navController, startDestination = ruteAwal.path, modifier = Modifier.padding(padding)) {
         composable(Rute.ONBOARDING.path) {
             OnboardingScreen(
                 onSelesai = {
@@ -87,34 +138,12 @@ fun PosNavHost(
         }
         composable(Rute.LOGIN.path) {
             LoginScreen(
-                onMasuk = { keAwal(Rute.BERANDA) },
+                onMasuk = { keAwal(Rute.KASIR) },
                 onLupaPin = { navController.navigate(Rute.LUPA_PIN.path) },
             )
         }
         composable(Rute.LUPA_PIN.path) {
             LupaPinScreen(onSelesai = { navController.popBackStack() })
-        }
-        composableTerjaga(Rute.BERANDA, sesi, { keAwal(Rute.LOGIN) }) {
-            BerandaScreen(
-                onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
-                onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
-                onBackup = { navController.navigate(Rute.BACKUP.path) },
-                onKasir = { navController.navigate(Rute.KASIR.path) },
-                onMeja = { tableId -> navController.navigate(TujuanRute.meja(tableId)) },
-                onDitahan = { navController.navigate(Rute.DITAHAN.path) },
-                onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
-                onKelolaMeja = { navController.navigate(Rute.MEJA_KELOLA.path) },
-                onBawaPulang = { navController.navigate(Rute.KASIR.path) },
-                onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
-                onProduk = { navController.navigate(Rute.PRODUK.path) },
-                onHitungHpp = { navController.navigate(Rute.HITUNG_HPP.path) },
-                onPembelian = { navController.navigate(Rute.PEMBELIAN.path) },
-                onLaporan = { navController.navigate(Rute.LAPORAN.path) },
-                onShift = { navController.navigate(Rute.SHIFT.path) },
-                onOutlet = { navController.navigate(Rute.OUTLET.path) },
-                onCrm = { navController.navigate(Rute.CRM.path) },
-                onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
-            )
         }
         composableTerjaga(Rute.MEJA, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
             MejaScreen(
@@ -126,10 +155,22 @@ fun PosNavHost(
         composableTerjaga(Rute.MEJA_KELOLA, sesi, { keAwal(Rute.LOGIN) }) {
             MejaKelolaScreen(onKembali = { navController.popBackStack() })
         }
+        composableTerjaga(Rute.MEJA_DAFTAR, sesi, { keAwal(Rute.LOGIN) }) {
+            MejaDaftarScreen(
+                onKembali = { navController.popBackStack() },
+                onMeja = { tableId -> navController.navigate(TujuanRute.meja(tableId)) },
+            )
+        }
         composableTerjaga(Rute.KASIR, sesi, { keAwal(Rute.LOGIN) }) {
+            // Kasir adalah layar utama: Mode Pemula membuka shift modal Rp0 sekali per login.
+            LaunchedEffect(modePemula, shiftTerbuka) {
+                if (modePemula && shiftTerbuka == null) navVm.bukaShiftPemulaSekali()
+            }
             KatalogKasir(
                 onKeranjang = { navController.navigate(Rute.KERANJANG.path) },
                 onScan = { navController.navigate(Rute.SCAN.path) },
+                onDitahan = { navController.navigate(Rute.DITAHAN.path) },
+                onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
             )
         }
         composableTerjaga(Rute.KERANJANG, sesi, { keAwal(Rute.LOGIN) }) {
@@ -211,7 +252,7 @@ fun PosNavHost(
                 salinan = args?.getBoolean("salinan") ?: false,
                 baru = args?.getBoolean("baru") ?: false,
                 onKembali = { navController.popBackStack() },
-                onTransaksiBaru = { keAwal(Rute.BERANDA) },
+                onTransaksiBaru = { keAwal(Rute.KASIR) },
             )
         }
         composableTerjaga(Rute.RIWAYAT, sesi, { keAwal(Rute.LOGIN) }) {
@@ -266,6 +307,38 @@ fun PosNavHost(
         composableTerjaga(Rute.GANTI_PIN, sesi, { keAwal(Rute.LOGIN) }) {
             GantiPinScreen(onSelesai = { navController.popBackStack() })
         }
+    }
+    }
+
+    // Lembar bawah bottom nav (dulu di Beranda, kini di shell navigasi).
+    if (tampilLainnya) {
+        LembarLainnya(
+            modePemula = modePemula,
+            mode = mode,
+            peran = peran,
+            onTutup = { tampilLainnya = false },
+            onLaporan = { tampilLainnya = false; navController.navigate(Rute.LAPORAN.path) },
+            onPembelian = { tampilLainnya = false; navController.navigate(Rute.PEMBELIAN.path) },
+            onShift = { tampilLainnya = false; navController.navigate(Rute.SHIFT.path) },
+            onOutlet = { tampilLainnya = false; navController.navigate(Rute.OUTLET.path) },
+            onSinkronisasi = { tampilLainnya = false; navController.navigate(Rute.SINKRONISASI.path) },
+            onCrm = { tampilLainnya = false; navController.navigate(Rute.CRM.path) },
+            onMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_DAFTAR.path) },
+            onKelolaMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_KELOLA.path) },
+            onPengaturan = { tampilLainnya = false; navController.navigate(Rute.PENGATURAN.path) },
+        )
+    }
+    if (tampilAkun) {
+        LembarAkun(
+            sesi = sesiAktif,
+            peran = peran,
+            modePemula = modePemula,
+            onTutup = { tampilAkun = false },
+            onGantiPin = { tampilAkun = false; navController.navigate(Rute.GANTI_PIN.path) },
+            onKunciLayar = { tampilAkun = false; navVm.kunci() },
+            onModePemula = navVm::setModePemula,
+            onKeluar = { tampilAkun = false; navVm.keluar() },
+        )
     }
 }
 

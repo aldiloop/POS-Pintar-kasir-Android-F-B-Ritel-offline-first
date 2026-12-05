@@ -1,0 +1,261 @@
+package com.pospintar.app.ui.navigation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Store
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TableRestaurant
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.pospintar.app.R
+import com.pospintar.app.data.ModeUsaha
+import com.pospintar.app.data.Peran
+import com.pospintar.app.data.Permission
+import com.pospintar.app.data.RoleGuard
+
+/**
+ * Bottom nav utama (5 item, kiri ke kanan): Kasir, Produk, HPP & Bahan Baku, Lainnya, Akun.
+ * Tampil di layar tab (Kasir, Produk, HPP & Bahan Baku); warna mengikuti tema. Item aktif
+ * memakai warna primer; label selalu tampil agar jelas bagi pemula.
+ */
+@Composable
+fun BarNavigasiUtama(
+    ruteAktif: Rute,
+    onKasir: () -> Unit,
+    onProduk: () -> Unit,
+    onHpp: () -> Unit,
+    onLainnya: () -> Unit,
+    onAkun: () -> Unit,
+) {
+    NavigationBar {
+        NavigationBarItem(
+            selected = ruteAktif == Rute.KASIR,
+            onClick = onKasir,
+            icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_kasir)) },
+        )
+        NavigationBarItem(
+            selected = ruteAktif == Rute.PRODUK,
+            onClick = onProduk,
+            icon = { Icon(Icons.Filled.Inventory, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_produk)) },
+        )
+        NavigationBarItem(
+            selected = ruteAktif == Rute.HITUNG_HPP,
+            onClick = onHpp,
+            icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
+            label = { Text(stringResource(R.string.hpp_judul)) },
+        )
+        NavigationBarItem(
+            selected = false,
+            onClick = onLainnya,
+            icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_lainnya)) },
+        )
+        NavigationBarItem(
+            selected = false,
+            onClick = onAkun,
+            icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_akun)) },
+        )
+    }
+}
+
+/** Satu baris menu di lembar bawah: ikon + teks, target tap min 48 dp. */
+@Composable
+private fun BarisLembar(
+    ikon: ImageVector,
+    teks: String,
+    onKlik: () -> Unit,
+    warnaTeks: Color = Color.Unspecified,
+) {
+    TextButton(
+        onClick = onKlik,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                ikon,
+                contentDescription = null,
+                tint = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.onSurface else warnaTeks,
+            )
+            Text(teks, color = warnaTeks, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/**
+ * Lembar "Lainnya": menu-menu lain. Mode Pemula hanya Laporan + Pengaturan.
+ * Guard peran sama seperti dulu; guard rute tetap berlaku saat dibuka.
+ * HPP & Bahan Baku tidak ada di sini lagi — sudah jadi tab sendiri di bottom nav.
+ * Baris Meja + Kelola Meja hanya tampil saat mode F&B (pengganti grid meja di Beranda
+ * yang dihapus, supaya alur dine-in tidak hilang).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LembarLainnya(
+    modePemula: Boolean,
+    mode: ModeUsaha?,
+    peran: Peran?,
+    onTutup: () -> Unit,
+    onLaporan: () -> Unit,
+    onPembelian: () -> Unit,
+    onShift: () -> Unit,
+    onOutlet: () -> Unit,
+    onSinkronisasi: () -> Unit,
+    onCrm: () -> Unit,
+    onMeja: () -> Unit,
+    onKelolaMeja: () -> Unit,
+    onPengaturan: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.nav_lainnya), style = MaterialTheme.typography.titleMedium)
+            if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
+                BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
+            }
+            if (!modePemula) {
+                if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+                    BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
+                }
+                BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
+                if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                    BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)
+                }
+                BarisLembar(Icons.Filled.Sync, stringResource(R.string.sync_judul), onSinkronisasi)
+                if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
+                    BarisLembar(Icons.Filled.Group, stringResource(R.string.menu_pelanggan), onCrm)
+                    BarisLembar(Icons.Filled.LocalOffer, stringResource(R.string.menu_promo), onCrm)
+                }
+            }
+            // Daftar meja hanya relevan di mode F&B; tampil juga saat Mode Pemula
+            // karena meja adalah alur jualan utama F&B (bukan menu lanjutan).
+            if (mode == ModeUsaha.FNB) {
+                BarisLembar(Icons.Filled.TableRestaurant, stringResource(R.string.meja_judul), onMeja)
+                if (RoleGuard.boleh(peran, Permission.KELOLA_MEJA)) {
+                    BarisLembar(Icons.Filled.Edit, stringResource(R.string.meja_kelola_judul), onKelolaMeja)
+                }
+            }
+            if (RoleGuard.boleh(peran, Permission.BUKA_PENGATURAN)) {
+                BarisLembar(Icons.Filled.Settings, stringResource(R.string.pengaturan_judul), onPengaturan)
+            }
+        }
+    }
+}
+
+/**
+ * Lembar "Akun": info pengguna yang login, Ganti PIN, Kunci Layar, saklar Mode Pemula
+ * (hanya Owner), Keluar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LembarAkun(
+    sesi: Sesi?,
+    peran: Peran?,
+    modePemula: Boolean,
+    onTutup: () -> Unit,
+    onGantiPin: () -> Unit,
+    onKunciLayar: () -> Unit,
+    onModePemula: (Boolean) -> Unit,
+    onKeluar: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.nav_akun), style = MaterialTheme.typography.titleMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    Icons.Filled.AccountCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column {
+                    Text(sesi?.nama ?: "", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(
+                            when (peran) {
+                                Peran.OWNER -> R.string.peran_owner
+                                Peran.MANAGER -> R.string.peran_manager
+                                Peran.CASHIER -> R.string.peran_kasir
+                                null -> R.string.peran_kasir
+                            }
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
+            BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
+            if (peran == Peran.OWNER) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.pengaturan_mode_pemula_judul),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    )
+                    Switch(checked = modePemula, onCheckedChange = onModePemula)
+                }
+            }
+            BarisLembar(
+                Icons.Filled.Logout,
+                stringResource(R.string.keluar),
+                onKeluar,
+                warnaTeks = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}

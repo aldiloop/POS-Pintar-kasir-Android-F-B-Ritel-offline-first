@@ -17,7 +17,6 @@ enum class Rute(val path: String, val izin: Permission?) {
     PULIHKAN_BACKUP("pulihkan-backup", null),
     LOGIN("login", null),
     LUPA_PIN("login/lupa-pin", null),
-    BERANDA("beranda", Permission.TRANSAKSI),
     // Manager hanya boleh mengubah mode (R25-AC2); pembatasan per item di dalam layar.
     PENGATURAN("pengaturan", Permission.BUKA_PENGATURAN),
     BACKUP("pengaturan/backup", Permission.BACKUP_RESTORE),
@@ -40,6 +39,8 @@ enum class Rute(val path: String, val izin: Permission?) {
     // --- Meja F&B (T11–T12) ---
     /** Bill meja F&B. Argumen: tableId (path). */
     MEJA("meja/{tableId}", Permission.TRANSAKSI),
+    /** Daftar meja F&B (pengganti grid meja di Beranda yang dihapus). */
+    MEJA_DAFTAR("daftar-meja", Permission.TRANSAKSI),
     /** Kelola meja (CRUD). Owner/Manager. */
     MEJA_KELOLA("pengaturan/meja", Permission.KELOLA_MEJA),
     // --- Pembayaran (T13–T13A) ---

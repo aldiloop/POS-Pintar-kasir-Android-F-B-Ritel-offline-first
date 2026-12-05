@@ -1,33 +1,20 @@
 package com.pospintar.app.ui.viewmodel
 
-import android.app.Application
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.DemoSeeder
-import com.pospintar.app.data.DiningTable
 import com.pospintar.app.data.ModeUsaha
-import com.pospintar.app.data.Outlet
 import com.pospintar.app.data.Peran
 import com.pospintar.app.data.Permission
-import com.pospintar.app.data.Product
 import com.pospintar.app.data.RoleGuard
-import com.pospintar.app.data.dao.RingkasanMeja
-import com.pospintar.app.backup.AlasanPengingat
-import com.pospintar.app.backup.EvaluasiPengingat
-import com.pospintar.app.backup.PengingatBackupAndroid
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -100,135 +87,6 @@ class KeamananViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         val Factory = pabrikVm { KeamananViewModel(it) }
-    }
-}
-
-/**
- * Layar utama mengikuti mode outlet aktif (T2.8, R4-AC2/AC3): Ritel → katalog kasir,
- * F&B → daftar meja. Isi lengkap layar kasir di T6 dan layar meja di T11.
- * Untuk Owner: banner "Ganti PIN demo" (T5.8, R33-AC6) dan banner pengingat backup (T4A.9).
- */
-@OptIn(ExperimentalCoroutinesApi::class)
-class BerandaViewModel(private val container: AppContainer, private val app: Application) : ViewModel() {
-    private val settings = container.settingsStore
-    private val repo = container.repositori
-    private val sesi = container.sessionManager
-
-    val peran: StateFlow<Peran?> = sesi.peranAktif
-
-    /** Status koneksi untuk indikator online/offline di app bar (T10.5). */
-    val online: StateFlow<Boolean> = container.statusKoneksi.online
-
-    val mode: StateFlow<ModeUsaha?> = settings.mode
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** Mode Pemula (default aktif): UI Beranda disederhanakan + tema putih bersih. */
-    val modePemula: StateFlow<Boolean> = settings.modePemula
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-
-    /** Ubah Mode Pemula dari lembar Akun (hanya Owner, seperti Pengaturan). */
-    fun setModePemula(aktif: Boolean) {
-        if (sesi.peranAktif.value != Peran.OWNER) return
-        viewModelScope.launch { settings.setModePemula(aktif) }
-    }
-
-    /** Pengguna yang sedang login (nama + peran untuk lembar Akun di bottom nav). */
-    val sesiAktif: StateFlow<com.pospintar.app.ui.navigation.Sesi?> = sesi.sesi
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /**
-     * Mode Pemula: tombol Buka Kasir membuka shift modal Rp0 dulu bila belum ada shift
-     * terbuka, lalu lanjut ke kasir — pemula tidak perlu paham shift. Bila shift sudah
-     * terbuka, bukaShift ditolak (SUDAH_ADA_SHIFT_TERBUKA) dan tetap lanjut ke kasir.
-     */
-    fun bukaKasirPemula(lanjut: () -> Unit) {
-        viewModelScope.launch {
-            val outletId = settings.outletAktifId.first()
-            val kasirId = sesi.sesi.value?.userId
-            if (outletId != null && kasirId != null) {
-                runCatching { repo.shift.bukaShift(outletId, kasirId, 0L) }
-            }
-            lanjut()
-        }
-    }
-
-    val outlet: StateFlow<Outlet?> = settings.outletAktifId
-        .flatMapLatest { id -> if (id == null) flowOf(null) else repo.outlet.observe(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    val produk: StateFlow<List<Product>> = settings.outletAktifId
-        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeProdukAktif(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    val meja: StateFlow<List<DiningTable>> = settings.outletAktifId
-        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.meja.observeMeja(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Ringkasan meja + total bill berjalan + waktu dibuka untuk grid F&B (T11.2). */
-    val ringkasanMeja: StateFlow<List<RingkasanMeja>> = settings.outletAktifId
-        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.meja.observeRingkasanMeja(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Jumlah transaksi yang perlu dicek mutasinya — banner dashboard Owner (T13A.9). */
-    val jumlahPerluCekMutasi: StateFlow<Int> = settings.outletAktifId
-        .flatMapLatest { id -> if (id == null) flowOf(0) else repo.laporan.observeJumlahPerluCekMutasi(id) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
-    /** Jumlah produk di bawah stok minimum — kartu dashboard (T14.5, R17-AC3). */
-    val jumlahStokMenipis: StateFlow<Int> = settings.outletAktifId
-        .flatMapLatest { id -> if (id == null) flowOf(0) else repo.produk.observeStokMenipis(id).map { it.size } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-
-    /** Sinkron antar perangkat aktif? Untuk peringatan jujur di dashboard (T18.6, R43-AC4). */
-    val syncAktif: StateFlow<Boolean> = settings.syncAktif
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    /** Shift terbuka kasir yang login; null = belum buka shift (T17.2, checkout ditolak). */
-    val shiftTerbuka: StateFlow<com.pospintar.app.data.Shift?> = combine(
-        settings.outletAktifId, sesi.sesi,
-    ) { outletId, s -> outletId to s?.userId }
-        .flatMapLatest { (outletId, userId) ->
-            if (outletId == null || userId == null) flowOf(null)
-            else repo.shift.observeShiftTerbuka(outletId, userId)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    /** true selama Owner yang login masih memakai PIN demo. */
-    val bannerGantiPinDemo: StateFlow<Boolean> = sesi.sesi
-        .flatMapLatest { s ->
-            if (s == null || s.peran != Peran.OWNER) flowOf(false)
-            else repo.user.observe(s.userId).map { it?.pinDemo == true }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    /** Pengingat backup untuk banner Owner; hanya ditampilkan bila notifikasi tidak diizinkan. */
-    val pengingatBackup: StateFlow<AlasanPengingat?> = combine(
-        sesi.peranAktif, settings.aturanPengingat, settings.backupTerakhir,
-    ) { p, aturan, terakhir -> Triple(p, aturan, terakhir) }
-        .flatMapLatest { (p, aturan, terakhir) ->
-            if (!RoleGuard.boleh(p, Permission.BACKUP_RESTORE)) {
-                flowOf(null)
-            } else {
-                repo.db.orderDao().observeJumlahDibayarSejak(terakhir ?: 0L).map { sejak ->
-                    val acuan = repo.outlet.ambilPertama()?.createdAt
-                    EvaluasiPengingat.periksa(aturan, System.currentTimeMillis(), terakhir, acuan, sejak)
-                }
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    fun notifikasiDiizinkan(): Boolean = PengingatBackupAndroid.notifikasiDiizinkan(app)
-
-    fun tundaPengingat() {
-        viewModelScope.launch { PengingatBackupAndroid.tunda(app, container) }
-    }
-
-    fun kunci() = sesi.kunciSekarang()
-
-    fun keluar() = sesi.keluar()
-
-    companion object {
-        val Factory = pabrikVmApp { c, app -> BerandaViewModel(c, app) }
     }
 }
 

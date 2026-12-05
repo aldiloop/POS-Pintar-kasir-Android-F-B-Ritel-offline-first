@@ -320,3 +320,21 @@ class MejaKelolaViewModel(private val container: AppContainer) : ViewModel() {
         val Factory = pabrikVm { MejaKelolaViewModel(it) }
     }
 }
+
+/**
+ * Daftar meja F&B untuk layar MejaDaftarScreen (pengganti grid meja di Beranda).
+ * Ringkasan meja + total bill berjalan dari outlet aktif.
+ */
+class MejaDaftarViewModel(private val container: AppContainer) : ViewModel() {
+    val ringkasanMeja: StateFlow<List<com.pospintar.app.data.dao.RingkasanMeja>> =
+        container.settingsStore.outletAktifId
+            .flatMapLatest { id ->
+                if (id == null) flowOf(emptyList())
+                else container.repositori.meja.observeRingkasanMeja(id)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    companion object {
+        val Factory = pabrikVm { MejaDaftarViewModel(it) }
+    }
+}

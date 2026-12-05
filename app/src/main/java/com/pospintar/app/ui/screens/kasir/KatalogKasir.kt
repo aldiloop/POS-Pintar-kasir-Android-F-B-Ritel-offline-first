@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -56,11 +58,15 @@ import com.pospintar.app.util.RupiahFormatter
 /**
  * Katalog kasir mode Ritel (T6, R5, R4-AC2): kotak cari, chip kategori, grid produk adaptif,
  * tombol scan, dan bilah keranjang di bawah. Mengetuk produk menambah 1 unit (R5-AC5).
+ * Kasir adalah layar utama aplikasi: ikon Ditahan + Riwayat ada di baris atas
+ * (pengganti tombol di Beranda yang dihapus).
  */
 @Composable
 fun KatalogKasir(
     onKeranjang: () -> Unit,
     onScan: () -> Unit,
+    onDitahan: () -> Unit,
+    onRiwayat: () -> Unit,
     modifier: Modifier = Modifier,
     katalog: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
     cart: CartViewModel = viewModel(factory = CartViewModel.Factory),
@@ -97,6 +103,12 @@ fun KatalogKasir(
             )
             IconButton(onClick = onScan, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.scan_judul))
+            }
+            IconButton(onClick = onDitahan, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.ditahan_judul))
+            }
+            IconButton(onClick = onRiwayat, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.History, contentDescription = stringResource(R.string.riwayat_judul))
             }
         }
 
