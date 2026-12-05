@@ -97,7 +97,10 @@ data class PembelianBahan(
     val deletedAt: Long? = null,
 )
 
-/** Satu baris resep: menu memakai [qtyPerPorsi] satuan bahan untuk 1 porsi. */
+/** Satu baris resep: menu memakai [qtyPerPorsi] satuan bahan untuk 1 porsi.
+ * Disimpan SELALU per porsi — mode PER_BATCH hanya mengubah tampilan/edit di
+ * layar HPP (jumlah total 1x masak dibagi hasil porsi saat disimpan), supaya
+ * pengurangan stok di kasir dan laporan tetap benar. */
 @Entity(
     tableName = "resep_item",
     indices = [

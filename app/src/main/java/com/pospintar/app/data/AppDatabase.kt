@@ -42,6 +42,8 @@ import com.pospintar.app.data.dao.UserDao
  * - v5: kolom `biayaTenagaKerja` + `biayaOverhead` di `products` (HPP total layar
  *   Hitung HPP: bahan + tenaga kerja + overhead; `biayaOverhead` kanonik,
  *   `biayaLain` dipertahankan sebagai cermin nilainya — lihat MasterEntities.kt).
+ * - v6: kolom `caraHitungHpp` + `hasilBatchPorsi` di `products` (cara hitung HPP
+ *   bebas per menu: per porsi atau per batch; resep tetap disimpan per porsi).
  */
 @Database(
     entities = [
@@ -78,7 +80,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pembelianBahanDao(): PembelianBahanDao
 
     companion object {
-        const val VERSI = 5
+        const val VERSI = 6
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -172,8 +174,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migrasi 5 → 6: kolom `caraHitungHpp` + `hasilBatchPorsi` di `products`
+         * (cara hitung HPP bebas per menu). `caraHitungHpp` TEXT NOT NULL dengan
+         * DEFAULT 'PER_PORSI' agar cocok dengan skema Room hasil KSP
+         * (`@ColumnInfo(defaultValue = "'PER_PORSI'")` di [Product]);
+         * `hasilBatchPorsi` INTEGER NOT NULL DEFAULT 0 seperti kolom Long lainnya.
+         * (Deklarasi ini WAJIB sebelum [MIGRASI]: companion object diinisialisasi
+         * mengikuti urutan deklarasi.)
+         */
+        val MIGRASI_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `caraHitungHpp` TEXT NOT NULL DEFAULT 'PER_PORSI'")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `hasilBatchPorsi` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5)
+        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

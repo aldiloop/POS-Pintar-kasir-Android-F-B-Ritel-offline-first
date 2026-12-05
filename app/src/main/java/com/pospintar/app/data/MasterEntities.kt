@@ -116,6 +116,20 @@ data class Product(
      */
     @ColumnInfo(defaultValue = "0")
     val biayaOverhead: Long = 0,
+    /**
+     * Cara hitung HPP menu ini (layar HPP & Bahan Baku): per porsi, atau per
+     * batch — total biaya 1x masak dibagi [hasilBatchPorsi]. Ditambah di v6.
+     * Resep di tabel `resep_item` tetap disimpan per porsi ([ResepItem.qtyPerPorsi]);
+     * mode batch hanya mengubah tampilan/edit di layar HPP.
+     */
+    @ColumnInfo(defaultValue = "'PER_PORSI'")
+    val caraHitungHpp: CaraHitungHpp = CaraHitungHpp.PER_PORSI,
+    /**
+     * Hasil jadi berapa porsi untuk 1x masak; hanya dipakai bila [caraHitungHpp]
+     * PER_BATCH. 0 = belum diisi (diperlakukan sebagai 1). Ditambah di v6.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val hasilBatchPorsi: Int = 0,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

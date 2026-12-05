@@ -16,6 +16,11 @@ class Converters {
     @TypeConverter fun dariTipeProduk(v: TipeProduk?): String? = v?.name
     @TypeConverter fun keTipeProduk(v: String?): TipeProduk? = v?.let { TipeProduk.valueOf(it) }
 
+    @TypeConverter fun dariCaraHitungHpp(v: CaraHitungHpp?): String? = v?.name
+    /** Nilai tak dikenal (mis. dari sync aplikasi yang lebih baru) → PER_PORSI, jangan crash. */
+    @TypeConverter fun keCaraHitungHpp(v: String?): CaraHitungHpp? =
+        v?.let { runCatching { CaraHitungHpp.valueOf(it) }.getOrNull() }
+
     @TypeConverter fun dariJenisMutasiStok(v: JenisMutasiStok?): String? = v?.name
     @TypeConverter fun keJenisMutasiStok(v: String?): JenisMutasiStok? = v?.let { JenisMutasiStok.valueOf(it) }
 

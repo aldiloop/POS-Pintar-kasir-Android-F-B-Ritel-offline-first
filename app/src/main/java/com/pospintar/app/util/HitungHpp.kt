@@ -84,6 +84,17 @@ fun hitungHppMenu(baris: List<BarisResep>): Long {
 }
 
 /**
+ * HPP per porsi dari total biaya 1x masak dibagi jumlah porsi yang dihasilkan
+ * (cara hitung PER_BATCH: mis. soto 1 panci Rp150.000 jadi 20 porsi → Rp7.500).
+ * 0 bila total tidak positif atau porsi ≤ 0 (aman: tidak pernah bagi nol).
+ * Pembulatan setengah ke genap, seperti HPP lainnya.
+ */
+fun hitungHppPerPorsiBatch(totalBiayaBatch: Long, hasilPorsi: Long): Long {
+    if (totalBiayaBatch <= 0 || hasilPorsi <= 0) return 0
+    return bulatGenap(totalBiayaBatch.toDouble() / hasilPorsi.toDouble()).coerceAtLeast(0)
+}
+
+/**
  * HPP total 1 porsi = biaya bahan baku + biaya tenaga kerja + biaya overhead.
  * Semua komponen dijepit ke ≥ 0 (nilai negatif dari input lama diabaikan);
  * hasil 0 bila ketiganya 0. Dipakai layar Hitung HPP (gabungan Bahan Baku + HPP);

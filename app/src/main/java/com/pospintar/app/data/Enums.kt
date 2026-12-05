@@ -8,6 +8,9 @@ enum class Peran { OWNER, MANAGER, CASHIER }
 
 enum class TipeProduk { RETAIL, MENU }
 
+/** Cara hitung HPP satu menu: per porsi, atau per batch (1x masak dibagi jumlah porsi). */
+enum class CaraHitungHpp { PER_PORSI, PER_BATCH }
+
 enum class JenisMutasiStok { SALE, RETURN, PURCHASE, ADJUSTMENT }
 
 enum class StatusMeja { EMPTY, OCCUPIED }

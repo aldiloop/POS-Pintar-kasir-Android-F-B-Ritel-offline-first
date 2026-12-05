@@ -113,7 +113,6 @@ fun BerandaScreen(
     onBawaPulang: () -> Unit,
     onCekMutasi: () -> Unit,
     onProduk: () -> Unit,
-    onBahanBaku: () -> Unit,
     onHitungHpp: () -> Unit,
     onPembelian: () -> Unit,
     onLaporan: () -> Unit,
@@ -364,7 +363,6 @@ fun BerandaScreen(
             onTutup = { tampilLainnya = false },
             onLaporan = { tampilLainnya = false; onLaporan() },
             onPembelian = { tampilLainnya = false; onPembelian() },
-            onBahanBaku = { tampilLainnya = false; onBahanBaku() },
             onHitungHpp = { tampilLainnya = false; onHitungHpp() },
             onShift = { tampilLainnya = false; onShift() },
             onOutlet = { tampilLainnya = false; onOutlet() },
@@ -640,7 +638,6 @@ private fun LembarLainnya(
     onTutup: () -> Unit,
     onLaporan: () -> Unit,
     onPembelian: () -> Unit,
-    onBahanBaku: () -> Unit,
     onHitungHpp: () -> Unit,
     onShift: () -> Unit,
     onOutlet: () -> Unit,
@@ -663,7 +660,6 @@ private fun LembarLainnya(
             }
             if (!modePemula) {
                 if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
-                    BarisLembar(Icons.Filled.Inventory, stringResource(R.string.menu_bahan_baku), onBahanBaku)
                     BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
                 }
                 BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)

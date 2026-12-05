@@ -3,6 +3,7 @@ package com.pospintar.app.sync
 import androidx.room.withTransaction
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.AuditLog
+import com.pospintar.app.data.CaraHitungHpp
 import com.pospintar.app.data.CashMovement
 import com.pospintar.app.data.Category
 import com.pospintar.app.data.Customer
@@ -212,6 +213,10 @@ class PenerapPull(private val db: AppDatabase) {
             // Payload perangkat lama tidak punya biayaOverhead: biayaLain di sana
             // artinya sama (overhead), jadi dipakai sebagai fallback.
             biayaOverhead = n(p, "biayaOverhead") ?: n(p, "biayaLain") ?: lokal?.biayaOverhead ?: 0,
+            // Payload perangkat lama tidak punya cara hitung batch: default per porsi.
+            caraHitungHpp = s(p, "caraHitungHpp")?.let { runCatching { CaraHitungHpp.valueOf(it) }.getOrNull() }
+                ?: lokal?.caraHitungHpp ?: CaraHitungHpp.PER_PORSI,
+            hasilBatchPorsi = n(p, "hasilBatchPorsi")?.toInt() ?: lokal?.hasilBatchPorsi ?: 0,
             stokAwal = n(p, "stokAwal")?.toInt() ?: lokal?.stokAwal ?: 0,
             stokMinimum = n(p, "stokMinimum")?.toInt() ?: lokal?.stokMinimum ?: 0,
             lacakStok = b(p, "lacakStok") ?: lokal?.lacakStok ?: true,

@@ -242,6 +242,7 @@ object PayloadSync {
             .str("nama", p.nama).str("sku", p.sku).str("barcode", p.barcode)
             .num("hargaJual", p.hargaJual).num("hpp", p.hpp).num("biayaLain", p.biayaLain)
             .num("biayaTenagaKerja", p.biayaTenagaKerja).num("biayaOverhead", p.biayaOverhead)
+            .str("caraHitungHpp", p.caraHitungHpp.name).num("hasilBatchPorsi", p.hasilBatchPorsi)
             .num("stokAwal", p.stokAwal)
             .num("stokMinimum", p.stokMinimum).bool("lacakStok", p.lacakStok)
             .str("tipe", p.tipe.name).bool("aktif", p.aktif)
