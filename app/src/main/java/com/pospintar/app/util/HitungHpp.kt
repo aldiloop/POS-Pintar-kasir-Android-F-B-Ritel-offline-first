@@ -1,6 +1,6 @@
 package com.pospintar.app.util
 
-import kotlin.math.roundToLong
+import kotlin.math.rint
 
 /*
  * Hitung HPP menu dari resep bahan baku (murni, tanpa Android/DB — dapat diuji di JVM).
@@ -33,11 +33,12 @@ fun hitungHargaRataRata(
     hargaBaruPerSatuan: Double,
 ): Long {
     if (qtyBaru <= 0) return hargaLama.coerceAtLeast(0)
-    if (stokLama <= 0) return hargaBaruPerSatuan.roundToLong().coerceAtLeast(0)
+    if (stokLama <= 0) return rint(hargaBaruPerSatuan).toLong().coerceAtLeast(0)
     val penyebut = stokLama + qtyBaru
     if (penyebut <= 0) return hargaLama.coerceAtLeast(0)
     val total = stokLama * hargaLama.toDouble() + qtyBaru * hargaBaruPerSatuan
-    return (total / penyebut).roundToLong().coerceAtLeast(0)
+    // Pembulatan setengah ke genap (banker's rounding), sesuai HargaRataRataTest.
+    return rint(total / penyebut).toLong().coerceAtLeast(0)
 }
 
 /** Food cost % = HPP / omzet × 100; null bila belum ada omzet di periode itu. */
@@ -74,7 +75,7 @@ fun hitungHppMenu(baris: List<BarisResep>): Long {
         .filter { it.qtyPerPorsi > 0 && it.hargaPerSatuan > 0 }
         .sumOf { it.qtyPerPorsi * it.hargaPerSatuan }
     if (total <= 0) return 0
-    return total.roundToLong().coerceAtLeast(0)
+    return rint(total).toLong().coerceAtLeast(0)
 }
 
 /**
