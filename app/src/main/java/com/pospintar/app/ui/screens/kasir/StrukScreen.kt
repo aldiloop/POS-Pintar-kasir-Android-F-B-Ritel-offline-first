@@ -55,6 +55,7 @@ import com.pospintar.app.R
 import com.pospintar.app.data.Keputusan
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.printer.AlasanGagalCetak
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.auth.DialogPersetujuanManager
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -80,6 +81,7 @@ fun StrukScreen(
     baru: Boolean,
     onKembali: () -> Unit,
     onTransaksiBaru: () -> Unit,
+    onAturPrinter: () -> Unit,
     vm: StrukViewModel = viewModel(key = "struk-$orderId-$salinan", factory = StrukViewModel.factory(orderId, salinan, baru)),
 ) {
     val data by vm.data.collectAsStateWithLifecycle()
@@ -182,7 +184,15 @@ fun StrukScreen(
             title = { Text(stringResource(R.string.cetak_gagal_judul)) },
             text = { Text(teksPesan(g.pesan)) },
             confirmButton = {
-                TextButton(onClick = { vm.tutupStatusCetak(); mintaCetak() }) { Text(stringResource(R.string.coba_lagi)) }
+                // Belum ada printer: "Coba Lagi" pasti gagal lagi, jadi tawarkan Pilih Printer
+                // (Owner/Manager). Kasir tetap melihat "Coba Lagi" + pesan agar minta atasan.
+                if (g.alasan == AlasanGagalCetak.BELUM_DIPILIH && vm.bolehAturPrinter()) {
+                    TextButton(onClick = { vm.tutupStatusCetak(); onAturPrinter() }) {
+                        Text(stringResource(R.string.printer_pilih))
+                    }
+                } else {
+                    TextButton(onClick = { vm.tutupStatusCetak(); mintaCetak() }) { Text(stringResource(R.string.coba_lagi)) }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { vm.tutupStatusCetak(); bagikanTeks() }) { Text(stringResource(R.string.struk_bagikan)) }

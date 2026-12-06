@@ -271,6 +271,7 @@ fun PosNavHost(
                 baru = args?.getBoolean("baru") ?: false,
                 onKembali = { navController.popBackStack() },
                 onTransaksiBaru = { keAwal(Rute.KASIR) },
+                onAturPrinter = { navController.navigate(Rute.PRINTER.path) },
             )
         }
         composableTerjaga(Rute.RIWAYAT, sesi, { keAwal(Rute.LOGIN) }) {
@@ -299,6 +300,7 @@ fun PosNavHost(
                 onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
                 onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
                 onPembayaran = { navController.navigate(Rute.PEMBAYARAN.path) },
+                onPrinter = { navController.navigate(Rute.PRINTER.path) },
                 onResetDemoSelesai = { keAwal(Rute.KEAMANAN) },
             )
         }

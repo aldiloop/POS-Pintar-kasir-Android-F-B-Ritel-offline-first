@@ -52,9 +52,9 @@ import com.pospintar.app.ui.viewmodel.PengaturanViewModel
 
 /**
  * Pengaturan: mode usaha (T2.8, R4; Owner/Manager), Backup & Pulihkan (T4A.8, Owner), Keamanan
- * (T5A.6, Owner), Ganti PIN, dan Reset Data Demo (T4.6, Owner). Menu ditampilkan sesuai
- * [RoleGuard]; rute dan ViewModel tetap memeriksa ulang (R25-AC3). Menu lain (pembayaran,
- * printer, sinkronisasi) ditambahkan di tugas masing-masing.
+ * (T5A.6, Owner), Sinkronisasi, Pembayaran, Printer (T9A.4, Owner/Manager), Ganti PIN, dan Reset
+ * Data Demo (T4.6, Owner). Menu ditampilkan sesuai [RoleGuard]; rute dan ViewModel tetap
+ * memeriksa ulang (R25-AC3).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +65,7 @@ fun PengaturanScreen(
     onGantiPin: () -> Unit,
     onSinkronisasi: () -> Unit,
     onPembayaran: () -> Unit,
+    onPrinter: () -> Unit,
     onResetDemoSelesai: () -> Unit,
     vm: PengaturanViewModel = viewModel(factory = PengaturanViewModel.Factory),
 ) {
@@ -118,6 +119,9 @@ fun PengaturanScreen(
             }
             if (RoleGuard.boleh(peran, Permission.PENGATURAN_PEMBAYARAN)) {
                 MenuPengaturan(stringResource(R.string.pembayaran_judul), onPembayaran)
+            }
+            if (RoleGuard.boleh(peran, Permission.ATUR_PRINTER)) {
+                MenuPengaturan(stringResource(R.string.printer_judul), onPrinter)
             }
             MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
             HorizontalDivider()
