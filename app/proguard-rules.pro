@@ -15,6 +15,19 @@
 # LifecycleOwner. -dontoptimize DICABUT lagi supaya optimasi R8 hidup dan
 # aplikasi halus — kalau perbaikan ini benar, build ini bisa dibuka.
 
+# KOREKSI 2026-12-06 (Kiro): diagnosis di atas keliru soal "LifecycleOwner belum
+# ada". Penyebab sebenarnya: lifecycle-runtime-compose 2.8.x + Compose UI 1.6
+# mencari LocalLifecycleOwner milik Compose UI lewat REFLECTION
+# (AndroidCompositionLocals_androidKt.getLocalLifecycleOwner). Consumer rule di
+# lifecycle 2.8.2 salah tipe, jadi R8 membuang/mengganti nama getter itu,
+# reflection gagal, dan dipakai fallback yang langsung error. Ini kena SEMUA
+# collectAsStateWithLifecycle()/LocalLifecycleOwner, bukan cuma MainActivity.
+# Perbaikan: lifecycle naik ke 2.8.3 + aturan keep eksplisit di bawah.
+# https://issuetracker.google.com/issues/346808608
+-keep public class androidx.compose.ui.platform.AndroidCompositionLocals_androidKt {
+    public static *** getLocalLifecycleOwner();
+}
+
 # --- Room (T1.4) ---
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *
