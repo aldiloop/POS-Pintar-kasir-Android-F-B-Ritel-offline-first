@@ -54,6 +54,7 @@ android {
             val fileKeystore = System.getenv("KEYSTORE_FILE")
             if (!fileKeystore.isNullOrBlank()) {
                 storeFile = file(fileKeystore)
+                storeType = "PKCS12" // keystore dibuat dengan openssl (PKCS#12)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
