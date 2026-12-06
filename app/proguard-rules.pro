@@ -1,6 +1,11 @@
 # POS Pintar — ProGuard / R8 rules (T1.4, T1.11 Rev.1)
 # R8 aktif di build rilis (R35). Jangan tambahkan secret/key di file ini.
 
+# Diagnosis force close rilis (2026-12-06): matikan optimasi R8 dulu — R8 tetap
+# membuang kode tak terpakai (ukuran kecil) tapi tidak lagi menggabungkan/mengubah
+# class, yang dicurigai sebagai penyebab mental di layar hitam pada build rilis.
+-dontoptimize
+
 # --- Room (T1.4) ---
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *
