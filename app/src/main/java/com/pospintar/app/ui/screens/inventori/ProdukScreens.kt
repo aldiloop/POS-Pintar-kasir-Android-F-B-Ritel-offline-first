@@ -495,11 +495,33 @@ private fun DialogProduk(
                         } else {
                             Text(stringResource(R.string.harga_belum_bisa), style = MaterialTheme.typography.bodySmall)
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = targetMargin, onCheckedChange = { targetMargin = true; hargaSaran = null })
-                            Text(stringResource(R.string.harga_target_margin))
-                            Checkbox(checked = !targetMargin, onCheckedChange = { targetMargin = false; hargaSaran = null })
-                            Text(stringResource(R.string.harga_target_markup))
+                        // Dua pilihan target disusun vertikal (satu per baris, lebar penuh)
+                        // supaya label tidak terpotong di dialog yang sempit.
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Checkbox(checked = targetMargin, onCheckedChange = { targetMargin = true; hargaSaran = null })
+                                Text(
+                                    stringResource(R.string.harga_target_margin),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Checkbox(checked = !targetMargin, onCheckedChange = { targetMargin = false; hargaSaran = null })
+                                Text(
+                                    stringResource(R.string.harga_target_markup),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                         OutlinedTextField(
                             value = targetPersen,

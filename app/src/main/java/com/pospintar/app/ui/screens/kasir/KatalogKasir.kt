@@ -97,9 +97,15 @@ fun KatalogKasir(
                         }
                     }
                 },
-                placeholder = { Text(stringResource(R.string.kasir_cari_petunjuk)) },
+                placeholder = {
+                    Text(
+                        stringResource(R.string.kasir_cari_petunjuk),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp, max = 56.dp),
             )
             IconButton(onClick = onScan, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.scan_judul))
