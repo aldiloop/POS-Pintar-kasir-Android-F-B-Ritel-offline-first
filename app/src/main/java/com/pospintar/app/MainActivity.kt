@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
             // "CompositionLocal LocalLifecycleOwner not present" (logcat
             // 12:44 WIB, dibuktikan lewat ADB). collectAsState() biasa
             // tidak butuh LifecycleOwner, jadi aman di debug maupun rilis.
-            val temaGelap by container.settingsStore.temaGelap.collectAsState(initialValue = false)
+            val temaGelap by container.settingsStore.temaGelap.collectAsState(initial = false)
             PosPintarTheme(gelap = temaGelap) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val status by startupViewModel.status.collectAsState()
