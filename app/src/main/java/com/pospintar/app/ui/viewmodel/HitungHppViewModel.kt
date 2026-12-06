@@ -38,7 +38,7 @@ data class DraftBaris(val bahanId: String, val qtyTampil: Double)
  * bahan — kelola master bahan (tambah/ubah/beli/nonaktifkan) + susun resep
  * draft — baru di akhir dikonfirmasi jadi produk (pilih menu yang sudah ada
  * atau buat menu baru, lalu Simpan). Guard rute memakai KELOLA_INVENTORI
- * (Owner/Manager); tampil di Mode Pemula juga.
+ * (Owner/Manager).
  *
  * Draft hidup di ViewModel (bukan di layar) supaya tidak hilang saat layar
  * di-recompose; yang tersimpan ke database hanya saat "Simpan ke produk".

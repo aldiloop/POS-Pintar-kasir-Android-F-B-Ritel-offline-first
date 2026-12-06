@@ -204,8 +204,6 @@
     <string name="pengaturan_judul">Pengaturan</string>
     <string name="pengaturan_mode_judul">Jenis usaha</string>
     <string name="pengaturan_mode_keterangan">Mengganti jenis usaha tidak menghapus data.</string>
-    <string name="pengaturan_mode_pemula_judul">Mode Pemula</string>
-    <string name="pengaturan_mode_pemula_keterangan">Sembunyikan menu lanjutan. Matikan untuk Mode Lanjutan.</string>
     <string name="pengaturan_tampilan_judul">Tampilan</string>
     <string name="pengaturan_tema_keterangan">Tema Gelap — aktifkan tampilan gelap. Default: putih.</string>
     <string name="nav_kasir">Kasir</string>

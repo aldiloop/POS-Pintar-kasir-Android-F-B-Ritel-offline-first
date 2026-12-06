@@ -45,17 +45,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     }
 
     /**
-     * Mode Pemula (default aktif): Beranda disederhanakan (panduan 3 langkah, tombol
-     * Buka Kasir + Riwayat saja, menu lanjutan disembunyikan) dan tampil putih bersih.
-     * Hanya menyembunyikan — tidak menghapus fitur apa pun.
-     */
-    val modePemula: Flow<Boolean> = dataStore.data.map { it[MODE_PEMULA] ?: true }
-
-    suspend fun setModePemula(aktif: Boolean) {
-        dataStore.edit { it[MODE_PEMULA] = aktif }
-    }
-
-    /**
      * Tema gelap (default MATI = putih/terang). Tidak mengikuti sistem HP: walau
      * sistem HP gelap, aplikasi tetap terang sampai pengguna mengaktifkan saklar ini.
      */
@@ -295,7 +284,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val BACKUP_TERAKHIR = longPreferencesKey("backup_terakhir")
         private val SYNC_TERAKHIR = longPreferencesKey("sync_terakhir")
         private val IZINKAN_STOK_MINUS = booleanPreferencesKey("izinkan_stok_minus")
-        private val MODE_PEMULA = booleanPreferencesKey("mode_pemula")
         private val TEMA_GELAP = booleanPreferencesKey("tema_gelap")
         private val AKTIVASI_SELESAI = booleanPreferencesKey("aktivasi_selesai")
         private val AKTIVASI_DEVICE_ID = stringPreferencesKey("aktivasi_device_id")

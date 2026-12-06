@@ -70,7 +70,6 @@ fun PengaturanScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val peran by vm.peran.collectAsStateWithLifecycle()
-    val modePemula by vm.modePemula.collectAsStateWithLifecycle()
     val temaGelap by vm.temaGelap.collectAsStateWithLifecycle()
     val jumlahPending by vm.jumlahPending.collectAsStateWithLifecycle()
     val syncTerakhir by vm.syncTerakhir.collectAsStateWithLifecycle()
@@ -153,24 +152,6 @@ fun PengaturanScreen(
                 terpilih = state.modeAktif == ModeUsaha.FNB,
                 onPilih = { vm.mintaGantiMode(ModeUsaha.FNB) },
             )
-
-            // Mode Pemula (Owner saja): Beranda jadi putih bersih + menu lanjutan disembunyikan.
-            if (peran == Peran.OWNER) {
-                HorizontalDivider()
-                Text(stringResource(R.string.pengaturan_mode_pemula_judul), style = MaterialTheme.typography.titleMedium)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.pengaturan_mode_pemula_keterangan),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                    )
-                    Switch(checked = modePemula, onCheckedChange = vm::setModePemula)
-                }
-            }
 
             // Status sinkronisasi (T10.5, T10A.11): jujur — tanpa konfigurasi, data hanya di HP ini.
             HorizontalDivider()

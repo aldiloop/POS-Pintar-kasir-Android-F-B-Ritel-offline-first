@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Bahan baku & resep menu (HPP otomatis). Guard rute memakai KELOLA_INVENTORI
- * (Owner/Manager); layar Bahan Baku disembunyikan saat Mode Pemula.
+ * (Owner/Manager).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BahanBakuViewModel(private val container: AppContainer) : ViewModel() {

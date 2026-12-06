@@ -72,9 +72,7 @@ fun PosNavHost(
     val navVm: NavigasiViewModel = viewModel(factory = NavigasiViewModel.Factory)
     val peran by navVm.peran.collectAsStateWithLifecycle()
     val mode by navVm.mode.collectAsStateWithLifecycle()
-    val modePemula by navVm.modePemula.collectAsStateWithLifecycle()
     val sesiAktif by navVm.sesiAktif.collectAsStateWithLifecycle()
-    val shiftTerbuka by navVm.shiftTerbuka.collectAsStateWithLifecycle()
     var tampilLainnya by remember { mutableStateOf(false) }
     var tampilAkun by remember { mutableStateOf(false) }
     val entriSekarang by navController.currentBackStackEntryAsState()
@@ -179,10 +177,6 @@ fun PosNavHost(
             )
         }
         composableTerjaga(Rute.KASIR, sesi, { keAwal(Rute.LOGIN) }) {
-            // Kasir adalah layar utama: Mode Pemula membuka shift modal Rp0 sekali per login.
-            LaunchedEffect(modePemula, shiftTerbuka) {
-                if (modePemula && shiftTerbuka == null) navVm.bukaShiftPemulaSekali()
-            }
             KatalogKasir(
                 onKeranjang = { navController.navigate(Rute.KERANJANG.path) },
                 onScan = { navController.navigate(Rute.SCAN.path) },
@@ -330,7 +324,6 @@ fun PosNavHost(
     // Lembar bawah bottom nav (dulu di Beranda, kini di shell navigasi).
     if (tampilLainnya) {
         LembarLainnya(
-            modePemula = modePemula,
             mode = mode,
             peran = peran,
             onTutup = { tampilLainnya = false },
@@ -349,11 +342,9 @@ fun PosNavHost(
         LembarAkun(
             sesi = sesiAktif,
             peran = peran,
-            modePemula = modePemula,
             onTutup = { tampilAkun = false },
             onGantiPin = { tampilAkun = false; navController.navigate(Rute.GANTI_PIN.path) },
             onKunciLayar = { tampilAkun = false; navVm.kunci() },
-            onModePemula = navVm::setModePemula,
             onKeluar = { tampilAkun = false; navVm.keluar() },
         )
     }

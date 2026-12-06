@@ -33,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,7 +51,7 @@ import com.pospintar.app.data.RoleGuard
 /**
  * Bottom nav utama (5 item, kiri ke kanan): Kasir, Produk, HPP & Bahan Baku, Lainnya, Akun.
  * Tampil di layar tab (Kasir, Produk, HPP & Bahan Baku); warna mengikuti tema. Item aktif
- * memakai warna primer; label selalu tampil agar jelas bagi pemula.
+ * memakai warna primer; label selalu tampil agar jelas.
  */
 @Composable
 fun BarNavigasiUtama(
@@ -126,16 +125,15 @@ private fun BarisLembar(
 }
 
 /**
- * Lembar "Lainnya": menu-menu lain. Mode Pemula hanya Laporan + Pengaturan.
- * Guard peran sama seperti dulu; guard rute tetap berlaku saat dibuka.
- * HPP & Bahan Baku tidak ada di sini lagi — sudah jadi tab sendiri di bottom nav.
- * Baris Meja + Kelola Meja hanya tampil saat mode F&B (pengganti grid meja di Beranda
- * yang dihapus, supaya alur dine-in tidak hilang).
+ * Lembar "Lainnya": semua menu lain, dengan guard peran di tiap baris.
+ * Guard rute tetap berlaku saat dibuka. HPP & Bahan Baku tidak ada di sini lagi —
+ * sudah jadi tab sendiri di bottom nav. Baris Meja + Kelola Meja hanya tampil
+ * saat mode F&B (pengganti grid meja di Beranda yang dihapus, supaya alur
+ * dine-in tidak hilang).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LembarLainnya(
-    modePemula: Boolean,
     mode: ModeUsaha?,
     peran: Peran?,
     onTutup: () -> Unit,
@@ -158,22 +156,19 @@ fun LembarLainnya(
             if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
                 BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
             }
-            if (!modePemula) {
-                if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
-                    BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
-                }
-                BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
-                if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
-                    BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)
-                }
-                BarisLembar(Icons.Filled.Sync, stringResource(R.string.sync_judul), onSinkronisasi)
-                if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
-                    BarisLembar(Icons.Filled.Group, stringResource(R.string.menu_pelanggan), onCrm)
-                    BarisLembar(Icons.Filled.LocalOffer, stringResource(R.string.menu_promo), onCrm)
-                }
+            if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+                BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
             }
-            // Daftar meja hanya relevan di mode F&B; tampil juga saat Mode Pemula
-            // karena meja adalah alur jualan utama F&B (bukan menu lanjutan).
+            BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
+            if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+                BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)
+            }
+            BarisLembar(Icons.Filled.Sync, stringResource(R.string.sync_judul), onSinkronisasi)
+            if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
+                BarisLembar(Icons.Filled.Group, stringResource(R.string.menu_pelanggan), onCrm)
+                BarisLembar(Icons.Filled.LocalOffer, stringResource(R.string.menu_promo), onCrm)
+            }
+            // Daftar meja hanya relevan di mode F&B.
             if (mode == ModeUsaha.FNB) {
                 BarisLembar(Icons.Filled.TableRestaurant, stringResource(R.string.meja_judul), onMeja)
                 if (RoleGuard.boleh(peran, Permission.KELOLA_MEJA)) {
@@ -188,19 +183,16 @@ fun LembarLainnya(
 }
 
 /**
- * Lembar "Akun": info pengguna yang login, Ganti PIN, Kunci Layar, saklar Mode Pemula
- * (hanya Owner), Keluar.
+ * Lembar "Akun": info pengguna yang login, Ganti PIN, Kunci Layar, Keluar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LembarAkun(
     sesi: Sesi?,
     peran: Peran?,
-    modePemula: Boolean,
     onTutup: () -> Unit,
     onGantiPin: () -> Unit,
     onKunciLayar: () -> Unit,
-    onModePemula: (Boolean) -> Unit,
     onKeluar: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onTutup) {
@@ -236,20 +228,6 @@ fun LembarAkun(
             }
             BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
             BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
-            if (peran == Peran.OWNER) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.pengaturan_mode_pemula_judul),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f).padding(end = 12.dp),
-                    )
-                    Switch(checked = modePemula, onCheckedChange = onModePemula)
-                }
-            }
             BarisLembar(
                 Icons.Filled.Logout,
                 stringResource(R.string.keluar),

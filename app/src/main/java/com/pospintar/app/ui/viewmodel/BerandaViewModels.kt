@@ -116,15 +116,6 @@ class PengaturanViewModel(private val container: AppContainer) : ViewModel() {
     val jumlahPending: StateFlow<Int> = repo.db.syncDao().observeJumlahPending()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    /** Mode Pemula (default aktif); saklar hanya untuk Owner (digate juga di layar). */
-    val modePemula: StateFlow<Boolean> = settings.modePemula
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
-
-    fun setModePemula(aktif: Boolean) {
-        if (sesi.peranAktif.value != Peran.OWNER) return
-        viewModelScope.launch { settings.setModePemula(aktif) }
-    }
-
     /** Tema gelap (default mati = terang/putih); saklar boleh dipakai semua peran. */
     val temaGelap: StateFlow<Boolean> = settings.temaGelap
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
