@@ -38,6 +38,26 @@
     <init>(...);
 }
 
+# --- DataStore Preferences / protobuf-lite (T1.10): dibaca langsung saat startup
+# (temaGelap di MainActivity). Tanpa ini R8 bisa memotong kode protobuf
+# sehingga aplikasi mental di layar hitam saat pertama dibuka (rilis saja).
+-keep class androidx.datastore.** { *; }
+-dontwarn androidx.datastore.**
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <init>(...);
+    *;
+}
+
+# --- Tink / security-crypto (EncryptedSharedPreferences, MasterKey) ---
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
+
+# --- Application + container (dipakai langsung saat startup) ---
+-keep class com.pospintar.app.PosPintarApp { *; }
+-keep class com.pospintar.app.AppContainer { *; }
+
 # --- Hapus log di rilis (R34, T21.3) ---
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
