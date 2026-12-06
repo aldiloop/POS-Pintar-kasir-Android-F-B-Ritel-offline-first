@@ -123,3 +123,14 @@ jobs:
         with:
           name: pos-pintar-prod-release
           path: app/build/outputs/apk/prod/release/*.apk
+
+      # Mapping R8 (2026-12-06): tanpa file ini, jejak crash dari build rilis yang
+      # ter-obfuscate tidak bisa dibaca. Disimpan per flavor, masa simpan 30 hari.
+      - name: Unggah mapping R8 (demo + prod)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pos-pintar-mapping-r8
+          path: |
+            app/build/outputs/mapping/demoRelease/mapping.txt
+            app/build/outputs/mapping/prodRelease/mapping.txt
+          retention-days: 30
