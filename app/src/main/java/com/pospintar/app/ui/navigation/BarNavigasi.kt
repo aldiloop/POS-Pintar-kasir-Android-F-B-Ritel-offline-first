@@ -79,7 +79,7 @@ fun BarNavigasiUtama(
             selected = ruteAktif == Rute.HITUNG_HPP,
             onClick = onHpp,
             icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
-            label = { Text(stringResource(R.string.hpp_judul)) },
+            label = { Text(stringResource(R.string.hpp_tab_nav)) },
         )
         NavigationBarItem(
             selected = false,

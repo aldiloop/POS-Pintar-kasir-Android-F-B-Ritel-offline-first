@@ -233,10 +233,17 @@ fun PosNavHost(
             ProdukScreen(
                 onKembali = { navController.popBackStack() },
                 onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
+                onAturResep = { id -> navController.navigate(TujuanRute.hitungHppMenu(id)) },
             )
         }
         composableTerjaga(Rute.HITUNG_HPP, sesi, { keAwal(Rute.LOGIN) }) {
             HitungHppScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.HITUNG_HPP_MENU, sesi, { keAwal(Rute.LOGIN) }) { backStack ->
+            HitungHppScreen(
+                onKembali = { navController.popBackStack() },
+                produkIdAwal = backStack.arguments?.getString("produkId"),
+            )
         }
         composableTerjaga(Rute.PEMBELIAN, sesi, { keAwal(Rute.LOGIN) }) {
             PembelianScreen(onKembali = { navController.popBackStack() })
@@ -281,6 +288,7 @@ fun PosNavHost(
                 onKembali = { navController.popBackStack() },
                 onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
                 barcodeAwal = backStack.arguments?.getString("barcode"),
+                onAturResep = { id -> navController.navigate(TujuanRute.hitungHppMenu(id)) },
             )
         }
         composableTerjaga(Rute.PENGATURAN, sesi, { keAwal(Rute.LOGIN) }) {

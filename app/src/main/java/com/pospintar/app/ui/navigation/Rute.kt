@@ -56,6 +56,8 @@ enum class Rute(val path: String, val izin: Permission?) {
     PRODUK("produk", Permission.KELOLA_INVENTORI),
     /** Hitung HPP ala Kalkuliner: bahan baku, HPP, harga saran, target jual, belanja, simulasi promo. */
     HITUNG_HPP("hitung-hpp", Permission.KELOLA_INVENTORI),
+    /** Layar HPP yang langsung memuat satu menu (dari form produk "Atur resep & HPP"). */
+    HITUNG_HPP_MENU("hitung-hpp/{produkId}", Permission.KELOLA_INVENTORI),
     /** Supplier & Purchase Order (T15). */
     PEMBELIAN("pembelian", Permission.KELOLA_INVENTORI),
     // --- Laporan (T16) ---
@@ -91,6 +93,8 @@ object TujuanRute {
 
     fun checkout(orderId: String? = null) =
         if (orderId == null) "kasir/checkout" else "kasir/checkout?orderId=" + android.net.Uri.encode(orderId)
+
+    fun hitungHppMenu(produkId: String) = "hitung-hpp/" + android.net.Uri.encode(produkId)
 
     fun qris(orderId: String) = "kasir/qris/" + android.net.Uri.encode(orderId)
 }

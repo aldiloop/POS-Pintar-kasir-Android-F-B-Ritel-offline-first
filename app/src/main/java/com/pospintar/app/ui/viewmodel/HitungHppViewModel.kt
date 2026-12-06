@@ -34,6 +34,13 @@ import kotlinx.coroutines.launch
 data class DraftBaris(val bahanId: String, val qtyTampil: Double)
 
 /**
+ * Satu baris rincian biaya (tenaga kerja atau overhead) untuk SELURUH jumlah produksi.
+ * [uraian] kosong = baris hasil muat dari produk (layar memberi label default).
+ * Rincian hanya hidup di draft; yang tersimpan ke produk hanya totalnya per porsi.
+ */
+data class BarisBiaya(val id: Long, val uraian: String, val nilai: Long)
+
+/**
  * HPP & Bahan Baku (gabungan total, alur bahan dulu): layar ini dimulai dari
  * bahan — kelola master bahan (tambah/ubah/beli/nonaktifkan) + susun resep
  * draft — baru di akhir dikonfirmasi jadi produk (pilih menu yang sudah ada
@@ -95,9 +102,55 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
     private val _draftHasilBatch = MutableStateFlow(1)
     val draftHasilBatch: StateFlow<Int> = _draftHasilBatch.asStateFlow()
 
+    /** Rincian biaya tenaga kerja untuk seluruh jumlah produksi. */
+    private val _biayaTenaga = MutableStateFlow<List<BarisBiaya>>(emptyList())
+    val biayaTenaga: StateFlow<List<BarisBiaya>> = _biayaTenaga.asStateFlow()
+
+    /** Rincian biaya overhead (listrik, gas, kemasan, …) untuk seluruh jumlah produksi. */
+    private val _biayaOverhead = MutableStateFlow<List<BarisBiaya>>(emptyList())
+    val biayaOverhead: StateFlow<List<BarisBiaya>> = _biayaOverhead.asStateFlow()
+
+    private var idBarisBerikut = 1L
+
     private val _pesan = MutableStateFlow<Pesan?>(null)
     val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
     fun pesanDitampilkan() { _pesan.value = null }
+
+    private var menuAwalDimuat = false
+
+    /**
+     * Dibuka dari form produk ("Atur resep & HPP"): muat menu itu sekali saja,
+     * supaya putar layar / recompose tidak menimpa draft yang sedang diedit.
+     */
+    fun pilihMenuAwal(productId: String) {
+        if (menuAwalDimuat) return
+        menuAwalDimuat = true
+        pilihMenu(productId)
+    }
+
+    /** Tambah baris biaya; [tenaga] true = tenaga kerja, false = overhead. */
+    fun tambahBiaya(tenaga: Boolean, uraian: String) {
+        val baru = BarisBiaya(idBarisBerikut++, uraian, 0)
+        if (tenaga) _biayaTenaga.value = _biayaTenaga.value + baru
+        else _biayaOverhead.value = _biayaOverhead.value + baru
+    }
+
+    fun ubahBiaya(tenaga: Boolean, id: Long, uraian: String, nilai: Long) {
+        val ubah = { daftar: List<BarisBiaya> ->
+            daftar.map { if (it.id == id) it.copy(uraian = uraian, nilai = nilai.coerceAtLeast(0)) else it }
+        }
+        if (tenaga) _biayaTenaga.value = ubah(_biayaTenaga.value)
+        else _biayaOverhead.value = ubah(_biayaOverhead.value)
+    }
+
+    fun hapusBiaya(tenaga: Boolean, id: Long) {
+        if (tenaga) _biayaTenaga.value = _biayaTenaga.value.filterNot { it.id == id }
+        else _biayaOverhead.value = _biayaOverhead.value.filterNot { it.id == id }
+    }
+
+    /** Satu baris biaya hasil muat (total produksi) bila nilainya > 0. */
+    private fun barisMuat(nilaiTotal: Long): List<BarisBiaya> =
+        if (nilaiTotal > 0) listOf(BarisBiaya(idBarisBerikut++, "", nilaiTotal)) else emptyList()
 
     /**
      * Pilih menu tujuan simpan (atau null = menu baru) lalu muat datanya ke draft.
@@ -117,10 +170,16 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
                 _draftBaris.value = emptyList()
                 _draftCara.value = CaraHitungHpp.PER_PORSI
                 _draftHasilBatch.value = 1
+                _biayaTenaga.value = emptyList()
+                _biayaOverhead.value = emptyList()
                 return@launch
             }
             val produk = repo.produk.ambil(productId) ?: return@launch
-            val hasil = produk.hasilBatchPorsi.coerceAtLeast(1)
+            // Per porsi = jumlah produksi 1 (nilai hasilBatchPorsi lama diabaikan).
+            val hasil = if (produk.caraHitungHpp == CaraHitungHpp.PER_BATCH) produk.hasilBatchPorsi.coerceAtLeast(1) else 1
+            val overheadPorsi = produk.biayaOverhead.takeIf { it > 0 } ?: produk.biayaLain.coerceAtLeast(0)
+            _biayaTenaga.value = barisMuat(produk.biayaTenagaKerja.coerceAtLeast(0) * hasil)
+            _biayaOverhead.value = barisMuat(overheadPorsi * hasil)
             val baris = repo.bahanBaku.ambilResep(productId).map { r ->
                 // Tampil batch = qty per porsi × hasil porsi; tampil per porsi = apa adanya.
                 val qtyTampil = if (produk.caraHitungHpp == CaraHitungHpp.PER_BATCH) r.qtyPerPorsi * hasil else r.qtyPerPorsi
@@ -135,24 +194,15 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /**
-     * Ganti cara hitung. Jumlah bahan per porsi TIDAK berubah — yang berubah
-     * hanya satuan tampil: ke batch, qty tampil dikali hasil porsi; ke per
-     * porsi, qty tampil dibagi hasil porsi.
+     * Jumlah produksi (gaya spreadsheet HPP): semua jumlah bahan dan biaya di
+     * layar adalah untuk SELURUH produksi ini; HPP per porsi = total ÷ jumlah.
+     * 1 = per porsi (PER_PORSI), > 1 = per batch (PER_BATCH). Jumlah bahan
+     * yang sudah diketik TIDAK diubah — yang berubah hanya pembaginya.
      */
-    fun setCara(cara: CaraHitungHpp) {
-        val lama = _draftCara.value
-        if (lama == cara) return
-        val hasil = _draftHasilBatch.value.coerceAtLeast(1).toDouble()
-        _draftBaris.value = _draftBaris.value.map { b ->
-            val qty = if (cara == CaraHitungHpp.PER_BATCH) b.qtyTampil * hasil else b.qtyTampil / hasil
-            b.copy(qtyTampil = qty)
-        }
-        _draftCara.value = cara
-    }
-
-    /** Ubah hasil jadi per 1x masak (dijepit ≥ 1); jumlah tampil tidak berubah. */
-    fun setHasilBatch(hasil: Int) {
-        _draftHasilBatch.value = hasil.coerceAtLeast(1)
+    fun setJumlahProduksi(jumlah: Int) {
+        val n = jumlah.coerceAtLeast(1)
+        _draftHasilBatch.value = n
+        _draftCara.value = if (n > 1) CaraHitungHpp.PER_BATCH else CaraHitungHpp.PER_PORSI
     }
 
     /** Tambah bahan ke draft (atau timpa qty bila sudah ada). */

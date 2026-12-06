@@ -69,3 +69,25 @@ fun hargaDariMarginBersih(hpp: Long, biayaLain: Long, marginPersen: Double): Lon
     if (!mentah.isFinite() || mentah <= 0) return 0
     return bulatkanKe500Naik(bulatGenap(mentah))
 }
+
+/** Bulatkan harga ke atas ke kelipatan [kelipatan] (mis. 100, 500, 1000); 0 bila harga ≤ 0. */
+fun bulatkanKeAtas(harga: Long, kelipatan: Long): Long {
+    if (harga <= 0) return 0
+    if (kelipatan <= 1) return harga
+    return ((harga + kelipatan - 1) / kelipatan) * kelipatan
+}
+
+/**
+ * Harga jual dari modal per porsi + target untung %, dibulatkan ke atas ke [kelipatan].
+ * [dariHargaJual] true = margin (untung % dari harga jual: harga = modal ÷ (1 − %));
+ * false = markup (untung % dari modal: harga = modal × (1 + %)).
+ * 0 bila modal ≤ 0, persen negatif, atau margin ≥ 100%.
+ */
+fun hargaDariTargetUntung(modal: Long, persen: Double, dariHargaJual: Boolean, kelipatan: Long): Long {
+    if (modal <= 0 || persen < 0 || !persen.isFinite()) return 0
+    if (dariHargaJual && persen >= 100) return 0
+    val mentah = if (dariHargaJual) modal.toDouble() / (1.0 - persen / 100.0)
+    else modal.toDouble() * (1.0 + persen / 100.0)
+    if (!mentah.isFinite() || mentah <= 0) return 0
+    return bulatkanKeAtas(bulatGenap(mentah), kelipatan)
+}

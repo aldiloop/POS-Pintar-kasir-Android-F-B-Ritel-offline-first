@@ -93,6 +93,8 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
         tipe: TipeProduk,
         lacakStok: Boolean,
         biayaLain: Long,
+        /** Dipanggil dengan id produk bila tersimpan (mis. lanjut ke layar resep & HPP). */
+        setelahTersimpan: ((String) -> Unit)? = null,
     ) {
         viewModelScope.launch {
             val outlet = settings.outletAktifId.first()
@@ -131,6 +133,7 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
                 runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
             }
             _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
+            if (hasil == HasilSimpan.Berhasil) setelahTersimpan?.invoke(produk.id)
         }
     }
 

@@ -84,6 +84,8 @@ fun ProdukScreen(
     onKembali: () -> Unit,
     onBuatPo: () -> Unit,
     barcodeAwal: String? = null,
+    /** Buka layar HPP untuk menu ini (resep, tenaga kerja, overhead, harga). */
+    onAturResep: (String) -> Unit = {},
     vm: ProdukViewModel = viewModel(factory = ProdukViewModel.Factory),
     vmBahan: BahanBakuViewModel = viewModel(factory = BahanBakuViewModel.Factory),
 ) {
@@ -298,13 +300,24 @@ fun ProdukScreen(
     }
 
     if (tambahBaru || editProduk != null) {
-        DialogProduk(
-            ada = editProduk,
+        val ada = editProduk
+        val hppResep by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+        LaunchedEffect(ada?.id) { ada?.let { vmBahan.muatResep(it.id) } }
+        // Modal menu ber-resep = HPP bahan dari resep + tenaga kerja + overhead per porsi.
+        val modalResep = if (ada != null && ada.tipe == TipeProduk.MENU) {
+            hppResep?.let { it + ada.biayaTenagaKerja.coerceAtLeast(0) + (ada.biayaOverhead.takeIf { o -> o > 0 } ?: ada.biayaLain.coerceAtLeast(0)) }
+        } else null
+        FormProduk(
+            ada = ada,
             kategori = kategori,
             barcodeAwal = barcodeAwal,
-            vmBahan = vmBahan,
-            onSimpan = { nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak, biayaLain ->
-                vm.simpanProduk(editProduk, nama, hargaJual, hpp, stok, stokMin, barcode, sku, katId, tipe, lacak, biayaLain)
+            modalResep = modalResep,
+            onSimpan = { i, bukaResep ->
+                vm.simpanProduk(
+                    ada, i.nama, i.hargaJual, i.hpp, i.stok, i.stokMinimum, i.barcode, i.sku,
+                    i.categoryId, i.tipe, i.lacakStok, i.biayaLain,
+                    setelahTersimpan = if (bukaResep) onAturResep else null,
+                )
                 tambahBaru = false
                 editProduk = null
             },
@@ -404,291 +417,6 @@ fun ProdukScreen(
             },
         )
     }
-}
-
-/** Form tambah/ubah produk (T14.2, R18-AC2/AC3). Menu yang sudah tersimpan bisa diisi resep. */
-@Composable
-private fun DialogProduk(
-    ada: Product?,
-    kategori: List<Category>,
-    barcodeAwal: String? = null,
-    vmBahan: BahanBakuViewModel,
-    onSimpan: (String, Long, Long, Int, Int, String?, String?, String?, TipeProduk, Boolean, Long) -> Unit,
-    onBatal: () -> Unit,
-) {
-    var nama by remember { mutableStateOf(ada?.nama ?: "") }
-    var hargaJual by remember { mutableStateOf(ada?.hargaJual?.toString() ?: "") }
-    var hpp by remember { mutableStateOf(ada?.hpp?.toString() ?: "") }
-    var biayaLain by remember { mutableStateOf(ada?.biayaLain?.toString() ?: "") }
-    var stok by remember { mutableStateOf(ada?.stok?.toString() ?: "0") }
-    var stokMin by remember { mutableStateOf(ada?.stokMinimum?.toString() ?: "0") }
-    var barcode by remember { mutableStateOf(ada?.barcode ?: barcodeAwal ?: "") }
-    var sku by remember { mutableStateOf(ada?.sku ?: "") }
-    var katId by remember { mutableStateOf(ada?.categoryId) }
-    var tipeRetail by remember { mutableStateOf(ada?.tipe != TipeProduk.MENU) }
-    var lacak by remember { mutableStateOf(ada?.lacakStok ?: true) }
-    // Baris tambah resep (hanya dipakai bila menu sudah tersimpan).
-    var pilihBahan by remember { mutableStateOf(false) }
-    var bahanPilih by remember { mutableStateOf<BahanBaku?>(null) }
-    var qtyBaru by remember { mutableStateOf("") }
-    // Kalkulator Harga: target margin bersih (default) atau markup + harga saran.
-    var targetMargin by remember { mutableStateOf(true) }
-    var targetPersen by remember { mutableStateOf("") }
-    var hargaSaran by remember { mutableStateOf<Long?>(null) }
-
-    val resep by vmBahan.resep.collectAsStateWithLifecycle()
-    val hppTerhitung by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
-    // HPP efektif: HPP resep menang atas isian manual bila menu punya resep.
-    val hppEfektif = hppTerhitung ?: hpp.toLongOrNull() ?: 0
-    val hargaEfektif = hargaJual.toLongOrNull() ?: 0
-    val biayaEfektif = biayaLain.toLongOrNull()?.coerceAtLeast(0) ?: 0
-    val bahanAktif by vmBahan.bahanAktif.collectAsStateWithLifecycle()
-    LaunchedEffect(ada?.id) {
-        ada?.let { vmBahan.muatResep(it.id) }
-    }
-
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(if (ada == null) R.string.produk_tambah else R.string.produk_edit_judul)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.produk_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = hargaJual, onValueChange = { hargaJual = it.filter(Char::isDigit); hargaSaran = null }, label = { Text(stringResource(R.string.produk_harga_jual)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = hpp, onValueChange = { hpp = it.filter(Char::isDigit); hargaSaran = null }, label = { Text(stringResource(R.string.produk_hpp)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(), readOnly = hppTerhitung != null)
-                // Kartu Kalkulator Harga: margin, markup, dan harga saran (update otomatis).
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.harga_kalkulator_judul), style = MaterialTheme.typography.labelMedium)
-                        Text(stringResource(R.string.harga_rumus_info), style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(
-                            value = biayaLain,
-                            onValueChange = { biayaLain = it.filter(Char::isDigit); hargaSaran = null },
-                            label = { Text(stringResource(R.string.harga_biaya_lain)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        if (hppEfektif > 0 && hargaEfektif > 0) {
-                            Text(
-                                stringResource(R.string.harga_laba_per_pcs) + ": " +
-                                    RupiahFormatter.format(labaPerPcs(hppEfektif, hargaEfektif, biayaEfektif)),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            marginKotorDariHarga(hppEfektif, hargaEfektif)?.let {
-                                Text(
-                                    stringResource(R.string.harga_margin_kotor) + ": " + formatPersen(it),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            markupDariHarga(hppEfektif, hargaEfektif)?.let {
-                                Text(
-                                    stringResource(R.string.harga_markup) + ": " + formatPersen(it),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                            marginBersihDariHarga(hppEfektif, hargaEfektif, biayaEfektif)?.let {
-                                Text(
-                                    stringResource(R.string.harga_margin_bersih) + ": " + formatPersen(it),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        } else {
-                            Text(stringResource(R.string.harga_belum_bisa), style = MaterialTheme.typography.bodySmall)
-                        }
-                        // Dua pilihan target disusun vertikal (satu per baris, lebar penuh)
-                        // supaya label tidak terpotong di dialog yang sempit.
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Checkbox(checked = targetMargin, onCheckedChange = { targetMargin = true; hargaSaran = null })
-                                Text(
-                                    stringResource(R.string.harga_target_margin),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Checkbox(checked = !targetMargin, onCheckedChange = { targetMargin = false; hargaSaran = null })
-                                Text(
-                                    stringResource(R.string.harga_target_markup),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                        OutlinedTextField(
-                            value = targetPersen,
-                            onValueChange = { targetPersen = it.filter { c -> c.isDigit() || c == ',' || c == '.' }; hargaSaran = null },
-                            label = { Text(stringResource(R.string.harga_target_persen)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        // Target 0% boleh (harga = modal, dibulatkan ke 500); margin harus < 100%.
-                        val pctTarget = targetPersen.trim().replace(',', '.').toDoubleOrNull()
-                        val targetValid = pctTarget != null && pctTarget.isFinite() && pctTarget >= 0 &&
-                            (!targetMargin || pctTarget < 100)
-                        Button(
-                            onClick = {
-                                val pct = pctTarget ?: return@Button
-                                hargaSaran = if (targetMargin) {
-                                    hargaDariMarginBersih(hppEfektif, biayaEfektif, pct)
-                                } else {
-                                    hargaDariMarkup(hppEfektif, pct)
-                                }
-                            },
-                            enabled = hppEfektif > 0 && targetValid,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.harga_hitung_saran)) }
-                        hargaSaran?.let { saran ->
-                            if (saran > 0) {
-                                Text(
-                                    stringResource(R.string.harga_saran, RupiahFormatter.format(saran)),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                OutlinedButton(
-                                    onClick = { hargaJual = saran.toString() },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                ) { Text(stringResource(R.string.harga_pakai_harga)) }
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(value = stok, onValueChange = { stok = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_stok)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = stokMin, onValueChange = { stokMin = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.produk_stok_minimum)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text(stringResource(R.string.produk_barcode)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text(stringResource(R.string.produk_sku)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = tipeRetail, onCheckedChange = { tipeRetail = it })
-                    Text(stringResource(R.string.produk_tipe_retail))
-                    Checkbox(checked = !tipeRetail, onCheckedChange = { tipeRetail = !it })
-                    Text(stringResource(R.string.produk_tipe_menu))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = lacak, onCheckedChange = { lacak = it })
-                    Text(stringResource(R.string.produk_lacak_stok))
-                }
-                if (kategori.isNotEmpty()) {
-                    Text(stringResource(R.string.produk_kategori), style = MaterialTheme.typography.labelMedium)
-                    kategori.forEach { k ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = katId == k.id, onCheckedChange = { katId = if (it) k.id else null })
-                            Text(k.nama)
-                        }
-                    }
-                }
-                // Seksi resep: hanya untuk menu yang sudah tersimpan (butuh id produk).
-                if (ada != null && !tipeRetail) {
-                    Text(stringResource(R.string.resep_judul), style = MaterialTheme.typography.labelMedium)
-                    hppTerhitung?.let {
-                        Text(
-                            stringResource(R.string.resep_hpp_terhitung, RupiahFormatter.format(it)),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    Text(stringResource(R.string.resep_hpp_info), style = MaterialTheme.typography.bodySmall)
-                    if (resep.isEmpty()) {
-                        Text(stringResource(R.string.resep_kosong), style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Column(
-                            Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            resep.forEach { row ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        row.bahan.nama + " — " + formatJumlah(row.resep.qtyPerPorsi) + " " + row.bahan.satuan,
-                                        modifier = Modifier.weight(1f),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    IconButton(onClick = { vmBahan.hapusResep(row.resep.id) }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.hapus))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // Tambah bahan ke resep (bahan yang sudah ada: qty ditimpa).
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box {
-                            OutlinedButton(onClick = { pilihBahan = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(bahanPilih?.nama ?: stringResource(R.string.resep_pilih_bahan))
-                            }
-                            DropdownMenu(expanded = pilihBahan, onDismissRequest = { pilihBahan = false }) {
-                                if (bahanAktif.isEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.bahan_kosong)) },
-                                        onClick = { pilihBahan = false },
-                                    )
-                                } else {
-                                    bahanAktif.forEach { b ->
-                                        DropdownMenuItem(
-                                            text = { Text(b.nama + " (" + b.satuan + ")") },
-                                            onClick = { bahanPilih = b; pilihBahan = false },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        OutlinedTextField(
-                            value = qtyBaru,
-                            onValueChange = { qtyBaru = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                            label = { Text(stringResource(R.string.resep_qty)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            val produk = ada
-                            val bahan = bahanPilih
-                            val qty = parseJumlahDesimal(qtyBaru)
-                            if (produk != null && bahan != null && qty != null) {
-                                val sudahAda = resep.firstOrNull { it.bahan.id == bahan.id }
-                                if (sudahAda != null) vmBahan.ubahQtyResep(sudahAda.resep.id, qty)
-                                else vmBahan.tambahResep(produk.id, bahan.id, qty)
-                                bahanPilih = null
-                                qtyBaru = ""
-                            }
-                        },
-                        enabled = bahanPilih != null && parseJumlahDesimal(qtyBaru) != null,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.resep_tambah)) }
-                } else if (ada == null && !tipeRetail) {
-                    Text(stringResource(R.string.resep_belum_tersimpan), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSimpan(
-                        nama,
-                        hargaJual.toLongOrNull() ?: -1,
-                        hpp.toLongOrNull() ?: -1,
-                        stok.toIntOrNull() ?: 0,
-                        stokMin.toIntOrNull() ?: 0,
-                        barcode, sku, katId,
-                        if (tipeRetail) TipeProduk.RETAIL else TipeProduk.MENU,
-                        lacak,
-                        biayaLain.toLongOrNull()?.coerceAtLeast(0) ?: 0,
-                    )
-                },
-                enabled = nama.isNotBlank(),
-            ) { Text(stringResource(R.string.simpan)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
-        },
-    )
 }
 
 /** Dialog sesuaikan stok: stok baru + alasan wajib (T14.5, R19-AC4). */

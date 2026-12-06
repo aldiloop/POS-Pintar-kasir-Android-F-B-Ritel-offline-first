@@ -881,4 +881,89 @@
     <string name="aktivasi_tombol">Aktifkan</string>
     <string name="aktivasi_kode_salah">Kode salah, periksa lagi atau minta kode baru.</string>
     <string name="aktivasi_bantuan">Kode hanya berlaku di HP ini. Bila data aplikasi dihapus, aktivasi bisa diulang dengan kode yang sama.</string>
+    <!-- Rombak HPP & Bahan Baku + form produk (ketuk-pilih, susunan spreadsheet HPP) -->
+    <string name="hpp_tab_nav">HPP</string>
+    <string name="hpp_tab_hitung">Hitung HPP</string>
+    <string name="hpp_tab_bahan">Bahan Baku</string>
+    <string name="hpp_s1">1. Data produk</string>
+    <string name="hpp_s2">2. Biaya bahan baku</string>
+    <string name="hpp_s3">3. Biaya tenaga kerja</string>
+    <string name="hpp_s4">4. Biaya overhead</string>
+    <string name="hpp_s5">5. HPP (harga pokok produksi)</string>
+    <string name="hpp_s6">6. Penentuan harga jual</string>
+    <string name="hpp_s7">7. Analisa margin</string>
+    <string name="hpp_s8">8. Ringkasan</string>
+    <string name="hpp_lainnya">Hitung lainnya (target, belanja, promo)</string>
+    <string name="hpp_menu_baru_opsi">Menu baru</string>
+    <string name="hpp_jumlah_produksi">Jumlah produksi (porsi)</string>
+    <string name="hpp_jumlah_produksi_ketik">Jumlah lain</string>
+    <string name="hpp_jumlah_info">Isi jumlah bahan dan biaya untuk seluruh produksi ini. HPP per porsi = total biaya ÷ jumlah produksi.</string>
+    <string name="hpp_tabel_jumlah">Jumlah</string>
+    <string name="hpp_ketuk_bahan">Ketuk bahan untuk menambah:</string>
+    <string name="hpp_bahan_baru_chip">+ Bahan baru</string>
+    <string name="hpp_cari_bahan">Cari bahan</string>
+    <string name="hpp_jumlah_bahan_judul">Jumlah %1$s</string>
+    <string name="hpp_jumlah_bahan_label">Jumlah (%1$s)</string>
+    <string name="hpp_subtotal">%1$s</string>
+    <string name="hpp_tambah">Tambah</string>
+    <string name="hpp_total_tenaga">Total biaya tenaga kerja</string>
+    <string name="hpp_total_overhead">Total biaya overhead</string>
+    <string name="hpp_uraian">Uraian</string>
+    <string name="hpp_biaya_rp">Biaya (Rp)</string>
+    <string name="hpp_ketuk_tambah_biaya">Ketuk untuk menambah:</string>
+    <string name="hpp_biaya_kosong">Belum ada. Boleh dikosongkan.</string>
+    <string name="hpp_total_produksi">Total biaya produksi (%1$d porsi)</string>
+    <string name="hpp_per_porsi_label">HPP per porsi</string>
+    <string name="hpp_untung_dari">Hitung untung dari:</string>
+    <string name="hpp_dari_harga">Harga jual (margin)</string>
+    <string name="hpp_dari_modal">Modal (markup)</string>
+    <string name="hpp_untung_persen">Untung yang diinginkan</string>
+    <string name="hpp_persen_lain">Untung (%)</string>
+    <string name="hpp_dibulatkan">Bulatkan harga ke atas ke kelipatan</string>
+    <string name="hpp_harga_ikut_target">Mengikuti target untung. Ketik harga sendiri untuk mengubah.</string>
+    <string name="hpp_legend_hpp">HPP %1$s</string>
+    <string name="hpp_legend_untung">Untung %1$s</string>
+    <string name="hpp_legend_rugi">Rugi %1$s per porsi</string>
+    <string name="hpp_grafik_judul">HPP vs harga jual (per porsi)</string>
+    <string name="hpp_isi_harga_dulu">Tambah bahan, lalu pilih target untung atau isi harga jual untuk melihat analisa.</string>
+    <string-array name="hpp_opsi_tenaga">
+        <item>Tenaga kerja langsung</item>
+        <item>Juru masak</item>
+        <item>Pembantu</item>
+        <item>Lainnya</item>
+    </string-array>
+    <string-array name="hpp_opsi_overhead">
+        <item>Listrik</item>
+        <item>Gas</item>
+        <item>Kemasan</item>
+        <item>Air</item>
+        <item>Penyusutan alat</item>
+        <item>Sewa tempat</item>
+        <item>Lainnya</item>
+    </string-array>
+    <string name="bahan_beli_dalam">Dibeli dalam satuan</string>
+    <string name="bahan_pakai_dalam">Dipakai di resep dalam satuan</string>
+    <string name="bahan_satuan_lain">Lainnya</string>
+    <string name="bahan_satuan_ketik">Tulis satuan</string>
+    <string name="bahan_isi_per">1 %1$s isi berapa %2$s?</string>
+    <string name="bahan_konversi_otomatis">1 %1$s = %2$s %3$s (otomatis)</string>
+    <string name="bahan_harga_beli">Harga beli per %1$s (Rp)</string>
+    <string name="bahan_harga_hasil">= %1$s per %2$s</string>
+    <string name="bahan_stok_dalam">Stok sekarang (%1$s)</string>
+    <string name="bahan_stok_min_dalam">Ingatkan bila stok di bawah (%1$s)</string>
+    <string name="bahan_stok_hasil">= %1$s %2$s</string>
+    <string name="produk_jenis">Jenis produk</string>
+    <string name="produk_harga_beli">Harga beli / modal per pcs (Rp)</string>
+    <string name="produk_modal_porsi">Modal per porsi (Rp)</string>
+    <string name="produk_modal_resep">Modal per porsi (dari resep): %1$s</string>
+    <string name="produk_atur_resep">Atur resep &amp; HPP</string>
+    <string name="produk_simpan_atur_resep">Simpan &amp; atur resep</string>
+    <string name="produk_resep_info">Modal menu bisa dihitung otomatis dari resep, tenaga kerja, dan overhead.</string>
+    <string name="produk_harga_dari_untung">Hitung harga jual dari untung:</string>
+    <string name="produk_untung_ringkas">Untung %1$s per pcs • margin %2$s</string>
+    <string name="produk_rugi_ringkas">Rugi %1$s per pcs</string>
+    <string name="produk_untung_ringkas_porsi">Untung %1$s per porsi • margin %2$s</string>
+    <string name="produk_rugi_ringkas_porsi">Rugi %1$s per porsi</string>
+    <string name="produk_lainnya">Barcode &amp; SKU</string>
+    <string name="produk_stok_awal">Stok sekarang</string>
 </resources>
