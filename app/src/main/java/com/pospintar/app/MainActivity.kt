@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -15,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pospintar.app.ui.navigation.PosNavHost
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.LayarPesan
@@ -43,11 +43,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val sessionManager = container.sessionManager
         setContent {
-            // Tema default terang (putih); gelap hanya bila pengguna mengaktifkannya.
-            val temaGelap by container.settingsStore.temaGelap.collectAsStateWithLifecycle(initialValue = false)
+            // Perbaikan force close rilis 2026-12-06: JANGAN pakai
+            // collectAsStateWithLifecycle() di sini. Fungsi itu membaca
+            // LocalLifecycleOwner, yang belum ada saat komposisi pertama
+            // setContent jalan — di build rilis (R8) komposisi pertama itu
+            // jalan lebih awal sehingga aplikasi langsung mental dengan
+            // "CompositionLocal LocalLifecycleOwner not present" (logcat
+            // 12:44 WIB, dibuktikan lewat ADB). collectAsState() biasa
+            // tidak butuh LifecycleOwner, jadi aman di debug maupun rilis.
+            val temaGelap by container.settingsStore.temaGelap.collectAsState(initialValue = false)
             PosPintarTheme(gelap = temaGelap) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val status by startupViewModel.status.collectAsStateWithLifecycle()
+                    val status by startupViewModel.status.collectAsState()
                     when (val s = status) {
                         StatusAwal.Memuat -> LayarMemuat()
                         StatusAwal.KunciTidakTerbaca -> {
@@ -79,8 +86,8 @@ class MainActivity : ComponentActivity() {
                             onTombol = startupViewModel::buka,
                         )
                         is StatusAwal.Siap -> {
-                            val sesi by sessionManager.sesi.collectAsStateWithLifecycle()
-                            val terkunci by sessionManager.terkunci.collectAsStateWithLifecycle()
+                            val sesi by sessionManager.sesi.collectAsState()
+                            val terkunci by sessionManager.terkunci.collectAsState()
                             val aktif = sesi
                             val tertutup = terkunci && aktif != null
                             Box(Modifier.fillMaxSize()) {
