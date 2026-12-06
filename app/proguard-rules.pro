@@ -5,6 +5,15 @@
 # dan aplikasi jadi bisa dibuka — tapi optimasi R8 yang bikin aplikasi halus, jadi
 # dihidupkan lagi. Bedanya sekarang: perekam crash (crash-pos-pintar.txt) sudah ada
 # di aplikasi, jadi kalau masih mental, penyebab pastinya ketahuan dari file itu.
+# HASIL DIAGNOSIS 2026-12-06 ~12:34 WIB: optimasi penuh (9e173ba) MASIH mental,
+# matikan R8 Full Mode saja (2f78158/fc24977) JUGA MASIH mental, dan file
+# crash-pos-pintar.txt tetap tidak muncul (crash terjadi sebelum perekam sempat
+# jalan). Satu-satunya build yang terbukti bisa dibuka adalah -dontoptimize
+# (6ed2637). Jadi penyebabnya adalah langkah OPTIMASI R8 itu sendiri, bukan
+# shrinking dan bukan Full Mode. -dontoptimize dihidupkan lagi supaya ada versi
+# rilis yang jalan dan bisa dijual; diagnosis akar masalah dilanjutkan lewat
+# Kiro (Opus 5.5) agar optimasi bisa dihidupkan lagi nanti dengan tepat.
+-dontoptimize
 
 # --- Room (T1.4) ---
 -keep class * extends androidx.room.RoomDatabase
