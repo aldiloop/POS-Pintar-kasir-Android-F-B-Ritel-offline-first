@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pospintar.app.backup.AlasanGagalOtomatis
 import com.pospintar.app.backup.AturanPengingat
+import com.pospintar.app.backup.StatusBackupOtomatis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -160,6 +162,37 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PENGINGAT_TUNDA] = waktu }
     }
 
+    /** URI folder SAF backup otomatis saat tutup shift (R38-AC15). null = nonaktif. */
+    val backupOtomatisFolder: Flow<String?> = dataStore.data.map { it[BACKUP_OTOMATIS_FOLDER] }
+
+    /** Hasil backup otomatis terakhir; null = belum pernah berjalan. */
+    val statusBackupOtomatis: Flow<StatusBackupOtomatis?> = dataStore.data.map { p ->
+        p[BACKUP_OTOMATIS_WAKTU]?.let { waktu ->
+            val alasan = p[BACKUP_OTOMATIS_GAGAL]?.let { n -> AlasanGagalOtomatis.entries.firstOrNull { it.name == n } }
+            StatusBackupOtomatis(waktu, alasan)
+        }
+    }
+
+    /** null mematikan backup otomatis dan menghapus status terakhirnya. */
+    suspend fun setBackupOtomatisFolder(uri: String?) {
+        dataStore.edit {
+            if (uri == null) {
+                it.remove(BACKUP_OTOMATIS_FOLDER)
+                it.remove(BACKUP_OTOMATIS_WAKTU)
+                it.remove(BACKUP_OTOMATIS_GAGAL)
+            } else {
+                it[BACKUP_OTOMATIS_FOLDER] = uri
+            }
+        }
+    }
+
+    suspend fun setStatusBackupOtomatis(waktu: Long, alasan: AlasanGagalOtomatis?) {
+        dataStore.edit {
+            it[BACKUP_OTOMATIS_WAKTU] = waktu
+            if (alasan == null) it.remove(BACKUP_OTOMATIS_GAGAL) else it[BACKUP_OTOMATIS_GAGAL] = alasan.name
+        }
+    }
+
     suspend fun setOnboardingSelesai(selesai: Boolean) {
         dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
     }
@@ -291,6 +324,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
         private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")
         private val PENGINGAT_TUNDA = longPreferencesKey("pengingat_backup_tunda_sampai")
+        private val BACKUP_OTOMATIS_FOLDER = stringPreferencesKey("backup_otomatis_folder")
+        private val BACKUP_OTOMATIS_WAKTU = longPreferencesKey("backup_otomatis_waktu")
+        private val BACKUP_OTOMATIS_GAGAL = stringPreferencesKey("backup_otomatis_gagal")
         private val SYNC_URL = stringPreferencesKey("sync_url")
         private val SYNC_KODE = stringPreferencesKey("sync_kode_perangkat")
         private val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")

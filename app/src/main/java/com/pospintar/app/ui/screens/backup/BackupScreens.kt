@@ -89,6 +89,13 @@ fun BackupScreen(
     val pilihLokasi = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME_POSBAK)) { uri ->
         vm.lokasiDipilih(uri)
     }
+    val pilihFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        vm.folderDipilih(uri)
+    }
+    val folderOtomatis by vm.folderOtomatis.collectAsStateWithLifecycle()
+    val namaFolderOtomatis by vm.namaFolderOtomatis.collectAsStateWithLifecycle()
+    val statusOtomatis by vm.statusOtomatis.collectAsStateWithLifecycle()
+    var konfirmasiMatikanOtomatis by rememberSaveable { mutableStateOf(false) }
     val mintaIzinNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         notifDiizinkan = vm.notifikasiDiizinkan()
     }
@@ -109,6 +116,10 @@ fun BackupScreen(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(Intent.createChooser(kirim, judulBagikan))
+            }
+            PermintaanBackup.PilihFolder -> {
+                vm.permintaanDitangani()
+                pilihFolder.launch(null)
             }
             null -> Unit
         }
@@ -154,6 +165,46 @@ fun BackupScreen(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     mintaIzinNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
+            },
+        )
+
+        HorizontalDivider()
+        BagianBackupOtomatis(
+            aktif = folderOtomatis != null,
+            namaFolder = namaFolderOtomatis,
+            status = statusOtomatis?.let { st ->
+                st.alasan?.let { a ->
+                    stringResource(R.string.backup_otomatis_terakhir_gagal, TanggalFormatter.tanggalJam(st.waktu), vm.teksAlasanOtomatis(a))
+                } ?: stringResource(R.string.backup_otomatis_terakhir_ok, TanggalFormatter.tanggalJam(st.waktu))
+            },
+            statusGagal = statusOtomatis?.berhasil == false,
+            sibuk = s.sedangProses,
+            onAktif = { aktif -> if (aktif) vm.mulaiAturOtomatis() else konfirmasiMatikanOtomatis = true },
+            onUbah = vm::mulaiAturOtomatis,
+            onSekarang = vm::backupOtomatisSekarang,
+        )
+    }
+
+    if (s.dialogOtomatis) {
+        DialogPasswordOtomatis(
+            pesan = s.pesanDialogOtomatis,
+            onKonfirmasi = vm::konfirmasiPasswordOtomatis,
+            onBatal = vm::tutupDialogOtomatis,
+        )
+    }
+    if (konfirmasiMatikanOtomatis) {
+        AlertDialog(
+            onDismissRequest = { konfirmasiMatikanOtomatis = false },
+            title = { Text(stringResource(R.string.backup_otomatis_matikan_judul)) },
+            text = { Text(stringResource(R.string.backup_otomatis_matikan_pesan)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    konfirmasiMatikanOtomatis = false
+                    vm.matikanOtomatisDikonfirmasi()
+                }) { Text(stringResource(R.string.backup_otomatis_matikan_tombol), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { konfirmasiMatikanOtomatis = false }) { Text(stringResource(R.string.batal)) }
             },
         )
     }
@@ -273,6 +324,83 @@ private fun DialogPasswordBackup(
                     enabled = pw.isNotEmpty() && ulangi.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.bagikan)) }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
+    )
+}
+
+/** Backup otomatis saat tutup shift (R38-AC15). */
+@Composable
+private fun BagianBackupOtomatis(
+    aktif: Boolean,
+    namaFolder: String?,
+    status: String?,
+    statusGagal: Boolean,
+    sibuk: Boolean,
+    onAktif: (Boolean) -> Unit,
+    onUbah: () -> Unit,
+    onSekarang: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.backup_otomatis_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Switch(checked = aktif, onCheckedChange = onAktif, enabled = !sibuk)
+        }
+        Text(stringResource(R.string.backup_otomatis_keterangan), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.backup_otomatis_saran_folder), style = MaterialTheme.typography.bodySmall)
+        if (!aktif) return@Column
+        Text(
+            stringResource(R.string.backup_otomatis_folder, namaFolder?.ifEmpty { null } ?: stringResource(R.string.backup_otomatis_folder_tanpa_nama)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        status?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (statusGagal) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        OutlinedButton(onClick = onSekarang, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.backup_otomatis_sekarang))
+        }
+        OutlinedButton(onClick = onUbah, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.backup_otomatis_ubah))
+        }
+    }
+}
+
+/** Password backup otomatis dua kali; disimpan terenkripsi di HP ini (R38-AC15). */
+@Composable
+private fun DialogPasswordOtomatis(
+    pesan: Pesan?,
+    onKonfirmasi: (CharArray, CharArray) -> Unit,
+    onBatal: () -> Unit,
+) {
+    var pw by remember { mutableStateOf("") }
+    var ulangi by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onBatal,
+        title = { Text(stringResource(R.string.backup_otomatis_judul)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.backup_otomatis_peringatan_password), style = MaterialTheme.typography.bodyMedium)
+                KolomPassword(pw, { pw = it.take(PANJANG_MAKS_ISIAN) }, R.string.backup_password_label)
+                KolomPassword(ulangi, { ulangi = it.take(PANJANG_MAKS_ISIAN) }, R.string.backup_password_ulangi)
+                Text(stringResource(R.string.backup_password_aturan), style = MaterialTheme.typography.bodySmall)
+                TeksPesan(pesan)
+                Button(
+                    onClick = {
+                        val a = pw.toCharArray()
+                        val b = ulangi.toCharArray()
+                        pw = ""
+                        ulangi = ""
+                        onKonfirmasi(a, b)
+                    },
+                    enabled = pw.isNotEmpty() && ulangi.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.backup_otomatis_pilih_folder)) }
             }
         },
         confirmButton = {},

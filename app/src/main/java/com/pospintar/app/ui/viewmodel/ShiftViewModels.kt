@@ -101,7 +101,13 @@ class ShiftViewModel(private val container: AppContainer) : ViewModel() {
             val hasil = runCatching { repo.shift.tutupShift(shift.id, kasAkhir) }
                 .getOrElse { HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.shift_tutup_selesai, galat = false)
-            if (hasil == HasilShift.Berhasil) _ringkasan.value = repo.shift.ringkasanShift(shift.id)
+            if (hasil == HasilShift.Berhasil) {
+                _ringkasan.value = repo.shift.ringkasanShift(shift.id)
+                // Backup otomatis (R38-AC15) berjalan setelah transaksi tutup shift tersimpan,
+                // lewat WorkManager agar tetap selesai walau layar ditutup. Siapa pun yang menutup.
+                val dijadwalkan = runCatching { container.jadwalkanBackupOtomatisBilaAktif() }.getOrDefault(false)
+                if (dijadwalkan) _pesan.value = Pesan(R.string.shift_tutup_selesai_backup, galat = false)
+            }
         }
     }
 
