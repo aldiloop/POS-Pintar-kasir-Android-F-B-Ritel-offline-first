@@ -1,0 +1,176 @@
+package com.pospintar.app.ui.adaptif
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.pospintar.app.PosPintarApp
+import com.pospintar.app.data.ModeUsaha
+import com.pospintar.app.data.Peran
+import com.pospintar.app.data.repository.HasilCheckout
+import com.pospintar.app.data.repository.HasilKeranjang
+import com.pospintar.app.ui.navigation.PosNavHost
+import com.pospintar.app.ui.navigation.Rute
+import com.pospintar.app.ui.screens.auth.DialogPin
+import com.pospintar.app.ui.screens.inventori.ProdukScreen
+import com.pospintar.app.ui.screens.kasir.DialogItemCepat
+import com.pospintar.app.ui.screens.kasir.KeranjangScreen
+import com.pospintar.app.ui.screens.kasir.RiwayatScreen
+import com.pospintar.app.ui.screens.laporan.LaporanScreen
+import com.pospintar.app.ui.screens.settings.PembayaranScreen
+import com.pospintar.app.ui.screens.settings.PengaturanScreen
+import com.pospintar.app.ui.screens.toko.PiutangScreen
+import com.pospintar.app.ui.theme.PosPintarTheme
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Tangkapan layar R50 (bukan uji fungsional): layar asli dengan data demo dirender di kotak
+ * 360×640 dp (HP potret) dan 1024×768 dp (tablet landscape), [LocalUkuranLayar] diatur sesuai
+ * ukuran itu. PNG disimpan di `files/tangkapan/` aplikasi lalu ditarik workflow
+ * `tangkapan-adaptif.yml` untuk diperiksa manual (teks terpotong, tombol berhimpitan, area kosong).
+ * Perangkat uji harus ≥ 1024×768 dp (workflow mengatur `wm size`/`wm density`).
+ */
+@RunWith(AndroidJUnit4::class)
+class TangkapLayarAdaptifTest {
+    @get:org.junit.Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private class Layar(val nama: String, val lebar: Int, val tinggi: Int, val isi: @Composable () -> Unit)
+
+    private var layar by mutableStateOf<Layar?>(null)
+
+    private val folder: File by lazy {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        File(ctx.getExternalFilesDir(null), "tangkapan").apply { mkdirs() }
+    }
+
+    @Test
+    fun tangkapSemua() {
+        val nomorStruk = siapkanData()
+        rule.setContent {
+            val l = layar
+            if (l != null) {
+                key(l.nama, l.lebar) {
+                    CompositionLocalProvider(LocalUkuranLayar provides UkuranLayar.dariDp(l.lebar.toFloat(), l.tinggi.toFloat())) {
+                        PosPintarTheme(gelap = false) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.background,
+                                    modifier = Modifier.requiredSize(l.lebar.dp, l.tinggi.dp).testTag(TAG),
+                                ) { l.isi() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val sesi = app().container.sessionManager
+        for ((w, h) in listOf(360 to 640, 1024 to 768)) {
+            val akhiran = "${w}x$h"
+            tangkap(Layar("kasir_$akhiran", w, h) { PosNavHost(ruteAwal = Rute.KASIR, sesi = sesi) })
+            tangkap(Layar("keranjang_$akhiran", w, h) { KeranjangScreen(onKembali = {}, onBayar = {}, onDitahan = {}) })
+            tangkap(Layar("riwayat_$akhiran", w, h) { RiwayatScreen(onKembali = {}, onBuka = {}) }) {
+                if (w >= 840 && nomorStruk != null) rule.onNodeWithText(nomorStruk).performClick()
+            }
+            tangkap(Layar("produk_$akhiran", w, h) { ProdukScreen(onKembali = {}, onBuatPo = {}) }) {
+                if (w >= 840) rule.onNodeWithText(PRODUK_DIKLIK, substring = true).performClick()
+            }
+            tangkap(Layar("piutang_$akhiran", w, h) { PiutangScreen(onKembali = {}) })
+            tangkap(Layar("laporan_$akhiran", w, h) { LaporanScreen(onKembali = {}) })
+            tangkap(Layar("pengaturan_$akhiran", w, h) {
+                PengaturanScreen(
+                    onKembali = {}, onBackup = {}, onKeamanan = {}, onGantiPin = {}, onSinkronisasi = {},
+                    onPembayaran = {}, onBantuan = {}, onResetDemoSelesai = {},
+                )
+            })
+            tangkap(Layar("pembayaran_$akhiran", w, h) { PembayaranScreen(onKembali = {}) })
+            // Dialog/sheet: jendela terpisah; semua root ditangkap.
+            tangkap(Layar("itemcepat_$akhiran", w, h) { DialogItemCepat(onSimpan = { _, _, _ -> }, onBatal = {}) })
+            tangkap(Layar("pin_$akhiran", w, h) {
+                DialogPin(
+                    judul = "PIN Pemilik", pesanAtas = null, panjangPin = 2, pesan = null, sedangProses = false,
+                    onAngka = {}, onHapus = {}, onOk = {}, onBatal = {},
+                )
+            })
+        }
+    }
+
+    private fun tangkap(l: Layar, aksi: () -> Unit = {}) {
+        rule.runOnIdle { layar = l }
+        rule.waitForIdle()
+        Thread.sleep(800)
+        runCatching(aksi)
+        rule.waitForIdle()
+        Thread.sleep(800)
+        rule.waitForIdle()
+        runCatching { simpan(l.nama, rule.onNodeWithTag(TAG).captureToImage().asAndroidBitmap()) }
+        // Dialog/bottom sheet ada di jendela sendiri: simpan setiap root tambahan.
+        val roots = rule.onAllNodes(isRoot())
+        val n = roots.fetchSemanticsNodes().size
+        for (i in 1 until n) runCatching { simpan(l.nama + "_jendela$i", roots[i].captureToImage().asAndroidBitmap()) }
+    }
+
+    private fun simpan(nama: String, bmp: Bitmap) {
+        FileOutputStream(File(folder, "$nama.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun app() = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as PosPintarApp
+
+    /** Data demo Ritel + Owner login + 3 transaksi lunas + keranjang berisi 3 item. */
+    private fun siapkanData(): String? = runBlocking {
+        val c = app().container
+        c.databaseManager.buka()
+        val repo = c.repositori
+        val outletId = repo.demoSeeder.seedJikaPerlu(ModeUsaha.RETAIL)
+        c.settingsStore.setOutletAktif(outletId, ModeUsaha.RETAIL)
+        c.settingsStore.setOnboardingSelesai(true)
+        val db = c.databaseManager.database!!
+        val owner = db.userDao().ambilAktifPerPeran(Peran.OWNER).first()
+        c.sessionManager.masuk(owner)
+        repo.shift.bukaShift(outletId, owner.id, 200_000)
+        val produk = db.produkDao().daftarProduk(outletId)
+        var nomor: String? = null
+        repeat(3) { n ->
+            var orderId: String? = null
+            produk.drop(n).take(2).forEach { p ->
+                (repo.kasir.keranjang.tambahProduk(outletId, owner.id, p.id, izinkanStokMinus = true) as? HasilKeranjang.Berhasil)?.let { orderId = it.orderId }
+            }
+            orderId?.let { id ->
+                (repo.kasir.checkout.bayarTunai(id, owner.id, 1_000_000, izinkanStokMinus = true) as? HasilCheckout.Berhasil)?.let { nomor = it.nomorStruk }
+            }
+        }
+        produk.take(3).forEach { p -> repo.kasir.keranjang.tambahProduk(outletId, owner.id, p.id, izinkanStokMinus = true) }
+        PRODUK_DIKLIK = produk.first().nama
+        nomor
+    }
+
+    private companion object {
+        const val TAG = "layar"
+        var PRODUK_DIKLIK = ""
+    }
+}
