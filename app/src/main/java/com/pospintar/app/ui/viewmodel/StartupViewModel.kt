@@ -13,6 +13,7 @@ import com.pospintar.app.PosPintarApp
 import com.pospintar.app.backup.BackupExporter
 import com.pospintar.app.backup.PengingatBackupAndroid
 import com.pospintar.app.backup.PengingatStokMenipisWorker
+import com.pospintar.app.shift.PengingatTutupShiftAndroid
 import com.pospintar.app.data.crypto.DatabaseManager
 import com.pospintar.app.ui.navigation.Rute
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,7 @@ class StartupViewModel(private val container: AppContainer, private val app: App
                 try {
                     PengingatBackupAndroid.jadwalkanHarian(app)
                     PengingatStokMenipisWorker.jadwalkanHarian(app)
+                    PengingatTutupShiftAndroid.jadwalkan(app, container.settingsStore.jamTutupShift.first())
                 } catch (diabaikan: Exception) {
                 }
             }

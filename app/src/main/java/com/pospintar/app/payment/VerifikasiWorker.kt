@@ -15,6 +15,7 @@ import com.pospintar.app.data.repository.CheckoutUseCase
 import com.pospintar.app.data.repository.PaymentUseCase
 import com.pospintar.app.data.repository.RoomPortKasir
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /**
  * Worker verifikasi pembayaran (T13A.4, T13A.10; R39-AC5, AC12).
@@ -39,7 +40,10 @@ class VerifikasiWorker(appContext: Context, params: WorkerParameters) : Coroutin
             null
         } ?: return Result.success()
         val port = RoomPortKasir(db)
-        val paymentUseCase = PaymentUseCase(port, CheckoutUseCase(port, kodePerangkat = { container.kodePerangkatAktif }))
+        val paymentUseCase = PaymentUseCase(port, CheckoutUseCase(
+            port, kodePerangkat = { container.kodePerangkatAktif },
+            bukaShiftOtomatis = { container.settingsStore.bukaShiftOtomatis.first() },
+        ))
         val verifier = PaymentVerifier(port, paymentUseCase)
         return try {
             for (payment in port.daftarPaymentPendingGateway()) {

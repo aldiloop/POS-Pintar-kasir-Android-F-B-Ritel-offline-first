@@ -1047,6 +1047,24 @@ class ShiftRepository(
         HasilShift.Berhasil
     }
 
+    /**
+     * Ubah modal awal shift yang masih terbuka (R26-AC7), misalnya setelah shift dibuka otomatis
+     * dengan modal dari kas akhir shift sebelumnya. Dicatat di AuditLog (nilai lama → baru).
+     */
+    suspend fun ubahModalAwal(shiftId: String, modalBaru: Long, userId: String?): HasilShift = db.withTransaction {
+        if (modalBaru < 0) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.MODAL_TIDAK_VALID)
+        val shift = db.shiftDao().ambilShift(shiftId)
+            ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        if (shift.selesai != null) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_ADA_SHIFT_TERBUKA)
+        if (shift.modalAwal == modalBaru) return@withTransaction HasilShift.Berhasil
+        val t = jam.sekarang()
+        val tersimpan = shift.copy(modalAwal = modalBaru, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        db.shiftDao().upsert(tersimpan)
+        db.syncDao().antrekan(PayloadSync.shift(tersimpan, t))
+        audit.catat(shift.outletId, userId, AksiAudit.UBAH_MODAL_SHIFT, refId = shift.id, detail = "dari=${shift.modalAwal}; ke=$modalBaru")
+        HasilShift.Berhasil
+    }
+
     /** Ringkasan shift untuk layar tutup shift & riwayat (T17.5). */
     suspend fun ringkasanShift(shiftId: String): RingkasanShift? = db.withTransaction {
         val shift = db.shiftDao().ambilShift(shiftId) ?: return@withTransaction null

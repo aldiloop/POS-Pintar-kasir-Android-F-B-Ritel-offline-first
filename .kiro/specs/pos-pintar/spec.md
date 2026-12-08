@@ -232,7 +232,7 @@ Pengguna baru dapat mulai berjualan setelah tepat 3 langkah onboarding.
 2. Saat pembayaran sukses, dalam satu transaksi database: Order menjadi `PAID`, Payment tersimpan, stok berkurang (R19), poin pelanggan bertambah (R28), kuota voucher berkurang (R31), dan entri `SyncQueue` dibuat.
 3. Nomor struk unik per outlet, format `OUTLETKODE-YYYYMMDD-NNNN`, berurutan per hari. Jika sinkronisasi antar perangkat aktif (R43), kode perangkat 2 karakter disisipkan (`OUTLETKODE-KP-YYYYMMDD-NNNN`) agar nomor tetap unik lintas perangkat.
 4. Struk tampil di layar dan dapat dibagikan sebagai teks/gambar lewat share sheet Android (WhatsApp, dll.) tanpa izin penyimpanan. Jika printer Bluetooth dikonfigurasi, struk juga dapat dicetak (R42).
-5. Checkout ditolak bila tidak ada shift terbuka untuk kasir tersebut (R26), dengan tombol pintas "Buka Shift".
+5. Checkout ditolak bila tidak ada shift terbuka untuk kasir tersebut (R26), dengan tombol pintas "Buka Shift", kecuali buka shift otomatis aktif (R26-AC7).
 6. Transaksi `PAID` dapat di-void hanya oleh Owner/Manager (atau kasir dengan persetujuan PIN Manager); void mengembalikan stok dan mencatat alasan.
 7. Retur item dari transaksi `PAID` menambah stok (R19) dan tercatat sebagai arus kas keluar.
 
@@ -407,6 +407,8 @@ Pengguna baru dapat mulai berjualan setelah tepat 3 langkah onboarding.
 4. Ringkasan tutup shift menampilkan penjualan per metode pembayaran, jumlah transaksi, dan selisih; dapat dibagikan.
 5. Satu kasir hanya boleh punya satu shift terbuka per outlet; shift tidak dapat ditutup jika masih ada transaksi `OPEN` miliknya di luar bill meja (aplikasi menawarkan Tahan atau Void).
 6. Riwayat shift dapat dilihat Owner/Manager.
+7. Buka shift otomatis (default aktif, diatur Owner/Manager di layar Shift): bila kasir belum membuka shift, shift dibuka di transaksi pembayaran yang sama saat transaksi pertama lunas, dengan modal awal = kas akhir tercatat shift terakhir outlet (0 bila belum ada). AuditLog `BUKA_SHIFT` mencatat "otomatis". Modal awal shift terbuka dapat diubah dengan AuditLog `UBAH_MODAL_SHIFT` (nilai lama → baru). Hanya untuk pengguna aktif; bila dimatikan, berlaku AC5 di R9 (checkout ditolak).
+8. Pengingat tutup shift (opsional, diatur Owner/Manager): pada jam yang dipilih, pengguna yang shift-nya masih terbuka melihat pop-up "Tutup shift sekarang?" dengan pilihan Tutup shift (membuka dialog tutup shift, kas akhir tetap diisi) atau Nanti (tunda 30 menit). Saat aplikasi tertutup, WorkManager menampilkan notifikasi tanpa data sensitif. Shift tidak pernah ditutup otomatis.
 
 #### R27 — Multi-outlet, dashboard, dan outlet switcher
 *Diubah pada Revisi 1: AC4 dan AC6 (multi-outlet lintas perangkat bila backend sync aktif).*

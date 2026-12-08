@@ -551,7 +551,7 @@
     <string name="cek_mutasi_tersimpan">Hasil cek mutasi tersimpan.</string>
     <string name="cek_mutasi_gagal">Gagal menyimpan. Coba lagi.</string>
     <string name="checkout_uang_kurang">Uang diterima kurang dari total %1$s.</string>
-    <string name="checkout_butuh_shift">Buka shift dulu sebelum checkout.</string>
+    <string name="checkout_butuh_shift">Buka shift dulu sebelum checkout (atau nyalakan \"Buka shift otomatis\" di layar Shift).</string>
     <string name="checkout_gagal_data_utuh">Checkout gagal. Data transaksi tetap utuh, silakan coba lagi.</string>
     <string name="metode_tunai">Tunai</string>
     <string name="metode_kartu">Kartu Debit/Kredit</string>
@@ -824,6 +824,23 @@
     <string name="shift_tutup_gagal_transaksi">Masih ada transaksi terbuka (bukan bill meja). Selesaikan dulu.</string>
     <string name="shift_tutup_selesai">Shift ditutup. Selisih dicatat.</string>
     <string name="shift_tutup_selesai_backup">Shift ditutup. Selisih dicatat. Backup otomatis sedang dibuat.</string>
+    <!-- Buka shift otomatis + pengingat tutup shift (R26-AC7/AC8) -->
+    <string name="shift_ubah_modal">Ubah</string>
+    <string name="shift_ubah_modal_judul">Ubah modal awal</string>
+    <string name="shift_modal_diubah">Modal awal diubah.</string>
+    <string name="shift_pengaturan_judul">Pengaturan shift</string>
+    <string name="shift_buka_otomatis">Buka shift otomatis</string>
+    <string name="shift_buka_otomatis_keterangan">Bila kasir lupa buka shift, shift dibuka sendiri saat transaksi pertama dibayar. Modal awal diambil dari kas akhir shift sebelumnya dan bisa diubah.</string>
+    <string name="shift_pengingat_jam">Pengingat tutup shift: jam %1$s</string>
+    <string name="shift_pengingat_mati">Pengingat tutup shift: mati</string>
+    <string name="shift_pengingat_keterangan">Pada jam ini muncul konfirmasi untuk menutup shift. Shift tidak pernah ditutup otomatis karena kas akhir harus dihitung.</string>
+    <string name="shift_pengingat_atur">Atur jam</string>
+    <string name="shift_pengingat_matikan">Matikan pengingat</string>
+    <string name="shift_pengingat_judul">Tutup shift sekarang?</string>
+    <string name="shift_pengingat_pesan">Sudah lewat jam %1$s dan shift Anda masih terbuka. Tutup shift sekarang atau ingatkan lagi 30 menit lagi.</string>
+    <string name="shift_pengingat_teks">Sudah lewat jam %1$s dan shift masih terbuka. Buka aplikasi untuk menutup shift.</string>
+    <string name="shift_pengingat_nanti">Nanti (30 menit)</string>
+    <string name="shift_pengingat_kanal">Pengingat tutup shift</string>
     <string name="shift_kas_masuk">Kas masuk</string>
     <string name="shift_kas_keluar">Kas keluar</string>
     <string name="shift_catat_kas">Catat Kas Masuk/Keluar</string>

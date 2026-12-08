@@ -210,6 +210,30 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         }
     }
 
+    /** Buka shift otomatis saat transaksi pertama bila kasir lupa (R26-AC7). Default aktif. */
+    val bukaShiftOtomatis: Flow<Boolean> = dataStore.data.map { it[BUKA_SHIFT_OTOMATIS] ?: true }
+
+    suspend fun setBukaShiftOtomatis(aktif: Boolean) {
+        dataStore.edit { it[BUKA_SHIFT_OTOMATIS] = aktif }
+    }
+
+    /** Jam pengingat tutup shift dalam menit sejak 00:00 (R26-AC8). null = tanpa pengingat. */
+    val jamTutupShift: Flow<Int?> = dataStore.data.map { p -> p[JAM_TUTUP_SHIFT]?.takeIf { it in 0 until 24 * 60 } }
+
+    suspend fun setJamTutupShift(menit: Int?) {
+        dataStore.edit {
+            if (menit == null) it.remove(JAM_TUTUP_SHIFT) else it[JAM_TUTUP_SHIFT] = menit.coerceIn(0, 24 * 60 - 1)
+            it.remove(TUTUP_SHIFT_TUNDA)
+        }
+    }
+
+    /** Pengingat tutup shift ditunda sampai waktu ini (epoch ms). */
+    val tutupShiftDitundaSampai: Flow<Long> = dataStore.data.map { it[TUTUP_SHIFT_TUNDA] ?: 0L }
+
+    suspend fun setTutupShiftDitundaSampai(waktu: Long) {
+        dataStore.edit { it[TUTUP_SHIFT_TUNDA] = waktu }
+    }
+
     suspend fun setOnboardingSelesai(selesai: Boolean) {
         dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
     }
@@ -345,6 +369,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val BACKUP_OTOMATIS_FOLDER = stringPreferencesKey("backup_otomatis_folder")
         private val BACKUP_OTOMATIS_WAKTU = longPreferencesKey("backup_otomatis_waktu")
         private val BACKUP_OTOMATIS_GAGAL = stringPreferencesKey("backup_otomatis_gagal")
+        private val BUKA_SHIFT_OTOMATIS = booleanPreferencesKey("buka_shift_otomatis")
+        private val JAM_TUTUP_SHIFT = intPreferencesKey("jam_tutup_shift_menit")
+        private val TUTUP_SHIFT_TUNDA = longPreferencesKey("tutup_shift_tunda_sampai")
         private val SYNC_URL = stringPreferencesKey("sync_url")
         private val SYNC_KODE = stringPreferencesKey("sync_kode_perangkat")
         private val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")

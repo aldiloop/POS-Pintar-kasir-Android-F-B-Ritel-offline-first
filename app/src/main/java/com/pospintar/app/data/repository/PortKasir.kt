@@ -86,6 +86,12 @@ interface PortKasir {
     suspend fun tambahCicilan(cicilan: CicilanPiutang)
     suspend fun jumlahCicilan(piutangId: String): Int
 
+    /** Shift terakhir yang sudah ditutup di outlet (modal awal shift otomatis). */
+    suspend fun shiftTerakhirSelesai(outletId: String): Shift?
+
+    /** Simpan shift baru (buka shift otomatis saat checkout). */
+    suspend fun tambahShift(shift: Shift)
+
     // --- CRM / promo untuk checkout (T19–T20, R28, R31) ---
     suspend fun ambilCustomer(id: String): Customer?
     suspend fun ambilVoucherById(id: String): Voucher?
@@ -138,6 +144,8 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     override suspend fun simpanPiutang(piutang: Piutang) = db.tokoDao().upsertPiutang(piutang)
     override suspend fun tambahCicilan(cicilan: CicilanPiutang) = db.tokoDao().insertCicilan(cicilan)
     override suspend fun jumlahCicilan(piutangId: String) = db.tokoDao().jumlahCicilan(piutangId)
+    override suspend fun shiftTerakhirSelesai(outletId: String) = db.shiftDao().ambilShiftTerakhirSelesai(outletId)
+    override suspend fun tambahShift(shift: Shift) = db.shiftDao().insert(shift)
 
     override suspend fun ambilCustomer(id: String) = db.pelangganDao().ambil(id)
     override suspend fun ambilVoucherById(id: String) = db.promoDao().ambilVoucherById(id)
