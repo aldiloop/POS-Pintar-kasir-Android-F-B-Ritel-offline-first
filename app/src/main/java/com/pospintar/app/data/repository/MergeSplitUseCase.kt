@@ -184,17 +184,9 @@ class MergeSplitUseCase(
     }
 
     private suspend fun hitungUlang(order: Order): Order {
-        val r = kalkulator.hitung(port.ambilItem(order.id).map { it.keBarisHarga() })
-        return order.copy(
-            subtotal = r.subtotal,
-            diskonPromo = r.potonganPromo,
-            diskonMember = r.diskonMember,
-            diskonVoucher = r.diskonVoucher,
-            potonganPoin = r.potonganPoin,
-            diskon = r.totalDiskon,
-            total = r.total,
-            updatedAt = jam.sekarang(),
-            syncStatus = SyncStatus.PENDING,
-        )
+        // Setiap bill hasil gabung/split dikenai service/pajak outlet sendiri (R45).
+        val (kalk, biaya) = port.kalkulatorOutlet(kalkulator, order.outletId)
+        val r = kalk.hitung(port.ambilItem(order.id).map { it.keBarisHarga() })
+        return order.denganRincian(r, biaya, jam.sekarang())
     }
 }

@@ -32,6 +32,9 @@ object EksporCsv {
         appendLine("Laba kotor;${ringkasan.labaKotor}")
         appendLine("Laba bersih;${ringkasan.labaBersih}")
         appendLine("Jumlah transaksi;${ringkasan.jumlahTransaksi}")
+        // R45: hanya ditulis bila ada, agar CSV toko tanpa pajak tidak berubah.
+        if (ringkasan.service != 0L) appendLine("Service charge (termasuk omzet);${ringkasan.service}")
+        if (ringkasan.pajak != 0L) appendLine("Pajak terkumpul (di luar omzet);${ringkasan.pajak}")
         appendLine()
         appendLine("Arus kas")
         appendLine("Metode;Kas masuk")

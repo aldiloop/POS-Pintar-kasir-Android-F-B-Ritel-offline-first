@@ -96,6 +96,7 @@ fun CheckoutScreen(
             BarisRingkas(stringResource(R.string.kasir_jumlah_item, item.sumOf { it.qty }), "")
             BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(order?.subtotal ?: 0))
             BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(order?.diskon ?: 0))
+            order?.let { BarisBiaya(it) }
             BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(total), tebal = true)
             HorizontalDivider()
 

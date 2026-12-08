@@ -352,6 +352,11 @@
     <string name="keranjang_subtotal">Subtotal</string>
     <string name="keranjang_total_diskon">Total diskon</string>
     <string name="keranjang_total">Total</string>
+    <!-- Service charge + pajak (R45) -->
+    <string name="keranjang_service">Service %1$d%%</string>
+    <string name="keranjang_pajak">%1$s %2$d%%</string>
+    <string name="pajak_pb1">PB1</string>
+    <string name="pajak_ppn">PPN</string>
     <string name="keranjang_catatan">Catatan</string>
     <string name="keranjang_catatan_isi">Catatan: %1$s</string>
     <string name="keranjang_catatan_petunjuk">Contoh: tanpa es</string>
@@ -464,6 +469,8 @@
     <string name="struk_judul">Struk</string>
     <string name="struk_detail_judul">Detail transaksi</string>
     <string name="struk_footer">Terima kasih sudah berbelanja.</string>
+    <string name="struk_service">Service %1$d%%</string>
+    <string name="struk_pajak">%1$s %2$d%%</string>
     <string name="struk_bagikan">Bagikan struk</string>
     <string name="struk_bagikan_teks">Bagikan sebagai teks</string>
     <string name="struk_bagikan_gambar">Bagikan sebagai gambar</string>
@@ -676,6 +683,9 @@
     <string name="laporan_food_cost_kosong">Belum ada penjualan di periode ini.</string>
     <string name="laporan_laba_bersih">Laba bersih</string>
     <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
+    <string name="laporan_service">Service charge</string>
+    <string name="laporan_pajak">Pajak terkumpul</string>
+    <string name="laporan_pajak_keterangan">Pajak tidak dihitung sebagai omzet karena harus disetor. Service charge termasuk omzet.</string>
     <string name="laporan_arus_kas">Arus kas</string>
     <string name="laporan_kas_masuk">Kas masuk</string>
     <string name="laporan_kas_keluar">Kas keluar</string>
@@ -809,6 +819,11 @@
     <string name="outlet_edit">Ubah outlet</string>
     <string name="outlet_alamat">Alamat</string>
     <string name="outlet_kode_struk">Kode struk</string>
+    <string name="outlet_biaya_judul">Service charge &amp; pajak</string>
+    <string name="outlet_service_persen">Service charge (%)</string>
+    <string name="outlet_pajak_persen">Pajak (%)</string>
+    <string name="outlet_biaya_keterangan">Isi 0 bila tidak dipakai. Service dihitung setelah diskon, lalu pajak dihitung dari tagihan + service. Contoh restoran: service 5%, PB1 10%.</string>
+    <string name="outlet_biaya_tidak_valid">Persen service dan pajak harus 0–50.</string>
     <string name="keranjang_pelanggan">Pelanggan</string>
     <string name="keranjang_pelanggan_cari">Cari nama atau nomor HP…</string>
     <string name="keranjang_pelanggan_lepas">Lepas pelanggan</string>

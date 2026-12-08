@@ -493,3 +493,15 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 | T22 | Pengujian | Semua |
 | T23 | GitHub Actions | R34, R35 |
 | T24 | Verifikasi akhir | R1, R2, R35, R36, R38, R41, R43 |
+
+---
+
+## T25 — Service charge dan pajak per outlet *(Rev. 2)*
+**Requirements:** R45, R31, R22, R42, R43
+
+- [x] T25.1 Kolom service/pajak di `outlets` dan `orders` + `MIGRASI_6_7` (R45-AC3, AC7).
+- [x] T25.2 `PriceCalculator`: tahap service lalu pajak setelah potongan; diterapkan di keranjang, bill meja, gabung/split, checkout (R45-AC2, AC3).
+- [x] T25.3 Edit outlet: service %, pajak %, PB1/PPN dengan audit (R45-AC1).
+- [x] T25.4 Baris service/pajak di keranjang, checkout, struk (R45-AC4); poin dari tagihan sebelum biaya (R45-AC5).
+- [x] T25.5 Laporan + CSV: omzet tanpa pajak, pajak & service bersih retur (R45-AC6); sync outlet/order (R43).
+- [ ] T25.6 Uji di perangkat: outlet service 5% + PB1 10%, transaksi Rp100.000 → total Rp115.500; retur sebagian; laporan pajak.

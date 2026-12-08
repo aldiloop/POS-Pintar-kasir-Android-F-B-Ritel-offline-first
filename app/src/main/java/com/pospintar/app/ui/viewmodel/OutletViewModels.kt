@@ -6,6 +6,7 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.Customer
 import com.pospintar.app.data.JenisVoucher
+import com.pospintar.app.data.JenisPajak
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Outlet
 import com.pospintar.app.data.PointLedger
@@ -88,10 +89,15 @@ class OutletViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode. */
-    fun ubahOutlet(outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha) {
+    fun ubahOutlet(
+        outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha,
+        servicePersen: Int? = null, pajakPersen: Int? = null, jenisPajak: JenisPajak? = null,
+    ) {
         viewModelScope.launch {
             val userId = container.sessionManager.sesi.value?.userId ?: return@launch
-            val hasil = runCatching { repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId) }
+            val hasil = runCatching {
+                repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId, servicePersen, pajakPersen, jenisPajak)
+            }
                 .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = when (hasil) {
                 HasilSimpan.Berhasil -> Pesan(R.string.outlet_tersimpan, galat = false)

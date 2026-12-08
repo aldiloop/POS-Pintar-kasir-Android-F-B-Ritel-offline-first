@@ -44,6 +44,8 @@ import com.pospintar.app.data.dao.UserDao
  *   `biayaLain` dipertahankan sebagai cermin nilainya — lihat MasterEntities.kt).
  * - v6: kolom `caraHitungHpp` + `hasilBatchPorsi` di `products` (cara hitung HPP
  *   bebas per menu: per porsi atau per batch; resep tetap disimpan per porsi).
+ * - v7: service charge + pajak (R45): `servicePersen`, `pajakPersen`, `jenisPajak` di `outlets`;
+ *   `service`, `servicePersen`, `pajak`, `pajakPersen`, `jenisPajak` di `orders`.
  */
 @Database(
     entities = [
@@ -80,7 +82,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pembelianBahanDao(): PembelianBahanDao
 
     companion object {
-        const val VERSI = 6
+        const val VERSI = 7
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -190,8 +192,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Service charge + pajak (R45). Default 0 / 'PB1' = data lama tanpa pajak. */
+        val MIGRASI_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `outlets` ADD COLUMN `servicePersen` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `outlets` ADD COLUMN `pajakPersen` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `outlets` ADD COLUMN `jenisPajak` TEXT NOT NULL DEFAULT 'PB1'")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `service` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `servicePersen` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `pajak` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `pajakPersen` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `jenisPajak` TEXT NOT NULL DEFAULT 'PB1'")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6)
+        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

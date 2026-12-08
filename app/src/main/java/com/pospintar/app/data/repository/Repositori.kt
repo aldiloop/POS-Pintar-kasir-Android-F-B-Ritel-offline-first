@@ -1,5 +1,7 @@
 package com.pospintar.app.data.repository
 
+import com.pospintar.app.util.BiayaTambahan
+import com.pospintar.app.data.JenisPajak
 import androidx.room.withTransaction
 import com.pospintar.app.data.AksesDitolakException
 import com.pospintar.app.data.AksiAudit
@@ -152,21 +154,39 @@ class OutletRepository(
         return outlet
     }
 
-    /** Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode; hanya Owner. */
-    suspend fun ubahOutlet(outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha, userId: String): HasilSimpan {
+    /**
+     * Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode, dan service/pajak (R45);
+     * hanya Owner. Parameter biaya null = tidak diubah. Persen di luar 0..50 ditolak.
+     */
+    suspend fun ubahOutlet(
+        outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha, userId: String,
+        servicePersen: Int? = null, pajakPersen: Int? = null, jenisPajak: JenisPajak? = null,
+    ): HasilSimpan {
         pastikanIzin(userId, Permission.PENGATURAN_OUTLET)
         if (nama.isBlank() || kodeStruk.isBlank()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
+        val rentang = 0..BiayaTambahan.PERSEN_MAKS
+        if ((servicePersen != null && servicePersen !in rentang) || (pajakPersen != null && pajakPersen !in rentang)) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
         val lama = db.outletDao().ambil(outletId)
             ?: return HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
         val t = jam.sekarang()
         val baru = lama.copy(
             nama = nama.trim(), alamat = alamat?.trim()?.takeIf { it.isNotEmpty() },
             kodeStruk = kodeStruk.trim().uppercase(), mode = mode,
+            servicePersen = servicePersen ?: lama.servicePersen,
+            pajakPersen = pajakPersen ?: lama.pajakPersen,
+            jenisPajak = jenisPajak ?: lama.jenisPajak,
             updatedAt = t, syncStatus = SyncStatus.PENDING,
         )
         db.outletDao().upsert(baru)
         db.syncDao().antrekan(PayloadSync.outlet(baru, t))
-        audit.catat(outletId, userId, AksiAudit.TAMBAH_OUTLET, refId = outletId, detail = "ubah outlet")
+        val detailBiaya = if (baru.servicePersen != lama.servicePersen || baru.pajakPersen != lama.pajakPersen || baru.jenisPajak != lama.jenisPajak) {
+            "; service=${lama.servicePersen}%->${baru.servicePersen}%; ${lama.jenisPajak}=${lama.pajakPersen}%->${baru.jenisPajak}=${baru.pajakPersen}%"
+        } else {
+            ""
+        }
+        audit.catat(outletId, userId, AksiAudit.TAMBAH_OUTLET, refId = outletId, detail = "ubah outlet$detailBiaya")
         return HasilSimpan.Berhasil
     }
 
@@ -438,6 +458,10 @@ data class RingkasanLaporan(
     val jumlahTransaksi: Int,
     /** Total HPP tercatat periode ini (Σ hppSnapshot × qty) — dasar food cost %. */
     val hpp: Long = 0,
+    /** Pajak terkumpul bersih setelah retur (R45); tidak termasuk omzet. */
+    val pajak: Long = 0,
+    /** Service charge bersih setelah retur (R45); sudah termasuk omzet. */
+    val service: Long = 0,
 )
 
 class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
@@ -445,7 +469,10 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
     suspend fun ringkasan(outletId: String, dari: Long, sampai: Long): RingkasanLaporan = db.withTransaction {
         val dao = db.laporanDao()
         // R22-AC1: omzet = Σ total transaksi PAID dikurangi retur periode yang sama.
-        val omzet = dao.omzet(outletId, dari, sampai) - dao.totalRetur(outletId, dari, sampai)
+        // R45: pajak adalah titipan untuk disetor, jadi dikeluarkan dari omzet; service tetap omzet.
+        val pajak = dao.totalPajak(outletId, dari, sampai) - dao.pajakRetur(outletId, dari, sampai)
+        val service = dao.totalService(outletId, dari, sampai) - dao.serviceRetur(outletId, dari, sampai)
+        val omzet = dao.omzet(outletId, dari, sampai) - dao.totalRetur(outletId, dari, sampai) - pajak
         val hpp = dao.totalHpp(outletId, dari, sampai)
         val pengeluaran = dao.totalPengeluaran(outletId, dari, sampai)
         RingkasanLaporan(
@@ -454,6 +481,8 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
             labaBersih = omzet - hpp - pengeluaran,
             jumlahTransaksi = dao.jumlahTransaksi(outletId, dari, sampai),
             hpp = hpp,
+            pajak = pajak,
+            service = service,
         )
     }
 
@@ -465,7 +494,7 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
             gab = RingkasanLaporan(
                 gab.omzet + r.omzet, gab.labaKotor + r.labaKotor,
                 gab.labaBersih + r.labaBersih, gab.jumlahTransaksi + r.jumlahTransaksi,
-                gab.hpp + r.hpp,
+                gab.hpp + r.hpp, gab.pajak + r.pajak, gab.service + r.service,
             )
         }
         return gab

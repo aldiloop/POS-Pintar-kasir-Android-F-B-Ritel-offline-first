@@ -548,6 +548,10 @@ class StrukViewModel(
         voucher = app.getString(R.string.potongan_voucher),
         poin = app.getString(R.string.potongan_poin),
         footer = app.getString(R.string.struk_footer),
+        service = app.getString(R.string.struk_service),
+        pajak = app.getString(R.string.struk_pajak),
+        namaPb1 = app.getString(R.string.pajak_pb1),
+        namaPpn = app.getString(R.string.pajak_ppn),
     )
 
     /** Teks struk untuk layar dan dibagikan (T9.4). */

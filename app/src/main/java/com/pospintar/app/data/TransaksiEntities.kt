@@ -1,5 +1,6 @@
 package com.pospintar.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -40,6 +41,21 @@ data class Order(
     /** Total semua diskon (jumlah empat kolom di atas). */
     val diskon: Long = 0,
     val total: Long = 0,
+    /**
+     * Service charge dan pajak (R45), sudah termasuk di [total]. Persen dan jenis pajak disalin
+     * dari outlet saat dihitung agar struk lama tidak berubah bila pengaturan outlet diubah.
+     * Ditambah di v7.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val service: Long = 0,
+    @ColumnInfo(defaultValue = "0")
+    val servicePersen: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val pajak: Long = 0,
+    @ColumnInfo(defaultValue = "0")
+    val pajakPersen: Int = 0,
+    @ColumnInfo(defaultValue = "'PB1'")
+    val jenisPajak: JenisPajak = JenisPajak.PB1,
     val voucherId: String? = null,
     val poinDitukar: Long = 0,
     val catatan: String? = null,

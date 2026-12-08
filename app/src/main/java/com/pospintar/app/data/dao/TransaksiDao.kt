@@ -288,7 +288,10 @@ interface ExpenseDao {
 /** Query agregasi laporan di SQL, bukan di memori (R23-AC5). Rentang waktu inklusif. */
 @Dao
 interface LaporanDao {
-    /** Omzet kotor sebelum retur: Σ total Order PAID (R22-AC1, AC4). Retur dikurangkan di T16. */
+    /**
+     * Σ total Order PAID sebelum retur (R22-AC1, AC4), masih termasuk pajak. Retur dan pajak
+     * (R45: pajak titipan, bukan pendapatan) dikurangkan di [com.pospintar.app.data.repository.LaporanRepository].
+     */
     @Query(
         "SELECT COALESCE(SUM(total), 0) FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
             "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai"
@@ -328,6 +331,41 @@ interface LaporanDao {
             "AND alasan LIKE 'Retur %' AND deletedAt IS NULL AND createdAt BETWEEN :dari AND :sampai"
     )
     suspend fun totalRetur(outletId: String, dari: Long, sampai: Long): Long
+
+    /** Σ pajak transaksi PAID periode (R45, laporan pajak). */
+    @Query(
+        "SELECT COALESCE(SUM(pajak), 0) FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalPajak(outletId: String, dari: Long, sampai: Long): Long
+
+    /** Σ service charge transaksi PAID periode (R45). */
+    @Query(
+        "SELECT COALESCE(SUM(service), 0) FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai"
+    )
+    suspend fun totalService(outletId: String, dari: Long, sampai: Long): Long
+
+    /**
+     * Bagian pajak dari uang retur periode (R45): uang retur sudah proporsional terhadap total
+     * Order, jadi bagian pajaknya = jumlah × pajak / total Order (dibulatkan ke bawah).
+     */
+    @Query(
+        "SELECT COALESCE(SUM(cm.jumlah * o.pajak / o.total), 0) FROM cash_movements cm " +
+            "JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
+            "AND cm.alasan LIKE 'Retur %' AND cm.deletedAt IS NULL AND o.total > 0 " +
+            "AND cm.createdAt BETWEEN :dari AND :sampai"
+    )
+    suspend fun pajakRetur(outletId: String, dari: Long, sampai: Long): Long
+
+    /** Bagian service dari uang retur periode (R45), dihitung seperti [pajakRetur]. */
+    @Query(
+        "SELECT COALESCE(SUM(cm.jumlah * o.service / o.total), 0) FROM cash_movements cm " +
+            "JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
+            "AND cm.alasan LIKE 'Retur %' AND cm.deletedAt IS NULL AND o.total > 0 " +
+            "AND cm.createdAt BETWEEN :dari AND :sampai"
+    )
+    suspend fun serviceRetur(outletId: String, dari: Long, sampai: Long): Long
 
     /** Kas masuk bersih per metode pembayaran dari transaksi PAID periode (R23-AC2). */
     @Query(
@@ -377,7 +415,7 @@ interface LaporanDao {
     /** Omzet per hari periode untuk grafik batang (R24-AC2). */
     @Query(
         "SELECT date(dibayarPada / 1000, 'unixepoch', 'localtime') AS tanggal, " +
-            "COALESCE(SUM(total), 0) AS omzet FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "COALESCE(SUM(total - pajak), 0) AS omzet FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
             "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai GROUP BY tanggal ORDER BY tanggal"
     )
     suspend fun omzetPerHari(outletId: String, dari: Long, sampai: Long): List<OmzetHarian>
@@ -385,7 +423,7 @@ interface LaporanDao {
     /** Omzet per jam hari ini untuk grafik per jam (T16.6, R24-AC2). */
     @Query(
         "SELECT CAST(strftime('%H', dibayarPada / 1000, 'unixepoch', 'localtime') AS INTEGER) AS jam, " +
-            "COALESCE(SUM(total), 0) AS omzet FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
+            "COALESCE(SUM(total - pajak), 0) AS omzet FROM orders WHERE outletId = :outletId AND status = 'PAID' " +
             "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai GROUP BY jam ORDER BY jam"
     )
     suspend fun omzetPerJam(outletId: String, dari: Long, sampai: Long): List<OmzetPerJam>

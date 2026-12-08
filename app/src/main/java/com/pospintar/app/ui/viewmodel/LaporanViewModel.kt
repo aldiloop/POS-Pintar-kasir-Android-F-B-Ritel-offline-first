@@ -250,6 +250,8 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
             sb.appendLine("Food cost: " + formatPersen(persen) + " (HPP " + RupiahFormatter.format(r.hpp) + ")")
         }
         sb.appendLine("Transaksi: " + r.jumlahTransaksi)
+        if (r.service != 0L) sb.appendLine("Service charge: " + RupiahFormatter.format(r.service))
+        if (r.pajak != 0L) sb.appendLine("Pajak terkumpul: " + RupiahFormatter.format(r.pajak))
         s.arusKas?.let { a ->
             sb.appendLine("Kas masuk: " + RupiahFormatter.format(a.totalMasuk))
             sb.appendLine("Kas keluar: " + RupiahFormatter.format(a.totalKeluar))

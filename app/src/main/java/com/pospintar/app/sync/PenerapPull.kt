@@ -15,6 +15,7 @@ import com.pospintar.app.data.JenisPoin
 import com.pospintar.app.data.JenisPromo
 import com.pospintar.app.data.JenisVoucher
 import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.data.JenisPajak
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.OperasiSync
 import com.pospintar.app.data.Order
@@ -41,6 +42,7 @@ import com.pospintar.app.data.Verifikasi
 import com.pospintar.app.data.Voucher
 import com.pospintar.app.data.repository.PayloadSync
 import com.pospintar.app.net.JsonSederhana
+import com.pospintar.app.util.BiayaTambahan
 
 /** Hasil satu batch pull. */
 data class HasilTerap(
@@ -151,6 +153,11 @@ class PenerapPull(private val db: AppDatabase) {
     private fun s(p: Map<String, Any?>, k: String): String? = JsonSederhana.str(p, k)
     private fun n(p: Map<String, Any?>, k: String): Long? = JsonSederhana.num(p, k)
     private fun b(p: Map<String, Any?>, k: String): Boolean? = JsonSederhana.bool(p, k)
+    /** Persen service/pajak dari server, dipotong ke 0..50 (R45). */
+    private fun persen(p: Map<String, Any?>, k: String): Int? =
+        n(p, k)?.coerceIn(0L, BiayaTambahan.PERSEN_MAKS.toLong())?.toInt()
+    private fun jenisPajak(p: Map<String, Any?>): JenisPajak? =
+        s(p, "jenisPajak")?.let { runCatching { JenisPajak.valueOf(it) }.getOrNull() }
 
     /** true bila pendatang boleh menimpa lokal (lokal tidak ada, atau pendatang lebih baru). */
     private fun bolehTimpa(lokalUpdatedAt: Long?, pendatangUpdatedAt: Long): Boolean =
@@ -272,6 +279,9 @@ class PenerapPull(private val db: AppDatabase) {
                 .copy(
                     nama = nama, alamat = s(p, "alamat") ?: lokal?.alamat, kodeStruk = kode,
                     mode = s(p, "mode")?.let { runCatching { ModeUsaha.valueOf(it) }.getOrNull() } ?: lokal?.mode ?: ModeUsaha.RETAIL,
+                    servicePersen = persen(p, "servicePersen") ?: lokal?.servicePersen ?: 0,
+                    pajakPersen = persen(p, "pajakPersen") ?: lokal?.pajakPersen ?: 0,
+                    jenisPajak = jenisPajak(p) ?: lokal?.jenisPajak ?: JenisPajak.PB1,
                     updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,
                 )
         )
@@ -387,6 +397,11 @@ class PenerapPull(private val db: AppDatabase) {
                 potonganPoin = n(p, "potonganPoin") ?: lokal?.potonganPoin ?: 0,
                 diskon = n(p, "diskon") ?: lokal?.diskon ?: 0,
                 total = n(p, "total") ?: lokal?.total ?: 0,
+                service = n(p, "service") ?: lokal?.service ?: 0,
+                servicePersen = persen(p, "servicePersen") ?: lokal?.servicePersen ?: 0,
+                pajak = n(p, "pajak") ?: lokal?.pajak ?: 0,
+                pajakPersen = persen(p, "pajakPersen") ?: lokal?.pajakPersen ?: 0,
+                jenisPajak = jenisPajak(p) ?: lokal?.jenisPajak ?: JenisPajak.PB1,
                 voucherId = s(p, "voucherId") ?: lokal?.voucherId,
                 poinDitukar = n(p, "poinDitukar") ?: lokal?.poinDitukar ?: 0,
                 catatan = s(p, "catatan") ?: lokal?.catatan,

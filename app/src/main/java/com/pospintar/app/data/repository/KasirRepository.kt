@@ -1,5 +1,6 @@
 package com.pospintar.app.data.repository
 
+import com.pospintar.app.data.JenisPajak
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.Order
@@ -30,6 +31,12 @@ data class LabelStruk(
     val voucher: String,
     val poin: String,
     val footer: String?,
+    /** Format label service, contoh "Service %1$d%%" (R45). */
+    val service: String = "Service %1\$d%%",
+    /** Format label pajak: %1$s = PB1/PPN, %2$d = persen (R45). */
+    val pajak: String = "%1\$s %2\$d%%",
+    val namaPb1: String = "PB1",
+    val namaPpn: String = "PPN",
 )
 
 /**
@@ -96,6 +103,16 @@ class KasirRepository(
                 BarisNominal(label.diskonMember, o.diskonMember),
                 BarisNominal(label.voucher, o.diskonVoucher),
                 BarisNominal(label.poin, o.potonganPoin),
+            ).filter { it.jumlah > 0 },
+            biaya = listOf(
+                BarisNominal(String.format(java.util.Locale.ROOT, label.service, o.servicePersen), o.service),
+                BarisNominal(
+                    String.format(
+                        java.util.Locale.ROOT, label.pajak,
+                        if (o.jenisPajak == JenisPajak.PPN) label.namaPpn else label.namaPb1, o.pajakPersen,
+                    ),
+                    o.pajak,
+                ),
             ).filter { it.jumlah > 0 },
             total = o.total,
             pembayaran = bayar.map {

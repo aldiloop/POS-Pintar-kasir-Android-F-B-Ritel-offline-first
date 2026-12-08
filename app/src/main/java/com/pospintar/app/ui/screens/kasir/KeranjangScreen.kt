@@ -1,5 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
+import com.pospintar.app.data.JenisPajak
+import com.pospintar.app.data.Order
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -100,6 +102,7 @@ fun KeranjangScreen(
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(o.subtotal))
                         BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(o.diskon))
+                        BarisBiaya(o)
                         BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(o.total), tebal = true)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
@@ -437,5 +440,17 @@ fun DitahanScreen(
             },
             dismissButton = { TextButton(onClick = { hapus = null }) { Text(stringResource(R.string.batal)) } },
         )
+    }
+}
+
+/** Baris service charge dan pajak (R45); tidak tampil bila nol. */
+@Composable
+fun BarisBiaya(o: Order) {
+    if (o.service > 0) {
+        BarisRingkas(stringResource(R.string.keranjang_service, o.servicePersen), RupiahFormatter.format(o.service))
+    }
+    if (o.pajak > 0) {
+        val nama = stringResource(if (o.jenisPajak == JenisPajak.PPN) R.string.pajak_ppn else R.string.pajak_pb1)
+        BarisRingkas(stringResource(R.string.keranjang_pajak, nama, o.pajakPersen), RupiahFormatter.format(o.pajak))
     }
 }

@@ -11,6 +11,9 @@ enum class TipeProduk { RETAIL, MENU }
 /** Cara hitung HPP satu menu: per porsi, atau per batch (1x masak dibagi jumlah porsi). */
 enum class CaraHitungHpp { PER_PORSI, PER_BATCH }
 
+/** Jenis pajak outlet untuk label struk dan laporan (R45): PB1 restoran atau PPN. */
+enum class JenisPajak { PB1, PPN }
+
 enum class JenisMutasiStok { SALE, RETURN, PURCHASE, ADJUSTMENT }
 
 enum class StatusMeja { EMPTY, OCCUPIED }

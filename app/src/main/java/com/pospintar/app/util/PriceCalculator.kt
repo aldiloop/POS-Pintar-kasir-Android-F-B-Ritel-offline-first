@@ -6,6 +6,8 @@ package com.pospintar.app.util
  * Urutan perhitungan global (R31-AC5):
  *   (1) subtotal harga item → (2) potongan Buy 1 Get 1 → (3) diskon member → (4) voucher →
  *   (5) penukaran poin. Total tidak pernah negatif.
+ *   Setelah semua potongan: (6) service charge dari sisa tagihan → (7) pajak (PB1/PPN) dari
+ *   sisa + service (R45). Keduanya dibulatkan ke bawah ke Rupiah penuh.
  *
  * Pada tahap ini (T8) hanya langkah (1) yang punya isi. Langkah (2)–(5) adalah titik ekstensi
  * [LangkahPotongan] yang diisi di T20 (B1G1, member, voucher) dan T19 (poin). Setiap langkah
@@ -32,9 +34,32 @@ data class RincianHarga(
     val diskonMember: Long = 0,
     val diskonVoucher: Long = 0,
     val potonganPoin: Long = 0,
+    /** Service charge (R45), dihitung dari tagihan setelah semua potongan. */
+    val service: Long = 0,
+    /** Pajak PB1/PPN (R45), dihitung dari tagihan setelah potongan + service. */
+    val pajak: Long = 0,
     val total: Long,
 ) {
     val totalDiskon: Long get() = potonganPromo + diskonMember + diskonVoucher + potonganPoin
+
+    /** Tagihan sebelum service dan pajak (dasar poin yang diperoleh). */
+    val totalSebelumBiaya: Long get() = total - service - pajak
+}
+
+/** Persentase service charge dan pajak outlet (R45). 0 = tidak dikenakan. */
+data class BiayaTambahan(val servicePersen: Int = 0, val pajakPersen: Int = 0) {
+    init {
+        require(servicePersen in 0..PERSEN_MAKS && pajakPersen in 0..PERSEN_MAKS)
+    }
+
+    companion object {
+        const val PERSEN_MAKS = 50
+        val TIDAK_ADA = BiayaTambahan()
+
+        /** Nilai dari data (outlet/sync) yang mungkin di luar rentang dipotong, bukan dilempar. */
+        fun aman(servicePersen: Int, pajakPersen: Int) =
+            BiayaTambahan(servicePersen.coerceIn(0, PERSEN_MAKS), pajakPersen.coerceIn(0, PERSEN_MAKS))
+    }
 }
 
 /**
@@ -55,7 +80,11 @@ class PriceCalculator(
     private val diskonMember: LangkahPotongan = LangkahPotongan.TIDAK_ADA,
     private val voucher: LangkahPotongan = LangkahPotongan.TIDAK_ADA,
     private val poin: LangkahPotongan = LangkahPotongan.TIDAK_ADA,
+    private val biaya: BiayaTambahan = BiayaTambahan.TIDAK_ADA,
 ) {
+    /** Kalkulator yang sama dengan service/pajak [b] (R45). */
+    fun denganBiaya(b: BiayaTambahan) = PriceCalculator(promoB1g1, diskonMember, voucher, poin, b)
+
     fun hitung(baris: List<BarisHarga>): RincianHarga {
         val aktif = baris.filter { it.qty > 0 }
         val subtotal = aktif.sumOf { it.nilai }
@@ -70,13 +99,18 @@ class PriceCalculator(
         val p2 = terapkan(diskonMember)
         val p3 = terapkan(voucher)
         val p4 = terapkan(poin)
+        // R45: service lalu pajak, setelah semua potongan.
+        val service = sisa * biaya.servicePersen / 100
+        val pajak = (sisa + service) * biaya.pajakPersen / 100
         return RincianHarga(
             subtotal = subtotal,
             potonganPromo = p1,
             diskonMember = p2,
             diskonVoucher = p3,
             potonganPoin = p4,
-            total = sisa,
+            service = service,
+            pajak = pajak,
+            total = sisa + service + pajak,
         )
     }
 

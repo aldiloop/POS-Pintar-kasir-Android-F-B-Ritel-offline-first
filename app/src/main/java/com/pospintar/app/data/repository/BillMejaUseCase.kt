@@ -231,13 +231,9 @@ class BillMejaUseCase(
     /** Hitung ulang subtotal/total bill dari item (sama seperti keranjang, T8). */
     private suspend fun hitungUlang(orderId: String) {
         val order = port.ambilOrder(orderId) ?: return
-        val r = kalkulator.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
-        port.simpanOrder(
-            order.copy(
-                subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
-                diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
-                total = r.total, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING,
-            )
-        )
+        // Service/pajak outlet ikut dihitung agar total bill meja (dasar QRIS & sisa bayar) benar (R45).
+        val (kalk, biaya) = port.kalkulatorOutlet(kalkulator, order.outletId)
+        val r = kalk.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
+        port.simpanOrder(order.denganRincian(r, biaya, jam.sekarang()))
     }
 }

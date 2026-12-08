@@ -164,6 +164,8 @@ object PayloadSync {
             .str("tableId", o.tableId).str("customerId", o.customerId).str("shiftId", o.shiftId)
             .str("kasirId", o.kasirId).str("status", o.status.name).str("label", o.label)
             .num("subtotal", o.subtotal).num("diskon", o.diskon).num("total", o.total)
+            .num("service", o.service).num("servicePersen", o.servicePersen.toLong())
+            .num("pajak", o.pajak).num("pajakPersen", o.pajakPersen.toLong()).str("jenisPajak", o.jenisPajak.name)
             .bool("perluCekMutasi", o.perluCekMutasi).num("dibayarPada", o.dibayarPada)
             .str("alasanVoid", o.alasanVoid).num("updatedAt", o.updatedAt).selesai(),
         t,
@@ -268,6 +270,8 @@ object PayloadSync {
         OUTLET, o.id, o.id,
         JsonRingkas().str("id", o.id).str("nama", o.nama).str("alamat", o.alamat)
             .str("kodeStruk", o.kodeStruk).str("mode", o.mode.name)
+            .num("servicePersen", o.servicePersen.toLong()).num("pajakPersen", o.pajakPersen.toLong())
+            .str("jenisPajak", o.jenisPajak.name)
             .num("updatedAt", o.updatedAt).num("deletedAt", o.deletedAt).selesai(),
         t,
     )

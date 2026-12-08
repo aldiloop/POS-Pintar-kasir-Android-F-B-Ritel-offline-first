@@ -17,6 +17,7 @@ import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.Verifikasi
+import com.pospintar.app.util.BiayaTambahan
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.NomorStrukGenerator
 import com.pospintar.app.util.PriceCalculator
@@ -104,7 +105,7 @@ class CheckoutUseCase(
         val shift = port.shiftTerbuka(awal.outletId, kasirId)
         if (wajibShiftTerbuka && shift == null) return@transaksi HasilCheckout.TanpaShift
 
-        val r = (pembangunKalkulator?.invoke(awal)?.kalkulator ?: kalkulator)
+        val r = port.kalkulatorOutlet(pembangunKalkulator?.invoke(awal)?.kalkulator ?: kalkulator, awal.outletId).first
             .hitung(items.map { it.keBarisHarga() })
         if (uangDiterima < r.total) return@transaksi HasilCheckout.UangKurang(r.total)
 
@@ -157,12 +158,12 @@ class CheckoutUseCase(
             )
             val konteks = pembangunKalkulator?.invoke(awal)
                 ?: KonteksPromo(kalkulator, com.pospintar.app.util.LangkahPoin(0, 100, 50), 10_000L)
-            val r = konteks.kalkulator.hitung(items.map { it.keBarisHarga() })
-            val order = awal.copy(
+            // Service/pajak outlet (R45) dibekukan di Order saat lunas.
+            val biaya = BiayaOutlet(BiayaTambahan.aman(outlet.servicePersen, outlet.pajakPersen), outlet.jenisPajak)
+            val r = konteks.kalkulator.denganBiaya(biaya.biaya).hitung(items.map { it.keBarisHarga() })
+            val order = awal.denganRincian(r, biaya, t).copy(
                 status = StatusOrder.PAID, nomorStruk = nomor, kasirId = kasirId, shiftId = shift?.id,
-                subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
-                diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
-                total = r.total, dibayarPada = t, updatedAt = t, syncStatus = SyncStatus.PENDING,
+                dibayarPada = t,
             )
             port.simpanOrder(order)
             port.antrekanSync(PayloadSync.order(order, t))
@@ -181,7 +182,8 @@ class CheckoutUseCase(
                 port.antrekanSync(PayloadSync.mutasi(m, t))
             }
             // Poin pelanggan (R28) dan kuota voucher (R31) dalam transaksi yang sama (T19/T20).
-            kalkulatorTransaksi?.terapkanEfekLunas(port, order, r.total, konteks, t)
+            // Poin diperoleh dari tagihan sebelum service/pajak (R45).
+            kalkulatorTransaksi?.terapkanEfekLunas(port, order, r.totalSebelumBiaya, konteks, t)
             // Stok bahan baku resep: kurangi stok bahan sesuai porsi terjual (menu saja).
             kurangiStokBahan(items, t)
             HasilCheckout.Berhasil(order.id, nomor, 0)

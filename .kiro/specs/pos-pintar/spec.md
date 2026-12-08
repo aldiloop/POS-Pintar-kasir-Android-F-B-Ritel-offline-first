@@ -685,6 +685,20 @@ Sinkronisasi nyata menggantikan stub. Aplikasi menjadi klien REST ke backend sin
 
 ---
 
+### Q. Pajak dan Service Charge (Revisi 2)
+
+#### R45 — Service charge dan pajak (PB1/PPN) per outlet
+Owner mengatur service charge dan pajak per outlet. Keduanya dihitung otomatis di keranjang, bill meja, dan checkout, tampil di struk, dan dipisahkan di laporan.
+
+**AC:**
+1. Pengaturan → Outlet → Edit (Owner, `PENGATURAN_OUTLET`): service charge 0–50%, pajak 0–50%, jenis pajak PB1 atau PPN. Default 0% (tanpa biaya). Perubahan dicatat di AuditLog (nilai lama → baru) dan ikut sync outlet (R43).
+2. Urutan hitung melanjutkan R31-AC5: setelah potongan (B1G1 → member → voucher → poin), service = sisa × service% lalu pajak = (sisa + service) × pajak%; keduanya dibulatkan ke bawah ke Rupiah. Total = sisa + service + pajak.
+3. Order menyimpan nilai dan persen service/pajak serta jenis pajak (snapshot), dibekukan saat lunas; perubahan pengaturan outlet tidak mengubah struk lama. Berlaku sama untuk keranjang, bill meja, gabung/split bill, dan semua metode bayar.
+4. Keranjang, checkout, dan struk menampilkan baris "Service x%" dan "PB1/PPN x%" setelah potongan, hanya bila nilainya > 0.
+5. Poin loyalty diperoleh dari tagihan sebelum service dan pajak.
+6. Retur memakai proporsi total (termasuk service/pajak) seperti sebelumnya. Laporan: omzet = Σ total PAID − retur − pajak bersih; service termasuk omzet; "Pajak terkumpul" dan "Service charge" ditampilkan terpisah (bersih setelah bagian retur) dan ikut ekspor CSV bila ada.
+7. Migrasi Room v6 → v7 menambah kolom dengan default 0/PB1 sehingga data dan backup lama tetap valid.
+
 ## 4. Ketertelusuran (Requirement → Area Paket → Tugas)
 
 | Requirement | Paket utama | Tugas (`tasks.md`) |

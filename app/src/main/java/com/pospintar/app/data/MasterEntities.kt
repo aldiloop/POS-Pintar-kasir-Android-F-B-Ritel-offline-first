@@ -26,6 +26,15 @@ data class Outlet(
     /** Kode untuk nomor struk, contoh TPD (R9-AC3, R27-AC1). */
     val kodeStruk: String,
     val mode: ModeUsaha,
+    /** Service charge dalam persen (0 = tidak ada). Ditambah di v7 (R45). */
+    @ColumnInfo(defaultValue = "0")
+    val servicePersen: Int = 0,
+    /** Pajak dalam persen (0 = tidak ada), dihitung dari tagihan + service. Ditambah di v7 (R45). */
+    @ColumnInfo(defaultValue = "0")
+    val pajakPersen: Int = 0,
+    /** Label pajak di struk dan laporan. Ditambah di v7 (R45). */
+    @ColumnInfo(defaultValue = "'PB1'")
+    val jenisPajak: JenisPajak = JenisPajak.PB1,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,

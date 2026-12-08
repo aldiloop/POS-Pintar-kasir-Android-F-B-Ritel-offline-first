@@ -43,6 +43,8 @@ data class DataStruk(
     val subtotal: Long,
     /** Baris potongan berurutan (B1G1, member, voucher, poin); jumlah positif. */
     val potongan: List<BarisNominal> = emptyList(),
+    /** Baris tambahan setelah potongan: service charge lalu pajak (R45); jumlah positif. */
+    val biaya: List<BarisNominal> = emptyList(),
     val total: Long,
     val pembayaran: List<PembayaranStruk> = emptyList(),
     val kembalian: Long = 0,
@@ -121,6 +123,7 @@ object ReceiptRenderer {
         add(ElemenStruk.Garis)
         add(ElemenStruk.KiriKanan(t.subtotal, rp(d.subtotal)))
         for (p in d.potongan) if (p.jumlah != 0L) add(ElemenStruk.KiriKanan(p.label, "-" + rp(p.jumlah)))
+        for (b in d.biaya) if (b.jumlah != 0L) add(ElemenStruk.KiriKanan(b.label, rp(b.jumlah)))
         add(ElemenStruk.KiriKanan(t.total, rp(d.total), tebal = true, ganda = true))
         if (d.pembayaran.isNotEmpty()) {
             add(ElemenStruk.Garis)

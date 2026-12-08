@@ -196,13 +196,9 @@ class KeranjangUseCase(
     /** Hitung ulang subtotal/diskon/total Order dari barisnya (R7-AC5). */
     suspend fun hitungUlang(orderId: String): Order? {
         val order = port.ambilOrder(orderId) ?: return null
-        val kalk = pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator
+        val (kalk, biaya) = port.kalkulatorOutlet(pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator, order.outletId)
         val r = kalk.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
-        val baru = order.copy(
-            subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
-            diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
-            total = r.total, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING,
-        )
+        val baru = order.denganRincian(r, biaya, jam.sekarang())
         port.simpanOrder(baru)
         return baru
     }
