@@ -184,6 +184,7 @@ class Repositori(
     val crm = CrmRepository(db)
     val pembelian = PembelianRepository(db, audit)
     val shift = ShiftRepository(db, audit)
+    val toko = com.pospintar.app.data.repository.TokoRepository(db)
     val karyawan = KaryawanRepository(db, layananPin, audit)
     val demoSeeder = DemoSeeder(db, user, pinHasher)
 }

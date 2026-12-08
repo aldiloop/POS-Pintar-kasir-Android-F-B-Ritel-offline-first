@@ -8,6 +8,7 @@ import com.pospintar.app.data.Product
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.util.BarisHarga
+import com.pospintar.app.util.HargaGrosir
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.PriceCalculator
 import com.pospintar.app.util.idBaru
@@ -47,37 +48,47 @@ class KeranjangUseCase(
     /** Pembangun kalkulator dengan promo aktif (T19–T20); null = subtotal saja. */
     private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
-    /** Tambah [jumlah] unit produk ke keranjang aktif (R5-AC5, R6-AC3). */
+    /**
+     * Tambah [jumlah] unit produk ke keranjang aktif (R5-AC5, R6-AC3). [satuanBesar] true = jual
+     * per satuan besar (contoh dus isi 24, R47-AC2); stok diperiksa dalam satuan dasar.
+     */
     suspend fun tambahProduk(
         outletId: String,
         kasirId: String,
         productId: String,
         izinkanStokMinus: Boolean,
         jumlah: Int = 1,
+        satuanBesar: Boolean = false,
     ): HasilKeranjang = port.transaksi {
         if (jumlah <= 0) return@transaksi HasilKeranjang.QtyTidakValid
         val p = port.ambilProduk(productId)
         if (p == null || !p.aktif || p.deletedAt != null || p.outletId != outletId) {
             return@transaksi HasilKeranjang.ProdukTidakTersedia
         }
+        if (satuanBesar && p.isiSatuanBesar <= 1) return@transaksi HasilKeranjang.ProdukTidakTersedia
+        val faktor = if (satuanBesar) p.isiSatuanBesar else 1
         val t = jam.sekarang()
         val order = port.keranjangAktif(outletId, kasirId) ?: Order(
             id = idBaru(), outletId = outletId, kasirId = kasirId, status = StatusOrder.OPEN,
             createdAt = t, updatedAt = t,
         ).also { port.simpanOrder(it) }
         val items = port.ambilItem(order.id)
-        val qtyDiKeranjang = items.filter { it.productId == p.id }.sumOf { it.qty }
-        cekStok(p, qtyDiKeranjang + jumlah, izinkanStokMinus)?.let { return@transaksi it }
+        val qtyDiKeranjang = items.filter { it.productId == p.id }.sumOf { it.qtyDasar }
+        cekStok(p, qtyDiKeranjang + jumlah * faktor, izinkanStokMinus)?.let { return@transaksi it }
 
-        // Satu baris per produk; produk yang sama menambah qty baris yang ada.
-        val ada = items.firstOrNull { it.productId == p.id && !it.rondeTerkirim }
+        // Satu baris per produk per satuan; produk yang sama menambah qty baris yang ada.
+        val ada = items.firstOrNull { it.productId == p.id && !it.rondeTerkirim && it.faktorSatuan == faktor }
         if (ada != null) {
-            port.simpanItem(ada.copy(qty = ada.qty + jumlah, updatedAt = t, syncStatus = SyncStatus.PENDING))
+            val qtyBaru = ada.qty + jumlah
+            port.simpanItem(
+                ada.copy(qty = qtyBaru, hargaSnapshot = hargaUnit(p, faktor, qtyBaru, ada.hargaSnapshot), updatedAt = t, syncStatus = SyncStatus.PENDING)
+            )
         } else {
             port.simpanItem(
                 OrderItem(
                     id = idBaru(), outletId = outletId, orderId = order.id, productId = p.id,
-                    namaSnapshot = p.nama, hargaSnapshot = p.hargaJual, hppSnapshot = p.hpp, qty = jumlah,
+                    namaSnapshot = p.nama, hargaSnapshot = hargaUnit(p, faktor, jumlah, p.hargaJual), hppSnapshot = p.hpp * faktor,
+                    qty = jumlah, faktorSatuan = faktor, satuanSnapshot = if (faktor > 1) p.satuanBesar else p.satuan,
                     createdAt = t, updatedAt = t,
                 )
             )
@@ -125,13 +136,30 @@ class KeranjangUseCase(
             val item = items.firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
             if (qtyBaru > item.qty && !apakahItemCepat(item.productId)) {
                 val p = port.ambilProduk(item.productId) ?: return@transaksi HasilKeranjang.ProdukTidakTersedia
-                val lain = items.filter { it.productId == p.id && it.id != item.id }.sumOf { it.qty }
-                cekStok(p, lain + qtyBaru, izinkanStokMinus)?.let { return@transaksi it }
+                val lain = items.filter { it.productId == p.id && it.id != item.id }.sumOf { it.qtyDasar }
+                cekStok(p, lain + qtyBaru * item.faktorSatuan, izinkanStokMinus)?.let { return@transaksi it }
             }
-            port.simpanItem(item.copy(qty = qtyBaru, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING))
+            // Harga grosir bertingkat (R47-AC2) mengikuti qty baru, naik maupun turun.
+            val harga = if (apakahItemCepat(item.productId) || item.rondeTerkirim) {
+                item.hargaSnapshot
+            } else {
+                port.ambilProduk(item.productId)?.let { hargaUnit(it, item.faktorSatuan, qtyBaru, item.hargaSnapshot) } ?: item.hargaSnapshot
+            }
+            port.simpanItem(item.copy(qty = qtyBaru, hargaSnapshot = harga, updatedAt = jam.sekarang(), syncStatus = SyncStatus.PENDING))
             hitungUlang(order.id)
             HasilKeranjang.Berhasil(order.id)
         }
+
+    /**
+     * Harga per unit jual (R47-AC2). Satuan besar: harga satuan besar. Satuan dasar: tier grosir
+     * bila produk punya tier; tanpa tier, [hargaLama] (snapshot) dipertahankan.
+     */
+    private suspend fun hargaUnit(p: Product, faktor: Int, qty: Int, hargaLama: Long): Long {
+        if (faktor > 1) return HargaGrosir.hargaSatuanBesar(p.hargaJual, faktor, p.hargaSatuanBesar)
+        val tier = port.ambilTier(p.id)
+        if (tier.isEmpty()) return hargaLama
+        return HargaGrosir.hargaSatuanDasar(p.hargaJual, tier.map { HargaGrosir.Tier(it.minQty, it.hargaGrosir) }, qty)
+    }
 
     /** Hapus baris (hapus lunak) setelah konfirmasi di UI (R7-AC2). */
     suspend fun hapusItem(itemId: String, orderId: String): HasilKeranjang = port.transaksi {
@@ -276,5 +304,8 @@ class KeranjangUseCase(
             }
     }
 }
+
+/** Qty dalam satuan dasar untuk stok (R47-AC2). */
+val OrderItem.qtyDasar: Int get() = qty * faktorSatuan.coerceAtLeast(1)
 
 internal fun OrderItem.keBarisHarga() = BarisHarga(productId, hargaSnapshot, qty, diskonItem)

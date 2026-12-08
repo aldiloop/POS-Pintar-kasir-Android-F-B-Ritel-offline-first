@@ -1,0 +1,230 @@
+package com.pospintar.app.ui.screens.toko
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.pospintar.app.R
+import com.pospintar.app.data.dao.BarisPiutang
+import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.kasir.BagikanStruk
+import com.pospintar.app.ui.viewmodel.PiutangViewModel
+import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.TanggalFormatter
+import kotlinx.coroutines.launch
+
+/**
+ * Kelola → Piutang (R47-AC1): total "Uang di Luar", daftar kasbon urut jatuh tempo,
+ * cicilan lewat bottom sheet, dan "Tagih via WA" 1 ketukan.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factory = PiutangViewModel.Factory)) {
+    val daftar by vm.daftar.collectAsStateWithLifecycle()
+    val total by vm.total.collectAsStateWithLifecycle()
+    val aktif by vm.aktif.collectAsStateWithLifecycle()
+    val pesan by vm.pesan.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var cicil by remember { mutableStateOf<BarisPiutang?>(null) }
+    val teksSnack = pesan?.let { teksPesan(it) }
+    val teksWaGagal = stringResource(R.string.wa_tidak_terpasang)
+    LaunchedEffect(pesan) {
+        teksSnack?.let { snackbar.showSnackbar(it); vm.pesanDitampilkan() }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.piutang_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Card(Modifier.fillMaxWidth().padding(12.dp)) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.piutang_uang_di_luar), style = MaterialTheme.typography.bodyMedium)
+                    Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            TabRow(selectedTabIndex = if (aktif) 0 else 1) {
+                Tab(selected = aktif, onClick = { vm.pilihTab(true) }, text = { Text(stringResource(R.string.piutang_tab_aktif)) })
+                Tab(selected = !aktif, onClick = { vm.pilihTab(false) }, text = { Text(stringResource(R.string.piutang_tab_lunas)) })
+            }
+            if (daftar.isEmpty()) {
+                Text(stringResource(R.string.piutang_kosong), modifier = Modifier.padding(24.dp))
+            }
+            LazyColumn(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(daftar, key = { it.id }) { b ->
+                    KartuPiutang(
+                        b = b,
+                        onCicil = { cicil = b },
+                        onTagih = {
+                            scope.launch {
+                                val t = vm.tagihan(b)
+                                if (!BagikanStruk.whatsappTeks(context, t.nomor, t.teks)) snackbar.showSnackbar(teksWaGagal)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    cicil?.let { b ->
+        SheetCicilan(
+            b = b,
+            vm = vm,
+            onSimpan = { jumlah, tunai, catatan -> vm.cicil(b.id, jumlah, tunai, catatan); cicil = null },
+            onTutup = { cicil = null },
+        )
+    }
+}
+
+@Composable
+private fun KartuPiutang(b: BarisPiutang, onCicil: () -> Unit, onTagih: () -> Unit) {
+    val lewat = b.sisaHutang > 0 && b.jatuhTempo != null && b.jatuhTempo < System.currentTimeMillis()
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.namaPelanggan ?: "-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(RupiahFormatter.format(b.sisaHutang), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                stringResource(R.string.piutang_ringkas, b.nomorStruk ?: "-", TanggalFormatter.tanggal(b.createdAt), RupiahFormatter.format(b.totalTagihan)),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            when {
+                b.sisaHutang == 0L -> Text(
+                    stringResource(R.string.piutang_lunas_pada, b.lunasPada?.let { TanggalFormatter.tanggal(it) } ?: "-"),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                b.jatuhTempo != null -> Text(
+                    stringResource(if (lewat) R.string.piutang_lewat_tempo else R.string.piutang_tempo, TanggalFormatter.tanggal(b.jatuhTempo)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (lewat) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (b.sisaHutang > 0) {
+                HorizontalDivider()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCicil, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.piutang_cicil)) }
+                    OutlinedButton(onClick = onTagih, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.piutang_tagih_wa)) }
+                }
+            }
+        }
+    }
+}
+
+/** Bottom sheet input cicilan + riwayat cicilan (R47-AC1). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetCicilan(
+    b: BarisPiutang,
+    vm: PiutangViewModel,
+    onSimpan: (Long, Boolean, String?) -> Unit,
+    onTutup: () -> Unit,
+) {
+    val riwayat by remember(b.id) { vm.cicilan(b.id) }.collectAsStateWithLifecycle(emptyList())
+    var jumlah by remember { mutableStateOf("") }
+    var tunai by remember { mutableStateOf(true) }
+    var catatan by remember { mutableStateOf("") }
+    val angka = jumlah.toLongOrNull() ?: 0L
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)), style = MaterialTheme.typography.bodyLarge)
+            OutlinedTextField(
+                value = jumlah,
+                onValueChange = { v -> jumlah = v.filter { it.isDigit() }.take(12) },
+                label = { Text(stringResource(R.string.piutang_jumlah)) },
+                prefix = { Text(stringResource(R.string.rp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { jumlah = b.sisaHutang.toString() }) { Text(stringResource(R.string.piutang_lunasi)) }
+                FilterChip(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
+                FilterChip(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
+            }
+            OutlinedTextField(
+                value = catatan,
+                onValueChange = { catatan = it.take(80) },
+                label = { Text(stringResource(R.string.piutang_catatan)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (tunai) Text(stringResource(R.string.piutang_tunai_keterangan), style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = { onSimpan(angka, tunai, catatan) },
+                enabled = angka in 1..b.sisaHutang,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.piutang_simpan_cicilan, RupiahFormatter.format(angka))) }
+            if (riwayat.isNotEmpty()) {
+                HorizontalDivider()
+                Text(stringResource(R.string.piutang_riwayat), style = MaterialTheme.typography.titleSmall)
+                riwayat.forEach { c ->
+                    Text(
+                        stringResource(
+                            R.string.piutang_riwayat_baris, TanggalFormatter.tanggalJam(c.createdAt), RupiahFormatter.format(c.jumlah),
+                            c.catatan ?: stringResource(if (c.tunai) R.string.metode_tunai else R.string.piutang_non_tunai),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}

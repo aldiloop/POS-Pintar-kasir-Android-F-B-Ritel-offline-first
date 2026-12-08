@@ -209,6 +209,13 @@ class LayananCetak(private val manager: PrinterManager, private val store: Penga
         return manager.kirim(p.alamat, ReceiptRenderer.keEscPos(ReceiptRenderer.halamanUji(p.nama, p.kolom), p.opsi()))
     }
 
+    /** Cetak daftar elemen bebas, contoh ringkasan tutup kasir (R47-AC4). */
+    suspend fun cetakElemen(elemen: List<ElemenStruk>): HasilCetak {
+        val p = store.ambil()
+        if (!p.dipilih) return HasilCetak.Gagal(AlasanGagalCetak.BELUM_DIPILIH)
+        return manager.kirim(p.alamat, ReceiptRenderer.keEscPos(elemen, p.opsi()))
+    }
+
     /** "Tes Cetak Struk" (R46-AC5): struk contoh lengkap dengan pengaturan kertas aktif. */
     suspend fun tesCetakStruk(waktu: String): HasilCetak {
         val p = store.ambil()

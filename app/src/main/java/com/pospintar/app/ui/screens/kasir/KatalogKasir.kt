@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.kasir
 
+import com.pospintar.app.data.ModeUsaha
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,7 @@ fun KatalogKasir(
     val pesan by cart.pesan.collectAsStateWithLifecycle()
     val favorit by katalog.favorit.collectAsStateWithLifecycle()
     val ditahan by cart.ditahan.collectAsStateWithLifecycle()
+    val mode by katalog.mode.collectAsStateWithLifecycle()
     var dialogItemCepat by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize()) {
@@ -195,7 +197,11 @@ fun KatalogKasir(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(produk, key = { it.id }) { p ->
-                        KartuProduk(p, b1g1 = p.id in b1g1, onTambah = { cart.tambah(p) })
+                        KartuProduk(
+                            p, b1g1 = p.id in b1g1, onTambah = { cart.tambah(p) },
+                            // Satuan besar (dus) hanya mode Ritel (R47-AC2).
+                            onTambahBesar = if (mode == ModeUsaha.RETAIL && p.isiSatuanBesar > 1) ({ cart.tambah(p, satuanBesar = true) }) else null,
+                        )
                     }
                 }
             }
@@ -216,7 +222,7 @@ fun KatalogKasir(
 }
 
 @Composable
-private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit) {
+private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit, onTambahBesar: (() -> Unit)? = null) {
     // R5-AC4: stok 0 (lacakStok) tampil redup dengan label "Habis"; tetap dapat diketuk agar
     // pesan sisa stok (R7-AC4) atau "Izinkan stok minus" berlaku.
     val habis = p.lacakStok && p.stok <= 0
@@ -242,6 +248,14 @@ private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit) {
                 if (b1g1) Badge { Text(stringResource(R.string.kasir_badge_b1g1)) }
             }
             Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.bodyMedium)
+            if (onTambahBesar != null) {
+                Text(
+                    stringResource(R.string.kasir_tambah_besar, p.satuanBesar ?: "", p.isiSatuanBesar),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onTambahBesar).padding(vertical = 4.dp),
+                )
+            }
             when {
                 !p.lacakStok -> Unit
                 habis -> Text(

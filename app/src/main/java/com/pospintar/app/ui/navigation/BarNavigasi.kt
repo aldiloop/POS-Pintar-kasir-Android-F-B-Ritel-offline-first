@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Calculate
@@ -140,6 +141,7 @@ fun LembarLainnya(
     onLaporan: () -> Unit,
     onPembelian: () -> Unit,
     onShift: () -> Unit,
+    onPiutang: () -> Unit,
     onOutlet: () -> Unit,
     onSinkronisasi: () -> Unit,
     onCrm: () -> Unit,
@@ -160,6 +162,7 @@ fun LembarLainnya(
                 BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
             }
             BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
+            BarisLembar(Icons.Filled.AccountBalanceWallet, stringResource(R.string.piutang_judul), onPiutang)
             if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
                 BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)
             }

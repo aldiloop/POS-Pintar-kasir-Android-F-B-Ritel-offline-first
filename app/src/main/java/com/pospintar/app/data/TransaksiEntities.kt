@@ -94,6 +94,14 @@ data class OrderItem(
     val catatan: String? = null,
     /** Jumlah unit yang sudah diretur dari baris ini (T9.6, R9-AC7). Tidak pernah > qty. */
     val qtyRetur: Int = 0,
+    /**
+     * Isi satu unit jual dalam satuan dasar (R47-AC2): 1 = satuan dasar, 24 = 1 dus isi 24.
+     * [qty], [hargaSnapshot], dan [hppSnapshot] per unit jual; stok dipotong [qty] × faktor. v9.
+     */
+    @ColumnInfo(defaultValue = "1")
+    val faktorSatuan: Int = 1,
+    /** Nama unit jual saat dijual, contoh "dus"; null = satuan dasar. v9. */
+    val satuanSnapshot: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,

@@ -713,6 +713,18 @@ Semua fitur berjalan offline; WhatsApp hanya dibuka lewat intent dan mengirim sa
 6. Printer: "Tes Cetak" (penggaris kolom, garis `- = * #`, teks tebal/besar), "Tes Cetak Struk" (struk contoh dengan pengaturan aktif), profil kertas 58 mm (32 karakter) dan 80 mm (48 karakter) dengan keterangan, dan "Panduan Koneksi Bluetooth" (izin Perangkat di sekitar Android 12+, pairing, masalah umum).
 7. Migrasi Room v7 → v8 menambah `products.isFavorit` (default 0) dan `products.satuan` (NULL); tanpa migrasi destruktif.
 
+### S. Kontrol Toko Tahap 2 (Revisi 2)
+
+#### R47 — Kasbon/piutang, grosir & satuan besar, stock opname & konsinyasi, tutup kasir
+Semua alur lokal di Room (offline). Tabel baru (`piutang`, `cicilan_piutang`, `product_price_tiers`) belum ikut sync REST (R43) tetapi ikut backup `.posbak`.
+
+**AC:**
+1. Kasbon/Piutang: opsi "Kasbon/Piutang" di checkout (bukan nilai `MetodeBayar`, agar data/sync lama aman) wajib pelanggan (pilih atau tambah lewat bottom sheet) dan jatuh tempo 7/14/30 hari/tanpa. Sisa tagihan (setelah pembayaran sebagian) dicatat sebagai `Piutang` lalu Order PAID (pengecualian R39-AC4: tidak ada Payment untuk sisa itu) + AuditLog `KASBON`. Kelola → Piutang menampilkan total "Uang di Luar", daftar urut jatuh tempo (lewat tempo ditandai), cicilan lewat bottom sheet (1..sisa; tunai = CashMovement IN shift terbuka, ikut rekonsiliasi) + AuditLog `CICILAN_PIUTANG`, riwayat cicilan, dan "Tagih via WA" (`wa.me`, nomor pelanggan dinormalisasi) berisi rincian semua kasbon aktif pelanggan. Void transaksi kasbon membatalkan piutang; ditolak bila sudah dicicil. Retur memotong sisa piutang dulu, kelebihannya baru uang kembali tunai.
+2. Grosir & satuan (mode Ritel saja): produk punya satuan dasar, satuan besar opsional (1 satuan besar = N satuan dasar, pola `BahanBaku.faktorKonversi`) dengan harga khusus atau N × harga jual, dan sampai 5 tier `ProductPriceTier(minQty, hargaGrosir)` per satuan dasar. Keranjang memilih harga tier tertinggi yang terpenuhi setiap qty berubah (tidak pernah di atas harga jual). OrderItem menyimpan `faktorSatuan`; stok (cek, SALE, void, retur) dihitung dalam satuan dasar = qty × faktor. Kasir menambah satuan besar lewat "+1 dus" di kartu produk.
+3. Stock opname: Produk & Stok → ⋮ → Stock Opname. Ketik stok fisik; selisih otomatis; alasan wajib (Hilang/Rusak/Salah catat); simpan = mutasi ADJUSTMENT per produk + AuditLog `PENYESUAIAN_STOK` dan ringkasan `STOCK_OPNAME`. Selisih besar (≥ 10 unit atau ≥ Rp100.000 × HPP) oleh selain Pemilik wajib PIN Pemilik (Manager ditolak). Konsinyasi: produk dapat ditandai titipan dengan nama penitip; harga setor disimpan sebagai HPP; Laporan menampilkan setoran per penitip = Σ (terjual − retur) × harga setor (snapshot).
+4. Tutup Kasir: bottom sheet menampilkan Modal awal + Penjualan tunai + Kas masuk (termasuk cicilan kasbon tunai) − Kas keluar − Retur tunai = Saldo seharusnya, input uang di laci langsung atau lewat hitung pecahan (Rp100.000 … Rp100), selisih (+/−) tampil sebelum konfirmasi. Setelah ditutup, ringkasan dapat dicetak ke printer thermal atau dibagikan (teks sama dengan cetakan).
+5. Migrasi Room v8 → v9: kolom `products.satuanBesar/isiSatuanBesar/hargaSatuanBesar/isKonsinyasi/namaPenitip`, `order_items.faktorSatuan (default 1)/satuanSnapshot`, tabel baru; tanpa migrasi destruktif.
+
 ## 4. Ketertelusuran (Requirement → Area Paket → Tugas)
 
 | Requirement | Paket utama | Tugas (`tasks.md`) |

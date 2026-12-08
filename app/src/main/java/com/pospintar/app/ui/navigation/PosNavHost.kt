@@ -30,6 +30,8 @@ import com.pospintar.app.ui.screens.backup.BackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
 import com.pospintar.app.ui.screens.hpp.HitungHppScreen
+import com.pospintar.app.ui.screens.inventori.StockOpnameScreen
+import com.pospintar.app.ui.screens.toko.PiutangScreen
 import com.pospintar.app.ui.screens.inventori.ImporProdukScreen
 import com.pospintar.app.ui.screens.inventori.PembelianScreen
 import com.pospintar.app.ui.screens.inventori.ProdukScreen
@@ -236,10 +238,17 @@ fun PosNavHost(
                 onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
                 onAturResep = { id -> navController.navigate(TujuanRute.hitungHppMenu(id)) },
                 onImpor = { navController.navigate(Rute.IMPOR_PRODUK.path) },
+                onOpname = { navController.navigate(Rute.STOCK_OPNAME.path) },
             )
         }
         composableTerjaga(Rute.IMPOR_PRODUK, sesi, { keAwal(Rute.LOGIN) }) {
             ImporProdukScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.STOCK_OPNAME, sesi, { keAwal(Rute.LOGIN) }) {
+            StockOpnameScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.PIUTANG, sesi, { keAwal(Rute.LOGIN) }) {
+            PiutangScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.HITUNG_HPP, sesi, { keAwal(Rute.LOGIN) }) {
             HitungHppScreen(onKembali = { navController.popBackStack() })
@@ -343,6 +352,7 @@ fun PosNavHost(
             onLaporan = { tampilLainnya = false; navController.navigate(Rute.LAPORAN.path) },
             onPembelian = { tampilLainnya = false; navController.navigate(Rute.PEMBELIAN.path) },
             onShift = { tampilLainnya = false; navController.navigate(Rute.SHIFT.path) },
+            onPiutang = { tampilLainnya = false; navController.navigate(Rute.PIUTANG.path) },
             onOutlet = { tampilLainnya = false; navController.navigate(Rute.OUTLET.path) },
             onSinkronisasi = { tampilLainnya = false; navController.navigate(Rute.SINKRONISASI.path) },
             onCrm = { tampilLainnya = false; navController.navigate(Rute.CRM.path) },

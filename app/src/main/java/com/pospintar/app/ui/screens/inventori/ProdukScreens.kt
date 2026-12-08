@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.inventori
 
+import com.pospintar.app.data.ModeUsaha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,6 +89,8 @@ fun ProdukScreen(
     onAturResep: (String) -> Unit = {},
     /** Menu ⋮ → "Impor Produk" (R46-AC1); null = menu tidak ditampilkan. */
     onImpor: (() -> Unit)? = null,
+    /** Menu ⋮ → "Stock Opname" (R47-AC3); null = tidak ditampilkan. */
+    onOpname: (() -> Unit)? = null,
     vm: ProdukViewModel = viewModel(factory = ProdukViewModel.Factory),
     vmBahan: BahanBakuViewModel = viewModel(factory = BahanBakuViewModel.Factory),
 ) {
@@ -107,6 +110,9 @@ fun ProdukScreen(
     var sesuaikanProduk by remember { mutableStateOf<Product?>(null) }
     var riwayatProduk by remember { mutableStateOf<Product?>(null) }
     var namaKategori by remember { mutableStateOf("") }
+    var grosirProduk by remember { mutableStateOf<Product?>(null) }
+    var konsinyasiProduk by remember { mutableStateOf<Product?>(null) }
+    val mode by vm.mode.collectAsStateWithLifecycle()
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
     val teksPesanSnackbar = pesan?.let { teksPesan(it) }
@@ -139,6 +145,12 @@ fun ProdukScreen(
                                     text = { Text(stringResource(R.string.impor_judul)) },
                                     onClick = { opsiBuka = false; onImpor() },
                                 )
+                                if (onOpname != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.opname_judul)) },
+                                        onClick = { opsiBuka = false; onOpname() },
+                                    )
+                                }
                             }
                         }
                     }
@@ -215,6 +227,17 @@ fun ProdukScreen(
                                                         Text(stringResource(if (p.isFavorit) R.string.produk_favorit_lepas else R.string.produk_favorit_jadikan))
                                                     },
                                                     onClick = { menuBuka = false; vm.aturFavorit(p, !p.isFavorit) },
+                                                )
+                                                // Grosir & satuan besar hanya untuk mode Ritel/Toko (R47-AC2).
+                                                if (mode == ModeUsaha.RETAIL) {
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(R.string.grosir_menu)) },
+                                                        onClick = { menuBuka = false; grosirProduk = p },
+                                                    )
+                                                }
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.konsinyasi_menu)) },
+                                                    onClick = { menuBuka = false; konsinyasiProduk = p },
                                                 )
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },
@@ -372,6 +395,21 @@ fun ProdukScreen(
             dismissButton = {
                 TextButton(onClick = { hapusProduk = null }) { Text(stringResource(R.string.batal)) }
             },
+        )
+    }
+    grosirProduk?.let { p ->
+        SheetGrosir(
+            p = p,
+            muatTier = { vm.tierProduk(p.id) },
+            onSimpan = { dasar, besar, isi, hargaBesar, tier -> vm.simpanGrosir(p, dasar, besar, isi, hargaBesar, tier); grosirProduk = null },
+            onTutup = { grosirProduk = null },
+        )
+    }
+    konsinyasiProduk?.let { p ->
+        SheetKonsinyasi(
+            p = p,
+            onSimpan = { aktif, penitip, setor -> vm.simpanKonsinyasi(p, aktif, penitip, setor); konsinyasiProduk = null },
+            onTutup = { konsinyasiProduk = null },
         )
     }
     sesuaikanProduk?.let { p ->

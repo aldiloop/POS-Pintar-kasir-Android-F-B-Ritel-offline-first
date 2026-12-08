@@ -138,6 +138,33 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Arsipkan produk (nonaktif) — riwayat tetap ada (T14.1, R18-AC1). */
+    /** Mode usaha: grosir & satuan besar hanya tampil di mode Ritel/Toko (R47-AC2). */
+    val mode: StateFlow<com.pospintar.app.data.ModeUsaha> = settings.mode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.pospintar.app.data.ModeUsaha.RETAIL)
+
+    suspend fun tierProduk(productId: String): List<com.pospintar.app.util.HargaGrosir.Tier> =
+        runCatching { repo.toko.tierProduk(productId).map { com.pospintar.app.util.HargaGrosir.Tier(it.minQty, it.hargaGrosir) } }
+            .getOrDefault(emptyList())
+
+    fun simpanGrosir(
+        produk: Product, satuanDasar: String?, satuanBesar: String?, isi: Int, hargaBesar: Long,
+        tier: List<com.pospintar.app.util.HargaGrosir.Tier>,
+    ) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.toko.simpanGrosir(produk.id, satuanDasar, satuanBesar, isi, hargaBesar, tier) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            _pesan.value = if (hasil == HasilSimpan.Berhasil) Pesan(R.string.grosir_tersimpan, galat = false) else Pesan(R.string.grosir_tidak_valid)
+        }
+    }
+
+    fun simpanKonsinyasi(produk: Product, aktif: Boolean, penitip: String?, hargaSetor: Long) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.toko.simpanKonsinyasi(produk.id, aktif, penitip, hargaSetor) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = if (hasil == HasilSimpan.Berhasil) Pesan(R.string.konsinyasi_tersimpan, galat = false) else Pesan(R.string.konsinyasi_tidak_valid)
+        }
+    }
+
     /** Tandai/lepas produk favorit untuk baris "Favorit" kasir (R46-AC3). */
     fun aturFavorit(produk: Product, favorit: Boolean) {
         viewModelScope.launch {

@@ -1,5 +1,8 @@
 package com.pospintar.app.ui.viewmodel
 
+import com.pospintar.app.util.idBaru
+import com.pospintar.app.data.repository.HasilSimpan
+import com.pospintar.app.data.repository.HasilKasbon
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -107,6 +110,10 @@ class KatalogViewModel(container: AppContainer) : ViewModel() {
      */
     val produkB1g1: StateFlow<Set<String>> = MutableStateFlow(emptySet<String>()).asStateFlow()
 
+    /** Mode usaha: tombol satuan besar (dus) hanya di mode Ritel (R47-AC2). */
+    val mode: StateFlow<com.pospintar.app.data.ModeUsaha> = container.settingsStore.mode
+        .stateIn(viewModelScope, BERBAGI, com.pospintar.app.data.ModeUsaha.RETAIL)
+
     /** Baris "Favorit" di atas grid kasir (R46-AC3). */
     val favorit: StateFlow<List<Product>> = outletId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeFavorit(id) }
@@ -190,9 +197,9 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
         _pesan.value = pesanKeranjang(h)
     }
 
-    fun tambah(p: Product) = jalankan {
+    fun tambah(p: Product, satuanBesar: Boolean = false) = jalankan {
         val (o, u) = konteks() ?: return@jalankan
-        tanganiHasil(repo.kasir.keranjang.tambahProduk(o, u, p.id, settings.izinkanStokMinus.first()))
+        tanganiHasil(repo.kasir.keranjang.tambahProduk(o, u, p.id, settings.izinkanStokMinus.first(), satuanBesar = satuanBesar))
     }
 
     /** Item cepat / non-SKU: nama + harga manual tanpa produk katalog (R46-AC2). */
@@ -370,7 +377,81 @@ class CheckoutViewModel(
 
     fun pilihMetode(metode: MetodeBayar) {
         _metode.value = metode
+        _kasbon.value = false
         _state.update { it.copy(pesan = null) }
+    }
+
+    // --- Kasbon / piutang (R47-AC1) ---
+
+    private val _kasbon = MutableStateFlow(false)
+    /** true = opsi "Kasbon/Piutang" dipilih (bukan MetodeBayar agar data lama/sync aman). */
+    val kasbon: StateFlow<Boolean> = _kasbon.asStateFlow()
+
+    val pelanggan: StateFlow<Customer?> = keranjang.map { it?.customerId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf<Customer?>(null) else flow { emit(repo.crm.ambilPelanggan(id)) } }
+        .stateIn(viewModelScope, BERBAGI, null)
+
+    fun pilihKasbon() {
+        _kasbon.value = true
+        _state.update { it.copy(pesan = null) }
+    }
+
+    suspend fun cariPelanggan(kata: String): List<Customer> {
+        val o = settings.outletAktifId.first() ?: return emptyList()
+        return runCatching { repo.crm.cariPelanggan(o, kata).first() }.getOrDefault(emptyList())
+    }
+
+    fun pilihPelanggan(c: Customer) {
+        val id = keranjang.value?.id ?: return
+        viewModelScope.launch { runCatching { repo.kasir.keranjang.aturPelanggan(id, c.id) } }
+    }
+
+    /** Tambah pelanggan baru dari sheet kasbon lalu langsung dipasang ke transaksi. */
+    fun tambahPelanggan(nama: String, telepon: String) {
+        val id = keranjang.value?.id ?: return
+        viewModelScope.launch {
+            val outletId = settings.outletAktifId.first() ?: return@launch
+            val t = System.currentTimeMillis()
+            val c = Customer(
+                id = idBaru(), outletId = outletId, nama = nama.trim().take(60),
+                telepon = telepon.filter { it.isDigit() }.ifEmpty { null }, createdAt = t, updatedAt = t,
+            )
+            val h = runCatching { repo.crm.simpanPelanggan(c) }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TELEPON_DUPLIKAT) }
+            if (h == HasilSimpan.Berhasil) {
+                runCatching { repo.kasir.keranjang.aturPelanggan(id, c.id) }
+            } else {
+                _state.update { it.copy(pesan = Pesan(R.string.kasbon_pelanggan_gagal)) }
+            }
+        }
+    }
+
+    /** Catat sisa tagihan sebagai kasbon pelanggan terpilih; [hariTempo] null = tanpa jatuh tempo. */
+    fun catatKasbon(hariTempo: Int?) {
+        val order = keranjang.value ?: return
+        val kasir = sesi.sesi.value?.userId ?: return
+        if (_state.value.sedangProses) return
+        _state.update { it.copy(sedangProses = true, pesan = null) }
+        viewModelScope.launch {
+            val tempo = hariTempo?.let { System.currentTimeMillis() + it * 24L * 60 * 60 * 1000 }
+            val h = runCatching {
+                repo.payment.kasbon(order.id, kasir, order.customerId, tempo, settings.izinkanStokMinus.first())
+            }.getOrNull()
+            _state.update {
+                when (h) {
+                    is HasilKasbon.Berhasil -> {
+                        container.jadwalkanSyncSekali()
+                        repo.billMeja.kosongkanMejaUntukOrder(order.id)
+                        it.copy(sedangProses = false, selesaiOrderId = order.id, sisa = 0)
+                    }
+                    HasilKasbon.TanpaPelanggan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasbon_wajib_pelanggan))
+                    is HasilKasbon.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    is HasilKasbon.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
+                    HasilKasbon.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
+                    HasilKasbon.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
+                    else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
+                }
+            }
+        }
     }
 
     fun ubahDiterima(teks: String) {
@@ -646,6 +727,7 @@ class StrukViewModel(
             HasilVoidRetur.BukanTransaksiLunas -> Pesan(R.string.bukan_transaksi_lunas)
             HasilVoidRetur.QtyTidakValid -> Pesan(R.string.kasir_qty_tidak_valid)
             HasilVoidRetur.SudahAdaRetur -> Pesan(R.string.void_sudah_ada_retur)
+            HasilVoidRetur.PiutangSudahDicicil -> Pesan(R.string.void_piutang_dicicil)
             HasilVoidRetur.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
             null -> Pesan(R.string.galat_umum)
         }

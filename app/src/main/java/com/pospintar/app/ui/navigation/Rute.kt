@@ -56,6 +56,10 @@ enum class Rute(val path: String, val izin: Permission?) {
     PRODUK("produk", Permission.KELOLA_INVENTORI),
     /** Produk & Stok → ⋮ → Impor Produk (R46-AC1). */
     IMPOR_PRODUK("produk/impor", Permission.KELOLA_INVENTORI),
+    /** Produk & Stok → ⋮ → Stock Opname (R47-AC3). */
+    STOCK_OPNAME("produk/opname", Permission.KELOLA_INVENTORI),
+    /** Kelola → Piutang (R47-AC1); kasir boleh mencatat cicilan. */
+    PIUTANG("kelola/piutang", Permission.TRANSAKSI),
     /** Hitung HPP ala Kalkuliner: bahan baku, HPP, harga saran, target jual, belanja, simulasi promo. */
     HITUNG_HPP("hitung-hpp", Permission.KELOLA_INVENTORI),
     /** Layar HPP yang langsung memuat satu menu (dari form produk "Atur resep & HPP"). */

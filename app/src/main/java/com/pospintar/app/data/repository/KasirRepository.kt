@@ -92,7 +92,8 @@ class KasirRepository(
             meja = meja,
             item = items.map {
                 ItemStruk(
-                    nama = it.namaSnapshot, qty = it.qty, harga = it.hargaSnapshot,
+                    nama = it.namaSnapshot + (it.satuanSnapshot?.takeIf { _ -> it.faktorSatuan > 1 }?.let { sat -> " ($sat isi ${it.faktorSatuan})" } ?: ""),
+                    qty = it.qty, harga = it.hargaSnapshot,
                     subtotal = (it.hargaSnapshot * it.qty - it.diskonItem).coerceAtLeast(0),
                     catatan = it.catatan, qtyRetur = it.qtyRetur,
                 )

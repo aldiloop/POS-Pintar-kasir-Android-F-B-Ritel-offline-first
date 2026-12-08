@@ -26,6 +26,7 @@ import com.pospintar.app.data.dao.ResetDao
 import com.pospintar.app.data.dao.ShiftDao
 import com.pospintar.app.data.dao.StokDao
 import com.pospintar.app.data.dao.SyncDao
+import com.pospintar.app.data.dao.TokoDao
 import com.pospintar.app.data.dao.UserDao
 
 /**
@@ -47,6 +48,8 @@ import com.pospintar.app.data.dao.UserDao
  * - v7: service charge + pajak (R45): `servicePersen`, `pajakPersen`, `jenisPajak` di `outlets`;
  *   `service`, `servicePersen`, `pajak`, `pajakPersen`, `jenisPajak` di `orders`.
  * - v8: `isFavorit` + `satuan` di `products` (baris Favorit kasir dan impor produk, R46).
+ * - v9: grosir/satuan besar/konsinyasi di `products`, `faktorSatuan`/`satuanSnapshot` di
+ *   `order_items`, tabel `product_price_tiers`, `piutang`, `cicilan_piutang` (R47).
  */
 @Database(
     entities = [
@@ -56,6 +59,7 @@ import com.pospintar.app.data.dao.UserDao
         PurchaseOrderItem::class, Customer::class, Promo::class, Voucher::class, SyncQueue::class,
         SyncCursor::class, PointLedger::class, AuditLog::class, AppMeta::class,
         BahanBaku::class, ResepItem::class, PembelianBahan::class,
+        ProductPriceTier::class, Piutang::class, CicilanPiutang::class,
     ],
     version = AppDatabase.VERSI,
     exportSchema = true,
@@ -81,9 +85,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bahanBakuDao(): BahanBakuDao
     abstract fun resepDao(): ResepDao
     abstract fun pembelianBahanDao(): PembelianBahanDao
+    abstract fun tokoDao(): TokoDao
 
     companion object {
-        const val VERSI = 8
+        const val VERSI = 9
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -215,8 +220,47 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Kontrol toko (R47). Kolom baru default 0/1/NULL sehingga data lama tidak berubah; DDL
+         * tabel baru mengikuti persis skema Room ([ProductPriceTier], [Piutang], [CicilanPiutang]).
+         */
+        val MIGRASI_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `satuanBesar` TEXT")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `isiSatuanBesar` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `hargaSatuanBesar` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `isKonsinyasi` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `namaPenitip` TEXT")
+                db.execSQL("ALTER TABLE `order_items` ADD COLUMN `faktorSatuan` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `order_items` ADD COLUMN `satuanSnapshot` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `product_price_tiers` (`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, " +
+                        "`productId` TEXT NOT NULL, `minQty` INTEGER NOT NULL, `hargaGrosir` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_product_price_tiers_productId` ON `product_price_tiers` (`productId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `piutang` (`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, " +
+                        "`customerId` TEXT NOT NULL, `orderId` TEXT NOT NULL, `nomorStruk` TEXT, `totalTagihan` INTEGER NOT NULL, " +
+                        "`sisaHutang` INTEGER NOT NULL, `jatuhTempo` INTEGER, `lunasPada` INTEGER, `dibatalkanPada` INTEGER, " +
+                        "`dibuatOleh` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_piutang_outletId` ON `piutang` (`outletId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_piutang_customerId` ON `piutang` (`customerId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_piutang_orderId` ON `piutang` (`orderId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `cicilan_piutang` (`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, " +
+                        "`piutangId` TEXT NOT NULL, `jumlah` INTEGER NOT NULL, `tunai` INTEGER NOT NULL, `catatan` TEXT, " +
+                        "`userId` TEXT, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cicilan_piutang_piutangId` ON `cicilan_piutang` (`piutangId`)")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8)
+        val MIGRASI = arrayOf(
+            MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8, MIGRASI_8_9,
+        )
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

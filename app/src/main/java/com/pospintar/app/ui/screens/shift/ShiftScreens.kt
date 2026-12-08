@@ -1,5 +1,18 @@
 package com.pospintar.app.ui.screens.shift
 
+import kotlinx.coroutines.launch
+import com.pospintar.app.util.PecahanKas
+import com.pospintar.app.printer.CetakRingkasanShift
+import com.pospintar.app.data.repository.RingkasanShift
+import com.pospintar.app.data.MetodeBayar
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Switch
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,6 +85,8 @@ fun ShiftScreen(
     val shift by vm.shiftTerbuka.collectAsStateWithLifecycle()
     val riwayat by vm.riwayat.collectAsStateWithLifecycle()
     val ringkasan by vm.ringkasan.collectAsStateWithLifecycle()
+    val pecahan by vm.pecahan.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val karyawan by karyawanVm.karyawan.collectAsStateWithLifecycle()
     val pesanKaryawan by karyawanVm.pesan.collectAsStateWithLifecycle()
@@ -124,6 +139,24 @@ fun ShiftScreen(
             if (tab == 0) {
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (shift == null) {
+                        // Ringkasan tutup kasir terakhir (R47-AC4): cetak atau bagikan.
+                        ringkasan?.takeIf { it.shift.selesai != null }?.let { r ->
+                            KartuHasilTutup(
+                                r = r,
+                                onCetak = vm::cetakRingkasan,
+                                onBagikan = {
+                                    scope.launch {
+                                        vm.teksRingkasan(null)?.let { teks ->
+                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, teks)
+                                            }
+                                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.shift_bagikan)))
+                                        }
+                                    }
+                                },
+                            )
+                        }
                         Text(stringResource(R.string.shift_tidak_ada), style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = { bukaDialog = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.shift_buka))
@@ -140,7 +173,7 @@ fun ShiftScreen(
                             Text(stringResource(R.string.shift_penjualan) + ": " + r.jumlahTransaksi + " transaksi")
                         }
                         Button(
-                            onClick = { vm.muatRingkasan(shift!!.id); tutupDialog = true },
+                            onClick = { vm.muatRingkasan(shift!!.id); vm.resetPecahan(); tutupDialog = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.shift_tutup)) }
                         OutlinedButton(
@@ -228,59 +261,23 @@ fun ShiftScreen(
         )
     }
     if (tutupDialog && shift != null) {
-        var kasAkhir by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { tutupDialog = false },
-            title = { Text(stringResource(R.string.shift_tutup)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ringkasan?.let { r ->
-                        Text(stringResource(R.string.shift_kas_seharusnya) + ": " + RupiahFormatter.format(r.kasSeharusnya))
-                        Text(stringResource(R.string.shift_penjualan) + ": " + r.jumlahTransaksi + " transaksi")
-                        r.penjualanPerMetode.forEach { baris ->
-                            Text(baris.metode.name + ": " + RupiahFormatter.format(baris.total))
+        SheetTutupKasir(
+            ringkasan = ringkasan,
+            pecahan = pecahan,
+            onPecahan = vm::ubahPecahan,
+            onBagikan = { kasAkhir ->
+                scope.launch {
+                    vm.teksRingkasan(kasAkhir)?.let { teks ->
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, teks)
                         }
-                    }
-                    OutlinedTextField(
-                        value = kasAkhir,
-                        onValueChange = { kasAkhir = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.shift_kas_akhir)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    // Bagikan ringkasan shift sebagai teks (T17.5): Owner/Manager cek kas akhir.
-                    ringkasan?.let { r ->
-                        OutlinedButton(
-                            onClick = {
-                                val sb = StringBuilder()
-                                sb.appendLine("Ringkasan Shift — POS Pintar")
-                                sb.appendLine("Mulai: " + TanggalFormatter.tanggalJam(shift!!.mulai))
-                                sb.appendLine("Modal awal: " + RupiahFormatter.format(shift!!.modalAwal))
-                                sb.appendLine("Kas seharusnya: " + RupiahFormatter.format(r.kasSeharusnya))
-                                sb.appendLine("Penjualan: " + r.jumlahTransaksi + " transaksi")
-                                r.penjualanPerMetode.forEach { baris ->
-                                    sb.appendLine(baris.metode.name + ": " + RupiahFormatter.format(baris.total))
-                                }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, sb.toString().trimEnd())
-                                }
-                                context.startActivity(Intent.createChooser(intent, context.getString(R.string.shift_bagikan)))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.shift_bagikan)) }
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.shift_bagikan)))
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { vm.tutupShift(kasAkhir.toLongOrNull() ?: 0); tutupDialog = false }) {
-                    Text(stringResource(R.string.shift_tutup))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { tutupDialog = false }) { Text(stringResource(R.string.batal)) }
-            },
+            onTutupKasir = { kasAkhir -> vm.tutupShift(kasAkhir); tutupDialog = false },
+            onBatal = { tutupDialog = false },
         )
     }
     if (kasDialog) {
@@ -395,5 +392,134 @@ fun ShiftScreen(
                 TextButton(onClick = { resetPinUser = null }) { Text(stringResource(R.string.batal)) }
             },
         )
+    }
+}
+
+/**
+ * Bottom sheet "Tutup Kasir" (R47-AC4): rincian saldo seharusnya, input uang di laci (langsung
+ * atau lewat hitung pecahan), selisih (+/−) otomatis sebelum konfirmasi.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetTutupKasir(
+    ringkasan: RingkasanShift?,
+    pecahan: Map<Long, Int>,
+    onPecahan: (Long, Int) -> Unit,
+    onBagikan: (Long?) -> Unit,
+    onTutupKasir: (Long) -> Unit,
+    onBatal: () -> Unit,
+) {
+    var kasAkhir by remember { mutableStateOf("") }
+    var pakaiPecahan by remember { mutableStateOf(false) }
+    val totalPecahan = PecahanKas.total(pecahan)
+    val uangLaci = if (pakaiPecahan) totalPecahan else kasAkhir.toLongOrNull()
+    ModalBottomSheet(onDismissRequest = onBatal) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.shift_tutup), style = MaterialTheme.typography.titleLarge)
+            if (ringkasan == null) {
+                CircularProgressIndicator()
+            } else {
+                BarisNilai(stringResource(R.string.shift_modal_awal_singkat), RupiahFormatter.format(ringkasan.shift.modalAwal))
+                BarisNilai(stringResource(R.string.shift_penjualan_tunai), "+" + RupiahFormatter.format(ringkasan.tunaiBersih))
+                BarisNilai(stringResource(R.string.shift_kas_masuk_termasuk), "+" + RupiahFormatter.format(ringkasan.kasMasuk))
+                BarisNilai(stringResource(R.string.shift_kas_keluar), "-" + RupiahFormatter.format(ringkasan.kasKeluar))
+                if (ringkasan.retur > 0) BarisNilai(stringResource(R.string.shift_retur_tunai), "-" + RupiahFormatter.format(ringkasan.retur))
+                HorizontalDivider()
+                BarisNilai(stringResource(R.string.shift_kas_seharusnya), RupiahFormatter.format(ringkasan.kasSeharusnya), tebal = true)
+                ringkasan.penjualanPerMetode.filter { it.metode != MetodeBayar.CASH && it.total != 0L }.takeIf { it.isNotEmpty() }?.let { nt ->
+                    Text(stringResource(R.string.shift_non_tunai), style = MaterialTheme.typography.bodySmall)
+                    nt.forEach { BarisNilai(CetakRingkasanShift.label(it.metode), RupiahFormatter.format(it.total)) }
+                }
+                Text(stringResource(R.string.shift_jumlah_transaksi, ringkasan.jumlahTransaksi), style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.shift_hitung_pecahan), modifier = Modifier.weight(1f))
+                Switch(checked = pakaiPecahan, onCheckedChange = { pakaiPecahan = it })
+            }
+            if (pakaiPecahan) {
+                PecahanKas.NOMINAL.forEach { n ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(RupiahFormatter.format(n), modifier = Modifier.weight(1f))
+                        OutlinedTextField(
+                            value = pecahan[n]?.takeIf { it > 0 }?.toString() ?: "",
+                            onValueChange = { v -> onPecahan(n, v.filter(Char::isDigit).take(4).toIntOrNull() ?: 0) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.width(96.dp),
+                        )
+                    }
+                }
+                BarisNilai(stringResource(R.string.shift_total_pecahan), RupiahFormatter.format(totalPecahan), tebal = true)
+            } else {
+                OutlinedTextField(
+                    value = kasAkhir,
+                    onValueChange = { kasAkhir = it.filter(Char::isDigit).take(12) },
+                    label = { Text(stringResource(R.string.shift_kas_akhir)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (ringkasan != null && uangLaci != null) {
+                val selisih = uangLaci - ringkasan.kasSeharusnya
+                Text(
+                    when {
+                        selisih == 0L -> stringResource(R.string.shift_selisih_pas)
+                        selisih < 0 -> stringResource(R.string.shift_selisih_kurang, RupiahFormatter.format(-selisih))
+                        else -> stringResource(R.string.shift_selisih_lebih, RupiahFormatter.format(selisih))
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (selisih < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                )
+            }
+            Button(
+                onClick = { uangLaci?.let(onTutupKasir) },
+                enabled = ringkasan != null && uangLaci != null,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) { Text(stringResource(R.string.shift_tutup)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onBagikan(uangLaci) }, enabled = ringkasan != null, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.shift_bagikan))
+                }
+                TextButton(onClick = onBatal, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.batal)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarisNilai(kiri: String, kanan: String, tebal: Boolean = false) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(kiri, modifier = Modifier.weight(1f), style = if (tebal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
+        Text(kanan, style = if (tebal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Hasil tutup kasir terakhir dengan tombol cetak dan bagikan (R47-AC4). */
+@Composable
+private fun KartuHasilTutup(r: RingkasanShift, onCetak: () -> Unit, onBagikan: () -> Unit) {
+    val selisih = r.shift.selisih ?: 0L
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.shift_hasil_tutup), style = MaterialTheme.typography.titleMedium)
+            BarisNilai(stringResource(R.string.shift_kas_seharusnya), RupiahFormatter.format(r.shift.kasAkhirSistem ?: r.kasSeharusnya))
+            BarisNilai(stringResource(R.string.shift_uang_laci), RupiahFormatter.format(r.shift.kasAkhirTercatat ?: 0))
+            Text(
+                when {
+                    selisih == 0L -> stringResource(R.string.shift_selisih_pas)
+                    selisih < 0 -> stringResource(R.string.shift_selisih_kurang, RupiahFormatter.format(-selisih))
+                    else -> stringResource(R.string.shift_selisih_lebih, RupiahFormatter.format(selisih))
+                },
+                color = if (selisih < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onCetak, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.shift_cetak_ringkasan)) }
+                OutlinedButton(onClick = onBagikan, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.shift_bagikan)) }
+            }
+        }
     }
 }

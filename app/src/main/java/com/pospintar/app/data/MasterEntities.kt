@@ -144,6 +144,20 @@ data class Product(
     val isFavorit: Boolean = false,
     /** Satuan jual untuk tampilan, contoh pcs, bungkus, dus (R46-AC1). null = tidak diisi. Ditambah di v8. */
     val satuan: String? = null,
+    /**
+     * Satuan jual besar (R47-AC2), pola sama dengan [BahanBaku.satuanBeli]/[BahanBaku.faktorKonversi]:
+     * 1 [satuanBesar] = [isiSatuanBesar] satuan dasar ([satuan]). [isiSatuanBesar] ≤ 1 = tidak ada.
+     * [hargaSatuanBesar] 0 = isi × harga jual. Stok selalu dalam satuan dasar. Ditambah di v9.
+     */
+    val satuanBesar: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isiSatuanBesar: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val hargaSatuanBesar: Long = 0,
+    /** Barang titipan (konsinyasi, R47-AC3): [hpp] dipakai sebagai harga setor ke penitip. Ditambah di v9. */
+    @ColumnInfo(defaultValue = "0")
+    val isKonsinyasi: Boolean = false,
+    val namaPenitip: String? = null,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

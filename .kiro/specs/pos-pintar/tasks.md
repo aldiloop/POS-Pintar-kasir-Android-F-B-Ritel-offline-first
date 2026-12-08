@@ -519,3 +519,16 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T26.6 Kirim struk via WhatsApp tanpa simpan nomor (R46-AC5). Unit test normalisasi nomor.
 - [x] T26.7 Printer: Tes Cetak Struk, profil kertas, panduan Bluetooth (R46-AC6).
 - [ ] T26.8 Uji di perangkat: transaksi normal; tahan → lanjutkan → bayar; impor CSV 50 item; semua alur dalam mode pesawat.
+
+---
+
+## T27 — Kontrol Toko Tahap 2 *(Rev. 2)*
+**Requirements:** R47, R26, R19, R39
+
+- [x] T27.1 `MIGRASI_8_9` + entitas `ProductPriceTier`, `Piutang`, `CicilanPiutang` + `TokoDao`/`TokoRepository` (R47-AC5).
+- [x] T27.2 Kasbon di checkout + sheet pelanggan; Kelola → Piutang (total, jatuh tempo, cicilan, Tagih WA); void/retur kasbon (R47-AC1).
+- [x] T27.3 Grosir bertingkat + satuan besar (mode Ritel), harga otomatis di keranjang, stok satuan dasar (R47-AC2).
+- [x] T27.4 Stock Opname dengan PIN Pemilik + konsinyasi + laporan setoran (R47-AC3).
+- [x] T27.5 Sheet Tutup Kasir: rincian rumus, pecahan, selisih, cetak/bagikan ringkasan (R47-AC4).
+- [x] T27.6 Unit test aturan murni (`KontrolTokoTest`).
+- [ ] T27.7 Uji di perangkat (mode pesawat): beli grosir + dus → stok terpotong konversi; kasbon → cicil → lunas; opname (selisih besar dengan PIN Pemilik); tutup kasir + cetak.

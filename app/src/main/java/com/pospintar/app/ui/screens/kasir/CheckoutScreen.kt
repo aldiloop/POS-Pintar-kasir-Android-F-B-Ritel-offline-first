@@ -67,6 +67,10 @@ fun CheckoutScreen(
     val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
     var tampilManual by remember { mutableStateOf(false) }
+    val kasbon by vm.kasbon.collectAsStateWithLifecycle()
+    val pelanggan by vm.pelanggan.collectAsStateWithLifecycle()
+    var sheetPelanggan by remember { mutableStateOf(false) }
+    var hariTempo by remember { mutableStateOf<Int?>(7) }
     LaunchedEffect(s.selesaiOrderId) {
         s.selesaiOrderId?.let {
             vm.selesaiDitangani()
@@ -105,11 +109,17 @@ fun CheckoutScreen(
                 for (m in MetodeBayar.entries) {
                     if (m !in metodeAktif) continue
                     FilterChip(
-                        selected = metode == m,
+                        selected = !kasbon && metode == m,
                         onClick = { vm.pilihMetode(m) },
                         label = { Text(stringResource(metodeLabel(m))) },
                     )
                 }
+                // Kasbon/Piutang (R47-AC1): opsi terpisah dari MetodeBayar.
+                FilterChip(
+                    selected = kasbon,
+                    onClick = vm::pilihKasbon,
+                    label = { Text(stringResource(R.string.kasbon_opsi)) },
+                )
             }
             if (s.pembayaran.isNotEmpty()) {
                 Text(
@@ -119,7 +129,15 @@ fun CheckoutScreen(
                 BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
             }
 
-            when (metode) {
+            if (kasbon) {
+                PanelKasbon(
+                    namaPelanggan = pelanggan?.nama,
+                    teleponPelanggan = pelanggan?.telepon,
+                    hariTempo = hariTempo,
+                    onHariTempo = { hariTempo = it },
+                    onPilihPelanggan = { sheetPelanggan = true },
+                )
+            } else when (metode) {
                 MetodeBayar.CASH -> {
                     OutlinedTextField(
                         value = diterima?.let { RupiahFormatter.angka(it) } ?: "",
@@ -168,7 +186,16 @@ fun CheckoutScreen(
             }
             s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
             // T9.7: pintasan "Buka Shift" ditambahkan di T17 bersama layar shift.
-            when (metode) {
+            if (kasbon) {
+                Button(
+                    onClick = { vm.catatKasbon(hariTempo) },
+                    enabled = pelanggan != null && !s.sedangProses && item.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    if (s.sedangProses) CircularProgressIndicator(Modifier.padding(4.dp))
+                    else Text(stringResource(R.string.kasbon_catat, RupiahFormatter.format(sisa)))
+                }
+            } else when (metode) {
                 MetodeBayar.CASH -> Button(
                     onClick = vm::bayar,
                     enabled = diterima != null && diterima > 0 && !s.sedangProses && item.isNotEmpty(),
@@ -194,6 +221,15 @@ fun CheckoutScreen(
         }
     }
 
+    if (sheetPelanggan) {
+        SheetPelanggan(
+            cari = vm::cariPelanggan,
+            onPilih = { vm.pilihPelanggan(it); sheetPelanggan = false },
+            onTambah = { nama, telp -> vm.tambahPelanggan(nama, telp); sheetPelanggan = false },
+            onTutup = { sheetPelanggan = false },
+        )
+    }
+
     if (tampilManual && order != null) {
         DialogKonfirmasiManual(
             metode = metode,
@@ -206,5 +242,36 @@ fun CheckoutScreen(
             },
             onBatal = { tampilManual = false },
         )
+    }
+}
+
+/** Panel kasbon: pelanggan wajib + jatuh tempo (R47-AC1). */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun PanelKasbon(
+    namaPelanggan: String?,
+    teleponPelanggan: String?,
+    hariTempo: Int?,
+    onHariTempo: (Int?) -> Unit,
+    onPilihPelanggan: () -> Unit,
+) {
+    Text(stringResource(R.string.kasbon_penjelasan), style = MaterialTheme.typography.bodyMedium)
+    if (namaPelanggan == null) {
+        Text(stringResource(R.string.kasbon_wajib_pelanggan), color = MaterialTheme.colorScheme.error)
+    } else {
+        Text(
+            stringResource(R.string.kasbon_pelanggan, namaPelanggan + (teleponPelanggan?.let { " • $it" } ?: "")),
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
+    OutlinedButton(onClick = onPilihPelanggan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(if (namaPelanggan == null) R.string.kasbon_pilih_pelanggan else R.string.kasbon_ganti_pelanggan))
+    }
+    Text(stringResource(R.string.kasbon_jatuh_tempo), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(7, 14, 30).forEach { h ->
+            FilterChip(selected = hariTempo == h, onClick = { onHariTempo(h) }, label = { Text(stringResource(R.string.kasbon_hari, h)) })
+        }
+        FilterChip(selected = hariTempo == null, onClick = { onHariTempo(null) }, label = { Text(stringResource(R.string.kasbon_tanpa_tempo)) })
     }
 }

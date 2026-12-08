@@ -1,5 +1,7 @@
 package com.pospintar.app.data.repository
 
+import com.pospintar.app.util.HitungPiutang
+import com.pospintar.app.data.CicilanPiutang
 import com.pospintar.app.data.AksiAudit
 import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.CashMovement
@@ -59,6 +61,8 @@ sealed interface HasilVoidRetur {
     data object QtyTidakValid : HasilVoidRetur
     /** Void ditolak bila sebagian item sudah diretur; sisa item diselesaikan dengan retur. */
     data object SudahAdaRetur : HasilVoidRetur
+    /** Transaksi kasbon yang sudah dicicil tidak bisa di-void (R47-AC1). */
+    data object PiutangSudahDicicil : HasilVoidRetur
 }
 
 /**
@@ -175,10 +179,11 @@ class CheckoutUseCase(
                 if (!p.lacakStok) continue // R19-AC6
                 val m = StockMovement(
                     id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.SALE,
-                    qty = -item.qty, refId = order.id, catatan = nomor, userId = kasirId, createdAt = t, updatedAt = t,
+                    qty = -item.qtyDasar, refId = order.id, catatan = nomor, userId = kasirId, createdAt = t, updatedAt = t,
                 )
                 port.tambahMutasi(m)
-                port.ubahStok(p.id, -item.qty, t)
+                // Satuan besar (dus) memotong stok dalam satuan dasar (R47-AC2).
+                port.ubahStok(p.id, -item.qtyDasar, t)
                 port.antrekanSync(PayloadSync.mutasi(m, t))
             }
             // Poin pelanggan (R28) dan kuota voucher (R31) dalam transaksi yang sama (T19/T20).
@@ -194,7 +199,7 @@ class CheckoutUseCase(
      * (dipakai bayar tunai, QRIS, dan konfirmasi manual) sehingga semua jalur bayar sama.
      */
     private suspend fun kurangiStokBahan(items: List<OrderItem>, t: Long) {
-        for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
+        for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qtyDasar } }) {
             if (qty == 0) continue
             for (r in port.ambilResep(pid)) {
                 port.ubahStokBahan(r.bahanId, -qty * r.qtyPerPorsi, t)
@@ -205,7 +210,7 @@ class CheckoutUseCase(
     /** Validasi stok semua item + stok bahan baku resep; null bila cukup. */
     private suspend fun periksaStok(items: List<com.pospintar.app.data.OrderItem>, izinkanStokMinus: Boolean): HasilCheckout? {
         val produk = items.map { it.productId }.distinct().associateWith { port.ambilProduk(it) }
-        for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
+        for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qtyDasar } }) {
             val p = produk[pid] ?: continue
             KeranjangUseCase.cekStok(p, qty, izinkanStokMinus)?.let {
                 val s = it as HasilKeranjang.StokKurang
@@ -217,7 +222,7 @@ class CheckoutUseCase(
         if (!izinkanStokMinus) {
             val butuh = mutableMapOf<String, Double>()
             val menuPerBahan = mutableMapOf<String, String>()
-            for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qty } }) {
+            for ((pid, qty) in items.groupBy { it.productId }.mapValues { e -> e.value.sumOf { it.qtyDasar } }) {
                 val p = produk[pid] ?: continue
                 if (p.tipe != TipeProduk.MENU) continue
                 for (r in port.ambilResep(pid)) {
@@ -249,22 +254,27 @@ class CheckoutUseCase(
             val penyetuju = periksaWewenang(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPersetujuanManager
             val items = port.ambilItem(order.id)
             if (items.any { it.qtyRetur > 0 }) return@transaksi HasilVoidRetur.SudahAdaRetur
+            // Kasbon (R47-AC1): void membatalkan piutang; bila sudah dicicil, uang cicilan harus
+            // dikembalikan manual dulu, jadi void ditolak.
+            val piutang = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null }
+            if (piutang != null && port.jumlahCicilan(piutang.id) > 0) return@transaksi HasilVoidRetur.PiutangSudahDicicil
 
             val t = jam.sekarang()
+            piutang?.let { port.simpanPiutang(it.copy(sisaHutang = 0, dibatalkanPada = t, updatedAt = t)) }
             for (item in items) {
                 // Kembalikan stok bahan baku resep untuk porsi yang di-void.
                 for (r in port.ambilResep(item.productId)) {
-                    port.ubahStokBahan(r.bahanId, item.qty * r.qtyPerPorsi, t)
+                    port.ubahStokBahan(r.bahanId, item.qtyDasar * r.qtyPerPorsi, t)
                 }
                 val p = port.ambilProduk(item.productId) ?: continue
                 if (!p.lacakStok) continue
                 val m = StockMovement(
                     id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.RETURN,
-                    qty = item.qty, refId = order.id, catatan = "VOID ${order.nomorStruk.orEmpty()}".trim(),
+                    qty = item.qtyDasar, refId = order.id, catatan = "VOID ${order.nomorStruk.orEmpty()}".trim(),
                     userId = pelakuId, createdAt = t, updatedAt = t,
                 )
                 port.tambahMutasi(m)
-                port.ubahStok(p.id, item.qty, t)
+                port.ubahStok(p.id, item.qtyDasar, t)
                 port.antrekanSync(PayloadSync.mutasi(m, t))
             }
             val baru = order.copy(status = StatusOrder.VOID, alasanVoid = bersih, updatedAt = t, syncStatus = SyncStatus.PENDING)
@@ -312,20 +322,35 @@ class CheckoutUseCase(
             port.simpanItem(baru)
             port.antrekanSync(PayloadSync.item(baru, t))
             // Kembalikan stok bahan baku resep untuk porsi yang diretur.
+            val qDasar = q * item.faktorSatuan.coerceAtLeast(1)
             for (r in port.ambilResep(item.productId)) {
-                port.ubahStokBahan(r.bahanId, q * r.qtyPerPorsi, t)
+                port.ubahStokBahan(r.bahanId, qDasar * r.qtyPerPorsi, t)
             }
             val p = port.ambilProduk(item.productId) ?: continue
             if (!p.lacakStok) continue
             val m = StockMovement(
                 id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.RETURN,
-                qty = q, refId = order.id, catatan = bersih, userId = pelakuId, createdAt = t, updatedAt = t,
+                qty = qDasar, refId = order.id, catatan = bersih, userId = pelakuId, createdAt = t, updatedAt = t,
             )
             port.tambahMutasi(m)
-            port.ubahStok(p.id, q, t)
+            port.ubahStok(p.id, qDasar, t)
             port.antrekanSync(PayloadSync.mutasi(m, t))
         }
-        val uangKembali = PriceCalculator.proporsi(nilaiRetur, order.total, order.subtotal)
+        val nilaiKembali = PriceCalculator.proporsi(nilaiRetur, order.total, order.subtotal)
+        // Kasbon (R47-AC1): nilai retur memotong sisa piutang dulu; hanya kelebihannya yang
+        // dikembalikan tunai (barang yang belum dibayar tidak boleh menghasilkan uang kembali).
+        val piutang = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null && it.sisaHutang > 0 }
+        val (potongPiutang, uangKembali) = if (piutang == null) 0L to nilaiKembali else HitungPiutang.potongRetur(piutang.sisaHutang, nilaiKembali)
+        if (piutang != null && potongPiutang > 0) {
+            val sisa = piutang.sisaHutang - potongPiutang
+            port.simpanPiutang(piutang.copy(sisaHutang = sisa, lunasPada = if (sisa == 0L) t else null, updatedAt = t))
+            port.tambahCicilan(
+                CicilanPiutang(
+                    id = idBaru(), outletId = order.outletId, piutangId = piutang.id, jumlah = potongPiutang,
+                    tunai = false, catatan = "Retur: $bersih".take(80), userId = pelakuId, createdAt = t,
+                )
+            )
+        }
         if (uangKembali > 0) {
             val shift = port.shiftTerbuka(order.outletId, pelakuId)
             val kas = CashMovement(
@@ -339,7 +364,7 @@ class CheckoutUseCase(
         val o2 = order.copy(updatedAt = t, syncStatus = SyncStatus.PENDING)
         port.simpanOrder(o2)
         port.antrekanSync(PayloadSync.order(o2, t))
-        catatAudit(order, pelakuId, penyetuju, AksiAudit.RETUR, bersih, "uangKembali=$uangKembali", t)
+        catatAudit(order, pelakuId, penyetuju, AksiAudit.RETUR, bersih, "uangKembali=$uangKembali; potongPiutang=$potongPiutang", t)
         HasilVoidRetur.BerhasilRetur(uangKembali)
     }
 

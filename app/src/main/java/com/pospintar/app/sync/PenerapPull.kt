@@ -231,6 +231,11 @@ class PenerapPull(private val db: AppDatabase) {
             aktif = b(p, "aktif") ?: lokal?.aktif ?: true,
             isFavorit = b(p, "isFavorit") ?: lokal?.isFavorit ?: false,
             satuan = s(p, "satuan") ?: lokal?.satuan,
+            satuanBesar = s(p, "satuanBesar") ?: lokal?.satuanBesar,
+            isiSatuanBesar = n(p, "isiSatuanBesar")?.toInt()?.coerceIn(0, 10_000) ?: lokal?.isiSatuanBesar ?: 0,
+            hargaSatuanBesar = n(p, "hargaSatuanBesar") ?: lokal?.hargaSatuanBesar ?: 0,
+            isKonsinyasi = b(p, "isKonsinyasi") ?: lokal?.isKonsinyasi ?: false,
+            namaPenitip = s(p, "namaPenitip") ?: lokal?.namaPenitip,
             updatedAt = c.updatedAt,
             syncStatus = SyncStatus.SYNCED,
             deletedAt = null,
@@ -437,6 +442,8 @@ class PenerapPull(private val db: AppDatabase) {
                     diskonItem = n(p, "diskonItem") ?: lokal?.diskonItem ?: 0,
                     catatan = s(p, "catatan") ?: lokal?.catatan,
                     qtyRetur = n(p, "qtyRetur")?.toInt() ?: lokal?.qtyRetur ?: 0,
+                    faktorSatuan = n(p, "faktorSatuan")?.toInt()?.coerceAtLeast(1) ?: lokal?.faktorSatuan ?: 1,
+                    satuanSnapshot = s(p, "satuanSnapshot") ?: lokal?.satuanSnapshot,
                     updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,
                 )
         )

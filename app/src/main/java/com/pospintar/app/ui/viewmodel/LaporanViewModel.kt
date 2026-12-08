@@ -43,6 +43,8 @@ data class LaporanState(
     /** Omzet per jam hari ini; hanya terisi saat periode HARI_INI (T16.6, R24-AC2). */
     val omzetPerJam: List<OmzetPerJam> = emptyList(),
     val pengeluaran: List<Expense> = emptyList(),
+    /** Setoran barang titipan per penitip (R47-AC3). */
+    val konsinyasi: List<com.pospintar.app.data.dao.SetoranKonsinyasi> = emptyList(),
     val urutQty: Boolean = true,
     /** Rentang kustom (inklusif) sebagai `yyyy-MM-dd`; dipakai saat periode KUSTOM (T16.4). */
     val kustomDari: String = "",
@@ -178,7 +180,11 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }
             val pengeluaran = if (ids.size == 1) repo.laporan.observePengeluaran(ids[0], dari, sampai).first() else emptyList()
+            val konsinyasi = ids.flatMap { id -> runCatching { repo.toko.setoranKonsinyasi(id, dari, sampai) }.getOrDefault(emptyList()) }
+                .groupBy { it.namaPenitip }
+                .map { (n, l) -> com.pospintar.app.data.dao.SetoranKonsinyasi(n, l.sumOf { it.qtyTerjual }, l.sumOf { it.totalJual }, l.sumOf { it.totalSetor }) }
             _state.value = _state.value.copy(
+                konsinyasi = konsinyasi,
                 ringkasan = ringkasan, arusKas = kasMasuk, topProduk = top,
                 omzetHarian = harian, omzetPerJam = perJam, pengeluaran = pengeluaran,
                 foodCostPersen = hitungFoodCostPersen(ringkasan.omzet, ringkasan.hpp),

@@ -298,7 +298,11 @@ private fun BarisItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(i.namaSnapshot, style = MaterialTheme.typography.titleSmall)
-                    Text(RupiahFormatter.format(i.hargaSnapshot), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        RupiahFormatter.format(i.hargaSnapshot) + (i.satuanSnapshot?.let { " / $it" } ?: "") +
+                            (if (i.faktorSatuan > 1) " (${i.faktorSatuan})" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 Text(
                     RupiahFormatter.format(i.hargaSnapshot * i.qty - i.diskonItem),

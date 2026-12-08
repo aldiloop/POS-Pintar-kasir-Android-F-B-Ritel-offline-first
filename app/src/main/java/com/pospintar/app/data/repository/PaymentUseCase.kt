@@ -51,6 +51,17 @@ sealed interface HasilManual {
     data object TanpaShift : HasilManual
 }
 
+sealed interface HasilKasbon {
+    /** Order PAID; [piutang] = sisa yang dicatat sebagai kasbon (0 bila ternyata sudah lunas). */
+    data class Berhasil(val piutang: Long) : HasilKasbon
+    data object TanpaPelanggan : HasilKasbon
+    data object TidakDitemukan : HasilKasbon
+    data object KeranjangKosong : HasilKasbon
+    data class StokKurang(val namaProduk: String, val sisa: Int) : HasilKasbon
+    data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilKasbon
+    data object TanpaShift : HasilKasbon
+}
+
 /**
  * Pembayaran non-tunai-penuh (T13.2, T13A.5–T13A.7; R15, R39).
  *
@@ -95,6 +106,56 @@ class PaymentUseCase(
         port.tambahPayment(payment)
         port.antrekanSync(PayloadSync.payment(payment, t))
         payment
+    }
+
+    /**
+     * Kasbon / piutang (R47-AC1): sisa tagihan dicatat sebagai piutang [customerId] lalu Order
+     * PAID (stok terpotong, struk terbit). Pengecualian R39-AC4: tidak ada Payment untuk sisa
+     * ini; uang masuk saat cicilan dicatat. Pembayaran sebagian sebelumnya tetap dihitung.
+     */
+    suspend fun kasbon(
+        orderId: String,
+        kasirId: String,
+        customerId: String?,
+        jatuhTempo: Long?,
+        izinkanStokMinus: Boolean,
+    ): HasilKasbon = port.transaksi {
+        val awal = port.ambilOrder(orderId)
+        if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null) return@transaksi HasilKasbon.TidakDitemukan
+        val pelanggan = customerId?.let { port.ambilCustomer(it) }
+            ?.takeIf { it.deletedAt == null && it.outletId == awal.outletId }
+            ?: return@transaksi HasilKasbon.TanpaPelanggan
+        val t = jam.sekarang()
+        if (awal.customerId != pelanggan.id) {
+            // Pelanggan ikut menentukan diskon member; tandaiLunas menghitung ulang total.
+            port.simpanOrder(awal.copy(customerId = pelanggan.id, updatedAt = t, syncStatus = SyncStatus.PENDING))
+        }
+        when (val h = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
+            is HasilCheckout.Berhasil -> Unit
+            is HasilCheckout.StokKurang -> return@transaksi HasilKasbon.StokKurang(h.namaProduk, h.sisa)
+            is HasilCheckout.BahanKurang -> return@transaksi HasilKasbon.BahanKurang(h.namaBahan, h.namaMenu, h.sisa, h.satuan)
+            HasilCheckout.TanpaShift -> return@transaksi HasilKasbon.TanpaShift
+            HasilCheckout.KeranjangKosong -> return@transaksi HasilKasbon.KeranjangKosong
+            else -> return@transaksi HasilKasbon.TidakDitemukan
+        }
+        val order = port.ambilOrder(orderId) ?: return@transaksi HasilKasbon.TidakDitemukan
+        val sisa = sisaBayar(orderId)
+        if (sisa > 0) {
+            port.simpanPiutang(
+                com.pospintar.app.data.Piutang(
+                    id = idBaru(), outletId = order.outletId, customerId = pelanggan.id, orderId = order.id,
+                    nomorStruk = order.nomorStruk, totalTagihan = sisa, sisaHutang = sisa, jatuhTempo = jatuhTempo,
+                    dibuatOleh = kasirId, createdAt = t, updatedAt = t,
+                )
+            )
+            val log = AuditLog(
+                id = idBaru(), outletId = order.outletId, userId = kasirId, aksi = AksiAudit.KASBON, refId = order.id,
+                detail = "struk=${order.nomorStruk}; pelanggan=${pelanggan.id}; jumlah=$sisa", waktu = t, createdAt = t, updatedAt = t,
+            )
+            port.catatAudit(log)
+            port.antrekanSync(PayloadSync.audit(log, t))
+        }
+        HasilKasbon.Berhasil(sisa)
     }
 
     /** Sisa yang belum dibayar: total − Σ Payment SUCCESS (jumlah − kembalian). */

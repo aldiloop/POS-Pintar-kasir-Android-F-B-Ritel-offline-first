@@ -392,7 +392,7 @@ interface LaporanDao {
 
     /** 10 produk terlaris periode, diurutkan qty (R24-AC1). */
     @Query(
-        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty), 0) AS qty, " +
+        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty * oi.faktorSatuan), 0) AS qty, " +
             "COALESCE(SUM(oi.hargaSnapshot * oi.qty), 0) AS omzet FROM order_items oi " +
             "JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
             "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
@@ -403,7 +403,7 @@ interface LaporanDao {
 
     /** 10 produk terlaris periode, diurutkan omzet (R24-AC1). */
     @Query(
-        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty), 0) AS qty, " +
+        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty * oi.faktorSatuan), 0) AS qty, " +
             "COALESCE(SUM(oi.hargaSnapshot * oi.qty), 0) AS omzet FROM order_items oi " +
             "JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
             "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +

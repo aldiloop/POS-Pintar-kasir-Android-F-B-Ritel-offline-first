@@ -1,5 +1,8 @@
 package com.pospintar.app.data.repository
 
+import com.pospintar.app.data.CicilanPiutang
+import com.pospintar.app.data.Piutang
+import com.pospintar.app.data.ProductPriceTier
 import androidx.room.withTransaction
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.AuditLog
@@ -76,6 +79,13 @@ interface PortKasir {
     /** Shift terbuka milik kasir. Data shift diisi mulai T17. */
     suspend fun shiftTerbuka(outletId: String, kasirId: String): Shift?
 
+    // --- Kontrol toko (R47) ---
+    suspend fun ambilTier(productId: String): List<ProductPriceTier>
+    suspend fun piutangOrder(orderId: String): Piutang?
+    suspend fun simpanPiutang(piutang: Piutang)
+    suspend fun tambahCicilan(cicilan: CicilanPiutang)
+    suspend fun jumlahCicilan(piutangId: String): Int
+
     // --- CRM / promo untuk checkout (T19–T20, R28, R31) ---
     suspend fun ambilCustomer(id: String): Customer?
     suspend fun ambilVoucherById(id: String): Voucher?
@@ -123,6 +133,11 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
         db.orderDao().nomorStrukTerakhir(outletId, "$prefiks%")
 
     override suspend fun shiftTerbuka(outletId: String, kasirId: String) = db.shiftDao().ambilShiftTerbuka(outletId, kasirId)
+    override suspend fun ambilTier(productId: String) = db.tokoDao().tierProduk(productId)
+    override suspend fun piutangOrder(orderId: String) = db.tokoDao().piutangOrder(orderId)
+    override suspend fun simpanPiutang(piutang: Piutang) = db.tokoDao().upsertPiutang(piutang)
+    override suspend fun tambahCicilan(cicilan: CicilanPiutang) = db.tokoDao().insertCicilan(cicilan)
+    override suspend fun jumlahCicilan(piutangId: String) = db.tokoDao().jumlahCicilan(piutangId)
 
     override suspend fun ambilCustomer(id: String) = db.pelangganDao().ambil(id)
     override suspend fun ambilVoucherById(id: String) = db.promoDao().ambilVoucherById(id)
@@ -176,7 +191,8 @@ object PayloadSync {
         JsonRingkas().str("id", i.id).str("orderId", i.orderId).str("productId", i.productId)
             .str("namaSnapshot", i.namaSnapshot).num("hargaSnapshot", i.hargaSnapshot)
             .num("hppSnapshot", i.hppSnapshot).num("qty", i.qty).num("qtyRetur", i.qtyRetur)
-            .num("diskonItem", i.diskonItem).str("catatan", i.catatan).num("updatedAt", i.updatedAt)
+            .num("diskonItem", i.diskonItem).str("catatan", i.catatan)
+            .num("faktorSatuan", i.faktorSatuan).str("satuanSnapshot", i.satuanSnapshot).num("updatedAt", i.updatedAt)
             .num("deletedAt", i.deletedAt).selesai(),
         t,
     )
@@ -249,6 +265,8 @@ object PayloadSync {
             .num("stokMinimum", p.stokMinimum).bool("lacakStok", p.lacakStok)
             .str("tipe", p.tipe.name).bool("aktif", p.aktif)
             .bool("isFavorit", p.isFavorit).str("satuan", p.satuan)
+            .str("satuanBesar", p.satuanBesar).num("isiSatuanBesar", p.isiSatuanBesar).num("hargaSatuanBesar", p.hargaSatuanBesar)
+            .bool("isKonsinyasi", p.isKonsinyasi).str("namaPenitip", p.namaPenitip)
             .num("updatedAt", p.updatedAt).num("deletedAt", p.deletedAt).selesai(),
         t,
     )

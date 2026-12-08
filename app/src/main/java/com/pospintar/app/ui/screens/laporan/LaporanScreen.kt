@@ -240,6 +240,24 @@ fun LaporanScreen(
                 }
             }
 
+            // Setoran konsinyasi per penitip (R47-AC3): hanya tampil bila ada barang titipan terjual.
+            if (state.konsinyasi.isNotEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.konsinyasi_laporan_judul), style = MaterialTheme.typography.titleMedium)
+                        state.konsinyasi.forEach { k ->
+                            Text(
+                                stringResource(R.string.konsinyasi_laporan_baris, k.namaPenitip, k.qtyTerjual, RupiahFormatter.format(k.totalSetor)),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.konsinyasi_laporan_total, RupiahFormatter.format(state.konsinyasi.sumOf { it.totalSetor })),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                }
+            }
             state.arusKas?.let { a ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
