@@ -64,6 +64,7 @@ class TangkapLayarAdaptifTest {
     private class Layar(val nama: String, val lebar: Int, val tinggi: Int, val isi: @Composable () -> Unit)
 
     private var layar by mutableStateOf<Layar?>(null)
+    private var hpPenuh = false
 
     private val folder: File by lazy {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -82,7 +83,7 @@ class TangkapLayarAdaptifTest {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.background,
-                                    modifier = Modifier.requiredSize(l.lebar.dp, l.tinggi.dp).testTag(TAG),
+                                    modifier = (if (hpPenuh) Modifier.fillMaxSize() else Modifier.requiredSize(l.lebar.dp, l.tinggi.dp)).testTag(TAG),
                                 ) { l.isi() }
                             }
                         }
@@ -91,8 +92,13 @@ class TangkapLayarAdaptifTest {
             }
         }
         val sesi = app().container.sessionManager
-        for ((w, h) in listOf(360 to 640, 1024 to 768)) {
-            val akhiran = "${w}x$h"
+        // Argumen "ukuran": "hp" = layar HP sungguhan (jendela penuh, tanpa kotak), selain itu
+        // kedua ukuran dirender dalam kotak di layar tablet.
+        val args = InstrumentationRegistry.getArguments()
+        hpPenuh = args.getString("ukuran") == "hp"
+        val daftar = if (hpPenuh) listOf(360 to 640) else listOf(360 to 640, 1024 to 768)
+        for ((w, h) in daftar) {
+            val akhiran = (if (hpPenuh) "hp_" else "") + "${w}x$h"
             tangkap(Layar("kasir_$akhiran", w, h) { PosNavHost(ruteAwal = Rute.KASIR, sesi = sesi) })
             tangkap(Layar("keranjang_$akhiran", w, h) { KeranjangScreen(onKembali = {}, onBayar = {}, onDitahan = {}) })
             tangkap(Layar("riwayat_$akhiran", w, h) { RiwayatScreen(onKembali = {}, onBuka = {}) }) {
