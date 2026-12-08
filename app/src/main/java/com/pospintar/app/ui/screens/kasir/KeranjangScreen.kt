@@ -64,10 +64,14 @@ import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CartViewModel
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
+import com.pospintar.app.ui.adaptif.batasLebarKonten
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Keranjang (T8.2, R7): ubah qty (tambah/kurang/ketik), hapus baris langsung tanpa
  * konfirmasi, catatan per item, ringkasan total, "Tahan" (T8.5) dan "Bayar" (T9.1).
+ * Layar penuh untuk HP/tablet potret; di tablet landscape isi yang sama tampil sebagai
+ * [PanelKeranjang] di samping katalog (R50-AC3).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +80,83 @@ fun KeranjangScreen(
     onBayar: () -> Unit,
     onDitahan: () -> Unit,
     vm: CartViewModel = viewModel(factory = CartViewModel.Factory),
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.keranjang_judul)) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+                actions = { AksiKeranjang(vm, onDitahan) },
+            )
+        },
+    ) { padding ->
+        IsiKeranjang(
+            onBayar = onBayar,
+            vm = vm,
+            modifier = Modifier.padding(padding).fillMaxSize().batasLebarKonten(),
+        )
+    }
+}
+
+/**
+ * Panel keranjang permanen di split-pane kasir tablet (R50-AC3). Memakai [CartViewModel] yang
+ * sama dengan katalog (satu back stack entry), sehingga ketukan produk langsung muncul di sini.
+ * Pesan keranjang dan chip Item Cepat sudah tampil di katalog, jadi tidak diulang.
+ */
+@Composable
+fun PanelKeranjang(
+    onBayar: () -> Unit,
+    onDitahan: () -> Unit,
+    modifier: Modifier = Modifier,
+    vm: CartViewModel = viewModel(factory = CartViewModel.Factory),
+) {
+    Column(modifier) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp).heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.keranjang_judul),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            AksiKeranjang(vm, onDitahan)
+        }
+        HorizontalDivider()
+        IsiKeranjang(onBayar = onBayar, vm = vm, tampilPesan = false, tampilItemCepat = false, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Aksi bilah atas keranjang: tiket dapur (F&B) dan daftar ditahan. */
+@Composable
+private fun AksiKeranjang(vm: CartViewModel, onDitahan: () -> Unit) {
+    val item by vm.item.collectAsStateWithLifecycle()
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    // Konfirmasi pesanan ke dapur (R48-AC1, mode F&B): cetak tiket tanpa harga.
+    if (mode == com.pospintar.app.data.ModeUsaha.FNB && item.isNotEmpty()) {
+        IconButton(onClick = vm::cetakTiketDapur) {
+            Icon(Icons.Filled.Restaurant, contentDescription = stringResource(R.string.tiket_dapur_cetak))
+        }
+    }
+    IconButton(onClick = onDitahan) {
+        Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.ditahan_judul))
+    }
+}
+
+/** Isi keranjang (daftar item + ringkasan + Tahan/Bayar) beserta dialognya. */
+@Composable
+private fun IsiKeranjang(
+    onBayar: () -> Unit,
+    vm: CartViewModel,
+    modifier: Modifier = Modifier,
+    tampilPesan: Boolean = true,
+    tampilItemCepat: Boolean = true,
 ) {
     val order by vm.keranjang.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
@@ -86,85 +167,46 @@ fun KeranjangScreen(
     var dialogTahan by rememberSaveable { mutableStateOf(false) }
     var pilihPelanggan by rememberSaveable { mutableStateOf(false) }
     var dialogItemCepat by rememberSaveable { mutableStateOf(false) }
-    val mode by vm.mode.collectAsStateWithLifecycle()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.keranjang_judul)) },
-                navigationIcon = {
-                    IconButton(onClick = onKembali) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+    Column(modifier) {
+        Column(Modifier.weight(1f).fillMaxWidth()) {
+            if (tampilPesan) {
+                pesan?.let {
+                    LaunchedEffect(it) {
+                        kotlinx.coroutines.delay(4_000)
+                        vm.pesanDitampilkan()
                     }
-                },
-                actions = {
-                    // Konfirmasi pesanan ke dapur (R48-AC1, mode F&B): cetak tiket tanpa harga.
-                    if (mode == com.pospintar.app.data.ModeUsaha.FNB && item.isNotEmpty()) {
-                        IconButton(onClick = vm::cetakTiketDapur) {
-                            Icon(Icons.Filled.Restaurant, contentDescription = stringResource(R.string.tiket_dapur_cetak))
-                        }
-                    }
-                    IconButton(onClick = onDitahan) {
-                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.ditahan_judul))
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            val o = order
-            if (o != null && item.isNotEmpty()) {
-                Surface(tonalElevation = 3.dp) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(o.subtotal))
-                        BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(o.diskon))
-                        BarisBiaya(o)
-                        BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(o.total), tebal = true)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { dialogTahan = true },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.keranjang_tahan)) }
-                            Button(onClick = onBayar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.keranjang_bayar))
-                            }
-                        }
-                    }
+                    KartuInfo(teksPesan(it), galat = it.galat, modifier = Modifier.padding(12.dp))
                 }
-            }
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            pesan?.let {
-                LaunchedEffect(it) {
-                    kotlinx.coroutines.delay(4_000)
-                    vm.pesanDitampilkan()
-                }
-                KartuInfo(teksPesan(it), galat = it.galat, modifier = Modifier.padding(12.dp))
             }
             // Item cepat / non-SKU (R46-AC2): chip kecil, tidak menambah baris tombol baru.
-            ChipItemCepat(onClick = { dialogItemCepat = true }, modifier = Modifier.padding(horizontal = 12.dp))
+            if (tampilItemCepat) {
+                ChipItemCepat(onClick = { dialogItemCepat = true }, modifier = Modifier.padding(horizontal = 12.dp))
+            }
             if (item.isEmpty()) {
                 Text(stringResource(R.string.kasir_keranjang_kosong), modifier = Modifier.padding(24.dp))
             } else {
                 // Pemilih pelanggan (T19.1, R28-AC1): member dapat diskon, poin tercatat.
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // weight + ellipsis: nama panjang tidak mendorong tombol keluar layar.
                     Text(
                         stringResource(R.string.keranjang_pelanggan) + ": " +
                             (pelangganAktif?.nama ?: "-"),
                         style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { pilihPelanggan = true }) {
-                            Text(stringResource(R.string.keranjang_pelanggan))
-                        }
-                        if (pelangganAktif != null) {
-                            OutlinedButton(onClick = { vm.aturPelanggan(null) }) {
-                                Text(stringResource(R.string.keranjang_pelanggan_lepas))
-                            }
+                    OutlinedButton(onClick = { pilihPelanggan = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.keranjang_pelanggan), maxLines = 1)
+                    }
+                    if (pelangganAktif != null) {
+                        OutlinedButton(onClick = { vm.aturPelanggan(null) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.keranjang_pelanggan_lepas), maxLines = 1)
                         }
                     }
                 }
@@ -183,6 +225,26 @@ fun KeranjangScreen(
                             onCatatan = { ubahCatatan = i.id },
                             onHapus = { vm.hapus(i) },
                         )
+                    }
+                }
+            }
+        }
+        val o = order
+        if (o != null && item.isNotEmpty()) {
+            Surface(tonalElevation = 3.dp) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(o.subtotal))
+                    BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(o.diskon))
+                    BarisBiaya(o)
+                    BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(o.total), tebal = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { dialogTahan = true },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.keranjang_tahan), maxLines = 1) }
+                        Button(onClick = onBayar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.keranjang_bayar), maxLines = 1)
+                        }
                     }
                 }
             }

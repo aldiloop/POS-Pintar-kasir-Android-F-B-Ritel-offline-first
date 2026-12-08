@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.PenyediaGateway
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -122,7 +123,7 @@ fun PembayaranScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.pembayaran_penyedia), style = MaterialTheme.typography.titleMedium)

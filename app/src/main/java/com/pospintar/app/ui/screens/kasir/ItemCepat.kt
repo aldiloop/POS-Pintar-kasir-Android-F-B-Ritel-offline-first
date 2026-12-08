@@ -25,6 +25,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import com.pospintar.app.data.repository.KeranjangUseCase
 
 /** Chip kecil "+ Item Cepat" (R46-AC2). */
@@ -52,43 +57,42 @@ fun DialogItemCepat(onSimpan: (nama: String, harga: Long, qty: Int) -> Unit, onB
     val qtyAngka = qty.toIntOrNull() ?: 0
     val valid = nama.isNotBlank() && hargaAngka in 1..KeranjangUseCase.HARGA_CEPAT_MAKS &&
         qtyAngka in 1..KeranjangUseCase.QTY_CEPAT_MAKS
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(R.string.item_cepat_judul)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = nama,
-                    onValueChange = { nama = it.take(KeranjangUseCase.BATAS_NAMA_CEPAT) },
-                    label = { Text(stringResource(R.string.item_cepat_nama)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = harga,
-                    onValueChange = { harga = it.filter(Char::isDigit).take(9) },
-                    label = { Text(stringResource(R.string.item_cepat_harga)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = qty,
-                    onValueChange = { qty = it.filter(Char::isDigit).take(4) },
-                    label = { Text(stringResource(R.string.item_cepat_qty)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(stringResource(R.string.item_cepat_keterangan), style = MaterialTheme.typography.bodySmall)
+    // HP: bottom sheet; tablet: dialog maks 480 dp (R50-AC4).
+    AdaptiveSheetOrDialog(onTutup = onBatal, judul = stringResource(R.string.item_cepat_judul)) {
+        OutlinedTextField(
+            value = nama,
+            onValueChange = { nama = it.take(KeranjangUseCase.BATAS_NAMA_CEPAT) },
+            label = { Text(stringResource(R.string.item_cepat_nama)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = harga,
+            onValueChange = { harga = it.filter(Char::isDigit).take(9) },
+            label = { Text(stringResource(R.string.item_cepat_harga)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = qty,
+            onValueChange = { qty = it.filter(Char::isDigit).take(4) },
+            label = { Text(stringResource(R.string.item_cepat_qty)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(stringResource(R.string.item_cepat_keterangan), style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onBatal, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.batal))
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSimpan(nama.trim(), hargaAngka, qtyAngka) }, enabled = valid) {
-                Text(stringResource(R.string.item_cepat_tambah))
-            }
-        },
-        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
-    )
+            Button(
+                onClick = { onSimpan(nama.trim(), hargaAngka, qtyAngka) },
+                enabled = valid,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.item_cepat_tambah)) }
+        }
+    }
 }

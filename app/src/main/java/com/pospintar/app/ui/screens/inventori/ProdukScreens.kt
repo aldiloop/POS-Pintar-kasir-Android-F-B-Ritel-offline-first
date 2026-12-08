@@ -24,6 +24,11 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.ColumnScope
+import com.pospintar.app.ui.adaptif.DaftarDetail
+import com.pospintar.app.ui.adaptif.DetailKosong
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -131,6 +136,7 @@ fun ProdukScreen(
         }
     }
     val mode by vm.mode.collectAsStateWithLifecycle()
+    val duaPanel = LocalUkuranLayar.current.duaPanel
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
     val teksPesanSnackbar = pesan?.let { teksPesan(it) }
@@ -185,8 +191,10 @@ fun ProdukScreen(
             }
             when (tab) {
                 0 -> {
+                    // Tablet landscape (R50-AC4): daftar produk di kiri, form detail di kanan.
+                    val isiDaftarProduk: @Composable ColumnScope.() -> Unit = {
                     Button(
-                        onClick = { tambahBaru = true },
+                        onClick = { editProduk = null; tambahBaru = true },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.produk_tambah)) }
                     if (produk.isEmpty()) {
@@ -203,7 +211,12 @@ fun ProdukScreen(
                                 val menipis = p.lacakStok && p.stok <= p.stokMinimum
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    onClick = { editProduk = p },
+                                    onClick = { tambahBaru = false; editProduk = p },
+                                    colors = if (duaPanel && editProduk?.id == p.id) {
+                                        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                    } else {
+                                        CardDefaults.cardColors()
+                                    },
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 48.dp),
@@ -301,6 +314,27 @@ fun ProdukScreen(
                             }
                         }
                     }
+                    }
+                    if (duaPanel) {
+                        DaftarDetail(
+                            bobotDaftar = 0.45f,
+                            daftar = { m -> Column(m) { isiDaftarProduk() } },
+                            detail = { m ->
+                                if (tambahBaru || editProduk != null) {
+                                    FormProdukTerhubung(
+                                        ada = editProduk, kategori = kategori, barcodeAwal = barcodeAwal,
+                                        vm = vm, vmBahan = vmBahan, onAturResep = onAturResep,
+                                        onSelesai = { tambahBaru = false; editProduk = null },
+                                        tertanam = true, modifier = m,
+                                    )
+                                } else {
+                                    DetailKosong(stringResource(R.string.produk_pilih_detail), m)
+                                }
+                            },
+                        )
+                    } else {
+                        isiDaftarProduk()
+                    }
                 }
                 1 -> {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -385,29 +419,13 @@ fun ProdukScreen(
         }
     }
 
-    if (tambahBaru || editProduk != null) {
-        val ada = editProduk
-        val hppResep by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
-        LaunchedEffect(ada?.id) { ada?.let { vmBahan.muatResep(it.id) } }
-        // Modal menu ber-resep = HPP bahan dari resep + tenaga kerja + overhead per porsi.
-        val modalResep = if (ada != null && ada.tipe == TipeProduk.MENU) {
-            hppResep?.let { it + ada.biayaTenagaKerja.coerceAtLeast(0) + (ada.biayaOverhead.takeIf { o -> o > 0 } ?: ada.biayaLain.coerceAtLeast(0)) }
-        } else null
-        FormProduk(
-            ada = ada,
-            kategori = kategori,
-            barcodeAwal = barcodeAwal,
-            modalResep = modalResep,
-            onSimpan = { i, bukaResep ->
-                vm.simpanProduk(
-                    ada, i.nama, i.hargaJual, i.hpp, i.stok, i.stokMinimum, i.barcode, i.sku,
-                    i.categoryId, i.tipe, i.lacakStok, i.biayaLain,
-                    setelahTersimpan = if (bukaResep) onAturResep else null,
-                )
-                tambahBaru = false
-                editProduk = null
-            },
-            onBatal = { tambahBaru = false; editProduk = null },
+    // HP & tablet potret: form sebagai dialog layar penuh; tablet landscape: panel kanan (di atas).
+    if (!duaPanel && (tambahBaru || editProduk != null)) {
+        FormProdukTerhubung(
+            ada = editProduk, kategori = kategori, barcodeAwal = barcodeAwal,
+            vm = vm, vmBahan = vmBahan, onAturResep = onAturResep,
+            onSelesai = { tambahBaru = false; editProduk = null },
+            tertanam = false,
         )
     }
     arsipProduk?.let { p ->
@@ -570,4 +588,44 @@ private fun DialogSesuaikanStok(
             TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
         },
     )
+}
+
+/**
+ * Form produk + modal dari resep. [tertanam] = panel detail tablet (R50-AC4), selain itu dialog
+ * layar penuh seperti sebelumnya. Simpan/validasi tetap lewat [ProdukViewModel.simpanProduk].
+ */
+@Composable
+private fun FormProdukTerhubung(
+    ada: Product?,
+    kategori: List<com.pospintar.app.data.Category>,
+    barcodeAwal: String?,
+    vm: ProdukViewModel,
+    vmBahan: BahanBakuViewModel,
+    onAturResep: (String) -> Unit,
+    onSelesai: () -> Unit,
+    tertanam: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val hppResep by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+    LaunchedEffect(ada?.id) { ada?.let { vmBahan.muatResep(it.id) } }
+    // Modal menu ber-resep = HPP bahan dari resep + tenaga kerja + overhead per porsi.
+    val modalResep = if (ada != null && ada.tipe == TipeProduk.MENU) {
+        hppResep?.let { it + ada.biayaTenagaKerja.coerceAtLeast(0) + (ada.biayaOverhead.takeIf { o -> o > 0 } ?: ada.biayaLain.coerceAtLeast(0)) }
+    } else null
+    val onSimpan: (IsianProduk, Boolean) -> Unit = { i, bukaResep ->
+        vm.simpanProduk(
+            ada, i.nama, i.hargaJual, i.hpp, i.stok, i.stokMinimum, i.barcode, i.sku,
+            i.categoryId, i.tipe, i.lacakStok, i.biayaLain,
+            setelahTersimpan = if (bukaResep) onAturResep else null,
+        )
+        onSelesai()
+    }
+    if (tertanam) {
+        // key: isian form direset saat produk lain dipilih.
+        androidx.compose.runtime.key(ada?.id ?: "baru") {
+            Box(modifier) { IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onSelesai) }
+        }
+    } else {
+        FormProduk(ada = ada, kategori = kategori, barcodeAwal = barcodeAwal, modalResep = modalResep, onSimpan = onSimpan, onBatal = onSelesai)
+    }
 }

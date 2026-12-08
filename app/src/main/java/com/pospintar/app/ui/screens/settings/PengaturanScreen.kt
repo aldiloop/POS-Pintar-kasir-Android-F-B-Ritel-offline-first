@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.DemoSeeder
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Peran
@@ -104,6 +105,7 @@ fun PengaturanScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .batasLebarKonten()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

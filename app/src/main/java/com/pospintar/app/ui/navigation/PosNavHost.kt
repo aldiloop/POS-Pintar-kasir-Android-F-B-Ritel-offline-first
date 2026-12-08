@@ -1,6 +1,10 @@
 package com.pospintar.app.ui.navigation
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +47,8 @@ import com.pospintar.app.ui.screens.kasir.CheckoutScreen
 import com.pospintar.app.ui.screens.kasir.DitahanScreen
 import com.pospintar.app.ui.screens.kasir.KatalogKasir
 import com.pospintar.app.ui.screens.kasir.KeranjangScreen
+import com.pospintar.app.ui.screens.kasir.PanelKeranjang
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
 import com.pospintar.app.ui.screens.kasir.QrisScreen
 import com.pospintar.app.ui.screens.kasir.RiwayatScreen
 import com.pospintar.app.ui.screens.kasir.StrukScreen
@@ -107,9 +113,12 @@ fun PosNavHost(
         }
     }
 
+    val ukuran = LocalUkuranLayar.current
+
     Scaffold(
         bottomBar = {
-            if (tabAktif != null) {
+            // HP (< 600 dp): bottom nav. Tablet/landscape: NavigationRail di kiri (R50-AC2).
+            if (tabAktif != null && ukuran.ringkas) {
                 BarNavigasiUtama(
                     ruteAktif = tabAktif,
                     onKasir = { keTab(Rute.KASIR) },
@@ -121,7 +130,18 @@ fun PosNavHost(
             }
         },
     ) { padding ->
-    NavHost(navController = navController, startDestination = ruteAwal.path, modifier = Modifier.padding(padding)) {
+    Row(Modifier.padding(padding).fillMaxSize()) {
+    if (tabAktif != null && ukuran.pakaiRail) {
+        RailNavigasiUtama(
+            ruteAktif = tabAktif,
+            onKasir = { keTab(Rute.KASIR) },
+            onProduk = { keTab(Rute.PRODUK) },
+            onHpp = { keTab(Rute.HITUNG_HPP) },
+            onLainnya = { tampilLainnya = true },
+            onAkun = { tampilAkun = true },
+        )
+    }
+    NavHost(navController = navController, startDestination = ruteAwal.path, modifier = Modifier.weight(1f).fillMaxHeight()) {
         composable(Rute.AKTIVASI.path) {
             val onboardingSelesai by navVm.onboardingSelesai.collectAsStateWithLifecycle()
             val outletId by navVm.outletAktifId.collectAsStateWithLifecycle()
@@ -184,12 +204,34 @@ fun PosNavHost(
             )
         }
         composableTerjaga(Rute.KASIR, sesi, { keAwal(Rute.LOGIN) }) {
-            KatalogKasir(
-                onKeranjang = { navController.navigate(Rute.KERANJANG.path) },
-                onScan = { navController.navigate(Rute.SCAN.path) },
-                onDitahan = { navController.navigate(Rute.DITAHAN.path) },
-                onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
-            )
+            if (ukuran.splitKasir) {
+                // Tablet landscape (R50-AC3): katalog + keranjang permanen berdampingan. Kedua
+                // panel memakai CartViewModel yang sama (satu back stack entry), tanpa bilah
+                // keranjang bawah.
+                Row(Modifier.fillMaxSize()) {
+                    KatalogKasir(
+                        onKeranjang = {},
+                        onScan = { navController.navigate(Rute.SCAN.path) },
+                        onDitahan = { navController.navigate(Rute.DITAHAN.path) },
+                        onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
+                        tampilBilahKeranjang = false,
+                        modifier = Modifier.weight(0.62f).fillMaxHeight(),
+                    )
+                    VerticalDivider()
+                    PanelKeranjang(
+                        onBayar = { navController.navigate(TujuanRute.checkout()) },
+                        onDitahan = { navController.navigate(Rute.DITAHAN.path) },
+                        modifier = Modifier.weight(0.38f).fillMaxHeight(),
+                    )
+                }
+            } else {
+                KatalogKasir(
+                    onKeranjang = { navController.navigate(Rute.KERANJANG.path) },
+                    onScan = { navController.navigate(Rute.SCAN.path) },
+                    onDitahan = { navController.navigate(Rute.DITAHAN.path) },
+                    onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
+                )
+            }
         }
         composableTerjaga(Rute.KERANJANG, sesi, { keAwal(Rute.LOGIN) }) {
             KeranjangScreen(
@@ -201,7 +243,10 @@ fun PosNavHost(
         composableTerjaga(Rute.DITAHAN, sesi, { keAwal(Rute.LOGIN) }) {
             DitahanScreen(
                 onKembali = { navController.popBackStack() },
-                onDilanjutkan = { navController.navigate(Rute.KERANJANG.path) },
+                // Split-pane: keranjang sudah tampil di layar Kasir, jadi kembali ke sana.
+                onDilanjutkan = {
+                    if (ukuran.splitKasir) keTab(Rute.KASIR) else navController.navigate(Rute.KERANJANG.path)
+                },
             )
         }
         composableTerjaga(Rute.SCAN, sesi, { keAwal(Rute.LOGIN) }) {
@@ -295,6 +340,7 @@ fun PosNavHost(
             RiwayatScreen(
                 onKembali = { navController.popBackStack() },
                 onBuka = { orderId -> navController.navigate(TujuanRute.struk(orderId, salinan = true, baru = false)) },
+                onTransaksiBaru = { keAwal(Rute.KASIR) },
             )
         }
         composableTerjaga(Rute.PRINTER, sesi, { keAwal(Rute.LOGIN) }) {
@@ -365,6 +411,7 @@ fun PosNavHost(
         composableTerjaga(Rute.CHANGELOG, sesi, { keAwal(Rute.LOGIN) }) {
             ChangelogScreen(onKembali = { navController.popBackStack() })
         }
+    }
     }
     }
 

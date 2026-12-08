@@ -29,6 +29,9 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,6 +61,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.DaftarDetail
+import com.pospintar.app.ui.adaptif.DetailKosong
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.Keputusan
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.StatusOrder
@@ -86,6 +93,8 @@ fun StrukScreen(
     baru: Boolean,
     onKembali: () -> Unit,
     onTransaksiBaru: () -> Unit,
+    /** true = panel detail di Riwayat tablet (R50-AC4): tanpa tombol kembali, lebar mengikuti panel. */
+    tertanam: Boolean = false,
     vm: StrukViewModel = viewModel(key = "struk-$orderId-$salinan", factory = StrukViewModel.factory(orderId, salinan, baru)),
 ) {
     val data by vm.data.collectAsStateWithLifecycle()
@@ -120,8 +129,10 @@ fun StrukScreen(
             TopAppBar(
                 title = { Text(stringResource(if (salinan) R.string.struk_detail_judul else R.string.struk_judul)) },
                 navigationIcon = {
-                    IconButton(onClick = onKembali) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    if (!tertanam) {
+                        IconButton(onClick = onKembali) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                        }
                     }
                 },
             )
@@ -133,7 +144,7 @@ fun StrukScreen(
             return@Scaffold
         }
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
@@ -389,52 +400,94 @@ private fun SheetRetur(
     }
 }
 
-/** Riwayat transaksi (T9A.7): buka struk untuk cetak ulang (SALINAN), void, atau retur. */
+/**
+ * Riwayat transaksi (T9A.7): buka struk untuk cetak ulang (SALINAN), void, atau retur.
+ * Tablet landscape (R50-AC4): daftar di kiri, struk terpilih di kanan (layar & ViewModel struk
+ * yang sama, [StrukScreen] dengan `tertanam = true`).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RiwayatScreen(
     onKembali: () -> Unit,
     onBuka: (orderId: String) -> Unit,
+    onTransaksiBaru: () -> Unit = onKembali,
     vm: RiwayatViewModel = viewModel(factory = RiwayatViewModel.Factory),
 ) {
     val daftar by vm.riwayat.collectAsStateWithLifecycle()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.riwayat_judul)) },
-                navigationIcon = {
-                    IconButton(onClick = onKembali) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        if (daftar.isEmpty()) {
-            Text(stringResource(R.string.riwayat_kosong), modifier = Modifier.padding(padding).padding(24.dp))
-            return@Scaffold
-        }
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(daftar, key = { it.id }) { o ->
-                Card(Modifier.fillMaxWidth().clickable { onBuka(o.id) }) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(o.nomorStruk.orEmpty(), style = MaterialTheme.typography.titleSmall)
-                            Text(TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt), style = MaterialTheme.typography.bodySmall)
-                            if (o.status == StatusOrder.VOID) {
-                                Text(stringResource(R.string.riwayat_void), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+    val duaPanel = LocalUkuranLayar.current.duaPanel
+    var terpilih by rememberSaveable { mutableStateOf<String?>(null) }
+    val isiDaftar: @Composable (Modifier) -> Unit = { m ->
+        Scaffold(
+            modifier = m,
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.riwayat_judul)) },
+                    navigationIcon = {
+                        IconButton(onClick = onKembali) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            if (daftar.isEmpty()) {
+                Text(stringResource(R.string.riwayat_kosong), modifier = Modifier.padding(padding).padding(24.dp))
+            } else {
+                LazyColumn(
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(daftar, key = { it.id }) { o ->
+                        val dipilih = duaPanel && o.id == terpilih
+                        Card(
+                            Modifier.fillMaxWidth().clickable { if (duaPanel) terpilih = o.id else onBuka(o.id) },
+                            colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                            else CardDefaults.cardColors(),
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(o.nomorStruk.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt), style = MaterialTheme.typography.bodySmall)
+                                    if (o.status == StatusOrder.VOID) {
+                                        Text(stringResource(R.string.riwayat_void), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                Text(RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
                             }
                         }
-                        Text(RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
         }
     }
+    if (!duaPanel) {
+        isiDaftar(Modifier.fillMaxSize())
+        return
+    }
+    DaftarDetail(
+        daftar = isiDaftar,
+        detail = { m ->
+            val id = terpilih?.takeIf { t -> daftar.any { it.id == t } }
+            if (id == null) {
+                DetailKosong(stringResource(R.string.riwayat_pilih), m)
+            } else {
+                // key: tiap struk punya state layar sendiri (dialog retur/void, status cetak).
+                androidx.compose.runtime.key(id) {
+                    Box(m) {
+                        StrukScreen(
+                            orderId = id,
+                            salinan = true,
+                            baru = false,
+                            onKembali = { terpilih = null },
+                            onTransaksiBaru = onTransaksiBaru,
+                            tertanam = true,
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 /**

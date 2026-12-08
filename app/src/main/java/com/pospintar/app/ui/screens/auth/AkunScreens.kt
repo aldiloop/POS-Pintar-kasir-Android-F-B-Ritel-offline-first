@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.User
 import com.pospintar.app.ui.viewmodel.GantiPinViewModel
 import com.pospintar.app.ui.viewmodel.KeamananAkunViewModel
@@ -61,6 +62,8 @@ fun KerangkaLayar(judul: String, onKembali: () -> Unit, isi: @Composable () -> U
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                // Tablet (R50): isi form maks 720 dp di tengah, tidak melebar ke seluruh layar.
+                .batasLebarKonten()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -46,6 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
+import com.pospintar.app.ui.adaptif.DaftarDetail
+import com.pospintar.app.ui.adaptif.DetailKosong
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.pospintar.app.data.dao.BarisPiutang
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.screens.kasir.BagikanStruk
@@ -75,6 +85,16 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
         teksSnack?.let { snackbar.showSnackbar(it); vm.pesanDitampilkan() }
     }
 
+    val duaPanel = LocalUkuranLayar.current.duaPanel
+    // Tablet landscape (R50-AC4): kasbon terpilih (id) tampil di panel kanan; HP memakai sheet.
+    var terpilihId by rememberSaveable { mutableStateOf<String?>(null) }
+    val tagih: (BarisPiutang) -> Unit = { b ->
+        scope.launch {
+            val t = vm.tagihan(b)
+            if (!BagikanStruk.whatsappTeks(context, t.nomor, t.teks)) snackbar.showSnackbar(teksWaGagal)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -88,37 +108,70 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Card(Modifier.fillMaxWidth().padding(12.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(stringResource(R.string.piutang_uang_di_luar), style = MaterialTheme.typography.bodyMedium)
-                    Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineSmall)
+        val isiDaftar: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                Card(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(stringResource(R.string.piutang_uang_di_luar), style = MaterialTheme.typography.bodyMedium)
+                        Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineSmall)
+                    }
+                }
+                TabRow(selectedTabIndex = if (aktif) 0 else 1) {
+                    Tab(selected = aktif, onClick = { vm.pilihTab(true) }, text = { Text(stringResource(R.string.piutang_tab_aktif)) })
+                    Tab(selected = !aktif, onClick = { vm.pilihTab(false) }, text = { Text(stringResource(R.string.piutang_tab_lunas)) })
+                }
+                if (daftar.isEmpty()) {
+                    Text(stringResource(R.string.piutang_kosong), modifier = Modifier.padding(24.dp))
+                }
+                LazyColumn(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(daftar, key = { it.id }) { b ->
+                        KartuPiutang(
+                            b = b,
+                            dipilih = duaPanel && b.id == terpilihId,
+                            onPilih = if (duaPanel) ({ terpilihId = b.id }) else null,
+                            onCicil = { if (duaPanel) terpilihId = b.id else cicil = b },
+                            onTagih = { tagih(b) },
+                        )
+                    }
                 }
             }
-            TabRow(selectedTabIndex = if (aktif) 0 else 1) {
-                Tab(selected = aktif, onClick = { vm.pilihTab(true) }, text = { Text(stringResource(R.string.piutang_tab_aktif)) })
-                Tab(selected = !aktif, onClick = { vm.pilihTab(false) }, text = { Text(stringResource(R.string.piutang_tab_lunas)) })
-            }
-            if (daftar.isEmpty()) {
-                Text(stringResource(R.string.piutang_kosong), modifier = Modifier.padding(24.dp))
-            }
-            LazyColumn(
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(daftar, key = { it.id }) { b ->
-                    KartuPiutang(
-                        b = b,
-                        onCicil = { cicil = b },
-                        onTagih = {
-                            scope.launch {
-                                val t = vm.tagihan(b)
-                                if (!BagikanStruk.whatsappTeks(context, t.nomor, t.teks)) snackbar.showSnackbar(teksWaGagal)
+        }
+        if (!duaPanel) {
+            isiDaftar(Modifier.padding(padding).fillMaxSize())
+        } else {
+            DaftarDetail(
+                modifier = Modifier.padding(padding),
+                bobotDaftar = 0.45f,
+                daftar = isiDaftar,
+                detail = { m ->
+                    val b = daftar.firstOrNull { it.id == terpilihId }
+                    if (b == null) {
+                        DetailKosong(stringResource(R.string.piutang_pilih), m)
+                    } else {
+                        // key: isian direset saat kasbon lain dipilih atau setelah cicilan tersimpan.
+                        androidx.compose.runtime.key(b.id, b.sisaHutang) {
+                            Column(
+                                m.verticalScroll(rememberScrollState()).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                IsiCicilan(
+                                    b = b,
+                                    vm = vm,
+                                    onSimpan = { jumlah, tunai, catatan -> vm.cicil(b.id, jumlah, tunai, catatan) },
+                                )
+                                if (b.sisaHutang > 0) {
+                                    OutlinedButton(onClick = { tagih(b) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                        Text(stringResource(R.string.piutang_tagih_wa))
+                                    }
+                                }
                             }
-                        },
-                    )
-                }
-            }
+                        }
+                    }
+                },
+            )
         }
     }
 
@@ -133,9 +186,18 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
 }
 
 @Composable
-private fun KartuPiutang(b: BarisPiutang, onCicil: () -> Unit, onTagih: () -> Unit) {
+private fun KartuPiutang(
+    b: BarisPiutang,
+    onCicil: () -> Unit,
+    onTagih: () -> Unit,
+    dipilih: Boolean = false,
+    onPilih: (() -> Unit)? = null,
+) {
     val lewat = b.sisaHutang > 0 && b.jatuhTempo != null && b.jatuhTempo < System.currentTimeMillis()
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        Modifier.fillMaxWidth().then(if (onPilih != null) Modifier.clickable(onClick = onPilih) else Modifier),
+        colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+    ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.namaPelanggan ?: "-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -167,8 +229,7 @@ private fun KartuPiutang(b: BarisPiutang, onCicil: () -> Unit, onTagih: () -> Un
     }
 }
 
-/** Bottom sheet input cicilan + riwayat cicilan (R47-AC1). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Input cicilan + riwayat (R47-AC1): bottom sheet di HP, dialog di tablet potret (R50-AC4). */
 @Composable
 private fun SheetCicilan(
     b: BarisPiutang,
@@ -176,55 +237,66 @@ private fun SheetCicilan(
     onSimpan: (Long, Boolean, String?) -> Unit,
     onTutup: () -> Unit,
 ) {
+    AdaptiveSheetOrDialog(onTutup = onTutup) {
+        IsiCicilan(b, vm, onSimpan)
+    }
+}
+
+/** Isi form cicilan + riwayat cicilan; dipakai sheet/dialog dan panel detail tablet. */
+@Composable
+private fun ColumnScope.IsiCicilan(
+    b: BarisPiutang,
+    vm: PiutangViewModel,
+    onSimpan: (Long, Boolean, String?) -> Unit,
+) {
     val riwayat by remember(b.id) { vm.cicilan(b.id) }.collectAsStateWithLifecycle(emptyList())
     var jumlah by remember { mutableStateOf("") }
     var tunai by remember { mutableStateOf(true) }
     var catatan by remember { mutableStateOf("") }
     val angka = jumlah.toLongOrNull() ?: 0L
-    ModalBottomSheet(onDismissRequest = onTutup) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)), style = MaterialTheme.typography.bodyLarge)
-            OutlinedTextField(
-                value = jumlah,
-                onValueChange = { v -> jumlah = v.filter { it.isDigit() }.take(12) },
-                label = { Text(stringResource(R.string.piutang_jumlah)) },
-                prefix = { Text(stringResource(R.string.rp)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
+    Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)), style = MaterialTheme.typography.bodyLarge)
+    // Kasbon lunas (tab Lunas di panel tablet): hanya riwayat, tanpa isian.
+    if (b.sisaHutang > 0) {
+        OutlinedTextField(
+            value = jumlah,
+            onValueChange = { v -> jumlah = v.filter { it.isDigit() }.take(12) },
+            label = { Text(stringResource(R.string.piutang_jumlah)) },
+            prefix = { Text(stringResource(R.string.rp)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { jumlah = b.sisaHutang.toString() }) { Text(stringResource(R.string.piutang_lunasi)) }
+            FilterChip(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
+            FilterChip(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
+        }
+        OutlinedTextField(
+            value = catatan,
+            onValueChange = { catatan = it.take(80) },
+            label = { Text(stringResource(R.string.piutang_catatan)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (tunai) Text(stringResource(R.string.piutang_tunai_keterangan), style = MaterialTheme.typography.bodySmall)
+        Button(
+            onClick = { onSimpan(angka, tunai, catatan) },
+            enabled = angka in 1..b.sisaHutang,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) { Text(stringResource(R.string.piutang_simpan_cicilan, RupiahFormatter.format(angka))) }
+    }
+    if (riwayat.isNotEmpty()) {
+        HorizontalDivider()
+        Text(stringResource(R.string.piutang_riwayat), style = MaterialTheme.typography.titleSmall)
+        riwayat.forEach { c ->
+            Text(
+                stringResource(
+                    R.string.piutang_riwayat_baris, TanggalFormatter.tanggalJam(c.createdAt), RupiahFormatter.format(c.jumlah),
+                    c.catatan ?: stringResource(if (c.tunai) R.string.metode_tunai else R.string.piutang_non_tunai),
+                ),
+                style = MaterialTheme.typography.bodySmall,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { jumlah = b.sisaHutang.toString() }) { Text(stringResource(R.string.piutang_lunasi)) }
-                FilterChip(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
-                FilterChip(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
-            }
-            OutlinedTextField(
-                value = catatan,
-                onValueChange = { catatan = it.take(80) },
-                label = { Text(stringResource(R.string.piutang_catatan)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (tunai) Text(stringResource(R.string.piutang_tunai_keterangan), style = MaterialTheme.typography.bodySmall)
-            Button(
-                onClick = { onSimpan(angka, tunai, catatan) },
-                enabled = angka in 1..b.sisaHutang,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.piutang_simpan_cicilan, RupiahFormatter.format(angka))) }
-            if (riwayat.isNotEmpty()) {
-                HorizontalDivider()
-                Text(stringResource(R.string.piutang_riwayat), style = MaterialTheme.typography.titleSmall)
-                riwayat.forEach { c ->
-                    Text(
-                        stringResource(
-                            R.string.piutang_riwayat_baris, TanggalFormatter.tanggalJam(c.createdAt), RupiahFormatter.format(c.jumlah),
-                            c.catatan ?: stringResource(if (c.tunai) R.string.metode_tunai else R.string.piutang_non_tunai),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
         }
     }
 }

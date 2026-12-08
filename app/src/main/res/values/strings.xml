@@ -1282,4 +1282,8 @@
     <string name="bantuan_gagal_buka">Tidak ada aplikasi untuk membuka link ini.</string>
     <string name="bantuan_versi">Versi aplikasi: %1$s</string>
     <string name="changelog_judul">Apa yang Baru</string>
+    <!-- R50: adaptive layout HP/tablet -->
+    <string name="riwayat_pilih">Pilih transaksi di kiri untuk melihat struk.</string>
+    <string name="produk_pilih_detail">Pilih produk di kiri untuk mengubah, atau ketuk Tambah Produk.</string>
+    <string name="piutang_pilih">Pilih kasbon di kiri untuk mencatat cicilan atau menagih.</string>
 </resources>

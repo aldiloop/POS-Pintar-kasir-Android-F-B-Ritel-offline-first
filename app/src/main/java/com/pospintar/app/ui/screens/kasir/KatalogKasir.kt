@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
 import com.pospintar.app.util.PenyanggaHid
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.height
@@ -89,6 +90,8 @@ fun KatalogKasir(
     onScan: () -> Unit,
     onDitahan: () -> Unit,
     onRiwayat: () -> Unit,
+    /** false di split-pane tablet: keranjang sudah selalu terlihat di panel kanan (R50-AC3). */
+    tampilBilahKeranjang: Boolean = true,
     modifier: Modifier = Modifier,
     katalog: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
     cart: CartViewModel = viewModel(factory = CartViewModel.Factory),
@@ -230,9 +233,10 @@ fun KatalogKasir(
                     modifier = Modifier.padding(24.dp),
                 )
             } else {
-                // Adaptif: ≥ 3 kolom di ponsel potret 360 dp (R5-AC1, T6.1).
+                // Adaptif: ≥ 3 kolom di ponsel potret 360 dp (R5-AC1, T6.1); tablet memakai
+                // kartu min. 140 dp agar nama produk tidak terpotong (R50-AC3).
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    columns = GridCells.Adaptive(minSize = if (LocalUkuranLayar.current.ringkas) 104.dp else 140.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -250,7 +254,7 @@ fun KatalogKasir(
         }
 
         val jumlah = item.sumOf { it.qty }
-        if (jumlah > 0) {
+        if (jumlah > 0 && tampilBilahKeranjang) {
             BilahKeranjang(jumlah, keranjang?.total ?: 0, onKeranjang)
         }
     }

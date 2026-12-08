@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import com.pospintar.app.data.Peran
 import com.pospintar.app.data.User
 import com.pospintar.app.ui.viewmodel.KunciSesiViewModel
@@ -306,28 +307,24 @@ fun DialogPin(
     onBatal: () -> Unit,
     isiTambahan: @Composable () -> Unit = {},
 ) {
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(judul) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            ) {
-                pesanAtas?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                isiTambahan()
-                IndikatorPin(panjangPin)
-                TeksPesan(pesan)
-                PapanPin(onAngka, onHapus, onBersihkan = null, aktif = !sedangProses)
-                Button(
-                    onClick = onOk,
-                    enabled = !sedangProses && panjangPin >= 4,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(R.string.ok)) }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
-    )
+    // HP: bottom sheet; tablet: dialog maks 480 dp (R50-AC4). Papan PIN tetap 1 kolom di tengah.
+    AdaptiveSheetOrDialog(onTutup = onBatal, judul = judul, jarak = 12.dp) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            pesanAtas?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            isiTambahan()
+            IndikatorPin(panjangPin)
+            TeksPesan(pesan)
+            PapanPin(onAngka, onHapus, onBersihkan = null, aktif = !sedangProses)
+            Button(
+                onClick = onOk,
+                enabled = !sedangProses && panjangPin >= 4,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.ok)) }
+            TextButton(onClick = onBatal, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.batal)) }
+        }
+    }
 }

@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CheckoutViewModel
@@ -103,7 +105,7 @@ fun CheckoutScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BarisRingkas(stringResource(R.string.kasir_jumlah_item, item.sumOf { it.qty }), "")
@@ -318,49 +320,47 @@ private fun SheetSplitBayar(
     val porsiTunai = sisa - nonTunai
     val diterima = diterimaTeks.toLongOrNull() ?: 0L
     val valid = nonTunai in 1 until sisa && diterima >= porsiTunai
-    ModalBottomSheet(onDismissRequest = onTutup) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.split_bayar), style = MaterialTheme.typography.titleLarge)
-            BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                metodeNonTunai.forEach { m ->
-                    FilterChip(selected = metode == m, onClick = { metode = m }, label = { Text(stringResource(metodeLabel(m))) })
-                }
+    // HP: bottom sheet; tablet: dialog maks 480 dp (R50-AC4).
+    AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.split_bayar)) {
+        BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            metodeNonTunai.forEach { m ->
+                FilterChip(selected = metode == m, onClick = { metode = m }, label = { Text(stringResource(metodeLabel(m))) })
             }
-            OutlinedTextField(
-                value = nonTunaiTeks,
-                onValueChange = { v -> nonTunaiTeks = v.filter { it.isDigit() }.take(12) },
-                label = { Text(stringResource(R.string.split_non_tunai, stringResource(metodeLabel(metode)))) },
-                prefix = { Text(stringResource(R.string.rp)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            BarisRingkas(stringResource(R.string.split_bagian_tunai), RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), tebal = true)
-            OutlinedTextField(
-                value = diterimaTeks,
-                onValueChange = { v -> diterimaTeks = v.filter { it.isDigit() }.take(12) },
-                label = { Text(stringResource(R.string.checkout_uang_diterima)) },
-                prefix = { Text(stringResource(R.string.rp)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (nonTunai in 1 until sisa) {
-                OutlinedButton(onClick = { diterimaTeks = porsiTunai.toString() }) { Text(stringResource(R.string.checkout_uang_pas)) }
-            }
-            when {
-                nonTunai >= sisa -> Text(stringResource(R.string.split_non_tunai_terlalu_besar), color = MaterialTheme.colorScheme.error)
-                nonTunai > 0 && diterimaTeks.isNotEmpty() && diterima < porsiTunai ->
-                    Text(stringResource(R.string.checkout_kurang, RupiahFormatter.format(porsiTunai - diterima)), color = MaterialTheme.colorScheme.error)
-                valid -> BarisRingkas(stringResource(R.string.checkout_kembalian), RupiahFormatter.format(diterima - porsiTunai), tebal = true)
-            }
-            Text(stringResource(R.string.split_keterangan), style = MaterialTheme.typography.bodySmall)
-            Button(
-                onClick = { onBayar(nonTunai, metode, diterima) },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            ) { Text(stringResource(R.string.split_lanjut, RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), stringResource(metodeLabel(metode)))) }
         }
+        OutlinedTextField(
+            value = nonTunaiTeks,
+            onValueChange = { v -> nonTunaiTeks = v.filter { it.isDigit() }.take(12) },
+            label = { Text(stringResource(R.string.split_non_tunai, stringResource(metodeLabel(metode)))) },
+            prefix = { Text(stringResource(R.string.rp)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        BarisRingkas(stringResource(R.string.split_bagian_tunai), RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), tebal = true)
+        OutlinedTextField(
+            value = diterimaTeks,
+            onValueChange = { v -> diterimaTeks = v.filter { it.isDigit() }.take(12) },
+            label = { Text(stringResource(R.string.checkout_uang_diterima)) },
+            prefix = { Text(stringResource(R.string.rp)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (nonTunai in 1 until sisa) {
+            OutlinedButton(onClick = { diterimaTeks = porsiTunai.toString() }) { Text(stringResource(R.string.checkout_uang_pas)) }
+        }
+        when {
+            nonTunai >= sisa -> Text(stringResource(R.string.split_non_tunai_terlalu_besar), color = MaterialTheme.colorScheme.error)
+            nonTunai > 0 && diterimaTeks.isNotEmpty() && diterima < porsiTunai ->
+                Text(stringResource(R.string.checkout_kurang, RupiahFormatter.format(porsiTunai - diterima)), color = MaterialTheme.colorScheme.error)
+            valid -> BarisRingkas(stringResource(R.string.checkout_kembalian), RupiahFormatter.format(diterima - porsiTunai), tebal = true)
+        }
+        Text(stringResource(R.string.split_keterangan), style = MaterialTheme.typography.bodySmall)
+        Button(
+            onClick = { onBayar(nonTunai, metode, diterima) },
+            enabled = valid,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text(stringResource(R.string.split_lanjut, RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), stringResource(metodeLabel(metode)))) }
     }
 }
