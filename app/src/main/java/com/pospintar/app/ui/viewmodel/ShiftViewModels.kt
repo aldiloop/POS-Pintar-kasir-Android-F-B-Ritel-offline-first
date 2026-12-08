@@ -6,10 +6,13 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.JenisKas
 import com.pospintar.app.data.Peran
+import com.pospintar.app.data.Permission
+import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.Shift
 import com.pospintar.app.data.User
 import com.pospintar.app.data.repository.HasilShift
 import com.pospintar.app.data.repository.RingkasanShift
+import com.pospintar.app.shift.PengingatTutupShiftAndroid
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.TanggalFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,6 +106,47 @@ class ShiftViewModel(private val container: AppContainer) : ViewModel() {
             _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.shift_tutup_selesai, galat = false)
             if (hasil == HasilShift.Berhasil) _ringkasan.value = repo.shift.ringkasanShift(shift.id)
         }
+    }
+
+    /** Ubah modal awal shift terbuka (R26-AC7), contoh setelah shift dibuka otomatis. */
+    fun ubahModalAwal(modal: Long) {
+        viewModelScope.launch {
+            val shift = shiftTerbuka.value ?: return@launch
+            val hasil = runCatching { repo.shift.ubahModalAwal(shift.id, modal, sesi.sesi.value?.userId) }
+                .getOrElse { HasilShift.Ditolak(HasilShift.Alasan.MODAL_TIDAK_VALID) }
+            _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.shift_modal_diubah, galat = false)
+        }
+    }
+
+    // --- Pengaturan shift (R26-AC7/AC8): Owner & Manager ---
+
+    val bukaOtomatis: StateFlow<Boolean> = settings.bukaShiftOtomatis
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val jamTutup: StateFlow<Int?> = settings.jamTutupShift
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun bolehAturShift(): Boolean = RoleGuard.boleh(sesi.peranAktif.value, Permission.BUKA_PENGATURAN)
+
+    fun setBukaOtomatis(aktif: Boolean) {
+        if (!bolehAturShift()) return
+        viewModelScope.launch { settings.setBukaShiftOtomatis(aktif) }
+    }
+
+    /** null mematikan pengingat tutup shift. */
+    fun setJamTutup(menit: Int?) {
+        if (!bolehAturShift()) return
+        viewModelScope.launch {
+            settings.setJamTutupShift(menit)
+            PengingatTutupShiftAndroid.jadwalkan(container.appContext, menit)
+        }
+    }
+
+    /** Permintaan dari pop-up pengingat: buka dialog tutup shift sekali. */
+    val mintaTutup: StateFlow<Boolean> = container.mintaTutupShift
+
+    fun mintaTutupDitangani() {
+        container.mintaTutupShift.value = false
     }
 
     companion object {

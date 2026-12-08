@@ -204,6 +204,17 @@ interface ShiftDao {
     @Query("SELECT * FROM shifts WHERE outletId = :outletId AND deletedAt IS NULL ORDER BY mulai DESC")
     fun observeRiwayat(outletId: String): Flow<List<Shift>>
 
+    /** Shift terakhir yang sudah ditutup di outlet; kas akhirnya jadi modal shift otomatis. */
+    @Query(
+        "SELECT * FROM shifts WHERE outletId = :outletId AND selesai IS NOT NULL AND deletedAt IS NULL " +
+            "ORDER BY selesai DESC LIMIT 1"
+    )
+    suspend fun ambilShiftTerakhirSelesai(outletId: String): Shift?
+
+    /** Semua shift terbuka di HP ini (pengingat tutup shift saat aplikasi tertutup). */
+    @Query("SELECT * FROM shifts WHERE selesai IS NULL AND deletedAt IS NULL")
+    suspend fun daftarShiftTerbuka(): List<Shift>
+
     @Query("SELECT * FROM shifts WHERE outletId = :outletId AND deletedAt IS NULL")
     suspend fun daftarShift(outletId: String): List<Shift>
 

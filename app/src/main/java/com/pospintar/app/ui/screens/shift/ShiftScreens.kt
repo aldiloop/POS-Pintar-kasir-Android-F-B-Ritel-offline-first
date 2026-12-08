@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.shift
 
+import android.app.TimePickerDialog
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
@@ -32,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +54,7 @@ import com.pospintar.app.R
 import com.pospintar.app.data.JenisKas
 import com.pospintar.app.data.Peran
 import com.pospintar.app.data.User
+import com.pospintar.app.shift.EvaluasiTutupShift
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.KaryawanViewModel
 import com.pospintar.app.ui.viewmodel.ShiftViewModel
@@ -83,6 +87,21 @@ fun ShiftScreen(
     var kasDialog by remember { mutableStateOf(false) }
     var tambahKaryawan by remember { mutableStateOf(false) }
     var resetPinUser by remember { mutableStateOf<User?>(null) }
+    var modalDialog by remember { mutableStateOf(false) }
+    val mintaTutup by vm.mintaTutup.collectAsStateWithLifecycle()
+    val bukaOtomatis by vm.bukaOtomatis.collectAsStateWithLifecycle()
+    val jamTutup by vm.jamTutup.collectAsStateWithLifecycle()
+
+    // Dari pop-up pengingat tutup shift (R26-AC8): langsung buka dialog tutup (kas akhir tetap diisi).
+    LaunchedEffect(mintaTutup, shift) {
+        val s = shift
+        if (mintaTutup && s != null) {
+            vm.muatRingkasan(s.id)
+            tutupDialog = true
+            vm.mintaTutupDitangani()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { vm.mintaTutupDitangani() } }
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
     val teksPesanSnackbar = pesan?.let { teksPesan(it) }
@@ -133,7 +152,13 @@ fun ShiftScreen(
                             stringResource(R.string.shift_terbuka, TanggalFormatter.tanggalJam(shift!!.mulai)),
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        Text(stringResource(R.string.shift_modal_awal) + ": " + RupiahFormatter.format(shift!!.modalAwal))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.shift_modal_awal) + ": " + RupiahFormatter.format(shift!!.modalAwal),
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = { modalDialog = true }) { Text(stringResource(R.string.shift_ubah_modal)) }
+                        }
                         ringkasan?.let { r ->
                             Text(stringResource(R.string.shift_kas_seharusnya) + ": " + RupiahFormatter.format(r.kasSeharusnya))
                             Text(stringResource(R.string.shift_selisih) + ": " + RupiahFormatter.format(r.selisih))
@@ -147,6 +172,18 @@ fun ShiftScreen(
                             onClick = { kasDialog = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.shift_catat_kas)) }
+                    }
+                    if (vm.bolehAturShift()) {
+                        PengaturanShift(
+                            bukaOtomatis = bukaOtomatis,
+                            jamTutup = jamTutup,
+                            onBukaOtomatis = vm::setBukaOtomatis,
+                            onAturJam = {
+                                val awal = jamTutup ?: (21 * 60)
+                                TimePickerDialog(context, { _, j, m -> vm.setJamTutup(j * 60 + m) }, awal / 60, awal % 60, true).show()
+                            },
+                            onMatikanJam = { vm.setJamTutup(null) },
+                        )
                     }
                     Text(stringResource(R.string.shift_riwayat), style = MaterialTheme.typography.titleMedium)
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,6 +261,31 @@ fun ShiftScreen(
             },
             dismissButton = {
                 TextButton(onClick = { bukaDialog = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+    if (modalDialog && shift != null) {
+        var modal by remember { mutableStateOf(shift!!.modalAwal.toString()) }
+        AlertDialog(
+            onDismissRequest = { modalDialog = false },
+            title = { Text(stringResource(R.string.shift_ubah_modal_judul)) },
+            text = {
+                OutlinedTextField(
+                    value = modal,
+                    onValueChange = { modal = it.filter(Char::isDigit).take(12) },
+                    label = { Text(stringResource(R.string.shift_modal_awal)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.ubahModalAwal(modal.toLongOrNull() ?: 0); modalDialog = false }) {
+                    Text(stringResource(R.string.simpan))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { modalDialog = false }) { Text(stringResource(R.string.batal)) }
             },
         )
     }
@@ -395,5 +457,44 @@ fun ShiftScreen(
                 TextButton(onClick = { resetPinUser = null }) { Text(stringResource(R.string.batal)) }
             },
         )
+    }
+}
+
+/** Pengaturan shift untuk Owner/Manager (R26-AC7/AC8). */
+@Composable
+private fun PengaturanShift(
+    bukaOtomatis: Boolean,
+    jamTutup: Int?,
+    onBukaOtomatis: (Boolean) -> Unit,
+    onAturJam: () -> Unit,
+    onMatikanJam: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.shift_pengaturan_judul), style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.shift_buka_otomatis), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.shift_buka_otomatis_keterangan), style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = bukaOtomatis, onCheckedChange = onBukaOtomatis)
+            }
+            Text(
+                jamTutup?.let { stringResource(R.string.shift_pengingat_jam, EvaluasiTutupShift.teksJam(it)) }
+                    ?: stringResource(R.string.shift_pengingat_mati),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(stringResource(R.string.shift_pengingat_keterangan), style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onAturJam, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.shift_pengingat_atur))
+                }
+                if (jamTutup != null) {
+                    OutlinedButton(onClick = onMatikanJam, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.shift_pengingat_matikan))
+                    }
+                }
+            }
+        }
     }
 }

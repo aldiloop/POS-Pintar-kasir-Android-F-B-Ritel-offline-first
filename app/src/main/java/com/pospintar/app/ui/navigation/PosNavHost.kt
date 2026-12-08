@@ -9,7 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
+import com.pospintar.app.ui.viewmodel.PengingatTutupShiftViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
@@ -355,6 +359,28 @@ fun PosNavHost(
             onKunciLayar = { tampilAkun = false; navVm.kunci() },
             onKeluar = { tampilAkun = false; navVm.keluar() },
         )
+    }
+
+    // Pengingat tutup shift (R26-AC8): konfirmasi dulu, tidak pernah menutup shift sendiri.
+    val pengingatVm: PengingatTutupShiftViewModel = viewModel(factory = PengingatTutupShiftViewModel.Factory)
+    val jamPengingat by pengingatVm.tampil.collectAsStateWithLifecycle()
+    jamPengingat?.let { jam ->
+        if (sesiAktif != null) {
+            AlertDialog(
+                onDismissRequest = pengingatVm::nanti,
+                title = { Text(stringResource(R.string.shift_pengingat_judul)) },
+                text = { Text(stringResource(R.string.shift_pengingat_pesan, jam)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pengingatVm.tutupSekarang()
+                        navController.navigate(Rute.SHIFT.path) { launchSingleTop = true }
+                    }) { Text(stringResource(R.string.shift_tutup)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = pengingatVm::nanti) { Text(stringResource(R.string.shift_pengingat_nanti)) }
+                },
+            )
+        }
     }
 }
 

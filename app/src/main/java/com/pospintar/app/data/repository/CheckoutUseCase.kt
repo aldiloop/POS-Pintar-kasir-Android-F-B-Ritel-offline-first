@@ -11,6 +11,7 @@ import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Payment
 import com.pospintar.app.data.Permission
 import com.pospintar.app.data.RoleGuard
+import com.pospintar.app.data.Shift
 import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.StockMovement
@@ -81,7 +82,35 @@ class CheckoutUseCase(
     private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
     /** Efek samping poin/voucher saat lunas/void (T19–T20); null = tidak ada efek CRM. */
     private val kalkulatorTransaksi: KalkulatorTransaksi? = null,
+    /** "Buka shift otomatis saat transaksi pertama" (R26-AC7); default mati untuk test/worker lama. */
+    private val bukaShiftOtomatis: suspend () -> Boolean = { false },
 ) {
+    /**
+     * Shift terbuka kasir; bila belum ada dan [bukaShiftOtomatis] aktif, shift dibuka di transaksi
+     * yang sama (R26-AC7). Modal awal = kas akhir tercatat shift terakhir outlet (0 bila belum ada);
+     * kasir dapat mengubahnya di layar Shift. Hanya untuk pengguna aktif (bukan "sistem").
+     */
+    private suspend fun shiftAtauBukaOtomatis(outletId: String, kasirId: String): Shift? {
+        port.shiftTerbuka(outletId, kasirId)?.let { return it }
+        if (!wajibShiftTerbuka || !bukaShiftOtomatis()) return null
+        val kasir = port.ambilUser(kasirId)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
+        val t = jam.sekarang()
+        val modal = port.shiftTerakhirSelesai(outletId)?.kasAkhirTercatat?.coerceAtLeast(0) ?: 0L
+        val shift = Shift(
+            id = idBaru(), outletId = outletId, kasirId = kasir.id, mulai = t, modalAwal = modal,
+            createdAt = t, updatedAt = t,
+        )
+        port.tambahShift(shift)
+        port.antrekanSync(PayloadSync.shift(shift, t))
+        val log = AuditLog(
+            id = idBaru(), outletId = outletId, userId = kasir.id, aksi = AksiAudit.BUKA_SHIFT, refId = shift.id,
+            detail = "otomatis; modalAwal=$modal", waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+        return shift
+    }
+
     /**
      * Bayar tunai (R15-AC2): ditolak bila uang diterima < total. Dalam satu transaksi: Order
      * PAID + nomor struk, Payment SUCCESS/TUNAI, StockMovement SALE untuk produk ber-`lacakStok`,
@@ -100,8 +129,9 @@ class CheckoutUseCase(
         val items = port.ambilItem(orderId)
         if (items.isEmpty()) return@transaksi HasilCheckout.KeranjangKosong
 
-        // T9.7/T17.6: guard shift aktif — checkout ditolak bila tidak ada shift terbuka.
-        val shift = port.shiftTerbuka(awal.outletId, kasirId)
+        // T9.7/T17.6: guard shift aktif — checkout ditolak bila tidak ada shift terbuka,
+        // kecuali buka shift otomatis aktif (R26-AC7).
+        val shift = shiftAtauBukaOtomatis(awal.outletId, kasirId)
         if (wajibShiftTerbuka && shift == null) return@transaksi HasilCheckout.TanpaShift
 
         val r = (pembangunKalkulator?.invoke(awal)?.kalkulator ?: kalkulator)
@@ -143,7 +173,7 @@ class CheckoutUseCase(
             }
             val items = port.ambilItem(orderId)
             if (items.isEmpty()) return@transaksi HasilCheckout.KeranjangKosong
-            val shift = port.shiftTerbuka(awal.outletId, kasirId)
+            val shift = shiftAtauBukaOtomatis(awal.outletId, kasirId)
             if (wajibShiftTerbuka && shift == null) return@transaksi HasilCheckout.TanpaShift
             periksaStok(items, izinkanStokMinus)?.let { return@transaksi it }
 

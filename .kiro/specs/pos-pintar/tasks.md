@@ -351,6 +351,8 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T17.4 Tutup shift: input kas akhir, hitung kas seharusnya dan selisih sesuai rumus R26-AC3; tolak jika ada transaksi `OPEN` di luar bill meja.
 - [x] T17.5 Ringkasan shift per metode pembayaran yang dapat dibagikan; riwayat shift untuk Owner/Manager.
 - [x] T17.6 Aktifkan guard "harus ada shift terbuka" di checkout (dari T9.7).
+- [x] T17.7 Buka shift otomatis saat transaksi pertama lunas (modal dari kas akhir shift terakhir) + ubah modal awal dengan audit (R26-AC7).
+- [x] T17.8 Pengingat tutup shift pada jam pilihan: pop-up konfirmasi (Tutup / Nanti 30 menit) + notifikasi WorkManager; tanpa tutup otomatis (R26-AC8). Uji di perangkat.
 
 **Kriteria selesai:** unit test rumus selisih (lebih, kurang, pas) termasuk retur tunai dan kas keluar; checkout ditolak tanpa shift terbuka.
 

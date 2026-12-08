@@ -18,6 +18,7 @@ import com.pospintar.app.printer.PembayaranStruk
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.TanggalFormatter
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** Label tampilan yang dipakai saat menyusun [DataStruk]; diisi dari strings.xml oleh ViewModel. */
 data class LabelStruk(
@@ -53,6 +54,7 @@ class KasirRepository(
     val checkout = CheckoutUseCase(
         port, jam, kodePerangkat = kodePerangkat,
         pembangunKalkulator = pembangunKalkulator, kalkulatorTransaksi = kalkulatorTransaksi,
+        bukaShiftOtomatis = { settingsStore?.bukaShiftOtomatis?.first() ?: false },
     )
 
     fun observeKeranjangAktif(outletId: String, kasirId: String): Flow<Order?> =

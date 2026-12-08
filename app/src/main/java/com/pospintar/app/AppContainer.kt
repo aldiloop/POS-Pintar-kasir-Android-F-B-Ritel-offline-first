@@ -55,6 +55,7 @@ import com.pospintar.app.util.SecureStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -67,7 +68,7 @@ import kotlinx.coroutines.launch
  * diganti (contoh setelah restore backup).
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     /** Scope proses untuk kerja yang tidak boleh ikut batal saat layar ditutup. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -132,6 +133,9 @@ class AppContainer(context: Context) {
             PenyediaSyncApi.perbarui(if (aktif) konfigurasi else null, httpClient)
         }
     }
+
+    /** Pop-up pengingat → layar Shift langsung membuka dialog tutup shift (R26-AC8). */
+    val mintaTutupShift = MutableStateFlow(false)
 
     /** Jadwalkan satu kali jalan SyncWorker setelah transaksi berhasil (T10.3). */
     fun jadwalkanSyncSekali() = SyncWorker.jadwalkanSekali(appContext)
