@@ -21,6 +21,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -66,7 +78,7 @@ fun AdaptiveSheetOrDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 24.dp + jarakBilahNavigasi()),
                 verticalArrangement = Arrangement.spacedBy(jarak),
             ) {
                 judul?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
@@ -90,6 +102,26 @@ fun AdaptiveSheetOrDialog(
             }
         }
     }
+}
+
+/**
+ * Tinggi bilah navigasi sistem untuk isi bottom sheet. Material3 1.2 tidak meneruskan inset ke
+ * jendela sheet bila Activity tidak edge-to-edge, sehingga tombol terbawah tertutup bilah
+ * navigasi/taskbar (terlihat di tangkapan emulator R50). Dibaca dari inset platform jendela
+ * sheet; bila Compose sudah melihat inset itu, tidak ditambah lagi (tidak dobel).
+ */
+@Composable
+private fun jarakBilahNavigasi(): Dp {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val dariCompose = WindowInsets.navigationBars.getBottom(density)
+    var px by remember { mutableIntStateOf(0) }
+    LaunchedEffect(view) {
+        // Tunggu satu frame: jendela sheet baru menerima inset setelah terpasang.
+        withFrameNanos { }
+        px = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+    }
+    return if (dariCompose > 0) 0.dp else with(density) { px.toDp() }
 }
 
 /**
