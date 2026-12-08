@@ -92,7 +92,7 @@ object BackupOtomatis {
     private const val KERJA = "backup_otomatis_tutup_shift"
     private const val MIME = "application/octet-stream"
     private const val KANAL = "backup_otomatis"
-    private const val ID_NOTIFIKASI = 4102
+    private const val ID_NOTIFIKASI = 4104
 
     /** Antrekan backup (berurutan bila beberapa shift ditutup berdekatan). */
     fun jadwalkan(context: Context) {
