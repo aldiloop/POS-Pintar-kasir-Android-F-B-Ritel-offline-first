@@ -30,6 +30,7 @@ import com.pospintar.app.ui.screens.backup.BackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
 import com.pospintar.app.ui.screens.hpp.HitungHppScreen
+import com.pospintar.app.ui.screens.inventori.ImporProdukScreen
 import com.pospintar.app.ui.screens.inventori.PembelianScreen
 import com.pospintar.app.ui.screens.inventori.ProdukScreen
 import com.pospintar.app.ui.screens.kasir.CheckoutScreen
@@ -234,7 +235,11 @@ fun PosNavHost(
                 onKembali = { navController.popBackStack() },
                 onBuatPo = { navController.navigate(Rute.PEMBELIAN.path) },
                 onAturResep = { id -> navController.navigate(TujuanRute.hitungHppMenu(id)) },
+                onImpor = { navController.navigate(Rute.IMPOR_PRODUK.path) },
             )
+        }
+        composableTerjaga(Rute.IMPOR_PRODUK, sesi, { keAwal(Rute.LOGIN) }) {
+            ImporProdukScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.HITUNG_HPP, sesi, { keAwal(Rute.LOGIN) }) {
             HitungHppScreen(onKembali = { navController.popBackStack() })

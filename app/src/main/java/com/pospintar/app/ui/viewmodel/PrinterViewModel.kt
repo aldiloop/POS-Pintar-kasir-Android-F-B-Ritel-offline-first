@@ -99,6 +99,19 @@ class PrinterViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Cetak struk contoh (R46-AC5) untuk memeriksa tata letak 58/80 mm. */
+    fun tesCetakStruk() {
+        if (!boleh() || _status.value == StatusCetak.Mencetak) return
+        _status.value = StatusCetak.Mencetak
+        viewModelScope.launch {
+            val waktu = com.pospintar.app.util.TanggalFormatter.tanggalJam(System.currentTimeMillis())
+            _status.value = when (val h = container.layananCetak.tesCetakStruk(waktu)) {
+                HasilCetak.Berhasil -> StatusCetak.Berhasil
+                is HasilCetak.Gagal -> StatusCetak.Gagal(pesanGagalCetak(h.alasan))
+            }
+        }
+    }
+
     fun tutupStatus() {
         _status.value = StatusCetak.Diam
     }

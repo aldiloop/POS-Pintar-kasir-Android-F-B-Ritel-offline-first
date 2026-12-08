@@ -1,5 +1,12 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.BadgedBox
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +68,7 @@ import com.pospintar.app.util.RupiahFormatter
  * Kasir adalah layar utama aplikasi: ikon Ditahan + Riwayat ada di baris atas
  * (pengganti tombol di Beranda yang dihapus).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KatalogKasir(
     onKeranjang: () -> Unit,
@@ -79,6 +87,9 @@ fun KatalogKasir(
     val keranjang by cart.keranjang.collectAsStateWithLifecycle()
     val item by cart.item.collectAsStateWithLifecycle()
     val pesan by cart.pesan.collectAsStateWithLifecycle()
+    val favorit by katalog.favorit.collectAsStateWithLifecycle()
+    val ditahan by cart.ditahan.collectAsStateWithLifecycle()
+    var dialogItemCepat by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxSize()) {
         Row(
@@ -111,7 +122,10 @@ fun KatalogKasir(
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.scan_judul))
             }
             IconButton(onClick = onDitahan, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.ditahan_judul))
+                // Lencana jumlah pesanan ditahan (R46-AC4) agar tidak terlupa.
+                BadgedBox(badge = { if (ditahan.isNotEmpty()) Badge { Text(ditahan.size.toString()) } }) {
+                    Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.ditahan_judul))
+                }
             }
             IconButton(onClick = onRiwayat, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.History, contentDescription = stringResource(R.string.riwayat_judul))
@@ -122,6 +136,7 @@ fun KatalogKasir(
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item(key = "item_cepat") { ChipItemCepat(onClick = { dialogItemCepat = true }) }
             item(key = "semua") {
                 FilterChip(
                     selected = terpilih == null,
@@ -145,6 +160,23 @@ fun KatalogKasir(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).clickable { cart.pesanDitampilkan() },
             )
+        }
+
+        // Baris Favorit (R46-AC3): hanya saat tidak mencari dan kategori "Semua" agar tidak menumpuk.
+        if (favorit.isNotEmpty() && kata.isBlank() && terpilih == null) {
+            Text(
+                stringResource(R.string.kasir_favorit),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 12.dp, top = 6.dp),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(favorit, key = { "fav-" + it.id }) { p ->
+                    KartuFavorit(p, onTambah = { cart.tambah(p) })
+                }
+            }
         }
 
         Box(Modifier.weight(1f)) {
@@ -173,6 +205,13 @@ fun KatalogKasir(
         if (jumlah > 0) {
             BilahKeranjang(jumlah, keranjang?.total ?: 0, onKeranjang)
         }
+    }
+
+    if (dialogItemCepat) {
+        DialogItemCepat(
+            onSimpan = { nama, harga, qty -> cart.tambahItemCepat(nama, harga, qty); dialogItemCepat = false },
+            onBatal = { dialogItemCepat = false },
+        )
     }
 }
 
@@ -251,5 +290,17 @@ internal fun KartuInfo(teks: String, galat: Boolean = false, modifier: Modifier 
         modifier = modifier.fillMaxWidth(),
     ) {
         Text(teks, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Kartu kecil baris Favorit: nama + harga, ketuk = tambah 1 (R46-AC3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KartuFavorit(p: Product, onTambah: () -> Unit) {
+    OutlinedCard(onClick = onTambah, modifier = Modifier.width(120.dp).heightIn(min = 56.dp)) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(p.nama, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }

@@ -143,17 +143,48 @@ object ReceiptRenderer {
         if (d.qrNomorStruk) add(ElemenStruk.Qr(d.nomorStruk))
     }
 
-    /** Halaman uji untuk tombol "Tes Cetak" (R42-AC2). */
+    /**
+     * Halaman uji untuk tombol "Tes Cetak" (R42-AC2, R46-AC5): penggaris kolom dan beberapa jenis
+     * garis selebar kertas. Bila garis terpotong/terlipat ke baris berikutnya, profil kertas salah.
+     */
     fun halamanUji(namaPrinter: String?, kolom: Int): List<ElemenStruk> = listOf(
         ElemenStruk.Teks("POS Pintar", Rata.TENGAH, tebal = true, ganda = true),
         ElemenStruk.Teks("Tes Cetak", Rata.TENGAH, tebal = true),
         ElemenStruk.Garis,
         ElemenStruk.KiriKanan("Printer", namaPrinter ?: "-"),
+        ElemenStruk.KiriKanan("Kertas", if (kolom >= OpsiCetak.KOLOM_80MM) "80 mm" else "58 mm"),
         ElemenStruk.KiriKanan("Lebar", "$kolom kolom"),
         ElemenStruk.KiriKanan("Kiri", "Kanan"),
-        ElemenStruk.Teks("0123456789".repeat(kolom / 10 + 1).take(kolom)),
+        ElemenStruk.Teks("1234567890".repeat(kolom / 10 + 1).take(kolom)),
+        ElemenStruk.Teks("-".repeat(kolom)),
+        ElemenStruk.Teks("=".repeat(kolom)),
+        ElemenStruk.Teks("*".repeat(kolom)),
+        ElemenStruk.Teks("#".repeat(kolom)),
+        ElemenStruk.Teks("Tebal", tebal = true),
+        ElemenStruk.Teks("Besar", ganda = true),
+        ElemenStruk.Teks("ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz".take(kolom)),
         ElemenStruk.Garis,
         ElemenStruk.Teks("Printer siap dipakai.", Rata.TENGAH),
+    )
+
+    /** Struk contoh untuk "Tes Cetak Struk" (R46-AC5): tata letak sama dengan struk asli. */
+    fun strukContoh(waktu: String): DataStruk = DataStruk(
+        namaOutlet = "POS Pintar",
+        alamatOutlet = "Struk contoh",
+        nomorStruk = "TES-0001",
+        waktu = waktu,
+        kasir = "Kasir",
+        item = listOf(
+            ItemStruk("Kopi Susu Gula Aren", 2, 18_000, 36_000),
+            ItemStruk("Roti Bakar Coklat Keju", 1, 25_000, 25_000, catatan = "tanpa gula"),
+            ItemStruk("Air Mineral 600 ml", 3, 4_000, 12_000),
+        ),
+        subtotal = 73_000,
+        potongan = listOf(BarisNominal("Diskon member", 3_000)),
+        total = 70_000,
+        pembayaran = listOf(PembayaranStruk("Tunai", 100_000)),
+        kembalian = 30_000,
+        footer = "Ini struk contoh, bukan transaksi.",
     )
 
     /** QRIS tagihan untuk dipindai pelanggan (R42-AC6a); dipakai T13/T13A. */

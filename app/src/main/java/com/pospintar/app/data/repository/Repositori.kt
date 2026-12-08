@@ -1,5 +1,6 @@
 package com.pospintar.app.data.repository
 
+import com.pospintar.app.util.BarisImpor
 import com.pospintar.app.util.BiayaTambahan
 import com.pospintar.app.data.JenisPajak
 import androidx.room.withTransaction
@@ -249,6 +250,17 @@ class UserRepository(private val db: AppDatabase, secureStore: SecureStore) {
 class ProdukRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
     fun observeKategori(outletId: String): Flow<List<Category>> = db.produkDao().observeKategori(outletId)
     fun observeProdukAktif(outletId: String): Flow<List<Product>> = db.produkDao().observeProdukAktif(outletId)
+
+    fun observeFavorit(outletId: String): Flow<List<Product>> = db.produkDao().observeFavorit(outletId)
+
+    /** Tandai/lepas favorit (R46-AC3) dan antrekan sync produk. */
+    suspend fun aturFavorit(productId: String, favorit: Boolean): HasilSimpan = db.withTransaction {
+        val p = db.produkDao().ambil(productId) ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val t = jam.sekarang()
+        db.produkDao().aturFavorit(productId, favorit, t)
+        db.syncDao().antrekan(PayloadSync.produk(p.copy(isFavorit = favorit, updatedAt = t), t))
+        HasilSimpan.Berhasil
+    }
     fun observeProdukPerKategori(outletId: String, categoryId: String) =
         db.produkDao().observeProdukPerKategori(outletId, categoryId)
     fun observeStokMenipis(outletId: String): Flow<List<Product>> = db.produkDao().observeStokMenipis(outletId)
@@ -278,6 +290,60 @@ class ProdukRepository(private val db: AppDatabase, private val jam: Jam = Jam.S
         db.produkDao().upsert(tersimpan)
         db.syncDao().antrekan(PayloadSync.produk(tersimpan, t))
         HasilSimpan.Berhasil
+    }
+
+    /** Nama (huruf kecil) dan barcode produk outlet; dasar cek duplikat pratinjau impor (R46-AC1). */
+    suspend fun kunciDuplikat(outletId: String): Pair<Set<String>, Set<String>> {
+        val semua = db.produkDao().ambilSemua(outletId)
+        return semua.map { it.nama.trim().lowercase() }.toSet() to semua.mapNotNull { it.barcode?.trim()?.ifEmpty { null } }.toSet()
+    }
+
+    /**
+     * Simpan hasil impor (R46-AC1) dalam SATU transaksi: gagal di tengah = tidak ada yang tersimpan.
+     * Kategori dicari berdasarkan nama (tanpa beda huruf besar/kecil) dan dibuat bila belum ada.
+     * Duplikat dicek ulang di dalam transaksi; baris yang ternyata duplikat dilewati.
+     * Mengembalikan jumlah produk yang tersimpan.
+     */
+    suspend fun imporProduk(outletId: String, baris: List<BarisImpor>, userId: String?): Int = db.withTransaction {
+        val t = jam.sekarang()
+        val dao = db.produkDao()
+        val kategori = dao.ambilKategori(outletId).associateBy { it.nama.trim().lowercase() }.toMutableMap()
+        var urutan = (kategori.values.maxOfOrNull { it.urutan } ?: 0)
+        val (namaAda, barcodeAda) = kunciDuplikat(outletId)
+        val namaBaru = HashSet(namaAda)
+        val barcodeBaru = HashSet(barcodeAda)
+        var tersimpan = 0
+        for (b in baris) {
+            val kunciNama = b.nama.lowercase()
+            if (kunciNama in namaBaru || (b.barcode != null && b.barcode in barcodeBaru)) continue
+            val kat = kategori.getOrPut(b.kategori.lowercase()) {
+                Category(id = idBaru(), outletId = outletId, nama = b.kategori, urutan = ++urutan, createdAt = t, updatedAt = t)
+                    .also {
+                        dao.upsertKategori(it)
+                        db.syncDao().antrekan(PayloadSync.kategori(it, t))
+                    }
+            }
+            val p = Product(
+                id = idBaru(), outletId = outletId, categoryId = kat.id, nama = b.nama, barcode = b.barcode,
+                hargaJual = b.hargaJual, hpp = b.hargaModal,
+                stokAwal = b.stok ?: 0, stok = b.stok ?: 0, lacakStok = b.stok != null,
+                isFavorit = b.favorit, satuan = b.satuan, createdAt = t, updatedAt = t,
+            )
+            dao.upsert(p)
+            db.syncDao().antrekan(PayloadSync.produk(p, t))
+            namaBaru += kunciNama
+            b.barcode?.let { barcodeBaru += it }
+            tersimpan++
+        }
+        if (tersimpan > 0) {
+            val log = AuditLog(
+                id = idBaru(), outletId = outletId, userId = userId, aksi = AksiAudit.IMPOR_PRODUK,
+                detail = "jumlah=$tersimpan", waktu = t, createdAt = t, updatedAt = t,
+            )
+            db.auditDao().insert(log)
+            db.syncDao().antrekan(PayloadSync.audit(log, t))
+        }
+        tersimpan
     }
 
     suspend fun simpanKategori(kategori: Category) = db.withTransaction {

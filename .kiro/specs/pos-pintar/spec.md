@@ -699,6 +699,20 @@ Owner mengatur service charge dan pajak per outlet. Keduanya dihitung otomatis d
 6. Retur memakai proporsi total (termasuk service/pajak) seperti sebelumnya. Laporan: omzet = Σ total PAID − retur − pajak bersih; service termasuk omzet; "Pajak terkumpul" dan "Service charge" ditampilkan terpisah (bersih setelah bagian retur) dan ikut ekspor CSV bila ada.
 7. Migrasi Room v6 → v7 menambah kolom dengan default 0/PB1 sehingga data dan backup lama tetap valid.
 
+### R. Kasir Tahap 1 (Revisi 2)
+
+#### R46 — Impor produk, item cepat, favorit, pesanan ditahan, struk WhatsApp, panduan printer
+Semua fitur berjalan offline; WhatsApp hanya dibuka lewat intent dan mengirim saat sinyal ada.
+
+**AC:**
+1. Impor produk (Produk & Stok → ⋮ → Impor Produk, `KELOLA_INVENTORI`): "Download Template CSV" (`;` + BOM) dengan kolom `nama, kategori, harga_jual, harga_modal, stok, barcode, satuan, produk_favorit`; pilih file CSV (pemisah `;`/`,`/tab) atau XLSX (sheet pertama, tanpa pustaka tambahan, DTD ditolak). Batas 5 MB dan 5.000 baris. Pratinjau menampilkan jumlah baris valid dan bermasalah beserta nomor baris dan alasannya sebelum disimpan. Nama/barcode yang sudah ada atau ganda di file dilewati. Kategori dibuat bila belum ada (kosong = "Umum"). Stok kosong = stok tidak dilacak. Semua baris valid disimpan dalam satu transaksi + antrean sync + AuditLog `IMPOR_PRODUK`.
+2. Item cepat (non-SKU): chip "+ Item Cepat" di kasir dan keranjang; isi nama, harga (> 0), qty. Baris disimpan sebagai OrderItem dengan productId berawalan `cepat-` tanpa baris `products`; stok tidak dihitung, HPP 0, tidak masuk daftar produk terlaris.
+3. Produk favorit: kolom `isFavorit` (v8), diatur dari menu ⋮ produk atau impor; baris "Favorit" horizontal di atas grid kasir saat tidak mencari dan kategori "Semua".
+4. Pesanan ditahan memakai status `HELD` yang sudah ada (R8) dengan label nama pembeli/meja. Ikon Ditahan di kasir menampilkan jumlah pesanan. "Lanjutkan" dan "Batalkan" masing-masing 1 ketukan; "Batalkan" dapat diurungkan selama snackbar tampil, setelah itu VOID + AuditLog `HAPUS_HOLD`.
+5. Struk → "Kirim via WhatsApp": nomor HP opsional, `08…`/`8…`/`+62…` dinormalisasi ke `628…`; membuka chat WhatsApp/WhatsApp Business berisi teks struk monospace atau gambar struk. Nomor tidak disimpan ke database maupun kontak.
+6. Printer: "Tes Cetak" (penggaris kolom, garis `- = * #`, teks tebal/besar), "Tes Cetak Struk" (struk contoh dengan pengaturan aktif), profil kertas 58 mm (32 karakter) dan 80 mm (48 karakter) dengan keterangan, dan "Panduan Koneksi Bluetooth" (izin Perangkat di sekitar Android 12+, pairing, masalah umum).
+7. Migrasi Room v7 → v8 menambah `products.isFavorit` (default 0) dan `products.satuan` (NULL); tanpa migrasi destruktif.
+
 ## 4. Ketertelusuran (Requirement → Area Paket → Tugas)
 
 | Requirement | Paket utama | Tugas (`tasks.md`) |

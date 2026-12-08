@@ -107,6 +107,11 @@ class KatalogViewModel(container: AppContainer) : ViewModel() {
      */
     val produkB1g1: StateFlow<Set<String>> = MutableStateFlow(emptySet<String>()).asStateFlow()
 
+    /** Baris "Favorit" di atas grid kasir (R46-AC3). */
+    val favorit: StateFlow<List<Product>> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeFavorit(id) }
+        .stateIn(viewModelScope, BERBAGI, emptyList())
+
     fun ubahKata(k: String) {
         _kata.value = k.take(60)
     }
@@ -190,6 +195,13 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
         tanganiHasil(repo.kasir.keranjang.tambahProduk(o, u, p.id, settings.izinkanStokMinus.first()))
     }
 
+    /** Item cepat / non-SKU: nama + harga manual tanpa produk katalog (R46-AC2). */
+    fun tambahItemCepat(nama: String, harga: Long, qty: Int) = jalankan {
+        val (o, u) = konteks() ?: return@jalankan
+        val h = repo.kasir.keranjang.tambahItemCepat(o, u, nama, harga, qty)
+        _pesan.value = if (h is HasilKeranjang.Berhasil) Pesan(R.string.item_cepat_ditambah, nama, galat = false) else pesanKeranjang(h)
+    }
+
     /** Tambah lewat barcode (scan kamera atau input manual, R6-AC3/AC5). */
     suspend fun tambahBarcode(kode: String): HasilScan {
         val (o, u) = konteks() ?: return HasilScan.Ditolak(Pesan(R.string.galat_umum))
@@ -236,10 +248,14 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Hapus transaksi ditahan (status VOID) + AuditLog dengan nama pengguna (R8-AC4). */
-    fun hapusDitahan(heldId: String) = jalankan {
-        val u = sesi.sesi.value?.userId ?: return@jalankan
-        if (!RoleGuard.boleh(sesi.peranAktif.value, Permission.TRANSAKSI)) return@jalankan
-        tanganiHasil(repo.kasir.keranjang.hapusDitahan(heldId, u))
+    fun hapusDitahan(heldId: String) {
+        val u = sesi.sesi.value?.userId ?: return
+        if (!RoleGuard.boleh(sesi.peranAktif.value, Permission.TRANSAKSI)) return
+        // Scope proses: pembatalan yang dikonfirmasi saat layar ditutup (jeda "Urungkan") tetap tersimpan.
+        container.appScope.launch {
+            val h = runCatching { repo.kasir.keranjang.hapusDitahan(heldId, u) }.getOrNull()
+            _pesan.value = if (h == null) Pesan(R.string.galat_umum) else pesanKeranjang(h)
+        }
     }
 
     /** Pelanggan yang terpasang di keranjang aktif (T19.1); null = tanpa pelanggan. */
@@ -273,6 +289,7 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
             HasilKeranjang.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
             HasilKeranjang.KeranjangKosong -> Pesan(R.string.kasir_keranjang_kosong)
             HasilKeranjang.QtyTidakValid -> Pesan(R.string.kasir_qty_tidak_valid)
+            HasilKeranjang.IsianTidakValid -> Pesan(R.string.item_cepat_tidak_valid)
             HasilKeranjang.PerluTahanKeranjangAktif -> null
         }
     }

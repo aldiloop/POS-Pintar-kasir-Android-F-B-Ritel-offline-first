@@ -139,6 +139,11 @@ data class Product(
      */
     @ColumnInfo(defaultValue = "0")
     val hasilBatchPorsi: Int = 0,
+    /** Tampil di baris "Favorit" kasir (R46-AC3). Ditambah di v8. */
+    @ColumnInfo(defaultValue = "0")
+    val isFavorit: Boolean = false,
+    /** Satuan jual untuk tampilan, contoh pcs, bungkus, dus (R46-AC1). null = tidak diisi. Ditambah di v8. */
+    val satuan: String? = null,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

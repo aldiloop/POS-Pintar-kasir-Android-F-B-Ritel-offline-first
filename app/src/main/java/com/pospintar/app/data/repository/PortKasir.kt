@@ -248,6 +248,7 @@ object PayloadSync {
             .num("stokAwal", p.stokAwal)
             .num("stokMinimum", p.stokMinimum).bool("lacakStok", p.lacakStok)
             .str("tipe", p.tipe.name).bool("aktif", p.aktif)
+            .bool("isFavorit", p.isFavorit).str("satuan", p.satuan)
             .num("updatedAt", p.updatedAt).num("deletedAt", p.deletedAt).selesai(),
         t,
     )

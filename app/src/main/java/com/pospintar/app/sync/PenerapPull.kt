@@ -229,6 +229,8 @@ class PenerapPull(private val db: AppDatabase) {
             lacakStok = b(p, "lacakStok") ?: lokal?.lacakStok ?: true,
             tipe = s(p, "tipe")?.let { runCatching { TipeProduk.valueOf(it) }.getOrNull() } ?: lokal?.tipe ?: TipeProduk.RETAIL,
             aktif = b(p, "aktif") ?: lokal?.aktif ?: true,
+            isFavorit = b(p, "isFavorit") ?: lokal?.isFavorit ?: false,
+            satuan = s(p, "satuan") ?: lokal?.satuan,
             updatedAt = c.updatedAt,
             syncStatus = SyncStatus.SYNCED,
             deletedAt = null,

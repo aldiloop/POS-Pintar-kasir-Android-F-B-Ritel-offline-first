@@ -86,6 +86,8 @@ fun ProdukScreen(
     barcodeAwal: String? = null,
     /** Buka layar HPP untuk menu ini (resep, tenaga kerja, overhead, harga). */
     onAturResep: (String) -> Unit = {},
+    /** Menu ⋮ → "Impor Produk" (R46-AC1); null = menu tidak ditampilkan. */
+    onImpor: (() -> Unit)? = null,
     vm: ProdukViewModel = viewModel(factory = ProdukViewModel.Factory),
     vmBahan: BahanBakuViewModel = viewModel(factory = BahanBakuViewModel.Factory),
 ) {
@@ -123,6 +125,22 @@ fun ProdukScreen(
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+                actions = {
+                    if (onImpor != null) {
+                        var opsiBuka by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { opsiBuka = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi))
+                            }
+                            DropdownMenu(expanded = opsiBuka, onDismissRequest = { opsiBuka = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.impor_judul)) },
+                                    onClick = { opsiBuka = false; onImpor() },
+                                )
+                            }
+                        }
                     }
                 },
             )
@@ -163,13 +181,13 @@ fun ProdukScreen(
                                     ) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
-                                                p.nama,
+                                                (if (p.isFavorit) "★ " else "") + p.nama,
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                stringResource(R.string.produk_stok) + ": " + p.stok +
+                                                stringResource(R.string.produk_stok) + ": " + p.stok + (p.satuan?.let { " $it" } ?: "") +
                                                     if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -191,6 +209,12 @@ fun ProdukScreen(
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.edit)) },
                                                     onClick = { menuBuka = false; editProduk = p },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(stringResource(if (p.isFavorit) R.string.produk_favorit_lepas else R.string.produk_favorit_jadikan))
+                                                    },
+                                                    onClick = { menuBuka = false; vm.aturFavorit(p, !p.isFavorit) },
                                                 )
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },

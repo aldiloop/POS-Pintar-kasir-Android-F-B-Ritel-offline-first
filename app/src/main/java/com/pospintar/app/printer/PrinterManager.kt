@@ -209,6 +209,14 @@ class LayananCetak(private val manager: PrinterManager, private val store: Penga
         return manager.kirim(p.alamat, ReceiptRenderer.keEscPos(ReceiptRenderer.halamanUji(p.nama, p.kolom), p.opsi()))
     }
 
+    /** "Tes Cetak Struk" (R46-AC5): struk contoh lengkap dengan pengaturan kertas aktif. */
+    suspend fun tesCetakStruk(waktu: String): HasilCetak {
+        val p = store.ambil()
+        if (!p.dipilih) return HasilCetak.Gagal(AlasanGagalCetak.BELUM_DIPILIH)
+        val elemen = ReceiptRenderer.tataLetak(ReceiptRenderer.strukContoh(waktu).copy(qrNomorStruk = p.qrNomorStruk))
+        return manager.kirim(p.alamat, ReceiptRenderer.keEscPos(elemen, p.opsi()))
+    }
+
     /** Cetak QRIS tagihan agar dipindai pelanggan (R42-AC6a). Dipanggil layar QRIS di T13.4/T13A. */
     suspend fun cetakQrisTagihan(namaOutlet: String, nomorStruk: String?, total: Long, payloadQris: String): HasilCetak {
         val p = store.ambil()

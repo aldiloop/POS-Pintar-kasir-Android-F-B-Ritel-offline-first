@@ -121,6 +121,19 @@ interface ProdukDao {
     )
     fun observeProdukAktif(outletId: String): Flow<List<Product>>
 
+    /** Produk favorit aktif untuk baris "Favorit" kasir (R46-AC3). */
+    @Query(
+        "SELECT * FROM products WHERE outletId = :outletId AND isFavorit = 1 AND aktif = 1 AND deletedAt IS NULL ORDER BY nama"
+    )
+    fun observeFavorit(outletId: String): Flow<List<Product>>
+
+    /** Semua produk belum dihapus (cek duplikat impor, R46-AC1). */
+    @Query("SELECT * FROM products WHERE outletId = :outletId AND deletedAt IS NULL")
+    suspend fun ambilSemua(outletId: String): List<Product>
+
+    @Query("UPDATE products SET isFavorit = :favorit, updatedAt = :waktu, syncStatus = 'PENDING' WHERE id = :id")
+    suspend fun aturFavorit(id: String, favorit: Boolean, waktu: Long)
+
     @Query(
         "SELECT * FROM products WHERE outletId = :outletId AND categoryId = :categoryId " +
             "AND aktif = 1 AND deletedAt IS NULL ORDER BY nama"

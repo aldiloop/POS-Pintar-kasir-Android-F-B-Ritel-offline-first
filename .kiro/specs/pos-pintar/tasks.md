@@ -505,3 +505,17 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T25.4 Baris service/pajak di keranjang, checkout, struk (R45-AC4); poin dari tagihan sebelum biaya (R45-AC5).
 - [x] T25.5 Laporan + CSV: omzet tanpa pajak, pajak & service bersih retur (R45-AC6); sync outlet/order (R43).
 - [ ] T25.6 Uji di perangkat: outlet service 5% + PB1 10%, transaksi Rp100.000 → total Rp115.500; retur sebagian; laporan pajak.
+
+---
+
+## T26 — Kasir Tahap 1 *(Rev. 2)*
+**Requirements:** R46, R8, R42, R18
+
+- [x] T26.1 `MIGRASI_7_8`: `isFavorit` + `satuan` di `products`; sync produk (R46-AC7).
+- [x] T26.2 Parser CSV/XLSX + validasi + layar Impor Produk dengan pratinjau; simpan satu transaksi (R46-AC1). Unit test: CSV 50 item, XLSX, format angka, baris bermasalah.
+- [x] T26.3 Item cepat non-SKU di kasir & keranjang (R46-AC2).
+- [x] T26.4 Favorit: menu produk + baris Favorit kasir (R46-AC3).
+- [x] T26.5 Pesanan ditahan: lencana jumlah, Batalkan 1 ketukan dengan Urungkan (R46-AC4).
+- [x] T26.6 Kirim struk via WhatsApp tanpa simpan nomor (R46-AC5). Unit test normalisasi nomor.
+- [x] T26.7 Printer: Tes Cetak Struk, profil kertas, panduan Bluetooth (R46-AC6).
+- [ ] T26.8 Uji di perangkat: transaksi normal; tahan → lanjutkan → bayar; impor CSV 50 item; semua alur dalam mode pesawat.

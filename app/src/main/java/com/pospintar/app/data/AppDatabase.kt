@@ -46,6 +46,7 @@ import com.pospintar.app.data.dao.UserDao
  *   bebas per menu: per porsi atau per batch; resep tetap disimpan per porsi).
  * - v7: service charge + pajak (R45): `servicePersen`, `pajakPersen`, `jenisPajak` di `outlets`;
  *   `service`, `servicePersen`, `pajak`, `pajakPersen`, `jenisPajak` di `orders`.
+ * - v8: `isFavorit` + `satuan` di `products` (baris Favorit kasir dan impor produk, R46).
  */
 @Database(
     entities = [
@@ -82,7 +83,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pembelianBahanDao(): PembelianBahanDao
 
     companion object {
-        const val VERSI = 7
+        const val VERSI = 8
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -206,8 +207,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Produk favorit + satuan (R46). Default 0 / NULL = produk lama tidak berubah. */
+        val MIGRASI_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `isFavorit` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `satuan` TEXT")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
-        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7)
+        val MIGRASI = arrayOf(MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8)
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */
         fun bangun(context: Context, factory: SupportSQLiteOpenHelper.Factory): AppDatabase =

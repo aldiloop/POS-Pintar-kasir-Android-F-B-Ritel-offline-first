@@ -81,6 +81,7 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     var izinDitolak by remember { mutableStateOf(false) }
     var petunjukPasang by remember { mutableStateOf(false) }
+    var panduan by remember { mutableStateOf(false) }
     val android12 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { hasil ->
@@ -138,6 +139,9 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.printer_keterangan), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { panduan = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.printer_panduan_judul))
+            }
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
             when {
                 !vm.adaBluetooth() -> KartuInfo(stringResource(R.string.cetak_gagal_tanpa_bluetooth), galat = true)
@@ -185,9 +189,19 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
             }
 
             HorizontalDivider()
+            // Profil ukuran kertas (R46-AC5): lebar cetak + jumlah karakter per baris.
             Text(stringResource(R.string.printer_lebar_kertas), style = MaterialTheme.typography.titleSmall)
-            PilihanRadio(stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM, onPilih = { vm.setKolom(OpsiCetak.KOLOM_58MM) })
-            PilihanRadio(stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM, onPilih = { vm.setKolom(OpsiCetak.KOLOM_80MM) })
+            PilihanRadio(
+                stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM,
+                onPilih = { vm.setKolom(OpsiCetak.KOLOM_58MM) },
+                keterangan = stringResource(R.string.printer_profil_58),
+            )
+            PilihanRadio(
+                stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM,
+                onPilih = { vm.setKolom(OpsiCetak.KOLOM_80MM) },
+                keterangan = stringResource(R.string.printer_profil_80),
+            )
+            Text(stringResource(R.string.printer_profil_saran), style = MaterialTheme.typography.bodySmall)
             BarisSakelar(stringResource(R.string.printer_potong), p.potong, vm::setPotong)
             BarisSakelar(stringResource(R.string.printer_cetak_otomatis), p.cetakOtomatis, vm::setCetakOtomatis)
             BarisSakelar(stringResource(R.string.printer_qr_struk), p.qrNomorStruk, vm::setQrNomorStruk)
@@ -197,12 +211,17 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
                 Button(
                     onClick = vm::tesCetak,
                     enabled = p.dipilih && status != StatusCetak.Mencetak,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.printer_tes_cetak)) }
-                if (p.dipilih) {
-                    TextButton(onClick = vm::lupakan, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.printer_lupakan))
-                    }
+                OutlinedButton(
+                    onClick = vm::tesCetakStruk,
+                    enabled = p.dipilih && status != StatusCetak.Mencetak,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.printer_tes_cetak_struk)) }
+            }
+            if (p.dipilih) {
+                TextButton(onClick = vm::lupakan, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.printer_lupakan))
                 }
             }
             when (val s = status) {
@@ -212,6 +231,18 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
                 StatusCetak.Diam -> Unit
             }
         }
+    }
+
+    if (panduan) {
+        DialogPanduanBluetooth(
+            onBukaBluetooth = {
+                panduan = false
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            },
+            onTutup = { panduan = false },
+        )
     }
 
     if (petunjukPasang) {
@@ -257,4 +288,30 @@ private fun BarisSakelar(judul: String, nilai: Boolean, onUbah: (Boolean) -> Uni
         Text(judul, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Switch(checked = nilai, onCheckedChange = onUbah)
     }
+}
+
+/** Halaman mini "Panduan Koneksi Bluetooth" (R46-AC5): izin Android 12+, pairing, dan masalah umum. */
+@Composable
+private fun DialogPanduanBluetooth(onBukaBluetooth: () -> Unit, onTutup: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onTutup,
+        title = { Text(stringResource(R.string.printer_panduan_judul)) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    R.string.printer_panduan_1, R.string.printer_panduan_2, R.string.printer_panduan_3,
+                    R.string.printer_panduan_4, R.string.printer_panduan_5,
+                ).forEachIndexed { i, id ->
+                    Text(stringResource(R.string.printer_panduan_nomor, i + 1, stringResource(id)), style = MaterialTheme.typography.bodyMedium)
+                }
+                Text(stringResource(R.string.printer_panduan_masalah_judul), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.printer_panduan_masalah), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onBukaBluetooth) { Text(stringResource(R.string.printer_buka_bluetooth)) } },
+        dismissButton = { TextButton(onClick = onTutup) { Text(stringResource(R.string.tutup)) } },
+    )
 }

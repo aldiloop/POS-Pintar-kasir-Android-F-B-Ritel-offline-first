@@ -1,5 +1,11 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import com.pospintar.app.data.JenisPajak
 import com.pospintar.app.data.Order
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +84,7 @@ fun KeranjangScreen(
     var ubahCatatan by rememberSaveable { mutableStateOf<String?>(null) }
     var dialogTahan by rememberSaveable { mutableStateOf(false) }
     var pilihPelanggan by rememberSaveable { mutableStateOf(false) }
+    var dialogItemCepat by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -126,6 +133,8 @@ fun KeranjangScreen(
                 }
                 KartuInfo(teksPesan(it), galat = it.galat, modifier = Modifier.padding(12.dp))
             }
+            // Item cepat / non-SKU (R46-AC2): chip kecil, tidak menambah baris tombol baru.
+            ChipItemCepat(onClick = { dialogItemCepat = true }, modifier = Modifier.padding(horizontal = 12.dp))
             if (item.isEmpty()) {
                 Text(stringResource(R.string.kasir_keranjang_kosong), modifier = Modifier.padding(24.dp))
             } else {
@@ -208,6 +217,12 @@ fun KeranjangScreen(
         }
     }
 
+    if (dialogItemCepat) {
+        DialogItemCepat(
+            onSimpan = { nama, harga, qty -> vm.tambahItemCepat(nama, harga, qty); dialogItemCepat = false },
+            onBatal = { dialogItemCepat = false },
+        )
+    }
     if (dialogTahan) {
         DialogIsian(
             judul = stringResource(R.string.keranjang_tahan_judul),
@@ -363,7 +378,20 @@ fun DitahanScreen(
     val tawar by vm.tawarTahan.collectAsStateWithLifecycle()
     val dilanjutkan by vm.dilanjutkan.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
-    var hapus by rememberSaveable { mutableStateOf<String?>(null) }
+    // Batal 1 ketukan (R46-AC4): pesanan disembunyikan dulu dengan "Urungkan"; benar-benar
+    // dibatalkan (VOID + AuditLog) setelah snackbar habis atau layar ditutup.
+    var menungguBatal by remember { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val teksDibatalkan = stringResource(R.string.ditahan_dibatalkan)
+    val teksUrungkan = stringResource(R.string.ditahan_urungkan)
+    LaunchedEffect(menungguBatal) {
+        val id = menungguBatal ?: return@LaunchedEffect
+        val hasil = snackbar.showSnackbar(teksDibatalkan, actionLabel = teksUrungkan, duration = SnackbarDuration.Short)
+        if (hasil != SnackbarResult.ActionPerformed) vm.hapusDitahan(id)
+        if (menungguBatal == id) menungguBatal = null
+    }
+    val batalTertunda by rememberUpdatedState(menungguBatal)
+    DisposableEffect(Unit) { onDispose { batalTertunda?.let(vm::hapusDitahan) } }
     LaunchedEffect(dilanjutkan) {
         if (dilanjutkan) {
             vm.dilanjutkanDitangani()
@@ -382,14 +410,16 @@ fun DitahanScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
+        val tampil = daftar.filter { it.id != menungguBatal }
         Column(Modifier.padding(padding).fillMaxSize()) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat, modifier = Modifier.padding(12.dp)) }
-            if (daftar.isEmpty()) {
+            if (tampil.isEmpty()) {
                 Text(stringResource(R.string.ditahan_kosong), modifier = Modifier.padding(24.dp))
             }
             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(daftar, key = { it.id }) { d ->
+                items(tampil, key = { it.id }) { d ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(d.label ?: stringResource(R.string.ditahan_tanpa_label), style = MaterialTheme.typography.titleMedium)
@@ -403,8 +433,15 @@ fun DitahanScreen(
                                 Button(onClick = { vm.lanjutkan(d.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(stringResource(R.string.ditahan_lanjutkan))
                                 }
-                                TextButton(onClick = { hapus = d.id }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                    Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
+                                TextButton(
+                                    onClick = {
+                                        // Pesanan lain yang masih menunggu langsung dibatalkan.
+                                        menungguBatal?.let(vm::hapusDitahan)
+                                        menungguBatal = d.id
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text(stringResource(R.string.ditahan_batalkan), color = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -428,19 +465,6 @@ fun DitahanScreen(
         )
     }
 
-    hapus?.let { id ->
-        AlertDialog(
-            onDismissRequest = { hapus = null },
-            title = { Text(stringResource(R.string.ditahan_hapus_judul)) },
-            text = { Text(stringResource(R.string.ditahan_hapus_pesan)) },
-            confirmButton = {
-                TextButton(onClick = { vm.hapusDitahan(id); hapus = null }) {
-                    Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { hapus = null }) { Text(stringResource(R.string.batal)) } },
-        )
-    }
 }
 
 /** Baris service charge dan pajak (R45); tidak tampil bila nol. */

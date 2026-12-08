@@ -1,5 +1,9 @@
 package com.pospintar.app.ui.screens.kasir
 
+import com.pospintar.app.util.NomorWhatsApp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +98,8 @@ fun StrukScreen(
     var alasanTertunda by remember { mutableStateOf<String?>(null) }
     var qtyTertunda by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var minta by remember { mutableStateOf<AksiTerbatas?>(null) }
+    var dialogWa by rememberSaveable { mutableStateOf(false) }
+    var waGagal by remember { mutableStateOf(false) }
 
     val mintaCetak = rememberIzinCetak { ok -> if (ok) vm.cetak() else vm.izinCetakDitolak() }
     val judulBagikan = stringResource(R.string.struk_bagikan)
@@ -141,6 +147,11 @@ fun StrukScreen(
             Button(onClick = onTransaksiBaru, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.struk_transaksi_baru))
             }
+            // Kirim struk ke WhatsApp tanpa menyimpan nomor (R46-AC4).
+            FilledTonalButton(onClick = { dialogWa = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.struk_kirim_wa))
+            }
+            if (waGagal) Text(stringResource(R.string.wa_tidak_terpasang), color = MaterialTheme.colorScheme.error)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = ::bagikanTeks, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.struk_bagikan_teks))
@@ -188,6 +199,22 @@ fun StrukScreen(
                 TextButton(onClick = { vm.tutupStatusCetak(); bagikanTeks() }) { Text(stringResource(R.string.struk_bagikan)) }
             },
         )
+    }
+
+    if (dialogWa) {
+        data?.let { d ->
+            DialogKirimWa(
+                onTeks = { nomor ->
+                    dialogWa = false
+                    waGagal = !BagikanStruk.whatsappTeks(context, nomor, NomorWhatsApp.teksStruk(vm.teks(d)))
+                },
+                onGambar = { nomor ->
+                    dialogWa = false
+                    scope.launch { waGagal = !BagikanStruk.whatsappGambar(context, nomor, vm.baris(d), d.nomorStruk) }
+                },
+                onBatal = { dialogWa = false },
+            )
+        }
     }
 
     if (dialogVoid) {
@@ -346,4 +373,50 @@ fun RiwayatScreen(
             }
         }
     }
+}
+
+/**
+ * Nomor HP opsional untuk kirim struk via WhatsApp (R46-AC4). "08…" otomatis jadi "628…".
+ * Nomor hanya dipakai membuka chat; tidak disimpan ke kontak maupun database.
+ */
+@Composable
+private fun DialogKirimWa(onTeks: (String?) -> Unit, onGambar: (String?) -> Unit, onBatal: () -> Unit) {
+    var nomor by remember { mutableStateOf("") }
+    val hasil = NomorWhatsApp.normalisasi(nomor)
+    val tujuan = (hasil as? NomorWhatsApp.Hasil.Valid)?.nomor
+    val bolehKirim = hasil !is NomorWhatsApp.Hasil.TidakValid
+    AlertDialog(
+        onDismissRequest = onBatal,
+        title = { Text(stringResource(R.string.struk_kirim_wa)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = nomor,
+                    onValueChange = { v -> nomor = v.filter { it.isDigit() || it in " -+" }.take(20) },
+                    label = { Text(stringResource(R.string.wa_nomor_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    when (hasil) {
+                        NomorWhatsApp.Hasil.Kosong -> stringResource(R.string.wa_tanpa_nomor)
+                        is NomorWhatsApp.Hasil.Valid -> stringResource(R.string.wa_tujuan, "+" + hasil.nomor)
+                        NomorWhatsApp.Hasil.TidakValid -> stringResource(R.string.wa_nomor_tidak_valid)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (bolehKirim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
+                Text(stringResource(R.string.wa_tidak_disimpan), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { onTeks(tujuan) }, enabled = bolehKirim, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.wa_kirim_teks))
+                }
+                OutlinedButton(onClick = { onGambar(tujuan) }, enabled = bolehKirim, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.wa_kirim_gambar))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
+    )
 }

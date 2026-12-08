@@ -138,6 +138,16 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Arsipkan produk (nonaktif) — riwayat tetap ada (T14.1, R18-AC1). */
+    /** Tandai/lepas produk favorit untuk baris "Favorit" kasir (R46-AC3). */
+    fun aturFavorit(produk: Product, favorit: Boolean) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.produk.aturFavorit(produk.id, favorit) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = pesanHasilSimpan(hasil)
+                ?: Pesan(if (favorit) R.string.produk_favorit_ditambah else R.string.produk_favorit_dihapus, galat = false)
+        }
+    }
+
     fun arsipkanProduk(produk: Product) {
         viewModelScope.launch {
             val hasil = runCatching { repo.produk.nonaktifkanProduk(produk) }

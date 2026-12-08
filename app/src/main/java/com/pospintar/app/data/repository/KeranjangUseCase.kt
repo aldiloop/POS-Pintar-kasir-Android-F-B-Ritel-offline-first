@@ -21,6 +21,8 @@ sealed interface HasilKeranjang {
     data object TidakDitemukan : HasilKeranjang
     data object KeranjangKosong : HasilKeranjang
     data object QtyTidakValid : HasilKeranjang
+    /** Nama/harga item cepat tidak valid (R46-AC2). */
+    data object IsianTidakValid : HasilKeranjang
     /** "Lanjutkan" saat keranjang aktif berisi: tawarkan tahan keranjang aktif dulu (R8-AC3). */
     data object PerluTahanKeranjangAktif : HasilKeranjang
 }
@@ -85,6 +87,33 @@ class KeranjangUseCase(
     }
 
     /**
+     * Item cepat / non-SKU (R46-AC2): baris dengan nama + harga ketik manual, tanpa baris di
+     * tabel `products`. productId diberi awalan [PREFIKS_ITEM_CEPAT] + id unik sehingga setiap
+     * item cepat jadi baris sendiri; stok tidak dilacak (checkout, void, dan retur melewati
+     * productId yang tidak ada di `products`). HPP 0 karena modal tidak diketahui.
+     */
+    suspend fun tambahItemCepat(outletId: String, kasirId: String, nama: String, harga: Long, qty: Int): HasilKeranjang =
+        port.transaksi {
+            val bersih = nama.trim().take(BATAS_NAMA_CEPAT)
+            if (bersih.isEmpty() || harga <= 0 || harga > HARGA_CEPAT_MAKS) return@transaksi HasilKeranjang.IsianTidakValid
+            if (qty !in 1..QTY_CEPAT_MAKS) return@transaksi HasilKeranjang.QtyTidakValid
+            val t = jam.sekarang()
+            val order = port.keranjangAktif(outletId, kasirId) ?: Order(
+                id = idBaru(), outletId = outletId, kasirId = kasirId, status = StatusOrder.OPEN,
+                createdAt = t, updatedAt = t,
+            ).also { port.simpanOrder(it) }
+            port.simpanItem(
+                OrderItem(
+                    id = idBaru(), outletId = outletId, orderId = order.id, productId = PREFIKS_ITEM_CEPAT + idBaru(),
+                    namaSnapshot = bersih, hargaSnapshot = harga, hppSnapshot = 0, qty = qty,
+                    createdAt = t, updatedAt = t,
+                )
+            )
+            hitungUlang(order.id)
+            HasilKeranjang.Berhasil(order.id)
+        }
+
+    /**
      * Ubah qty baris (tambah/kurang/ketik, R7-AC2). Qty ≤ 0 ditolak di sini: UI wajib meminta
      * konfirmasi lalu memanggil [hapusItem].
      */
@@ -94,7 +123,7 @@ class KeranjangUseCase(
             val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
             val items = port.ambilItem(order.id)
             val item = items.firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
-            if (qtyBaru > item.qty) {
+            if (qtyBaru > item.qty && !apakahItemCepat(item.productId)) {
                 val p = port.ambilProduk(item.productId) ?: return@transaksi HasilKeranjang.ProdukTidakTersedia
                 val lain = items.filter { it.productId == p.id && it.id != item.id }.sumOf { it.qty }
                 cekStok(p, lain + qtyBaru, izinkanStokMinus)?.let { return@transaksi it }
@@ -228,6 +257,13 @@ class KeranjangUseCase(
     }
 
     companion object {
+        /** Awalan productId item cepat (R46-AC2); tidak pernah ada di tabel `products`. */
+        const val PREFIKS_ITEM_CEPAT = "cepat-"
+        const val BATAS_NAMA_CEPAT = 60
+        const val QTY_CEPAT_MAKS = 9_999
+        const val HARGA_CEPAT_MAKS = 100_000_000L
+
+        fun apakahItemCepat(productId: String) = productId.startsWith(PREFIKS_ITEM_CEPAT)
         const val BATAS_CATATAN = 120
         const val BATAS_LABEL = 40
 
