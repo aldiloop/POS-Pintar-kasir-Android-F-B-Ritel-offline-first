@@ -15,7 +15,7 @@ import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.repository.PayloadSync
 import com.pospintar.app.net.HttpClientPalsu
 import kotlinx.coroutines.runBlocking
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -49,7 +49,7 @@ class PenerapPullTest {
     private fun buatDb(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         return Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .openHelperFactory(SupportFactory("uji-pull".toByteArray()))
+            .openHelperFactory(SupportOpenHelperFactory("uji-pull".toByteArray()))
             .build()
     }
 

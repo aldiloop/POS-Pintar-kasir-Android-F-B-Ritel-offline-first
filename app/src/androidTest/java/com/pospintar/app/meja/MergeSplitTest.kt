@@ -25,7 +25,7 @@ import com.pospintar.app.data.repository.PindahItem
 import com.pospintar.app.data.repository.RoomPortKasir
 import com.pospintar.app.data.repository.RoomPortMeja
 import kotlinx.coroutines.runBlocking
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,7 +51,7 @@ class MergeSplitTest {
     private fun bukaDb(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         return Room.databaseBuilder(context, AppDatabase::class.java, "uji-merge-split.db")
-            .openHelperFactory(SupportFactory("uji-ms".toByteArray()))
+            .openHelperFactory(SupportOpenHelperFactory("uji-ms".toByteArray()))
             .build()
     }
 

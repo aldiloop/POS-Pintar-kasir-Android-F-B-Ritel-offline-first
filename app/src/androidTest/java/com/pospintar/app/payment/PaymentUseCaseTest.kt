@@ -24,7 +24,7 @@ import com.pospintar.app.data.repository.ManualInput
 import com.pospintar.app.data.repository.PaymentUseCase
 import com.pospintar.app.data.repository.RoomPortKasir
 import kotlinx.coroutines.runBlocking
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +49,7 @@ class PaymentUseCaseTest {
     private fun bukaDb(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         return Room.databaseBuilder(context, AppDatabase::class.java, "uji-payment-usecase.db")
-            .openHelperFactory(SupportFactory("uji-pu".toByteArray()))
+            .openHelperFactory(SupportOpenHelperFactory("uji-pu".toByteArray()))
             .build()
     }
 
