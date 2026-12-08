@@ -558,3 +558,15 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [ ] T29.6 Isi nomor WhatsApp Support, jam layanan, dan link video YouTube di `res/values/dukungan.xml` sebelum rilis.
 - [ ] T29.7 Uji di perangkat: buat `.posbackup` → reset data/instal ulang → pulihkan → cek transaksi, stok, foto, printer; anonimkan pelanggan lalu cek total Laporan tidak berubah; simulasi pajak di sekitar Rp500 juta.
 
+---
+
+## T30 — Adaptive Layout HP & Tablet *(Rev. 2)*
+**Requirements:** R50, R5, R7
+
+- [x] T30.1 `material3-window-size-class`, `UkuranLayar` + `LocalUkuranLayar` di `MainActivity`; Manifest tanpa paksaan orientasi (R50-AC1).
+- [x] T30.2 `RailNavigasiUtama` ≥ 600 dp, bottom nav di Compact (R50-AC2).
+- [x] T30.3 Split-pane kasir: `PanelKeranjang` + `KatalogKasir(tampilBilahKeranjang = false)` (R50-AC3).
+- [x] T30.4 `DaftarDetail` untuk Riwayat, Produk, Piutang; Laporan dua kolom; `AdaptiveSheetOrDialog` untuk Modifier, Item Cepat, Split Bayar, PIN, menu Kelola/Akun, cicilan; batas lebar 720 dp (R50-AC4).
+- [x] T30.5 Unit test `UkuranLayarTest`; tangkapan emulator `TangkapLayarAdaptifTest` (360×640 dp & 1024×768 dp) diperiksa manual (R50-AC5).
+- [ ] T30.6 Uji di tablet fisik: rotasi saat transaksi berjalan, split-screen, keyboard fisik/barcode gun di split-pane.
+

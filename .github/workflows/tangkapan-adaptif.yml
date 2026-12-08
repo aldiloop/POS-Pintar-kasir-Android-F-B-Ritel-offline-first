@@ -5,9 +5,6 @@ name: Tangkapan Adaptif
 
 on:
   workflow_dispatch:
-  # Sementara: workflow baru belum ada di main sehingga dispatch manual belum bisa.
-  push:
-    branches: [tahap5-adaptif]
 
 permissions:
   contents: read

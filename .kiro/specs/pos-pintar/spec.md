@@ -747,6 +747,18 @@ Tidak ada data sensitif yang keluar ke server eksternal tanpa tindakan eksplisit
 4. Pengaturan → Bantuan (juga di lembar Akun agar Kasir bisa membuka): daftar video tutorial YouTube (link `https://` dari `res/values/dukungan.xml`; kosong = disembunyikan), tombol WhatsApp Support dengan jam layanan yang jelas (pesan awal hanya berisi versi aplikasi), dan layar "Apa yang Baru" (changelog per versi dari resource).
 5. Migrasi Room v10 → v11 menambah kolom `customers.persetujuanPada` dan `customers.dianonimkanPada` (INTEGER, nullable); tanpa migrasi destruktif.
 
+### V. Adaptive Layout HP & Tablet (Revisi 2)
+
+#### R50 — Tata letak adaptif (WindowSizeClass)
+Hanya tata letak yang berbeda; ViewModel, state, dan logika bisnis sama untuk semua ukuran.
+
+**AC:**
+1. `MainActivity` menghitung `calculateWindowSizeClass` dan menyediakan `LocalUkuranLayar` (lebar Compact < 600 dp / Medium 600–839 / Expanded ≥ 840; tinggi Compact < 480 dp) untuk seluruh UI. Rotasi/split-screen tidak membuat ulang Activity (`configChanges` termasuk `screenSize|smallestScreenSize|screenLayout`); Manifest tidak memaksa orientasi.
+2. Compact: bottom `NavigationBar`. Medium/Expanded: `NavigationRail` kiri dengan item dan aksi yang sama (Kasir, Produk, HPP; Kelola + Akun di bawah).
+3. Kasir split-pane bila lebar Expanded dan tinggi bukan Compact: katalog (weight 0,62, `GridCells.Adaptive(140.dp)`) + panel keranjang permanen (weight 0,38) memakai `CartViewModel` yang sama; bilah keranjang bawah disembunyikan; "Lanjutkan" pesanan ditahan kembali ke Kasir.
+4. Expanded: daftar-detail di Riwayat transaksi (struk di panel kanan), Produk (form produk di panel kanan), Piutang (cicilan + tagih WA di panel kanan), dan Laporan (dua kolom). `AdaptiveSheetOrDialog`: bottom sheet di Compact, Dialog lebar maks 480 dp di Medium/Expanded, untuk Modifier, Item Cepat, Split Bayar, PIN (semua dialog PIN), menu Kelola dan Akun, serta cicilan. Layar form/pengaturan dibatasi lebar 720 dp di tengah.
+5. Verifikasi visual: workflow manual `tangkapan-adaptif.yml` (emulator) menangkap layar asli dengan data demo di 360×640 dp (layar HP sungguhan) dan 1024×768 dp.
+
 ## 4. Ketertelusuran (Requirement → Area Paket → Tugas)
 
 | Requirement | Paket utama | Tugas (`tasks.md`) |
@@ -770,6 +782,7 @@ Tidak ada data sensitif yang keluar ke server eksternal tanpa tindakan eksplisit
 | R43 | `sync` (`RestSyncApi`, `ConflictResolver`), `net`, `data/dao` | T3, T10A, T18 |
 | R44 | `ui/screens/settings/sync`, `ui/screens/dashboard`, `res/xml` | T10A, T18 |
 | R49 | `util` (`SimulasiPph`, `EksporPelanggan`), `backup` (`PaketBackup`), `ui/screens/laporan`, `ui/screens/crm`, `ui/screens/backup`, `ui/screens/bantuan`, `res/values/dukungan.xml` | T29 |
+| R50 | `ui/adaptif`, `ui/navigation`, `ui/screens/kasir`, `ui/screens/inventori`, `ui/screens/toko`, `ui/screens/laporan`, `MainActivity`, `AndroidManifest.xml` | T30 |
 
 ---
 
