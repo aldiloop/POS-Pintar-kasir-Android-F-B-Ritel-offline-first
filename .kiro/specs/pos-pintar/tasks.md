@@ -100,6 +100,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T4A.10 Sambungkan tautan "Pulihkan" di onboarding (T2.9) dan tombol di layar kunci hilang (T3.10).
 - [x] T4A.11 Batasi menu Backup & Pulihkan ke Owner dengan `RoleGuard` (aktif setelah T5.6) (R25).
 - [x] T4A.12 Test: round-trip dataset kecil; uji negatif (password salah, 1 byte diubah, file dipotong, segmen ditukar, file bukan `.posbak`) tanpa perubahan data; skema lebih baru ditolak (R38-AC14).
+- [x] T4A.13 Backup otomatis saat tutup shift: konfigurasi Owner (password di SecureStore + folder SAF persisten), `BackupOtomatisWorker` dijadwalkan setelah tutup shift, rotasi 7 file otomatis, status + notifikasi gagal, matikan dengan konfirmasi (R38-AC15). Uji di perangkat: tutup shift sebagai kasir → file muncul di folder dan bisa di-restore.
 
 **Kriteria selesai:** semua test T4A.12 lulus; instrumented test volume 10.000 transaksi (dijalankan penuh di T22.8) lulus dengan jumlah record + SHA-256 per tabel + laporan bulan uji identik; tidak ada file tanpa enkripsi di `cacheDir`/`filesDir` selama dan sesudah backup/restore (diperiksa di test); restore tanpa mengetik `PULIHKAN` tidak mengubah data.
 

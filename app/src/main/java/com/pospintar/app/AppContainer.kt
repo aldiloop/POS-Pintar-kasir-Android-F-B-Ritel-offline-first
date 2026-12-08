@@ -3,6 +3,8 @@ package com.pospintar.app
 import android.content.Context
 import android.os.SystemClock
 import com.pospintar.app.backup.BackupExporter
+import com.pospintar.app.backup.BackupOtomatis
+import com.pospintar.app.backup.KonfigurasiBackupOtomatis
 import com.pospintar.app.backup.BackupRestorer
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.DemoSeeder
@@ -138,6 +140,16 @@ class AppContainer(context: Context) {
 
     val backupExporter = BackupExporter(appContext, databaseManager, kredensial, settingsStore)
     val backupRestorer = BackupRestorer(appContext, databaseManager, databaseKeyProvider, kredensial, settingsStore)
+
+    /** Backup otomatis saat tutup shift (R38-AC15): folder + password diatur Owner. */
+    val backupOtomatis = KonfigurasiBackupOtomatis(settingsStore, secureStore)
+
+    /** Antrekan backup otomatis bila aktif. true = dijadwalkan. */
+    suspend fun jadwalkanBackupOtomatisBilaAktif(): Boolean {
+        if (!backupOtomatis.aktif()) return false
+        BackupOtomatis.jadwalkan(appContext)
+        return true
+    }
 
     @Volatile
     private var cache: Repositori? = null

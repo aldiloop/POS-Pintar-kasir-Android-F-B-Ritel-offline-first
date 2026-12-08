@@ -256,6 +256,29 @@
     <string name="pengingat_matikan_tombol">Matikan</string>
     <string name="pengingat_izin_notif_rasional">Notifikasi belum diizinkan. Pengingat tampil sebagai banner di layar utama Owner. Izinkan notifikasi agar pengingat juga muncul saat aplikasi tertutup.</string>
     <string name="pengingat_izin_notif_tombol">Izinkan notifikasi</string>
+    <!-- Backup otomatis saat tutup shift (R38-AC15) -->
+    <string name="backup_otomatis_judul">Backup otomatis saat tutup shift</string>
+    <string name="backup_otomatis_keterangan">Setiap shift ditutup, aplikasi membuat backup terenkripsi ke folder pilihan Anda dan menyimpan 7 backup otomatis terakhir. Backup manual di folder itu tidak dihapus.</string>
+    <string name="backup_otomatis_saran_folder">Pilih folder di kartu SD atau flashdisk agar backup tetap ada bila HP hilang atau rusak. Google Drive tidak bisa dipilih sebagai folder tetap, jadi tetap bagikan backup ke Drive atau WhatsApp secara berkala.</string>
+    <string name="backup_otomatis_peringatan_password">Password ini disimpan terenkripsi di HP ini supaya backup bisa dibuat tanpa Anda. Catat password di tempat aman: tanpa password, file backup tidak bisa dibuka di HP lain.</string>
+    <string name="backup_otomatis_pilih_folder">Lanjut pilih folder</string>
+    <string name="backup_otomatis_folder">Folder: %1$s</string>
+    <string name="backup_otomatis_folder_tanpa_nama">(folder terpilih)</string>
+    <string name="backup_otomatis_terakhir_ok">Backup otomatis terakhir berhasil: %1$s</string>
+    <string name="backup_otomatis_terakhir_gagal">Backup otomatis terakhir gagal (%1$s): %2$s</string>
+    <string name="backup_otomatis_gagal_folder">Folder backup tidak bisa diakses. Pilih ulang folder di Pengaturan → Backup.</string>
+    <string name="backup_otomatis_gagal_password">Pengaturan backup otomatis hilang. Atur ulang di Pengaturan → Backup.</string>
+    <string name="backup_otomatis_gagal_menulis">File backup gagal ditulis. Periksa ruang penyimpanan atau kartu SD.</string>
+    <string name="backup_otomatis_sekarang">Buat backup otomatis sekarang</string>
+    <string name="backup_otomatis_ubah">Ubah password atau folder</string>
+    <string name="backup_otomatis_dijadwalkan">Backup otomatis sedang dibuat di latar belakang.</string>
+    <string name="backup_otomatis_aktif_pesan">Backup otomatis aktif. Backup pertama sedang dibuat.</string>
+    <string name="backup_otomatis_folder_gagal">Folder ini tidak bisa dipakai. Pilih folder lain.</string>
+    <string name="backup_otomatis_matikan_judul">Matikan backup otomatis?</string>
+    <string name="backup_otomatis_matikan_pesan">Shift yang ditutup tidak akan dibackup lagi dan password tersimpan dihapus dari HP ini. File backup yang sudah ada tidak dihapus.</string>
+    <string name="backup_otomatis_matikan_tombol">Matikan</string>
+    <string name="backup_otomatis_kanal">Backup otomatis</string>
+    <string name="backup_otomatis_notif_gagal_judul">Backup otomatis gagal</string>
     <string name="pulihkan_judul">Pulihkan dari file backup</string>
     <string name="pulihkan_penjelasan">Pilih file .posbak, lalu masukkan password backup. Data di HP ini baru diganti setelah Anda melihat ringkasan dan mengetik PULIHKAN.</string>
     <string name="pulihkan_pilih_file">Pilih file backup</string>
@@ -800,6 +823,7 @@
     <string name="shift_selisih_lebih">Lebih %1$s dari seharusnya.</string>
     <string name="shift_tutup_gagal_transaksi">Masih ada transaksi terbuka (bukan bill meja). Selesaikan dulu.</string>
     <string name="shift_tutup_selesai">Shift ditutup. Selisih dicatat.</string>
+    <string name="shift_tutup_selesai_backup">Shift ditutup. Selisih dicatat. Backup otomatis sedang dibuat.</string>
     <string name="shift_kas_masuk">Kas masuk</string>
     <string name="shift_kas_keluar">Kas keluar</string>
     <string name="shift_catat_kas">Catat Kas Masuk/Keluar</string>
