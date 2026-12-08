@@ -130,10 +130,11 @@ class TangkapLayarAdaptifTest {
         Thread.sleep(800)
         rule.waitForIdle()
         runCatching { simpan(l.nama, rule.onNodeWithTag(TAG).captureToImage().asAndroidBitmap()) }
-        // Dialog/bottom sheet ada di jendela sendiri: simpan setiap root tambahan.
-        val roots = rule.onAllNodes(isRoot())
-        val n = roots.fetchSemanticsNodes().size
-        for (i in 1 until n) runCatching { simpan(l.nama + "_jendela$i", roots[i].captureToImage().asAndroidBitmap()) }
+        // Dialog/bottom sheet ada di jendela sendiri (captureToImage kosong untuk jendela itu):
+        // ambil tangkapan seluruh layar perangkat bila ada lebih dari satu root.
+        if (rule.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { simpan(l.nama + "_layar", it) }
+        }
     }
 
     private fun simpan(nama: String, bmp: Bitmap) {

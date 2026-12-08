@@ -149,12 +149,15 @@ fun StrukScreen(
         ) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
             Card(Modifier.fillMaxWidth()) {
-                Text(
-                    vm.teks(d),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),
-                )
+                // Struk di tengah kartu: di panel/tablet lebar kartu jauh di atas 32 kolom struk.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Text(
+                        vm.teks(d),
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),
+                    )
+                }
             }
             // Tombol utama selalu tampil (baru maupun salinan): kembali ke kasir untuk
             // transaksi berikutnya tanpa harus menekan panah kembali di atas.
