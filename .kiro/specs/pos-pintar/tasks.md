@@ -544,3 +544,17 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T28.4 Sheet retur/tukar dengan PIN Pemilik; barcode gun HID di kasir (R48-AC4).
 - [x] T28.5 Unit test `OperasionalTest` (QR dinamis dirender lalu dibaca balik dengan nominal pas, modifier, pembulatan, HID, tiket dapur).
 - [ ] T28.6 Uji di perangkat: QRIS offline dipindai aplikasi bank (nominal pas), split Tunai+QRIS, retur sebagian, modifier mode resto, barcode gun USB/Bluetooth.
+
+---
+
+## T29 — Kepatuhan, Migrasi & Dukungan Tahap 4 *(Rev. 2)*
+**Requirements:** R49, R38, R28, R22
+
+- [x] T29.1 `SimulasiPph` + Kelola → Laporan Pajak (Orang Pribadi/Badan, omzet usaha lain, progress Rp500 juta, rincian per bulan, disclaimer) (R49-AC1).
+- [x] T29.2 `MIGRASI_10_11` (`persetujuanPada`, `dianonimkanPada`); centang persetujuan di form pelanggan + sheet kasir; detail pelanggan dengan ekspor JSON/CSV dan anonimkan (+ sync, audit, tolak bila kasbon aktif) (R49-AC2).
+- [x] T29.3 `PaketBackup` `.posbackup` (data + foto + printer + manifest SHA-256), layar Kelola → Backup & Pulihkan, integrasi alur pulihkan (R49-AC3).
+- [x] T29.4 Bantuan (tutorial, WhatsApp Support + jam layanan, Apa yang Baru) di Pengaturan dan lembar Akun (R49-AC4).
+- [x] T29.5 Unit test `KepatuhanTest` (batas Rp500 juta, Badan, omzet lain, escaping JSON/CSV) dan `PaketBackupTest` (round-trip, byte diubah, manifest hilang, entri ganda, password salah, path traversal).
+- [ ] T29.6 Isi nomor WhatsApp Support, jam layanan, dan link video YouTube di `res/values/dukungan.xml` sebelum rilis.
+- [ ] T29.7 Uji di perangkat: buat `.posbackup` → reset data/instal ulang → pulihkan → cek transaksi, stok, foto, printer; anonimkan pelanggan lalu cek total Laporan tidak berubah; simulasi pajak di sekitar Rp500 juta.
+

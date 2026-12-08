@@ -52,6 +52,7 @@ import com.pospintar.app.data.dao.UserDao
  *   `order_items`, tabel `product_price_tiers`, `piutang`, `cicilan_piutang` (R47).
  * - v10: `products.fotoPath`, `outlets/orders.pembulatan`, `order_items.modifierTeks/modifierKunci`,
  *   tabel `modifier_groups`, `modifier_options` (R48).
+ * - v11: `customers.persetujuanPada`, `customers.dianonimkanPada` (UU PDP, R49).
  */
 @Database(
     entities = [
@@ -91,7 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tokoDao(): TokoDao
 
     companion object {
-        const val VERSI = 10
+        const val VERSI = 11
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -284,10 +285,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Kepatuhan data pelanggan (R49-AC2): timestamp persetujuan + anonimisasi. */
+        val MIGRASI_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `persetujuanPada` INTEGER")
+                db.execSQL("ALTER TABLE `customers` ADD COLUMN `dianonimkanPada` INTEGER")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
         val MIGRASI = arrayOf(
             MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8, MIGRASI_8_9,
-            MIGRASI_9_10,
+            MIGRASI_9_10, MIGRASI_10_11,
         )
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */

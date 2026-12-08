@@ -300,10 +300,14 @@ class PenerapPull(private val db: AppDatabase) {
         val lokal = db.pelangganDao().ambil(c.entityId)
         if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
+        // Anonimisasi dari perangkat lain wajib menghapus HP lokal juga (R49-AC2).
+        val anonim = n(p, "dianonimkanPada") ?: lokal?.dianonimkanPada
         db.pelangganDao().upsert(
             (lokal ?: Customer(id = c.entityId, outletId = c.outletId, nama = nama, createdAt = c.updatedAt, updatedAt = c.updatedAt))
                 .copy(
-                    nama = nama, telepon = s(p, "telepon") ?: lokal?.telepon,
+                    nama = nama, telepon = if (anonim != null) null else s(p, "telepon") ?: lokal?.telepon,
+                    persetujuanPada = n(p, "persetujuanPada") ?: lokal?.persetujuanPada,
+                    dianonimkanPada = anonim,
                     member = b(p, "member") ?: lokal?.member ?: false,
                     // poin cache dihitung ulang dari ledger setelah batch (R43-AC6).
                     updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,

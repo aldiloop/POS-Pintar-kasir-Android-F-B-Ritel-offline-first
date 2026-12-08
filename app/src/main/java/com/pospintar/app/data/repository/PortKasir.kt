@@ -301,6 +301,7 @@ object PayloadSync {
         CUSTOMER, c.id, c.outletId,
         JsonRingkas().str("id", c.id).str("outletId", c.outletId).str("nama", c.nama)
             .str("telepon", c.telepon).bool("member", c.member)
+            .num("persetujuanPada", c.persetujuanPada).num("dianonimkanPada", c.dianonimkanPada)
             .num("updatedAt", c.updatedAt).num("deletedAt", c.deletedAt).selesai(),
         t,
     )

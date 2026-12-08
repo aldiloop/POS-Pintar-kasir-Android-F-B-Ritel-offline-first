@@ -65,6 +65,7 @@ fun PengaturanScreen(
     onGantiPin: () -> Unit,
     onSinkronisasi: () -> Unit,
     onPembayaran: () -> Unit,
+    onBantuan: () -> Unit,
     onResetDemoSelesai: () -> Unit,
     vm: PengaturanViewModel = viewModel(factory = PengaturanViewModel.Factory),
 ) {
@@ -120,6 +121,7 @@ fun PengaturanScreen(
                 MenuPengaturan(stringResource(R.string.pembayaran_judul), onPembayaran)
             }
             MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
+            MenuPengaturan(stringResource(R.string.bantuan_judul), onBantuan)
             HorizontalDivider()
 
             // Tampilan (semua peran): tema gelap pilihan, default putih/terang.

@@ -1,6 +1,21 @@
 package com.pospintar.app.ui.screens.crm
 
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.platform.LocalContext
+import com.pospintar.app.backup.BackupExporter
+import com.pospintar.app.ui.viewmodel.BackupViewModel
+import com.pospintar.app.util.TanggalFormatter
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -134,7 +149,7 @@ fun CrmScreen(
                                             Text(stringResource(R.string.pelanggan_poin) + ": " + c.poin)
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 OutlinedButton(onClick = { detailPelanggan = c; vm.muatRiwayatPoin(c.id) }) {
-                                                    Text(stringResource(R.string.pelanggan_riwayat_poin))
+                                                    Text(stringResource(R.string.pelanggan_detail))
                                                 }
                                                 OutlinedButton(onClick = { vm.nonaktifkanPelanggan(c) }) {
                                                     Text(stringResource(R.string.pelanggan_nonaktifkan))
@@ -217,23 +232,25 @@ fun CrmScreen(
         var nama by remember { mutableStateOf("") }
         var telepon by remember { mutableStateOf("") }
         var member by remember { mutableStateOf(false) }
+        var setuju by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { tambahPelanggan = false },
             title = { Text(stringResource(R.string.pelanggan_tambah)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.pelanggan_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = telepon, onValueChange = { telepon = it }, label = { Text(stringResource(R.string.pelanggan_telepon)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = telepon, onValueChange = { telepon = it }, label = { Text(stringResource(R.string.kasbon_telepon_pelanggan)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = member, onCheckedChange = { member = it })
                         Text(stringResource(R.string.pelanggan_member))
                     }
+                    PersetujuanDataPelanggan(setuju = setuju, onUbah = { setuju = it })
                 }
             },
             confirmButton = {
                 TextButton(
-                    onClick = { vm.simpanPelanggan(nama, telepon, member); tambahPelanggan = false },
-                    enabled = nama.isNotBlank(),
+                    onClick = { vm.simpanPelanggan(nama, telepon, member, setuju); tambahPelanggan = false },
+                    enabled = nama.isNotBlank() && setuju,
                 ) { Text(stringResource(R.string.simpan)) }
             },
             dismissButton = {
@@ -326,24 +343,112 @@ fun CrmScreen(
         )
     }
     detailPelanggan?.let { c ->
-        AlertDialog(
-            onDismissRequest = { detailPelanggan = null },
-            title = { Text(c.nama) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.pelanggan_poin) + ": " + c.poin)
-                    if (riwayatPoin.isEmpty()) {
-                        Text(stringResource(R.string.pelanggan_kosong))
-                    } else {
-                        riwayatPoin.forEach { baris ->
-                            Text(stringResource(R.string.pelanggan_poin_baris, baris.jenis.name, baris.jumlah))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { detailPelanggan = null }) { Text(stringResource(R.string.tutup)) }
-            },
+        SheetDetailPelanggan(
+            pelanggan = c,
+            riwayatPoin = riwayatPoin,
+            onEkspor = { csv -> vm.eksporPelanggan(c.id, csv) },
+            onAnonimkan = { vm.anonimkanPelanggan(c.id) { detailPelanggan = null } },
+            onTutup = { detailPelanggan = null },
         )
     }
+    val ekspor by vm.ekspor.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val judulBagikan = stringResource(R.string.pelanggan_ekspor_bagikan)
+    LaunchedEffect(ekspor) {
+        val e = ekspor ?: return@LaunchedEffect
+        vm.eksporSelesai()
+        val ok = bagikanBerkasEkspor(context, e, judulBagikan)
+        if (!ok) snackbar.showSnackbar(context.getString(R.string.pelanggan_ekspor_gagal))
+    }
+}
+
+/**
+ * Detail pelanggan (R49-AC2): tanggal persetujuan, riwayat poin, ekspor data (JSON/CSV) dan
+ * hapus/anonimkan. Anonimkan meminta konfirmasi; transaksi lama tetap tercatat.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetDetailPelanggan(
+    pelanggan: Customer,
+    riwayatPoin: List<com.pospintar.app.data.PointLedger>,
+    onEkspor: (csv: Boolean) -> Unit,
+    onAnonimkan: () -> Unit,
+    onTutup: () -> Unit,
+) {
+    var konfirmasi by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(pelanggan.nama, style = MaterialTheme.typography.titleLarge)
+            pelanggan.telepon?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.pelanggan_poin) + ": " + pelanggan.poin)
+            Text(
+                pelanggan.persetujuanPada?.let { stringResource(R.string.pelanggan_persetujuan_pada, TanggalFormatter.tanggalJam(it)) }
+                    ?: stringResource(R.string.pelanggan_persetujuan_belum),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            HorizontalDivider()
+            Text(stringResource(R.string.pelanggan_riwayat_poin), style = MaterialTheme.typography.titleSmall)
+            if (riwayatPoin.isEmpty()) {
+                Text(stringResource(R.string.pelanggan_poin_kosong), style = MaterialTheme.typography.bodySmall)
+            } else {
+                riwayatPoin.take(20).forEach { baris ->
+                    Text(stringResource(R.string.pelanggan_poin_baris, baris.jenis.name, baris.jumlah))
+                }
+            }
+            HorizontalDivider()
+            Text(stringResource(R.string.pelanggan_data_pribadi), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.pelanggan_ekspor_info), style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = { onEkspor(false) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.pelanggan_ekspor_json))
+                }
+                OutlinedButton(onClick = { onEkspor(true) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.pelanggan_ekspor_csv))
+                }
+            }
+            OutlinedButton(
+                onClick = { konfirmasi = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.pelanggan_anonimkan)) }
+        }
+    }
+    if (konfirmasi) {
+        AlertDialog(
+            onDismissRequest = { konfirmasi = false },
+            title = { Text(stringResource(R.string.pelanggan_anonimkan_judul)) },
+            text = { Text(stringResource(R.string.pelanggan_anonimkan_isi)) },
+            confirmButton = {
+                TextButton(onClick = { konfirmasi = false; onAnonimkan() }) {
+                    Text(stringResource(R.string.pelanggan_anonimkan_ya), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { konfirmasi = false }) { Text(stringResource(R.string.batal)) } },
+        )
+    }
+}
+
+/** Tulis berkas ekspor ke cache/berbagi lalu buka share sheet (hanya atas tindakan pengguna). */
+private suspend fun bagikanBerkasEkspor(context: Context, e: CrmViewModel.BerkasEkspor, judul: String): Boolean {
+    val berkas = withContext(Dispatchers.IO) {
+        runCatching {
+            val folder = BackupExporter.folderBagikan(context).apply { mkdirs() }
+            File(folder, e.namaFile).apply { writeText(e.isi, Charsets.UTF_8) }
+        }.getOrNull()
+    } ?: return false
+    return runCatching {
+        val uri = FileProvider.getUriForFile(context, context.packageName + BackupViewModel.OTORITAS_BERKAS, berkas)
+        val kirim = Intent(Intent.ACTION_SEND).apply {
+            type = e.mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(
+            Intent.createChooser(kirim, judul).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+        true
+    }.getOrDefault(false)
 }

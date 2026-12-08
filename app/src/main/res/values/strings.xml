@@ -1213,4 +1213,73 @@
     <string name="struk_pembulatan">Pembulatan</string>
     <string name="tiket_dapur_cetak">Cetak Tiket Dapur</string>
     <string name="tiket_dapur_tercetak">Tiket dapur dicetak.</string>
+    <!-- R49: kepatuhan, migrasi, dukungan (Tahap 4) -->
+    <!-- PPh Final UMKM 0,5% -->
+    <string name="pajak_judul">Laporan Pajak</string>
+    <string name="pajak_tahun">Perkiraan PPh Final UMKM 0,5%% • Tahun %1$d</string>
+    <string name="pajak_wp_op">Orang Pribadi</string>
+    <string name="pajak_wp_badan">Badan (CV/PT/Koperasi)</string>
+    <string name="pajak_omzet_lain">Omzet dari usaha lain (di luar aplikasi), setahun</string>
+    <string name="pajak_omzet_aplikasi">Omzet dari aplikasi (Jan–sekarang)</string>
+    <string name="pajak_omzet_lain_singkat">Omzet usaha lain</string>
+    <string name="pajak_omzet_total">Total omzet kumulatif</string>
+    <string name="pajak_sisa_bebas">Sisa batas omzet bebas pajak: %1$s dari Rp500.000.000</string>
+    <string name="pajak_batas_lewat">Omzet melewati Rp500 juta pada bulan %1$s. Mulai bulan itu, omzet di atas batas dikenai PPh Final 0,5%%.</string>
+    <string name="pajak_badan_ket" formatted="false">Wajib pajak badan tidak mendapat batas bebas Rp500 juta: 0,5% dari seluruh omzet.</string>
+    <string name="pajak_perkiraan_total">Perkiraan PPh Final tahun ini</string>
+    <string name="pajak_disclaimer">Angka ini hanya simulasi/perkiraan pencatatan internal, bukan nasihat pajak resmi.</string>
+    <string name="pajak_per_bulan">Rincian per bulan</string>
+    <string name="pajak_kolom_bulan">Bulan • omzet</string>
+    <string name="pajak_kolom_nilai">Perkiraan PPh</string>
+    <string name="pajak_nol">Rp0</string>
+    <string name="pajak_cara_hitung">Cara hitung: omzet = penjualan lunas semua outlet setelah dikurangi retur, tanpa PB1/PPN yang dipungut dari pembeli. Omzet usaha lain dihitung lebih dulu terhadap batas Rp500 juta. Pembayaran dan pelaporan resmi tetap mengikuti ketentuan DJP (setor paling lambat tanggal 15 bulan berikutnya).</string>
+
+    <!-- Data pelanggan (UU PDP) -->
+    <string name="pelanggan_tujuan_data">Data nama dan nomor HP dipakai hanya untuk: kirim struk lewat WhatsApp, catatan dan tagihan piutang (kasbon), serta poin/member. Data disimpan di HP ini dan tidak dijual atau dibagikan ke pihak lain.</string>
+    <string name="pelanggan_persetujuan">Pelanggan setuju datanya disimpan untuk tujuan di atas</string>
+    <string name="pelanggan_persetujuan_wajib">Centang persetujuan pelanggan dulu sebelum menyimpan.</string>
+    <string name="pelanggan_persetujuan_pada">Persetujuan data: %1$s</string>
+    <string name="pelanggan_persetujuan_belum">Persetujuan data: belum tercatat (pelanggan lama)</string>
+    <string name="pelanggan_detail">Detail</string>
+    <string name="pelanggan_poin_kosong">Belum ada riwayat poin.</string>
+    <string name="pelanggan_data_pribadi">Data pribadi pelanggan</string>
+    <string name="pelanggan_ekspor_info">Ekspor berisi profil, riwayat transaksi, poin, dan piutang pelanggan ini. File dibagikan lewat aplikasi yang Anda pilih.</string>
+    <string name="pelanggan_ekspor_json">Ekspor JSON</string>
+    <string name="pelanggan_ekspor_csv">Ekspor CSV</string>
+    <string name="pelanggan_ekspor_bagikan">Bagikan data pelanggan</string>
+    <string name="pelanggan_ekspor_gagal">Gagal menyiapkan file ekspor.</string>
+    <string name="pelanggan_anonimkan">Hapus / Anonimkan Pelanggan</string>
+    <string name="pelanggan_anonimkan_judul">Anonimkan pelanggan?</string>
+    <string name="pelanggan_anonimkan_isi">Nama diganti menjadi \"Pelanggan Terhapus\" dan nomor HP dihapus. Riwayat transaksi tetap ada sehingga laporan omzet tidak berubah. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="pelanggan_anonimkan_ya">Anonimkan</string>
+    <string name="pelanggan_dianonimkan">Data pelanggan sudah dianonimkan.</string>
+    <string name="pelanggan_anonim_piutang">Pelanggan masih punya kasbon aktif. Lunasi atau batalkan kasbon dulu.</string>
+
+    <!-- Paket .posbackup -->
+    <string name="paket_judul">Backup &amp; Pulihkan</string>
+    <string name="paket_isi_judul">Paket pindah HP (.posbackup)</string>
+    <string name="paket_isi">Satu file berisi database (transaksi, stok, produk, pelanggan), foto produk, dan pengaturan printer.</string>
+    <string name="paket_privasi">File dienkripsi dengan password Anda dan disimpan di lokasi yang Anda pilih. Aplikasi tidak mengunggahnya ke server mana pun. Tanpa password, file tidak bisa dibuka.</string>
+    <string name="paket_buat">Buat Paket Backup</string>
+    <string name="paket_simpan_file">Pilih lokasi simpan</string>
+    <string name="paket_berhasil">Paket backup tersimpan.</string>
+    <string name="paket_gagal">Gagal membuat paket backup. Coba lagi atau pilih lokasi lain.</string>
+    <string name="paket_pulihkan">Pulihkan di HP Baru</string>
+    <string name="paket_pulihkan_ket">Pilih file .posbackup atau .posbak. Isi file dicek (checksum dan versi database) sebelum data di HP ini ditimpa.</string>
+    <string name="paket_backup_biasa">Backup database saja (.posbak)</string>
+
+    <!-- Bantuan -->
+    <string name="bantuan_judul">Bantuan</string>
+    <string name="bantuan_tutorial">Video tutorial</string>
+    <string name="bantuan_tutorial_kosong">Video tutorial segera tersedia.</string>
+    <string name="bantuan_wa_judul">WhatsApp Support</string>
+    <string name="bantuan_wa_belum">Kontak support belum tersedia di versi ini.</string>
+    <string name="bantuan_jam_layanan">Jam layanan</string>
+    <string name="bantuan_jam_catatan">Di luar jam layanan, pesan tetap diterima dan dibalas pada jam kerja berikutnya.</string>
+    <string name="bantuan_wa_tombol">Chat WhatsApp Support</string>
+    <string name="bantuan_wa_pesan">Halo Support POS Pintar, saya butuh bantuan. (Versi aplikasi %1$s)</string>
+    <string name="bantuan_wa_privasi">Pesan awal hanya berisi versi aplikasi. Jangan kirim PIN, password backup, atau kode pemulihan ke siapa pun.</string>
+    <string name="bantuan_gagal_buka">Tidak ada aplikasi untuk membuka link ini.</string>
+    <string name="bantuan_versi">Versi aplikasi: %1$s</string>
+    <string name="changelog_judul">Apa yang Baru</string>
 </resources>

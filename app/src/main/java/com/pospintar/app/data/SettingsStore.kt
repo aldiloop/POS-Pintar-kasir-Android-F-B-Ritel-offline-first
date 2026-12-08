@@ -160,6 +160,23 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PENGINGAT_TUNDA] = waktu }
     }
 
+    /** Jenis wajib pajak untuk simulasi PPh Final (R49-AC1). Default Orang Pribadi. */
+    val jenisWp: Flow<com.pospintar.app.util.SimulasiPph.JenisWp> = dataStore.data.map { p ->
+        p[JENIS_WP]?.let { n -> com.pospintar.app.util.SimulasiPph.JenisWp.entries.firstOrNull { it.name == n } }
+            ?: com.pospintar.app.util.SimulasiPph.JenisWp.ORANG_PRIBADI
+    }
+
+    suspend fun setJenisWp(j: com.pospintar.app.util.SimulasiPph.JenisWp) {
+        dataStore.edit { it[JENIS_WP] = j.name }
+    }
+
+    /** Omzet usaha lain di luar aplikasi untuk [tahun] (R49-AC1); 0 bila belum diisi. */
+    fun omzetLain(tahun: Int): Flow<Long> = dataStore.data.map { it[longPreferencesKey("pph_omzet_lain_$tahun")] ?: 0L }
+
+    suspend fun setOmzetLain(tahun: Int, jumlah: Long) {
+        dataStore.edit { it[longPreferencesKey("pph_omzet_lain_$tahun")] = jumlah.coerceIn(0, 1_000_000_000_000L) }
+    }
+
     suspend fun setOnboardingSelesai(selesai: Boolean) {
         dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
     }
@@ -291,6 +308,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
         private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")
         private val PENGINGAT_TUNDA = longPreferencesKey("pengingat_backup_tunda_sampai")
+        private val JENIS_WP = stringPreferencesKey("pph_jenis_wp")
         private val SYNC_URL = stringPreferencesKey("sync_url")
         private val SYNC_KODE = stringPreferencesKey("sync_kode_perangkat")
         private val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")

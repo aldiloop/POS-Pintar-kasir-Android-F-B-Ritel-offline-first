@@ -50,7 +50,8 @@ interface PembelianDao {
 @Dao
 interface PelangganDao {
     @Query(
-        "SELECT * FROM customers WHERE outletId = :outletId AND deletedAt IS NULL AND (nama LIKE :pola ESCAPE '\\' OR telepon LIKE :pola ESCAPE '\\') " +
+        "SELECT * FROM customers WHERE outletId = :outletId AND deletedAt IS NULL AND dianonimkanPada IS NULL " +
+            "AND (nama LIKE :pola ESCAPE '\\' OR telepon LIKE :pola ESCAPE '\\') " +
             "ORDER BY nama LIMIT 50"
     )
     fun cari(outletId: String, pola: String): Flow<List<Customer>>
@@ -69,6 +70,12 @@ interface PelangganDao {
 
     @Upsert
     suspend fun upsert(customer: Customer)
+
+    /** Riwayat transaksi pelanggan untuk ekspor data (R49-AC2). */
+    @Query(
+        "SELECT * FROM orders WHERE customerId = :customerId AND deletedAt IS NULL AND status IN ('PAID','VOID') ORDER BY dibayarPada"
+    )
+    suspend fun transaksiPelanggan(customerId: String): List<com.pospintar.app.data.Order>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertLedger(ledger: PointLedger)

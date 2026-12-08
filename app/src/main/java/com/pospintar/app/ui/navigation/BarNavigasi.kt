@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Assessment
@@ -148,15 +153,21 @@ fun LembarLainnya(
     onMeja: () -> Unit,
     onKelolaMeja: () -> Unit,
     onPengaturan: () -> Unit,
+    onLaporanPajak: () -> Unit,
+    onPaketBackup: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onTutup) {
         Column(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.nav_lainnya), style = MaterialTheme.typography.titleMedium)
             if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
                 BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
+            }
+            // Simulasi PPh Final 0,5% memakai omzet semua outlet (R49-AC1) → Owner.
+            if (RoleGuard.boleh(peran, Permission.LAPORAN_SEMUA_OUTLET)) {
+                BarisLembar(Icons.Filled.RequestQuote, stringResource(R.string.pajak_judul), onLaporanPajak)
             }
             if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
                 BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
@@ -178,6 +189,9 @@ fun LembarLainnya(
                     BarisLembar(Icons.Filled.Edit, stringResource(R.string.meja_kelola_judul), onKelolaMeja)
                 }
             }
+            if (RoleGuard.boleh(peran, Permission.BACKUP_RESTORE)) {
+                BarisLembar(Icons.Filled.Backup, stringResource(R.string.paket_judul), onPaketBackup)
+            }
             if (RoleGuard.boleh(peran, Permission.BUKA_PENGATURAN)) {
                 BarisLembar(Icons.Filled.Settings, stringResource(R.string.pengaturan_judul), onPengaturan)
             }
@@ -195,6 +209,7 @@ fun LembarAkun(
     peran: Peran?,
     onTutup: () -> Unit,
     onGantiPin: () -> Unit,
+    onBantuan: () -> Unit,
     onKunciLayar: () -> Unit,
     onKeluar: () -> Unit,
 ) {
@@ -230,6 +245,8 @@ fun LembarAkun(
                 }
             }
             BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
+            // Bantuan untuk semua peran (kasir tidak bisa membuka Pengaturan).
+            BarisLembar(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.bantuan_judul), onBantuan)
             BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
             BarisLembar(
                 Icons.Filled.Logout,

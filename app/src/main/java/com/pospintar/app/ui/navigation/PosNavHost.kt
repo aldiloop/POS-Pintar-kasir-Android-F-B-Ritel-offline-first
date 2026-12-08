@@ -27,7 +27,11 @@ import com.pospintar.app.ui.screens.auth.KeamananAkunScreen
 import com.pospintar.app.ui.screens.auth.LoginScreen
 import com.pospintar.app.ui.screens.auth.LupaPinScreen
 import com.pospintar.app.ui.screens.backup.BackupScreen
+import com.pospintar.app.ui.screens.backup.PaketBackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
+import com.pospintar.app.ui.screens.bantuan.BantuanScreen
+import com.pospintar.app.ui.screens.bantuan.ChangelogScreen
+import com.pospintar.app.ui.screens.laporan.LaporanPajakScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
 import com.pospintar.app.ui.screens.hpp.HitungHppScreen
 import com.pospintar.app.ui.screens.inventori.StockOpnameScreen
@@ -313,6 +317,7 @@ fun PosNavHost(
                 onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
                 onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
                 onPembayaran = { navController.navigate(Rute.PEMBAYARAN.path) },
+                onBantuan = { navController.navigate(Rute.BANTUAN.path) },
                 onResetDemoSelesai = { keAwal(Rute.KEAMANAN) },
             )
         }
@@ -340,6 +345,26 @@ fun PosNavHost(
         composableTerjaga(Rute.GANTI_PIN, sesi, { keAwal(Rute.LOGIN) }) {
             GantiPinScreen(onSelesai = { navController.popBackStack() })
         }
+        // --- R49: kepatuhan & dukungan ---
+        composableTerjaga(Rute.LAPORAN_PAJAK, sesi, { keAwal(Rute.LOGIN) }) {
+            LaporanPajakScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.PAKET_BACKUP, sesi, { keAwal(Rute.LOGIN) }) {
+            PaketBackupScreen(
+                onKembali = { navController.popBackStack() },
+                onPulihkan = { navController.navigate(Rute.PULIHKAN_BACKUP.path) },
+                onBackupBiasa = { navController.navigate(Rute.BACKUP.path) },
+            )
+        }
+        composableTerjaga(Rute.BANTUAN, sesi, { keAwal(Rute.LOGIN) }) {
+            BantuanScreen(
+                onKembali = { navController.popBackStack() },
+                onChangelog = { navController.navigate(Rute.CHANGELOG.path) },
+            )
+        }
+        composableTerjaga(Rute.CHANGELOG, sesi, { keAwal(Rute.LOGIN) }) {
+            ChangelogScreen(onKembali = { navController.popBackStack() })
+        }
     }
     }
 
@@ -359,6 +384,8 @@ fun PosNavHost(
             onMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_DAFTAR.path) },
             onKelolaMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_KELOLA.path) },
             onPengaturan = { tampilLainnya = false; navController.navigate(Rute.PENGATURAN.path) },
+            onLaporanPajak = { tampilLainnya = false; navController.navigate(Rute.LAPORAN_PAJAK.path) },
+            onPaketBackup = { tampilLainnya = false; navController.navigate(Rute.PAKET_BACKUP.path) },
         )
     }
     if (tampilAkun) {
@@ -367,6 +394,7 @@ fun PosNavHost(
             peran = peran,
             onTutup = { tampilAkun = false },
             onGantiPin = { tampilAkun = false; navController.navigate(Rute.GANTI_PIN.path) },
+            onBantuan = { tampilAkun = false; navController.navigate(Rute.BANTUAN.path) },
             onKunciLayar = { tampilAkun = false; navVm.kunci() },
             onKeluar = { tampilAkun = false; navVm.keluar() },
         )

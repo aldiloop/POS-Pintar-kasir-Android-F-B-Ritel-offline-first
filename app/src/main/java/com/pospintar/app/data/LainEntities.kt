@@ -79,6 +79,10 @@ data class Customer(
     val member: Boolean = false,
     /** Cache saldo poin = Σ PointLedger.jumlah (R28-AC7); bukan sumber kebenaran. */
     val poin: Long = 0,
+    /** Waktu pelanggan menyetujui pemakaian datanya (R49-AC2, UU PDP); null = data lama. v11. */
+    val persetujuanPada: Long? = null,
+    /** Waktu data pribadi dianonimkan (R49-AC2); nama diganti, HP dihapus. v11. */
+    val dianonimkanPada: Long? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,

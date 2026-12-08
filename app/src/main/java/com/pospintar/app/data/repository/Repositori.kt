@@ -65,7 +65,7 @@ sealed interface HasilSimpan {
     data object Berhasil : HasilSimpan
     data class Ditolak(val alasan: Alasan) : HasilSimpan
 
-    enum class Alasan { BARCODE_DUPLIKAT, NOMOR_MEJA_DUPLIKAT, KATEGORI_MASIH_BERISI, ALASAN_WAJIB, TIDAK_DITEMUKAN, MEJA_TERISI, PRODUK_PUNYA_RIWAYAT, TELEPON_DUPLIKAT, NAMA_KOSONG, HARGA_TIDAK_VALID }
+    enum class Alasan { BARCODE_DUPLIKAT, NOMOR_MEJA_DUPLIKAT, KATEGORI_MASIH_BERISI, ALASAN_WAJIB, TIDAK_DITEMUKAN, MEJA_TERISI, PRODUK_PUNYA_RIWAYAT, TELEPON_DUPLIKAT, NAMA_KOSONG, HARGA_TIDAK_VALID, PIUTANG_AKTIF }
 }
 
 class AuditRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
@@ -635,6 +635,11 @@ data class ArusKas(
 )
 
 class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SISTEM) {
+    companion object {
+        /** Pengganti nama pelanggan yang dianonimkan (R49-AC2). */
+        const val NAMA_ANONIM = "Pelanggan Terhapus"
+    }
+
     /** Cari pelanggan dalam satu outlet saja (T18.4): kasir tidak melihat pelanggan outlet lain. */
     fun cariPelanggan(outletId: String, kata: String): Flow<List<Customer>> {
         val pola = "%" + kata.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -681,6 +686,52 @@ class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIST
         db.pelangganDao().upsert(tersimpan)
         db.syncDao().antrekan(PayloadSync.pelanggan(tersimpan, t))
         HasilSimpan.Berhasil
+    }
+
+    /**
+     * Anonimkan pelanggan (R49-AC2, hak hapus UU PDP): nama → [NAMA_ANONIM], HP dihapus,
+     * persetujuan dicabut. Transaksi tetap memakai customerId yang sama sehingga omzet, poin,
+     * dan laporan tidak berubah; struk lama menampilkan [NAMA_ANONIM]. Ditolak bila masih ada
+     * kasbon aktif (tagihan harus diselesaikan dulu).
+     */
+    suspend fun anonimkanPelanggan(customerId: String, userId: String?): HasilSimpan = db.withTransaction {
+        val c = db.pelangganDao().ambil(customerId) ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        if (db.tokoDao().piutangAktifPelanggan(customerId).isNotEmpty()) {
+            return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.PIUTANG_AKTIF)
+        }
+        val t = jam.sekarang()
+        val baru = c.copy(
+            nama = NAMA_ANONIM, telepon = null, member = false, persetujuanPada = null, dianonimkanPada = t,
+            updatedAt = t, syncStatus = SyncStatus.PENDING,
+        )
+        db.pelangganDao().upsert(baru)
+        db.syncDao().antrekan(PayloadSync.pelanggan(baru, t))
+        val log = AuditLog(
+            id = idBaru(), outletId = c.outletId, userId = userId, aksi = AksiAudit.ANONIMKAN_PELANGGAN, refId = c.id,
+            waktu = t, createdAt = t, updatedAt = t,
+        )
+        db.auditDao().insert(log)
+        db.syncDao().antrekan(PayloadSync.audit(log, t))
+        HasilSimpan.Berhasil
+    }
+
+    /** Data ekspor satu pelanggan (R49-AC2). */
+    suspend fun dataEkspor(customerId: String): com.pospintar.app.util.EksporPelanggan.Data? {
+        val c = db.pelangganDao().ambil(customerId) ?: return null
+        val tgl = { ms: Long -> com.pospintar.app.util.TanggalFormatter.tanggalJam(ms) }
+        return com.pospintar.app.util.EksporPelanggan.Data(
+            nama = c.nama, telepon = c.telepon, member = c.member, poin = c.poin,
+            dibuatPada = tgl(c.createdAt), persetujuanPada = c.persetujuanPada?.let(tgl),
+            transaksi = db.pelangganDao().transaksiPelanggan(customerId).map {
+                com.pospintar.app.util.EksporPelanggan.Transaksi(it.nomorStruk, it.dibayarPada?.let(tgl), it.status.name, it.total)
+            },
+            riwayatPoin = db.pelangganDao().daftarLedgerPelanggan(customerId).map {
+                com.pospintar.app.util.EksporPelanggan.Poin(tgl(it.createdAt), it.jenis.name, it.jumlah)
+            },
+            piutang = db.tokoDao().piutangAktifPelanggan(customerId).map {
+                com.pospintar.app.util.EksporPelanggan.Hutang(it.nomorStruk, it.totalTagihan, it.sisaHutang, it.jatuhTempo?.let(tgl))
+            },
+        )
     }
 
     /** Nonaktifkan pelanggan (soft delete); ledger poin tetap ada (R28-AC7). */

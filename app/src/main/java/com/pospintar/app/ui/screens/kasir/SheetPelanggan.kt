@@ -28,11 +28,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
 import com.pospintar.app.data.Customer
+import com.pospintar.app.ui.screens.crm.PersetujuanDataPelanggan
 import kotlinx.coroutines.delay
 
 /**
  * Bottom sheet pilih atau tambah pelanggan (R47-AC1, kasbon wajib pelanggan). Pencarian lokal
- * (nama/HP) dengan jeda ketik 300 ms; tambah pelanggan cukup nama + HP opsional.
+ * (nama/HP) dengan jeda ketik 300 ms; tambah pelanggan cukup nama + HP opsional + persetujuan
+ * data (R49-AC1, tombol simpan aktif hanya setelah dicentang).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +49,7 @@ fun SheetPelanggan(
     var modeTambah by remember { mutableStateOf(false) }
     var nama by remember { mutableStateOf("") }
     var telepon by remember { mutableStateOf("") }
+    var setuju by remember { mutableStateOf(false) }
     LaunchedEffect(kata) {
         if (kata.isNotBlank()) delay(300)
         hasil = cari(kata.trim())
@@ -95,9 +98,10 @@ fun SheetPelanggan(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(stringResource(R.string.kasbon_telepon_saran), style = MaterialTheme.typography.bodySmall)
+                PersetujuanDataPelanggan(setuju = setuju, onUbah = { setuju = it })
                 Button(
                     onClick = { onTambah(nama, telepon) },
-                    enabled = nama.isNotBlank(),
+                    enabled = nama.isNotBlank() && setuju,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.kasbon_simpan_pelanggan)) }
                 TextButton(onClick = { modeTambah = false }) { Text(stringResource(R.string.kembali)) }

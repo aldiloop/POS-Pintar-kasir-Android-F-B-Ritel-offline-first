@@ -264,6 +264,8 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
     private var uri: Uri? = null
     private var ukuran: Long? = null
     private var pratinjau: BackupRestorer.Pratinjau? = null
+    /** Paket pindah HP `.posbackup` (R49-AC3): foto + printer dipasang setelah DB dipulihkan. */
+    private var tambahanPaket: com.pospintar.app.backup.PaketBackup.Tambahan? = null
 
     private val _state = MutableStateFlow(PulihkanState())
     val state: StateFlow<PulihkanState> = _state.asStateFlow()
@@ -324,9 +326,32 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
             // NonCancellable: bila layar ditutup di tengah pemeriksaan, DB sementara tetap dihapus.
             val hasil = withContext(NonCancellable) {
                 val h = try {
-                    restorer.siapkan(
-                        bukaInput = { app.contentResolver.openInputStream(u) ?: error("stream") },
-                        ukuran = ukuran,
+                    // R49-AC3: wadah .posbackup (ZIP) → cek SHA-256 tiap entri + dekripsi foto/printer
+                    // dulu; gagal di sini = data lama tidak disentuh sama sekali.
+                    // null = file .posbak biasa; Result.failure = paket rusak / password salah.
+                    val paket: Result<java.io.File?> = withContext(Dispatchers.IO) {
+                        val awal = ByteArray(2)
+                        runCatching { app.contentResolver.openInputStream(u)?.use { it.read(awal) } }
+                        if (!com.pospintar.app.backup.PaketBackup.apakahPaket(awal)) {
+                            Result.success(null)
+                        } else {
+                            runCatching {
+                                val f = com.pospintar.app.backup.PaketBackupAndroid.salinKeSementara(app, u)
+                                com.pospintar.app.backup.PaketBackup.validasi(f)
+                                tambahanPaket = com.pospintar.app.backup.PaketBackup.bacaTambahan(f, pw)
+                                f
+                            }
+                        }
+                    }
+                    val filePaket = paket.getOrNull()
+                    if (paket.isFailure) {
+                        BackupRestorer.HasilSiapkan.PasswordSalahAtauRusak
+                    } else restorer.siapkan(
+                        bukaInput = {
+                            filePaket?.let { com.pospintar.app.backup.PaketBackup.bukaData(it) }
+                                ?: app.contentResolver.openInputStream(u) ?: error("stream")
+                        },
+                        ukuran = if (filePaket != null) null else ukuran,
                         password = pw,
                         namaFile = _state.value.namaFile,
                         progres = { p -> _state.update { it.copy(progres = p) } },
@@ -381,6 +406,9 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
             when (hasil) {
                 BackupRestorer.HasilTerapkan.Berhasil -> {
                     pratinjau = null
+                    tambahanPaket?.let { t -> runCatching { com.pospintar.app.backup.PaketBackupAndroid.pasangTambahan(app, container, t) } }
+                    tambahanPaket = null
+                    com.pospintar.app.backup.PaketBackupAndroid.hapusSementara(app)
                     // Semua sesi keluar; login memakai PIN dari backup (R38-AC9).
                     container.sessionManager.keluar()
                     _state.update { it.copy(tahap = TahapPulihkan.BERHASIL, pesan = null) }
@@ -399,6 +427,8 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
     fun batal() {
         val p = pratinjau
         pratinjau = null
+        tambahanPaket = null
+        com.pospintar.app.backup.PaketBackupAndroid.hapusSementara(app)
         viewModelScope.launch { restorer.batalkan(p) }
         _state.update { PulihkanState(diizinkan = it.diizinkan) }
     }

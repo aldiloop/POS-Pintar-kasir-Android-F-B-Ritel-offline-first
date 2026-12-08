@@ -505,7 +505,9 @@ class CheckoutViewModel(
             val t = System.currentTimeMillis()
             val c = Customer(
                 id = idBaru(), outletId = outletId, nama = nama.trim().take(60),
-                telepon = telepon.filter { it.isDigit() }.ifEmpty { null }, createdAt = t, updatedAt = t,
+                telepon = telepon.filter { it.isDigit() }.ifEmpty { null },
+                // Sheet hanya mengaktifkan tombol simpan setelah persetujuan dicentang (R49-AC1).
+                persetujuanPada = t, createdAt = t, updatedAt = t,
             )
             val h = runCatching { repo.crm.simpanPelanggan(c) }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TELEPON_DUPLIKAT) }
             if (h == HasilSimpan.Berhasil) {
