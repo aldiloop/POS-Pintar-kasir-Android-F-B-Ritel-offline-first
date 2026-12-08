@@ -14,9 +14,15 @@ import org.junit.Test
 
 /** Operasional Tahap 3 (R48): QRIS offline, modifier, pembulatan, HID, tiket dapur. */
 class OperasionalTest {
-    private val statis =
-        "00020101021126580011ID.DANA.WWW01189360091400000000000210A000000000303UMI5204541453033605802ID5911TOKO CONTOH6007JAKARTA6105101556304"
-            .let { it + QrisPayloadBuilder.crc16(it) }
+    private fun tlv(k: String, v: String) = k + v.length.toString().padStart(2, '0') + v
+
+    /** QRIS statis berformat benar (TLV panjang tepat) + CRC dihitung. */
+    private val statis = (
+        tlv("00", "01") + tlv("01", "11") +
+            tlv("26", tlv("00", "ID.DANA.WWW") + tlv("01", "936009140000000000") + tlv("02", "A00000000") + tlv("03", "UMI")) +
+            tlv("52", "5414") + tlv("53", "360") + tlv("58", "ID") + tlv("59", "TOKO CONTOH") + tlv("60", "JAKARTA") +
+            tlv("61", "10155") + "6304"
+        ).let { it + QrisPayloadBuilder.crc16(it) }
 
     @Test
     fun `qris dinamis offline terbaca scanner dengan nominal pas`() {
