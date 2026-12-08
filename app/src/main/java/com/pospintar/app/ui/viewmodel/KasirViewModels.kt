@@ -693,7 +693,8 @@ sealed interface StatusCetak {
     data object Diam : StatusCetak
     data object Mencetak : StatusCetak
     data object Berhasil : StatusCetak
-    data class Gagal(val pesan: Pesan) : StatusCetak
+    /** [alasan] dipakai layar untuk menawarkan aksi yang tepat (contoh "Pilih Printer"). */
+    data class Gagal(val pesan: Pesan, val alasan: AlasanGagalCetak? = null) : StatusCetak
 }
 
 /**
@@ -767,14 +768,17 @@ class StrukViewModel(
             val h = d?.let { container.layananCetak.cetakStruk(it) } ?: HasilCetak.Gagal(AlasanGagalCetak.KONEKSI_GAGAL)
             _cetak.value = when (h) {
                 HasilCetak.Berhasil -> StatusCetak.Berhasil
-                is HasilCetak.Gagal -> StatusCetak.Gagal(pesanGagalCetak(h.alasan))
+                is HasilCetak.Gagal -> StatusCetak.Gagal(pesanGagalCetak(h.alasan), h.alasan)
             }
         }
     }
 
     fun izinCetakDitolak() {
-        _cetak.value = StatusCetak.Gagal(pesanGagalCetak(AlasanGagalCetak.IZIN_DITOLAK))
+        _cetak.value = StatusCetak.Gagal(pesanGagalCetak(AlasanGagalCetak.IZIN_DITOLAK), AlasanGagalCetak.IZIN_DITOLAK)
     }
+
+    /** Tombol "Pilih Printer" hanya untuk peran yang boleh mengatur printer (Owner/Manager). */
+    fun bolehAturPrinter(): Boolean = RoleGuard.boleh(sesi.peranAktif.value, Permission.ATUR_PRINTER)
 
     fun tutupStatusCetak() {
         _cetak.value = StatusCetak.Diam

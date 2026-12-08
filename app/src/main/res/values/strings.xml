@@ -552,7 +552,7 @@
     <string name="cetak_mencetak">Mencetak…</string>
     <string name="cetak_berhasil">Struk berhasil dicetak.</string>
     <string name="cetak_gagal_judul">Gagal mencetak</string>
-    <string name="cetak_gagal_belum_dipilih">Belum ada printer dipilih.</string>
+    <string name="cetak_gagal_belum_dipilih">Belum ada printer dipilih. Pilih printer di Pengaturan → Printer (Owner/Manager).</string>
     <string name="cetak_gagal_izin">Izin Bluetooth belum diizinkan.</string>
     <string name="cetak_gagal_tanpa_bluetooth">HP ini tidak mendukung Bluetooth.</string>
     <string name="cetak_gagal_umum">Printer tidak terhubung. Pastikan printer menyala dan Bluetooth aktif.</string>
@@ -581,6 +581,7 @@
     <string name="scan_tidak_dikenal_pesan">Barcode %1$s belum terdaftar sebagai produk.</string>
     <string name="scan_tambah_produk_baru">Tambah sebagai produk baru</string>
     <string name="printer_judul">Printer</string>
+    <string name="printer_pilih">Pilih Printer</string>
     <string name="printer_keterangan">Pilih printer thermal Bluetooth untuk mencetak struk. Printer dipasangkan lewat Pengaturan Bluetooth HP.</string>
     <string name="printer_terpilih">Printer terpilih: %1$s</string>
     <string name="printer_belum_dipilih">Belum dipilih</string>

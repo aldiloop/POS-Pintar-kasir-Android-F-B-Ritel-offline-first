@@ -112,7 +112,7 @@ class TangkapLayarAdaptifTest {
             tangkap(Layar("pengaturan_$akhiran", w, h) {
                 PengaturanScreen(
                     onKembali = {}, onBackup = {}, onKeamanan = {}, onGantiPin = {}, onSinkronisasi = {},
-                    onPembayaran = {}, onBantuan = {}, onResetDemoSelesai = {},
+                    onPembayaran = {}, onBantuan = {}, onPrinter = {}, onResetDemoSelesai = {},
                 )
             })
             tangkap(Layar("pembayaran_$akhiran", w, h) { PembayaranScreen(onKembali = {}) })

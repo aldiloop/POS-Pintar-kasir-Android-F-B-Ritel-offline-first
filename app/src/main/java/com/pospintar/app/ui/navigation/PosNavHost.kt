@@ -334,6 +334,7 @@ fun PosNavHost(
                 baru = args?.getBoolean("baru") ?: false,
                 onKembali = { navController.popBackStack() },
                 onTransaksiBaru = { keAwal(Rute.KASIR) },
+                onAturPrinter = { navController.navigate(Rute.PRINTER.path) },
             )
         }
         composableTerjaga(Rute.RIWAYAT, sesi, { keAwal(Rute.LOGIN) }) {
@@ -341,6 +342,7 @@ fun PosNavHost(
                 onKembali = { navController.popBackStack() },
                 onBuka = { orderId -> navController.navigate(TujuanRute.struk(orderId, salinan = true, baru = false)) },
                 onTransaksiBaru = { keAwal(Rute.KASIR) },
+                onAturPrinter = { navController.navigate(Rute.PRINTER.path) },
             )
         }
         composableTerjaga(Rute.PRINTER, sesi, { keAwal(Rute.LOGIN) }) {
@@ -364,6 +366,7 @@ fun PosNavHost(
                 onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
                 onPembayaran = { navController.navigate(Rute.PEMBAYARAN.path) },
                 onBantuan = { navController.navigate(Rute.BANTUAN.path) },
+                onPrinter = { navController.navigate(Rute.PRINTER.path) },
                 onResetDemoSelesai = { keAwal(Rute.KEAMANAN) },
             )
         }
