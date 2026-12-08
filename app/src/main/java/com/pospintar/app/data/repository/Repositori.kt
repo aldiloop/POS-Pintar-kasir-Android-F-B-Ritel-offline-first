@@ -21,7 +21,10 @@ import com.pospintar.app.data.Order
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Outlet
 import com.pospintar.app.data.Payment
+import com.pospintar.app.data.AksiAkun
+import com.pospintar.app.data.KebijakanAkun
 import com.pospintar.app.data.Permission
+import com.pospintar.app.data.PutusanAkun
 import com.pospintar.app.data.PurchaseOrder
 import com.pospintar.app.data.PurchaseOrderItem
 import com.pospintar.app.data.RoleGuard
@@ -953,7 +956,7 @@ class PembelianRepository(
 sealed interface HasilShift {
     data object Berhasil : HasilShift
     data class Ditolak(val alasan: Alasan) : HasilShift
-    enum class Alasan { SUDAH_ADA_SHIFT_TERBUKA, TIDAK_ADA_SHIFT_TERBUKA, MASIH_ADA_TRANSAKSI_TERBUKA, MODAL_TIDAK_VALID, TIDAK_DITEMUKAN, PIN_TIDAK_VALID, OWNER_TERAKHIR, BUKAN_OWNER }
+    enum class Alasan { SUDAH_ADA_SHIFT_TERBUKA, TIDAK_ADA_SHIFT_TERBUKA, MASIH_ADA_TRANSAKSI_TERBUKA, MODAL_TIDAK_VALID, TIDAK_DITEMUKAN, PIN_TIDAK_VALID, OWNER_TERAKHIR, BUKAN_OWNER, TIDAK_BERWENANG, AKUN_SENDIRI }
 }
 
 /** Ringkasan tutup shift (T17.5, R26-AC3). */
@@ -1089,6 +1092,13 @@ class KaryawanRepository(
     private val db: AppDatabase,
     private val layananPin: LayananPin,
     private val audit: AuditRepository,
+    /**
+     * Id pengguna sesi login yang sah (lolos verifikasi PIN, tidak terkunci), dari
+     * [com.pospintar.app.ui.navigation.SessionManager.userIdTerautentikasi]. Pelaku TIDAK
+     * diterima dari parameter pemanggil, dan perannya selalu dibaca ulang dari database
+     * (perbaikan C-01).
+     */
+    private val sesiPelaku: () -> String?,
     private val jam: Jam = Jam.SISTEM,
 ) {
     fun observeAktif(outletId: String): Flow<List<User>> = db.userDao().observeAktif(outletId)
@@ -1096,14 +1106,48 @@ class KaryawanRepository(
     suspend fun daftarSemua(outletId: String): List<User> =
         db.userDao().ambilSemua().filter { it.outletId == outletId || (it.outletId == null && it.peran == Peran.OWNER) }
 
-    /** Tambah karyawan (T17.1): Manager hanya boleh menambah Kasir (R25-AC2); PIN wajib valid. */
-    suspend fun tambah(nama: String, peran: Peran, outletId: String?, pin: CharArray, pembuatId: String): HasilShift {
-        val pembuat = db.userDao().ambil(pembuatId)?.takeIf { it.aktif && it.deletedAt == null }
-            ?: return HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
-        if (pembuat.peran == Peran.MANAGER && peran != Peran.CASHIER) {
-            return HasilShift.Ditolak(HasilShift.Alasan.BUKAN_OWNER)
+    /** Pelaku dari sesi tepercaya; null bila tanpa sesi, terkunci, nonaktif, atau terhapus. */
+    private suspend fun pelakuSah(): User? {
+        val id = sesiPelaku() ?: return null
+        return db.userDao().ambil(id)?.takeIf { it.aktif && it.deletedAt == null }
+    }
+
+    private fun outletCocok(pelaku: User, outletTarget: String?): Boolean =
+        pelaku.outletId == null || pelaku.outletId == outletTarget
+
+    private fun aktifSah(u: User) = u.aktif && u.deletedAt == null
+
+    /** Keputusan [KebijakanAkun] untuk [pelaku] terhadap [target]; jumlah Owner dihitung di transaksi pemanggil. */
+    private suspend fun putuskan(pelaku: User?, aksi: AksiAkun, target: User, peranBaru: Peran? = null): PutusanAkun {
+        val targetOwnerAktif = target.peran == Peran.OWNER && aktifSah(target)
+        return KebijakanAkun.putuskan(
+            peranPelaku = pelaku?.peran,
+            aksi = aksi,
+            peranTarget = target.peran,
+            targetAdalahPelaku = pelaku?.id == target.id,
+            outletCocok = pelaku?.let { outletCocok(it, target.outletId) } ?: false,
+            peranBaru = peranBaru,
+            targetOwnerAktif = targetOwnerAktif,
+            jumlahOwnerAktif = if (targetOwnerAktif) db.userDao().ambilAktifPerPeran(Peran.OWNER).size else 0,
+        )
+    }
+
+    private fun ditolak(p: PutusanAkun): HasilShift.Ditolak = HasilShift.Ditolak(
+        when (p) {
+            PutusanAkun.AKUN_SENDIRI -> HasilShift.Alasan.AKUN_SENDIRI
+            PutusanAkun.OWNER_TERAKHIR -> HasilShift.Alasan.OWNER_TERAKHIR
+            else -> HasilShift.Alasan.TIDAK_BERWENANG
         }
-        if (pembuat.peran == Peran.CASHIER) return HasilShift.Ditolak(HasilShift.Alasan.BUKAN_OWNER)
+    )
+
+    /** Tambah karyawan (T17.1): Owner semua peran; Manager hanya Kasir outletnya (R25-AC2); PIN wajib valid. */
+    suspend fun tambah(nama: String, peran: Peran, outletId: String?, pin: CharArray): HasilShift {
+        val pelaku = pelakuSah() ?: return HasilShift.Ditolak(HasilShift.Alasan.TIDAK_BERWENANG)
+        val putusan = KebijakanAkun.putuskan(
+            peranPelaku = pelaku.peran, aksi = AksiAkun.TAMBAH, peranTarget = peran,
+            outletCocok = outletCocok(pelaku, outletId),
+        )
+        if (putusan != PutusanAkun.BOLEH) return ditolak(putusan)
         if (!LayananPin.pinBaruValid(pin)) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
         if (nama.isBlank()) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
         val t = jam.sekarang()
@@ -1114,54 +1158,58 @@ class KaryawanRepository(
         db.withTransaction {
             db.userDao().upsert(user)
             db.syncDao().antrekan(PayloadSync.pengguna(user, t))
-            audit.catat(outletId ?: "", pembuatId, AksiAudit.TAMBAH_KARYAWAN, refId = user.id, detail = peran.name)
+            audit.catat(outletId ?: "", pelaku.id, AksiAudit.TAMBAH_KARYAWAN, refId = user.id, detail = peran.name)
         }
         layananPin.simpanPin(user.id, pin)
         return HasilShift.Berhasil
     }
 
     /** Nonaktifkan karyawan; Owner terakhir yang aktif tidak boleh dinonaktifkan (R25-AC3). */
-    suspend fun nonaktifkan(userId: String, pelakuId: String): HasilShift = db.withTransaction {
-        val target = db.userDao().ambil(userId)
+    suspend fun nonaktifkan(userId: String): HasilShift = db.withTransaction {
+        val pelaku = pelakuSah() ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_BERWENANG)
+        val target = db.userDao().ambil(userId)?.takeIf { it.deletedAt == null }
             ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
-        if (target.peran == Peran.OWNER) {
-            val ownerAktif = db.userDao().ambilAktifPerPeran(Peran.OWNER)
-            if (ownerAktif.size <= 1) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.OWNER_TERAKHIR)
-        }
+        val putusan = putuskan(pelaku, AksiAkun.NONAKTIFKAN, target)
+        if (putusan != PutusanAkun.BOLEH) return@withTransaction ditolak(putusan)
         val t = jam.sekarang()
         val tersimpan = target.copy(aktif = false, updatedAt = t, syncStatus = SyncStatus.PENDING)
         db.userDao().upsert(tersimpan)
         db.syncDao().antrekan(PayloadSync.pengguna(tersimpan, t))
-        audit.catat(target.outletId ?: "", pelakuId, AksiAudit.NONAKTIFKAN_KARYAWAN, refId = userId)
+        audit.catat(target.outletId ?: "", pelaku.id, AksiAudit.NONAKTIFKAN_KARYAWAN, refId = userId)
         HasilShift.Berhasil
     }
 
-    /** Reset PIN karyawan (T17.1, R25-AC4); PIN lama tidak diperlukan, PIN baru wajib valid. */
-    suspend fun resetPin(userId: String, pinBaru: CharArray, pelakuId: String): HasilShift {
-        if (!LayananPin.pinBaruValid(pinBaru)) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
-        val target = db.userDao().ambil(userId)
+    /**
+     * Reset PIN karyawan (T17.1, R25-AC4) tanpa PIN lama, hanya oleh pelaku berwenang. PIN sendiri
+     * wajib lewat Ganti PIN (PIN lama); PIN Owner yang lupa lewat kode pemulihan.
+     */
+    suspend fun resetPin(userId: String, pinBaru: CharArray): HasilShift {
+        val pelaku = pelakuSah() ?: return HasilShift.Ditolak(HasilShift.Alasan.TIDAK_BERWENANG)
+        val target = db.userDao().ambil(userId)?.takeIf { it.deletedAt == null }
             ?: return HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
+        val putusan = putuskan(pelaku, AksiAkun.RESET_PIN, target)
+        if (putusan != PutusanAkun.BOLEH) return ditolak(putusan)
+        if (!LayananPin.pinBaruValid(pinBaru)) return HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID)
         layananPin.simpanPin(userId, pinBaru)
         db.withTransaction {
             db.userDao().tandaiPinDiganti(userId, jam.sekarang())
-            audit.catat(target.outletId ?: "", pelakuId, AksiAudit.RESET_PIN_KARYAWAN, refId = userId)
+            audit.catat(target.outletId ?: "", pelaku.id, AksiAudit.RESET_PIN_KARYAWAN, refId = userId)
         }
         return HasilShift.Berhasil
     }
 
-    /** Ubah peran; Owner terakhir tidak boleh diturunkan perannya (R25-AC3). */
-    suspend fun ubahPeran(userId: String, peranBaru: Peran, pelakuId: String): HasilShift = db.withTransaction {
-        val target = db.userDao().ambil(userId)
+    /** Ubah peran: hanya Owner, bukan peran sendiri; Owner terakhir tidak boleh diturunkan (R25-AC3). */
+    suspend fun ubahPeran(userId: String, peranBaru: Peran): HasilShift = db.withTransaction {
+        val pelaku = pelakuSah() ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_BERWENANG)
+        val target = db.userDao().ambil(userId)?.takeIf { it.deletedAt == null }
             ?: return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN)
-        if (target.peran == Peran.OWNER && peranBaru != Peran.OWNER) {
-            val ownerAktif = db.userDao().ambilAktifPerPeran(Peran.OWNER)
-            if (ownerAktif.size <= 1) return@withTransaction HasilShift.Ditolak(HasilShift.Alasan.OWNER_TERAKHIR)
-        }
+        val putusan = putuskan(pelaku, AksiAkun.UBAH_PERAN, target, peranBaru)
+        if (putusan != PutusanAkun.BOLEH) return@withTransaction ditolak(putusan)
         val t = jam.sekarang()
         val tersimpan = target.copy(peran = peranBaru, updatedAt = t, syncStatus = SyncStatus.PENDING)
         db.userDao().upsert(tersimpan)
         db.syncDao().antrekan(PayloadSync.pengguna(tersimpan, t))
-        audit.catat(target.outletId ?: "", pelakuId, AksiAudit.UBAH_PERAN, refId = userId, detail = peranBaru.name)
+        audit.catat(target.outletId ?: "", pelaku.id, AksiAudit.UBAH_PERAN, refId = userId, detail = peranBaru.name)
         HasilShift.Berhasil
     }
 }

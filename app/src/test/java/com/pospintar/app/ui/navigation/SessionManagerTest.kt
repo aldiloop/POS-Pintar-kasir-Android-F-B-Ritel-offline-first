@@ -45,6 +45,19 @@ class SessionManagerTest {
         assertFalse(sesi.terkunci.value)
     }
 
+    /** C-01: pelaku kelola akun hanya dari sesi login yang tidak terkunci. */
+    @Test fun userIdTerautentikasiHanyaSaatSesiSahDanTidakTerkunci() {
+        assertNull(sesi.userIdTerautentikasi())
+        sesi.masuk(kasir)
+        assertEquals("k1", sesi.userIdTerautentikasi())
+        sesi.kunciSekarang()
+        assertNull(sesi.userIdTerautentikasi())
+        sesi.bukaKunci()
+        assertEquals("k1", sesi.userIdTerautentikasi())
+        sesi.keluar()
+        assertNull(sesi.userIdTerautentikasi())
+    }
+
     @Test fun keluarMenghapusSesi() {
         sesi.masuk(kasir)
         sesi.keluar()

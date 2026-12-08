@@ -858,6 +858,8 @@
     <string name="karyawan_tersimpan">Karyawan tersimpan.</string>
     <string name="karyawan_pin_tidak_valid">PIN harus 4–6 digit dan bukan 1234/0000.</string>
     <string name="karyawan_owner_terakhir">Owner terakhir yang aktif tidak bisa dinonaktifkan atau diturunkan.</string>
+    <string name="karyawan_tidak_berwenang">Anda tidak berwenang mengelola akun ini.</string>
+    <string name="karyawan_akun_sendiri">Akun sendiri tidak bisa diubah di sini. Untuk PIN sendiri, pakai menu Ganti PIN.</string>
     <string name="karyawan_nonaktif">Nonaktif</string>
     <string name="karyawan_kosong">Belum ada karyawan.</string>
 
