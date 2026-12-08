@@ -73,11 +73,17 @@ class PaketBackupTest {
     @Test fun entriGandaDitolak() {
         val f = buatPaket()
         val asli = bacaEntri(f)
-        val out = File.createTempFile("ganda", ".posbackup").apply { deleteOnExit() }
-        ZipOutputStream(out.outputStream()).use { z ->
-            z.putNextEntry(ZipEntry(PaketBackup.DATA)); z.write(byteArrayOf(9, 9, 9)); z.closeEntry()
+        // ZipOutputStream menolak nama ganda: tulis nama pengganti sepanjang sama lalu tambal byte-nya.
+        val pengganti = "data.posbaX"
+        assertEquals(PaketBackup.DATA.length, pengganti.length)
+        val bos = ByteArrayOutputStream()
+        ZipOutputStream(bos).use { z ->
+            z.putNextEntry(ZipEntry(pengganti)); z.write(byteArrayOf(9, 9, 9)); z.closeEntry()
             asli.forEach { (k, v) -> z.putNextEntry(ZipEntry(k)); z.write(v); z.closeEntry() }
         }
+        val teks = String(bos.toByteArray(), Charsets.ISO_8859_1).replace(pengganti, PaketBackup.DATA)
+        val out = File.createTempFile("ganda", ".posbackup").apply { deleteOnExit() }
+        out.writeBytes(teks.toByteArray(Charsets.ISO_8859_1))
         try {
             PaketBackup.validasi(out)
             fail("entri ganda harus ditolak")
