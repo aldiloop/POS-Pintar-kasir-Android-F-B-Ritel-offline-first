@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -71,6 +72,14 @@ fun CheckoutScreen(
     val pelanggan by vm.pelanggan.collectAsStateWithLifecycle()
     var sheetPelanggan by remember { mutableStateOf(false) }
     var hariTempo by remember { mutableStateOf<Int?>(7) }
+    var sheetSplit by remember { mutableStateOf(false) }
+    val lanjutNonTunai by vm.lanjutNonTunai.collectAsStateWithLifecycle()
+    // Split bayar (R48-AC3): setelah bagian tunai tercatat, lanjut ke QRIS / konfirmasi manual untuk sisa.
+    LaunchedEffect(lanjutNonTunai) {
+        val m = lanjutNonTunai ?: return@LaunchedEffect
+        vm.lanjutNonTunaiDitangani()
+        if (m == MetodeBayar.QRIS) order?.let { onQris(it.id) } else tampilManual = true
+    }
     LaunchedEffect(s.selesaiOrderId) {
         s.selesaiOrderId?.let {
             vm.selesaiDitangani()
@@ -120,6 +129,11 @@ fun CheckoutScreen(
                     onClick = vm::pilihKasbon,
                     label = { Text(stringResource(R.string.kasbon_opsi)) },
                 )
+            }
+            if (!kasbon && item.isNotEmpty() && sisa > 1 && metodeAktif.any { it != MetodeBayar.CASH } && MetodeBayar.CASH in metodeAktif) {
+                OutlinedButton(onClick = { sheetSplit = true }, enabled = !s.sedangProses, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.split_bayar))
+                }
             }
             if (s.pembayaran.isNotEmpty()) {
                 Text(
@@ -221,6 +235,15 @@ fun CheckoutScreen(
         }
     }
 
+    if (sheetSplit) {
+        SheetSplitBayar(
+            sisa = sisa,
+            metodeNonTunai = metodeAktif.filter { it != MetodeBayar.CASH },
+            onBayar = { nonTunai, m, diterima -> sheetSplit = false; vm.splitBayar(nonTunai, m, diterima) },
+            onTutup = { sheetSplit = false },
+        )
+    }
+
     if (sheetPelanggan) {
         SheetPelanggan(
             cari = vm::cariPelanggan,
@@ -273,5 +296,71 @@ private fun PanelKasbon(
             FilterChip(selected = hariTempo == h, onClick = { onHariTempo(h) }, label = { Text(stringResource(R.string.kasbon_hari, h)) })
         }
         FilterChip(selected = hariTempo == null, onClick = { onHariTempo(null) }, label = { Text(stringResource(R.string.kasbon_tanpa_tempo)) })
+    }
+}
+
+/**
+ * Bottom sheet "Split Bayar" (R48-AC3): bagian non-tunai (QRIS/Kartu/E-Wallet-Transfer) +
+ * sisanya tunai. Kembalian dihitung dari uang tunai yang diterima terhadap bagian tunai saja.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SheetSplitBayar(
+    sisa: Long,
+    metodeNonTunai: List<MetodeBayar>,
+    onBayar: (nonTunai: Long, metode: MetodeBayar, diterimaTunai: Long) -> Unit,
+    onTutup: () -> Unit,
+) {
+    var metode by remember { mutableStateOf(metodeNonTunai.firstOrNull { it == MetodeBayar.QRIS } ?: metodeNonTunai.first()) }
+    var nonTunaiTeks by remember { mutableStateOf("") }
+    var diterimaTeks by remember { mutableStateOf("") }
+    val nonTunai = nonTunaiTeks.toLongOrNull() ?: 0L
+    val porsiTunai = sisa - nonTunai
+    val diterima = diterimaTeks.toLongOrNull() ?: 0L
+    val valid = nonTunai in 1 until sisa && diterima >= porsiTunai
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.split_bayar), style = MaterialTheme.typography.titleLarge)
+            BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                metodeNonTunai.forEach { m ->
+                    FilterChip(selected = metode == m, onClick = { metode = m }, label = { Text(stringResource(metodeLabel(m))) })
+                }
+            }
+            OutlinedTextField(
+                value = nonTunaiTeks,
+                onValueChange = { v -> nonTunaiTeks = v.filter { it.isDigit() }.take(12) },
+                label = { Text(stringResource(R.string.split_non_tunai, stringResource(metodeLabel(metode)))) },
+                prefix = { Text(stringResource(R.string.rp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            BarisRingkas(stringResource(R.string.split_bagian_tunai), RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), tebal = true)
+            OutlinedTextField(
+                value = diterimaTeks,
+                onValueChange = { v -> diterimaTeks = v.filter { it.isDigit() }.take(12) },
+                label = { Text(stringResource(R.string.checkout_uang_diterima)) },
+                prefix = { Text(stringResource(R.string.rp)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (nonTunai in 1 until sisa) {
+                OutlinedButton(onClick = { diterimaTeks = porsiTunai.toString() }) { Text(stringResource(R.string.checkout_uang_pas)) }
+            }
+            when {
+                nonTunai >= sisa -> Text(stringResource(R.string.split_non_tunai_terlalu_besar), color = MaterialTheme.colorScheme.error)
+                nonTunai > 0 && diterimaTeks.isNotEmpty() && diterima < porsiTunai ->
+                    Text(stringResource(R.string.checkout_kurang, RupiahFormatter.format(porsiTunai - diterima)), color = MaterialTheme.colorScheme.error)
+                valid -> BarisRingkas(stringResource(R.string.checkout_kembalian), RupiahFormatter.format(diterima - porsiTunai), tebal = true)
+            }
+            Text(stringResource(R.string.split_keterangan), style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = { onBayar(nonTunai, metode, diterima) },
+                enabled = valid,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) { Text(stringResource(R.string.split_lanjut, RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), stringResource(metodeLabel(metode)))) }
+        }
     }
 }

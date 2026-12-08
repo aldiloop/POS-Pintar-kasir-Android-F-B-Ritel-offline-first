@@ -50,6 +50,8 @@ import com.pospintar.app.data.dao.UserDao
  * - v8: `isFavorit` + `satuan` di `products` (baris Favorit kasir dan impor produk, R46).
  * - v9: grosir/satuan besar/konsinyasi di `products`, `faktorSatuan`/`satuanSnapshot` di
  *   `order_items`, tabel `product_price_tiers`, `piutang`, `cicilan_piutang` (R47).
+ * - v10: `products.fotoPath`, `outlets/orders.pembulatan`, `order_items.modifierTeks/modifierKunci`,
+ *   tabel `modifier_groups`, `modifier_options` (R48).
  */
 @Database(
     entities = [
@@ -60,6 +62,7 @@ import com.pospintar.app.data.dao.UserDao
         SyncCursor::class, PointLedger::class, AuditLog::class, AppMeta::class,
         BahanBaku::class, ResepItem::class, PembelianBahan::class,
         ProductPriceTier::class, Piutang::class, CicilanPiutang::class,
+        ModifierGroup::class, ModifierOption::class,
     ],
     version = AppDatabase.VERSI,
     exportSchema = true,
@@ -88,7 +91,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tokoDao(): TokoDao
 
     companion object {
-        const val VERSI = 9
+        const val VERSI = 10
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -257,9 +260,34 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Operasional Tahap 3 (R48): foto produk, modifier, pembulatan. */
+        val MIGRASI_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `fotoPath` TEXT")
+                db.execSQL("ALTER TABLE `outlets` ADD COLUMN `pembulatan` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `pembulatan` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `order_items` ADD COLUMN `modifierTeks` TEXT")
+                db.execSQL("ALTER TABLE `order_items` ADD COLUMN `modifierKunci` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `modifier_groups` (`id` TEXT NOT NULL, `outletId` TEXT NOT NULL, " +
+                        "`productId` TEXT NOT NULL, `nama` TEXT NOT NULL, `wajib` INTEGER NOT NULL, `maksPilih` INTEGER NOT NULL, " +
+                        "`urutan` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_modifier_groups_productId` ON `modifier_groups` (`productId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `modifier_options` (`id` TEXT NOT NULL, `groupId` TEXT NOT NULL, " +
+                        "`nama` TEXT NOT NULL, `tambahanHarga` INTEGER NOT NULL, `urutan` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_modifier_options_groupId` ON `modifier_options` (`groupId`)")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
         val MIGRASI = arrayOf(
             MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8, MIGRASI_8_9,
+            MIGRASI_9_10,
         )
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */

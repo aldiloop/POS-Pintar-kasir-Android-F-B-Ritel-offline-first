@@ -181,6 +181,7 @@ object PayloadSync {
             .num("subtotal", o.subtotal).num("diskon", o.diskon).num("total", o.total)
             .num("service", o.service).num("servicePersen", o.servicePersen.toLong())
             .num("pajak", o.pajak).num("pajakPersen", o.pajakPersen.toLong()).str("jenisPajak", o.jenisPajak.name)
+            .num("pembulatan", o.pembulatan)
             .bool("perluCekMutasi", o.perluCekMutasi).num("dibayarPada", o.dibayarPada)
             .str("alasanVoid", o.alasanVoid).num("updatedAt", o.updatedAt).selesai(),
         t,
@@ -192,7 +193,8 @@ object PayloadSync {
             .str("namaSnapshot", i.namaSnapshot).num("hargaSnapshot", i.hargaSnapshot)
             .num("hppSnapshot", i.hppSnapshot).num("qty", i.qty).num("qtyRetur", i.qtyRetur)
             .num("diskonItem", i.diskonItem).str("catatan", i.catatan)
-            .num("faktorSatuan", i.faktorSatuan).str("satuanSnapshot", i.satuanSnapshot).num("updatedAt", i.updatedAt)
+            .num("faktorSatuan", i.faktorSatuan).str("satuanSnapshot", i.satuanSnapshot)
+            .str("modifierTeks", i.modifierTeks).str("modifierKunci", i.modifierKunci).num("updatedAt", i.updatedAt)
             .num("deletedAt", i.deletedAt).selesai(),
         t,
     )
@@ -290,7 +292,7 @@ object PayloadSync {
         JsonRingkas().str("id", o.id).str("nama", o.nama).str("alamat", o.alamat)
             .str("kodeStruk", o.kodeStruk).str("mode", o.mode.name)
             .num("servicePersen", o.servicePersen.toLong()).num("pajakPersen", o.pajakPersen.toLong())
-            .str("jenisPajak", o.jenisPajak.name)
+            .str("jenisPajak", o.jenisPajak.name).num("pembulatan", o.pembulatan.toLong())
             .num("updatedAt", o.updatedAt).num("deletedAt", o.deletedAt).selesai(),
         t,
     )

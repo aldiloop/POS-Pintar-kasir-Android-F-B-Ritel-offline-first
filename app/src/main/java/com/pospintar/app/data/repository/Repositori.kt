@@ -162,11 +162,15 @@ class OutletRepository(
     suspend fun ubahOutlet(
         outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha, userId: String,
         servicePersen: Int? = null, pajakPersen: Int? = null, jenisPajak: JenisPajak? = null,
+        pembulatan: Int? = null,
     ): HasilSimpan {
         pastikanIzin(userId, Permission.PENGATURAN_OUTLET)
         if (nama.isBlank() || kodeStruk.isBlank()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
         val rentang = 0..BiayaTambahan.PERSEN_MAKS
         if ((servicePersen != null && servicePersen !in rentang) || (pajakPersen != null && pajakPersen !in rentang)) {
+            return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
+        if (pembulatan != null && pembulatan !in com.pospintar.app.util.Pembulatan.PILIHAN) {
             return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
         }
         val lama = db.outletDao().ambil(outletId)
@@ -178,6 +182,7 @@ class OutletRepository(
             servicePersen = servicePersen ?: lama.servicePersen,
             pajakPersen = pajakPersen ?: lama.pajakPersen,
             jenisPajak = jenisPajak ?: lama.jenisPajak,
+            pembulatan = pembulatan ?: lama.pembulatan,
             updatedAt = t, syncStatus = SyncStatus.PENDING,
         )
         db.outletDao().upsert(baru)

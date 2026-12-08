@@ -59,6 +59,7 @@ object AksiAudit {
     const val KASBON = "KASBON"
     const val CICILAN_PIUTANG = "CICILAN_PIUTANG"
     const val STOCK_OPNAME = "STOCK_OPNAME"
+    const val TUKAR_BARANG = "TUKAR_BARANG"
     const val KURANGI_ITEM_RONDE = "KURANGI_ITEM_RONDE"
     const val KONFIRMASI_MANUAL = "KONFIRMASI_MANUAL"
     const val NOMINAL_TIDAK_COCOK = "NOMINAL_TIDAK_COCOK"

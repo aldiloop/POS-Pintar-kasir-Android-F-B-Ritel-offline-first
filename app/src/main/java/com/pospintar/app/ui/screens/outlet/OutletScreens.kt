@@ -243,6 +243,7 @@ fun OutletScreen(
         var service by remember(lama.id) { mutableStateOf(lama.servicePersen.toString()) }
         var pajak by remember(lama.id) { mutableStateOf(lama.pajakPersen.toString()) }
         var jenisPajak by remember(lama.id) { mutableStateOf(lama.jenisPajak) }
+        var pembulatan by remember(lama.id) { mutableStateOf(lama.pembulatan) }
         val serviceAngka = service.toIntOrNull() ?: 0
         val pajakAngka = pajak.toIntOrNull() ?: 0
         val biayaValid = serviceAngka in 0..BiayaTambahan.PERSEN_MAKS && pajakAngka in 0..BiayaTambahan.PERSEN_MAKS
@@ -284,6 +285,14 @@ fun OutletScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // Pembulatan total struk (R48-AC3).
+                    Text(stringResource(R.string.outlet_pembulatan), style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.pospintar.app.util.Pembulatan.PILIHAN.forEach { n ->
+                            Checkbox(checked = pembulatan == n, onCheckedChange = { pembulatan = n })
+                            Text(if (n == 0) stringResource(R.string.outlet_pembulatan_mati) else com.pospintar.app.util.RupiahFormatter.format(n.toLong()))
+                        }
+                    }
                     Text(
                         stringResource(if (biayaValid) R.string.outlet_biaya_keterangan else R.string.outlet_biaya_tidak_valid),
                         style = MaterialTheme.typography.bodySmall,
@@ -296,7 +305,7 @@ fun OutletScreen(
                     onClick = {
                         vm.ubahOutlet(
                             lama.id, nama, alamat, kodeStruk, if (modeFnb) ModeUsaha.FNB else ModeUsaha.RETAIL,
-                            servicePersen = serviceAngka, pajakPersen = pajakAngka, jenisPajak = jenisPajak,
+                            servicePersen = serviceAngka, pajakPersen = pajakAngka, jenisPajak = jenisPajak, pembulatan = pembulatan,
                         )
                         editOutlet = null
                     },

@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.viewmodel
 
+import com.pospintar.app.util.PriceCalculator
 import com.pospintar.app.util.idBaru
 import com.pospintar.app.data.repository.HasilSimpan
 import com.pospintar.app.data.repository.HasilKasbon
@@ -132,6 +133,22 @@ class KatalogViewModel(container: AppContainer) : ViewModel() {
     }
 }
 
+/** Cetak tiket dapur (R48-AC1) untuk [order] + [item]; hasil berupa pesan untuk UI. */
+internal suspend fun cetakTiketDapurUntuk(container: AppContainer, order: Order, item: List<OrderItem>): Pesan {
+    val repo = container.repositori
+    val outlet = repo.outlet.ambil(order.outletId)
+    val meja = order.tableId?.let { repo.db.mejaDao().ambil(it)?.nomor }
+    val judul = listOfNotNull(meja?.let { "Meja $it" }, order.label, order.nomorStruk).joinToString(" • ").ifEmpty { null }
+    val elemen = com.pospintar.app.printer.TiketDapur.elemen(
+        outlet?.nama ?: "", judul, com.pospintar.app.util.TanggalFormatter.tanggalJam(System.currentTimeMillis()),
+        com.pospintar.app.printer.TiketDapur.dariItem(item),
+    )
+    return when (val h = runCatching { container.layananCetak.cetakElemen(elemen) }.getOrDefault(HasilCetak.Gagal(AlasanGagalCetak.KONEKSI_GAGAL))) {
+        HasilCetak.Berhasil -> Pesan(R.string.tiket_dapur_tercetak, galat = false)
+        is HasilCetak.Gagal -> pesanGagalCetak(h.alasan)
+    }
+}
+
 // ============================================================================ Keranjang & hold (T8)
 
 /** Hasil scan untuk layar scan (T7.3, T7.4). */
@@ -195,6 +212,46 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun tanganiHasil(h: HasilKeranjang) {
         _pesan.value = pesanKeranjang(h)
+    }
+
+    /** Mode usaha: modifier & tiket dapur hanya di mode F&B (R48-AC1). */
+    val mode: StateFlow<com.pospintar.app.data.ModeUsaha> = settings.mode
+        .stateIn(viewModelScope, BERBAGI, com.pospintar.app.data.ModeUsaha.RETAIL)
+
+    /** Id produk yang punya modifier; ketuk produk ini membuka bottom sheet modifier. */
+    val produkBermodifier: StateFlow<Set<String>> = settings.outletAktifId
+        .flatMapLatest { o -> if (o == null) flowOf(emptyList()) else repo.toko.observeProdukBermodifier(o) }
+        .map { it.toSet() }
+        .stateIn(viewModelScope, BERBAGI, emptySet())
+
+    suspend fun modifierProduk(productId: String): List<com.pospintar.app.util.PilihModifier.Grup> =
+        runCatching {
+            repo.toko.modifierProduk(productId).map { g ->
+                com.pospintar.app.util.PilihModifier.Grup(
+                    g.grup.id, g.grup.nama, g.grup.wajib, g.grup.maksPilih,
+                    g.opsi.map { com.pospintar.app.util.PilihModifier.Opsi(it.id, it.nama, it.tambahanHarga) },
+                )
+            }
+        }.getOrDefault(emptyList())
+
+    fun tambahDenganModifier(p: Product, modifier: com.pospintar.app.util.PilihModifier.Hasil?, jumlah: Int) = jalankan {
+        val (o, u) = konteks() ?: return@jalankan
+        tanganiHasil(repo.kasir.keranjang.tambahProduk(o, u, p.id, settings.izinkanStokMinus.first(), jumlah = jumlah, modifier = modifier))
+    }
+
+    /** Barcode gun HID (R48-AC4): tambah langsung dan tampilkan hasilnya. */
+    fun tambahBarcodeHid(kode: String) = jalankan {
+        _pesan.value = when (val h = tambahBarcode(kode)) {
+            is HasilScan.Ditambahkan -> Pesan(R.string.hid_ditambahkan, h.nama, galat = false)
+            is HasilScan.TidakDikenal -> Pesan(R.string.hid_tidak_dikenal, h.kode)
+            is HasilScan.Ditolak -> h.pesan
+        }
+    }
+
+    /** Tiket dapur untuk keranjang aktif (konfirmasi pesanan, R48-AC1). */
+    fun cetakTiketDapur() = jalankan {
+        val o = keranjang.value ?: return@jalankan
+        _pesan.value = cetakTiketDapurUntuk(container, o, item.value)
     }
 
     fun tambah(p: Product, satuanBesar: Boolean = false) = jalankan {
@@ -379,6 +436,40 @@ class CheckoutViewModel(
         _metode.value = metode
         _kasbon.value = false
         _state.update { it.copy(pesan = null) }
+    }
+
+    // --- Split bayar (R48-AC3) ---
+
+    /** Setelah bagian tunai tercatat: buka langkah non-tunai untuk sisa (QRIS / manual). */
+    private val _lanjutNonTunai = MutableStateFlow<MetodeBayar?>(null)
+    val lanjutNonTunai: StateFlow<MetodeBayar?> = _lanjutNonTunai.asStateFlow()
+    fun lanjutNonTunaiDitangani() { _lanjutNonTunai.value = null }
+
+    fun splitBayar(nonTunai: Long, metode: MetodeBayar, diterimaTunai: Long) {
+        val order = keranjang.value ?: return
+        val kasir = sesi.sesi.value?.userId ?: return
+        if (_state.value.sedangProses || metode == MetodeBayar.CASH) return
+        _state.update { it.copy(sedangProses = true, pesan = null) }
+        viewModelScope.launch {
+            val sisa = repo.payment.sisaBayar(order.id)
+            val porsi = sisa - nonTunai
+            val h = runCatching { repo.payment.bayarTunaiPorsi(order.id, kasir, porsi, diterimaTunai) }.getOrNull()
+            if (h is HasilBayarSebagian.Berhasil) {
+                _metode.value = metode
+                _kasbon.value = false
+                _state.update {
+                    it.copy(
+                        sedangProses = false,
+                        sisa = repo.payment.sisaBayar(order.id),
+                        pembayaran = repo.kasir.observePayment(order.id).first(),
+                        pesan = Pesan(R.string.split_tunai_tercatat, RupiahFormatter.format(h.kembalian), galat = false),
+                    )
+                }
+                _lanjutNonTunai.value = metode
+            } else {
+                _state.update { it.copy(sedangProses = false, pesan = Pesan(R.string.split_tidak_valid)) }
+            }
+        }
     }
 
     // --- Kasbon / piutang (R47-AC1) ---
@@ -650,6 +741,7 @@ class StrukViewModel(
         pajak = app.getString(R.string.struk_pajak),
         namaPb1 = app.getString(R.string.pajak_pb1),
         namaPpn = app.getString(R.string.pajak_ppn),
+        pembulatan = app.getString(R.string.struk_pembulatan),
     )
 
     /** Teks struk untuk layar dan dibagikan (T9.4). */
@@ -686,6 +778,14 @@ class StrukViewModel(
         _cetak.value = StatusCetak.Diam
     }
 
+    val mode: StateFlow<com.pospintar.app.data.ModeUsaha> = container.settingsStore.mode
+        .stateIn(viewModelScope, BERBAGI, com.pospintar.app.data.ModeUsaha.RETAIL)
+
+    fun cetakTiketDapur() {
+        val o = order.value ?: return
+        viewModelScope.launch { _pesan.value = cetakTiketDapurUntuk(container, o, item.value) }
+    }
+
     /** Kasir butuh persetujuan PIN Manager untuk void/retur (R25-AC2). */
     fun keputusanVoidRetur(): Keputusan = RoleGuard.cek(sesi.peranAktif.value, Permission.VOID_RETUR)
 
@@ -704,6 +804,25 @@ class StrukViewModel(
             val h = runCatching { repo.kasir.checkout.retur(orderId, u, penyetujuId, qty, alasan) }.getOrNull()
             _pesan.value = pesanVoidRetur(h, R.string.retur_berhasil)
         }
+    }
+
+    /** Tukar barang sejenis (R48-AC4), tanpa uang kembali. */
+    fun tukar(qty: Map<String, Int>, alasan: String, penyetujuId: String?) {
+        val u = sesi.sesi.value?.userId ?: return
+        viewModelScope.launch {
+            val h = runCatching { repo.kasir.checkout.tukar(orderId, u, penyetujuId, qty, alasan) }.getOrNull()
+            _pesan.value = pesanVoidRetur(h, R.string.tukar_berhasil)
+        }
+    }
+
+    /** Retur/tukar: Pemilik langsung; peran lain wajib PIN Pemilik (R48-AC4). */
+    fun pemilik(): Boolean = sesi.peranAktif.value == Peran.OWNER
+
+    /** Perkiraan uang kembali (proporsional diskon/pajak), sebelum potong kasbon. */
+    fun perkiraanRetur(qty: Map<String, Int>): Long {
+        val o = order.value ?: return 0
+        val nilai = item.value.sumOf { i -> val q = qty[i.id] ?: 0; i.hargaSnapshot * q - (if (i.qty > 0) i.diskonItem * q / i.qty else 0) }
+        return PriceCalculator.proporsi(nilai, o.total, o.subtotal)
     }
 
     fun pesanDitampilkan() {
@@ -728,6 +847,8 @@ class StrukViewModel(
             HasilVoidRetur.QtyTidakValid -> Pesan(R.string.kasir_qty_tidak_valid)
             HasilVoidRetur.SudahAdaRetur -> Pesan(R.string.void_sudah_ada_retur)
             HasilVoidRetur.PiutangSudahDicicil -> Pesan(R.string.void_piutang_dicicil)
+            HasilVoidRetur.BerhasilTukar -> Pesan(R.string.tukar_berhasil, galat = false)
+            HasilVoidRetur.ButuhPinPemilik -> Pesan(R.string.retur_butuh_pemilik)
             HasilVoidRetur.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
             null -> Pesan(R.string.galat_umum)
         }

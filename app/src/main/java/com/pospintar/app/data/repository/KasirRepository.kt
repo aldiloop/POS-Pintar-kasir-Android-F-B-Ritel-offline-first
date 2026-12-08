@@ -37,6 +37,7 @@ data class LabelStruk(
     val pajak: String = "%1\$s %2\$d%%",
     val namaPb1: String = "PB1",
     val namaPpn: String = "PPN",
+    val pembulatan: String = "Pembulatan",
 )
 
 /**
@@ -95,7 +96,8 @@ class KasirRepository(
                     nama = it.namaSnapshot + (it.satuanSnapshot?.takeIf { _ -> it.faktorSatuan > 1 }?.let { sat -> " ($sat isi ${it.faktorSatuan})" } ?: ""),
                     qty = it.qty, harga = it.hargaSnapshot,
                     subtotal = (it.hargaSnapshot * it.qty - it.diskonItem).coerceAtLeast(0),
-                    catatan = it.catatan, qtyRetur = it.qtyRetur,
+                    // Modifier tampil sebagai catatan item di struk (R48-AC1).
+                    catatan = listOfNotNull(it.modifierTeks, it.catatan).joinToString(" • ").ifEmpty { null }, qtyRetur = it.qtyRetur,
                 )
             },
             subtotal = o.subtotal,
@@ -114,7 +116,8 @@ class KasirRepository(
                     ),
                     o.pajak,
                 ),
-            ).filter { it.jumlah > 0 },
+                BarisNominal(label.pembulatan, o.pembulatan),
+            ).filter { it.jumlah != 0L },
             total = o.total,
             pembayaran = bayar.map {
                 PembayaranStruk(

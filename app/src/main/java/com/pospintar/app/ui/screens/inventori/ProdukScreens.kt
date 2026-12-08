@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.inventori
 
+import kotlinx.coroutines.launch
 import com.pospintar.app.data.ModeUsaha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,6 +113,23 @@ fun ProdukScreen(
     var namaKategori by remember { mutableStateOf("") }
     var grosirProduk by remember { mutableStateOf<Product?>(null) }
     var konsinyasiProduk by remember { mutableStateOf<Product?>(null) }
+    var modifierProduk by remember { mutableStateOf<Product?>(null) }
+    var fotoProduk by remember { mutableStateOf<Product?>(null) }
+    val konteks = androidx.compose.ui.platform.LocalContext.current
+    val scopeFoto = androidx.compose.runtime.rememberCoroutineScope()
+    // Foto produk (R48-AC1): pilih dari galeri, kompres lokal, simpan nama file.
+    val pilihFoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val p = fotoProduk
+        fotoProduk = null
+        if (uri != null && p != null) {
+            scopeFoto.launch {
+                val nama = com.pospintar.app.ui.screens.kasir.PenyimpanFoto.simpan(konteks, p.id, uri, p.fotoPath)
+                vm.aturFoto(p, nama ?: p.fotoPath)
+            }
+        }
+    }
     val mode by vm.mode.collectAsStateWithLifecycle()
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
@@ -239,6 +257,27 @@ fun ProdukScreen(
                                                     text = { Text(stringResource(R.string.konsinyasi_menu)) },
                                                     onClick = { menuBuka = false; konsinyasiProduk = p },
                                                 )
+                                                // Modifier/topping hanya untuk mode Kafe/Resto (R48-AC1).
+                                                if (mode == ModeUsaha.FNB) {
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(R.string.modifier_menu)) },
+                                                        onClick = { menuBuka = false; modifierProduk = p },
+                                                    )
+                                                }
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(if (p.fotoPath == null) R.string.foto_pilih else R.string.foto_ganti)) },
+                                                    onClick = { menuBuka = false; fotoProduk = p; pilihFoto.launch("image/*") },
+                                                )
+                                                if (p.fotoPath != null) {
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(R.string.foto_hapus)) },
+                                                        onClick = {
+                                                            menuBuka = false
+                                                            com.pospintar.app.ui.screens.kasir.PenyimpanFoto.hapus(konteks, p.fotoPath)
+                                                            vm.aturFoto(p, null)
+                                                        },
+                                                    )
+                                                }
                                                 DropdownMenuItem(
                                                     text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },
                                                     onClick = { menuBuka = false; sesuaikanProduk = p },
@@ -403,6 +442,14 @@ fun ProdukScreen(
             muatTier = { vm.tierProduk(p.id) },
             onSimpan = { dasar, besar, isi, hargaBesar, tier -> vm.simpanGrosir(p, dasar, besar, isi, hargaBesar, tier); grosirProduk = null },
             onTutup = { grosirProduk = null },
+        )
+    }
+    modifierProduk?.let { p ->
+        SheetModifierEditor(
+            p = p,
+            muat = { vm.isianModifier(p.id) },
+            onSimpan = { isian -> vm.simpanModifier(p, isian); modifierProduk = null },
+            onTutup = { modifierProduk = null },
         )
     }
     konsinyasiProduk?.let { p ->

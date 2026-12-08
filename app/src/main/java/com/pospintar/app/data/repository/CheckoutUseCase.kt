@@ -1,5 +1,6 @@
 package com.pospintar.app.data.repository
 
+import com.pospintar.app.data.Peran
 import com.pospintar.app.util.HitungPiutang
 import com.pospintar.app.data.CicilanPiutang
 import com.pospintar.app.data.AksiAudit
@@ -63,6 +64,10 @@ sealed interface HasilVoidRetur {
     data object SudahAdaRetur : HasilVoidRetur
     /** Transaksi kasbon yang sudah dicicil tidak bisa di-void (R47-AC1). */
     data object PiutangSudahDicicil : HasilVoidRetur
+    /** Tukar barang sejenis tercatat (R48-AC4): tanpa uang kembali. */
+    data object BerhasilTukar : HasilVoidRetur
+    /** Retur/tukar wajib PIN Pemilik bila pelaku bukan Pemilik (R48-AC4). */
+    data object ButuhPinPemilik : HasilVoidRetur
 }
 
 /**
@@ -163,7 +168,7 @@ class CheckoutUseCase(
             val konteks = pembangunKalkulator?.invoke(awal)
                 ?: KonteksPromo(kalkulator, com.pospintar.app.util.LangkahPoin(0, 100, 50), 10_000L)
             // Service/pajak outlet (R45) dibekukan di Order saat lunas.
-            val biaya = BiayaOutlet(BiayaTambahan.aman(outlet.servicePersen, outlet.pajakPersen), outlet.jenisPajak)
+            val biaya = BiayaOutlet(BiayaTambahan.aman(outlet.servicePersen, outlet.pajakPersen, outlet.pembulatan), outlet.jenisPajak)
             val r = konteks.kalkulator.denganBiaya(biaya.biaya).hitung(items.map { it.keBarisHarga() })
             val order = awal.denganRincian(r, biaya, t).copy(
                 status = StatusOrder.PAID, nomorStruk = nomor, kasirId = kasirId, shiftId = shift?.id,
@@ -303,7 +308,7 @@ class CheckoutUseCase(
         if (bersih.isEmpty()) return@transaksi HasilVoidRetur.AlasanWajib
         val order = port.ambilOrder(orderId) ?: return@transaksi HasilVoidRetur.TidakDitemukan
         if (order.status != StatusOrder.PAID) return@transaksi HasilVoidRetur.BukanTransaksiLunas
-        val penyetuju = periksaWewenang(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPersetujuanManager
+        val penyetuju = periksaPemilik(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPinPemilik
 
         val items = port.ambilItem(order.id).associateBy { it.id }
         val dipilih = qtyPerItem.filterValues { it != 0 }
@@ -372,6 +377,63 @@ class CheckoutUseCase(
      * Mengembalikan id penyetuju (string kosong bila pelaku sendiri berwenang), atau null bila
      * tidak berwenang. Persetujuan hanya sah dari Owner/Manager aktif, bukan dari pelaku kasir.
      */
+    /**
+     * Retur/tukar (R48-AC4): Pemilik sendiri, atau persetujuan PIN Pemilik aktif. Mengembalikan
+     * id penyetuju ("" bila pelaku Pemilik) atau null bila tidak sah.
+     */
+    private suspend fun periksaPemilik(pelakuId: String, penyetujuId: String?): String? {
+        val pelaku = port.ambilUser(pelakuId)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
+        if (pelaku.peran == Peran.OWNER) return ""
+        val id = penyetujuId ?: return null
+        val penyetuju = port.ambilUser(id)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
+        return if (penyetuju.peran == Peran.OWNER) penyetuju.id else null
+    }
+
+    /**
+     * Tukar barang sejenis (R48-AC4): pelanggan mengembalikan barang rusak/cacat dan menerima
+     * barang yang sama. Uang dan penjualan tidak berubah; barang pengganti keluar dari stok
+     * (ADJUSTMENT −qty) karena barang kembalian tidak layak jual. Wajib PIN Pemilik.
+     */
+    suspend fun tukar(
+        orderId: String,
+        pelakuId: String,
+        penyetujuId: String?,
+        qtyPerItem: Map<String, Int>,
+        alasan: String,
+    ): HasilVoidRetur = port.transaksi {
+        val bersih = alasan.trim()
+        if (bersih.isEmpty()) return@transaksi HasilVoidRetur.AlasanWajib
+        val order = port.ambilOrder(orderId) ?: return@transaksi HasilVoidRetur.TidakDitemukan
+        if (order.status != StatusOrder.PAID) return@transaksi HasilVoidRetur.BukanTransaksiLunas
+        val penyetuju = periksaPemilik(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPinPemilik
+        val items = port.ambilItem(order.id).associateBy { it.id }
+        val dipilih = qtyPerItem.filterValues { it != 0 }
+        if (dipilih.isEmpty()) return@transaksi HasilVoidRetur.QtyTidakValid
+        for ((id, q) in dipilih) {
+            val item = items[id] ?: return@transaksi HasilVoidRetur.QtyTidakValid
+            if (q < 0 || q > item.qty - item.qtyRetur) return@transaksi HasilVoidRetur.QtyTidakValid
+        }
+        val t = jam.sekarang()
+        val rincian = StringBuilder()
+        for ((id, q) in dipilih) {
+            val item = items.getValue(id)
+            rincian.append(item.namaSnapshot).append(" x").append(q).append("; ")
+            val p = port.ambilProduk(item.productId) ?: continue
+            if (!p.lacakStok) continue
+            val qDasar = q * item.faktorSatuan.coerceAtLeast(1)
+            val m = StockMovement(
+                id = idBaru(), outletId = order.outletId, productId = p.id, jenis = JenisMutasiStok.ADJUSTMENT,
+                qty = -qDasar, refId = order.id, catatan = "Tukar ${order.nomorStruk.orEmpty()}: $bersih".take(120),
+                userId = pelakuId, createdAt = t, updatedAt = t,
+            )
+            port.tambahMutasi(m)
+            port.ubahStok(p.id, -qDasar, t)
+            port.antrekanSync(PayloadSync.mutasi(m, t))
+        }
+        catatAudit(order, pelakuId, penyetuju, AksiAudit.TUKAR_BARANG, bersih, rincian.toString().trim().take(200), t)
+        HasilVoidRetur.BerhasilTukar
+    }
+
     private suspend fun periksaWewenang(pelakuId: String, penyetujuId: String?): String? {
         val pelaku = port.ambilUser(pelakuId)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
         if (RoleGuard.boleh(pelaku.peran, Permission.VOID_RETUR)) return ""

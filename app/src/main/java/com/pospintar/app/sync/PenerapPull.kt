@@ -289,6 +289,7 @@ class PenerapPull(private val db: AppDatabase) {
                     servicePersen = persen(p, "servicePersen") ?: lokal?.servicePersen ?: 0,
                     pajakPersen = persen(p, "pajakPersen") ?: lokal?.pajakPersen ?: 0,
                     jenisPajak = jenisPajak(p) ?: lokal?.jenisPajak ?: JenisPajak.PB1,
+                    pembulatan = n(p, "pembulatan")?.toInt()?.coerceIn(0, 1_000) ?: lokal?.pembulatan ?: 0,
                     updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,
                 )
         )
@@ -409,6 +410,7 @@ class PenerapPull(private val db: AppDatabase) {
                 pajak = n(p, "pajak") ?: lokal?.pajak ?: 0,
                 pajakPersen = persen(p, "pajakPersen") ?: lokal?.pajakPersen ?: 0,
                 jenisPajak = jenisPajak(p) ?: lokal?.jenisPajak ?: JenisPajak.PB1,
+                pembulatan = n(p, "pembulatan") ?: lokal?.pembulatan ?: 0,
                 voucherId = s(p, "voucherId") ?: lokal?.voucherId,
                 poinDitukar = n(p, "poinDitukar") ?: lokal?.poinDitukar ?: 0,
                 catatan = s(p, "catatan") ?: lokal?.catatan,
@@ -444,6 +446,8 @@ class PenerapPull(private val db: AppDatabase) {
                     qtyRetur = n(p, "qtyRetur")?.toInt() ?: lokal?.qtyRetur ?: 0,
                     faktorSatuan = n(p, "faktorSatuan")?.toInt()?.coerceAtLeast(1) ?: lokal?.faktorSatuan ?: 1,
                     satuanSnapshot = s(p, "satuanSnapshot") ?: lokal?.satuanSnapshot,
+                    modifierTeks = s(p, "modifierTeks") ?: lokal?.modifierTeks,
+                    modifierKunci = s(p, "modifierKunci") ?: lokal?.modifierKunci,
                     updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,
                 )
         )

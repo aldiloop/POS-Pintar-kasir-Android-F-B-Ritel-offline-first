@@ -92,11 +92,12 @@ class OutletViewModel(private val container: AppContainer) : ViewModel() {
     fun ubahOutlet(
         outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha,
         servicePersen: Int? = null, pajakPersen: Int? = null, jenisPajak: JenisPajak? = null,
+        pembulatan: Int? = null,
     ) {
         viewModelScope.launch {
             val userId = container.sessionManager.sesi.value?.userId ?: return@launch
             val hasil = runCatching {
-                repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId, servicePersen, pajakPersen, jenisPajak)
+                repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId, servicePersen, pajakPersen, jenisPajak, pembulatan)
             }
                 .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = when (hasil) {

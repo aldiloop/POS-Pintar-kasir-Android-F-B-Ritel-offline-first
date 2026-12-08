@@ -13,7 +13,7 @@ data class BiayaOutlet(val biaya: BiayaTambahan = BiayaTambahan.TIDAK_ADA, val j
 /** Baca pengaturan service/pajak outlet; outlet tidak ditemukan = tanpa biaya. */
 suspend fun PortKasir.biayaOutlet(outletId: String): BiayaOutlet {
     val o = ambilOutlet(outletId) ?: return BiayaOutlet()
-    return BiayaOutlet(BiayaTambahan.aman(o.servicePersen, o.pajakPersen), o.jenisPajak)
+    return BiayaOutlet(BiayaTambahan.aman(o.servicePersen, o.pajakPersen, o.pembulatan), o.jenisPajak)
 }
 
 /** [kalkulator] dengan service/pajak outlet Order ini. */
@@ -27,6 +27,6 @@ fun Order.denganRincian(r: RincianHarga, b: BiayaOutlet, waktu: Long): Order = c
     subtotal = r.subtotal, diskonPromo = r.potonganPromo, diskonMember = r.diskonMember,
     diskonVoucher = r.diskonVoucher, potonganPoin = r.potonganPoin, diskon = r.totalDiskon,
     service = r.service, servicePersen = b.biaya.servicePersen,
-    pajak = r.pajak, pajakPersen = b.biaya.pajakPersen, jenisPajak = b.jenisPajak,
+    pajak = r.pajak, pajakPersen = b.biaya.pajakPersen, jenisPajak = b.jenisPajak, pembulatan = r.pembulatan,
     total = r.total, updatedAt = waktu, syncStatus = SyncStatus.PENDING,
 )

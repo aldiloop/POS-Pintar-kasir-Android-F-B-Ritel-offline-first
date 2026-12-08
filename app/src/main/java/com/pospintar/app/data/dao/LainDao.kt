@@ -219,6 +219,8 @@ abstract class ResetDao {
     @Query("DELETE FROM product_price_tiers") abstract suspend fun hapusTierHarga()
     @Query("DELETE FROM piutang") abstract suspend fun hapusPiutang()
     @Query("DELETE FROM cicilan_piutang") abstract suspend fun hapusCicilan()
+    @Query("DELETE FROM modifier_groups") abstract suspend fun hapusGrupModifier()
+    @Query("DELETE FROM modifier_options") abstract suspend fun hapusOpsiModifier()
 
     /** Hapus semua tabel. Harus dipanggil di dalam transaksi. */
     open suspend fun hapusSemua() {
@@ -227,6 +229,6 @@ abstract class ResetDao {
         hapusSupplier(); hapusPo(); hapusItemPo(); hapusPelanggan(); hapusPromo(); hapusVoucher()
         hapusAntreanSync(); hapusCursorSync(); hapusLedgerPoin(); hapusAudit(); hapusMeta()
         hapusBahanBaku(); hapusResep(); hapusPembelianBahan()
-        hapusTierHarga(); hapusPiutang(); hapusCicilan()
+        hapusTierHarga(); hapusPiutang(); hapusCicilan(); hapusGrupModifier(); hapusOpsiModifier()
     }
 }

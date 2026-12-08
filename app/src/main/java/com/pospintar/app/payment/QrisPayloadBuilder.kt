@@ -59,7 +59,19 @@ object QrisPayloadBuilder {
         else if (daftar.isEmpty()) daftar.add(Tag("01", "12"))
         else daftar.add(1, Tag("01", "12"))
         val i54 = daftar.indexOfFirst { it.kode == "54" }
-        if (i54 >= 0) daftar[i54] = Tag("54", jumlah.toString()) else daftar.add(Tag("54", jumlah.toString()))
+        if (i54 >= 0) {
+            daftar[i54] = Tag("54", jumlah.toString())
+        } else {
+            // Urutan konvensional EMVCo: 54 tepat setelah 53 (mata uang), sebelum 58 (negara).
+            val i53 = daftar.indexOfFirst { it.kode == "53" }
+            val i58 = daftar.indexOfFirst { it.kode == "58" }
+            val pos = when {
+                i53 >= 0 -> i53 + 1
+                i58 >= 0 -> i58
+                else -> daftar.size
+            }
+            daftar.add(pos, Tag("54", jumlah.toString()))
+        }
         val tanpaCrc = tulis(daftar) + "6304"
         return tanpaCrc + crc16(tanpaCrc)
     }
@@ -67,10 +79,11 @@ object QrisPayloadBuilder {
     /** Nominal dari tag 54 bila ada, null bila payload statis (tanpa nominal). */
     fun jumlahDari(payload: String): Long? = parse(payload).firstOrNull { it.kode == "54" }?.nilai?.toLongOrNull()
 
-    /** true bila CRC tag 63 cocok dengan isi payload. */
+    /** true bila CRC tag 63 (selalu 8 karakter terakhir: "6304" + 4 hex) cocok dengan isi payload. */
     fun crcValid(payload: String): Boolean {
-        val idx = payload.indexOf("6304")
-        if (idx < 0 || idx + 8 != payload.length) return false
-        return crc16(payload.substring(0, idx + 4)) == payload.substring(idx + 4)
+        if (payload.length < 12) return false
+        val idx = payload.length - 8
+        if (payload.substring(idx, idx + 4) != "6304") return false
+        return crc16(payload.substring(0, idx + 4)).equals(payload.substring(idx + 4), ignoreCase = true)
     }
 }

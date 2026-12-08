@@ -9,6 +9,7 @@ import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.util.BarisHarga
 import com.pospintar.app.util.HargaGrosir
+import com.pospintar.app.util.PilihModifier
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.PriceCalculator
 import com.pospintar.app.util.idBaru
@@ -59,6 +60,8 @@ class KeranjangUseCase(
         izinkanStokMinus: Boolean,
         jumlah: Int = 1,
         satuanBesar: Boolean = false,
+        /** Modifier/topping terpilih (R48-AC1); baris dengan modifier berbeda tidak digabung. */
+        modifier: PilihModifier.Hasil? = null,
     ): HasilKeranjang = port.transaksi {
         if (jumlah <= 0) return@transaksi HasilKeranjang.QtyTidakValid
         val p = port.ambilProduk(productId)
@@ -77,18 +80,22 @@ class KeranjangUseCase(
         cekStok(p, qtyDiKeranjang + jumlah * faktor, izinkanStokMinus)?.let { return@transaksi it }
 
         // Satu baris per produk per satuan; produk yang sama menambah qty baris yang ada.
-        val ada = items.firstOrNull { it.productId == p.id && !it.rondeTerkirim && it.faktorSatuan == faktor }
+        val ada = items.firstOrNull {
+            it.productId == p.id && !it.rondeTerkirim && it.faktorSatuan == faktor && it.modifierKunci == modifier?.kunci
+        }
         if (ada != null) {
             val qtyBaru = ada.qty + jumlah
-            port.simpanItem(
-                ada.copy(qty = qtyBaru, hargaSnapshot = hargaUnit(p, faktor, qtyBaru, ada.hargaSnapshot), updatedAt = t, syncStatus = SyncStatus.PENDING)
-            )
+            val harga = if (modifier != null) ada.hargaSnapshot else hargaUnit(p, faktor, qtyBaru, ada.hargaSnapshot)
+            port.simpanItem(ada.copy(qty = qtyBaru, hargaSnapshot = harga, updatedAt = t, syncStatus = SyncStatus.PENDING))
         } else {
             port.simpanItem(
                 OrderItem(
                     id = idBaru(), outletId = outletId, orderId = order.id, productId = p.id,
-                    namaSnapshot = p.nama, hargaSnapshot = hargaUnit(p, faktor, jumlah, p.hargaJual), hppSnapshot = p.hpp * faktor,
+                    namaSnapshot = p.nama,
+                    hargaSnapshot = hargaUnit(p, faktor, jumlah, p.hargaJual) + (modifier?.tambahan ?: 0),
+                    hppSnapshot = p.hpp * faktor,
                     qty = jumlah, faktorSatuan = faktor, satuanSnapshot = if (faktor > 1) p.satuanBesar else p.satuan,
+                    modifierTeks = modifier?.teks, modifierKunci = modifier?.kunci,
                     createdAt = t, updatedAt = t,
                 )
             )
@@ -140,7 +147,7 @@ class KeranjangUseCase(
                 cekStok(p, lain + qtyBaru * item.faktorSatuan, izinkanStokMinus)?.let { return@transaksi it }
             }
             // Harga grosir bertingkat (R47-AC2) mengikuti qty baru, naik maupun turun.
-            val harga = if (apakahItemCepat(item.productId) || item.rondeTerkirim) {
+            val harga = if (apakahItemCepat(item.productId) || item.rondeTerkirim || item.modifierKunci != null) {
                 item.hargaSnapshot
             } else {
                 port.ambilProduk(item.productId)?.let { hargaUnit(it, item.faktorSatuan, qtyBaru, item.hargaSnapshot) } ?: item.hargaSnapshot

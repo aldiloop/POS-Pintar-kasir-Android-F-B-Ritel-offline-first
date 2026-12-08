@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.SnackbarResult
@@ -85,6 +86,7 @@ fun KeranjangScreen(
     var dialogTahan by rememberSaveable { mutableStateOf(false) }
     var pilihPelanggan by rememberSaveable { mutableStateOf(false) }
     var dialogItemCepat by rememberSaveable { mutableStateOf(false) }
+    val mode by vm.mode.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -96,6 +98,12 @@ fun KeranjangScreen(
                     }
                 },
                 actions = {
+                    // Konfirmasi pesanan ke dapur (R48-AC1, mode F&B): cetak tiket tanpa harga.
+                    if (mode == com.pospintar.app.data.ModeUsaha.FNB && item.isNotEmpty()) {
+                        IconButton(onClick = vm::cetakTiketDapur) {
+                            Icon(Icons.Filled.Restaurant, contentDescription = stringResource(R.string.tiket_dapur_cetak))
+                        }
+                    }
                     IconButton(onClick = onDitahan) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.ditahan_judul))
                     }
@@ -298,6 +306,7 @@ private fun BarisItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(i.namaSnapshot, style = MaterialTheme.typography.titleSmall)
+                    i.modifierTeks?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                     Text(
                         RupiahFormatter.format(i.hargaSnapshot) + (i.satuanSnapshot?.let { " / $it" } ?: "") +
                             (if (i.faktorSatuan > 1) " (${i.faktorSatuan})" else ""),
@@ -480,5 +489,8 @@ fun BarisBiaya(o: Order) {
     if (o.pajak > 0) {
         val nama = stringResource(if (o.jenisPajak == JenisPajak.PPN) R.string.pajak_ppn else R.string.pajak_pb1)
         BarisRingkas(stringResource(R.string.keranjang_pajak, nama, o.pajakPersen), RupiahFormatter.format(o.pajak))
+    }
+    if (o.pembulatan != 0L) {
+        BarisRingkas(stringResource(R.string.struk_pembulatan), RupiahFormatter.format(o.pembulatan))
     }
 }

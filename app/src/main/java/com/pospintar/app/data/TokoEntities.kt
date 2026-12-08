@@ -70,3 +70,40 @@ data class CicilanPiutang(
     val userId: String?,
     val createdAt: Long,
 )
+
+/**
+ * Grup modifier/topping per produk (R48-AC1, mode F&B), contoh "Level gula", "Ukuran".
+ * [maksPilih] 1 = pilih satu; > 1 = boleh pilih beberapa. [wajib] true = minimal satu.
+ */
+@Entity(
+    tableName = "modifier_groups",
+    indices = [Index(value = ["productId"])],
+)
+data class ModifierGroup(
+    @PrimaryKey val id: String,
+    val outletId: String,
+    val productId: String,
+    val nama: String,
+    val wajib: Boolean,
+    val maksPilih: Int,
+    val urutan: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)
+
+/** Pilihan dalam grup modifier dengan tambahan harga (boleh 0). */
+@Entity(
+    tableName = "modifier_options",
+    indices = [Index(value = ["groupId"])],
+)
+data class ModifierOption(
+    @PrimaryKey val id: String,
+    val groupId: String,
+    val nama: String,
+    val tambahanHarga: Long,
+    val urutan: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+)

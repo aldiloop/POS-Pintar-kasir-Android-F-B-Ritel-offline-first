@@ -56,6 +56,9 @@ data class Order(
     val pajakPersen: Int = 0,
     @ColumnInfo(defaultValue = "'PB1'")
     val jenisPajak: JenisPajak = JenisPajak.PB1,
+    /** Selisih pembulatan total (boleh negatif), sudah termasuk di [total] (R48-AC3). v10. */
+    @ColumnInfo(defaultValue = "0")
+    val pembulatan: Long = 0,
     val voucherId: String? = null,
     val poinDitukar: Long = 0,
     val catatan: String? = null,
@@ -102,6 +105,10 @@ data class OrderItem(
     val faktorSatuan: Int = 1,
     /** Nama unit jual saat dijual, contoh "dus"; null = satuan dasar. v9. */
     val satuanSnapshot: String? = null,
+    /** Modifier terpilih untuk struk/tiket dapur, contoh "Gula: Less • Extra keju" (R48-AC1). v10. */
+    val modifierTeks: String? = null,
+    /** Id opsi modifier terurut (kunci gabung baris): baris dengan modifier beda tidak digabung. v10. */
+    val modifierKunci: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,

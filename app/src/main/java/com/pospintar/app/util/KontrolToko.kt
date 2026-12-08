@@ -91,3 +91,75 @@ object PecahanKas {
 
     fun total(jumlah: Map<Long, Int>): Long = jumlah.entries.sumOf { (n, k) -> n * k.coerceAtLeast(0) }
 }
+
+/** Pilihan modifier/topping di kasir (R48-AC1). */
+object PilihModifier {
+    data class Opsi(val id: String, val nama: String, val harga: Long)
+    data class Grup(val id: String, val nama: String, val wajib: Boolean, val maks: Int, val opsi: List<Opsi>)
+
+    /** Hasil yang disimpan ke OrderItem: [kunci] untuk gabung baris, [teks] untuk struk/dapur. */
+    data class Hasil(val kunci: String, val teks: String, val tambahan: Long)
+
+    /** Wajib: minimal 1; jumlah terpilih ≤ maks; id opsi harus milik grupnya. */
+    fun valid(grup: List<Grup>, pilihan: Map<String, Set<String>>): Boolean = grup.all { g ->
+        val p = pilihan[g.id].orEmpty()
+        val milik = g.opsi.map { it.id }.toSet()
+        p.all { it in milik } && p.size <= g.maks.coerceAtLeast(1) && (!g.wajib || p.isNotEmpty())
+    }
+
+    /** Pilih satu grup maks 1 = ganti pilihan; maks > 1 = toggle bila belum penuh. */
+    fun ketuk(g: Grup, pilihanGrup: Set<String>, opsiId: String): Set<String> = when {
+        opsiId in pilihanGrup -> if (g.maks <= 1 && g.wajib) pilihanGrup else pilihanGrup - opsiId
+        g.maks <= 1 -> setOf(opsiId)
+        pilihanGrup.size < g.maks -> pilihanGrup + opsiId
+        else -> pilihanGrup
+    }
+
+    fun ringkas(grup: List<Grup>, pilihan: Map<String, Set<String>>): Hasil? {
+        val bagian = grup.mapNotNull { g ->
+            val o = g.opsi.filter { it.id in pilihan[g.id].orEmpty() }
+            if (o.isEmpty()) null else g to o
+        }
+        if (bagian.isEmpty()) return null
+        return Hasil(
+            kunci = bagian.flatMap { (_, o) -> o.map { it.id } }.sorted().joinToString(","),
+            teks = bagian.joinToString(" • ") { (g, o) -> g.nama + ": " + o.joinToString(", ") { it.nama } }.take(200),
+            tambahan = bagian.sumOf { (_, o) -> o.sumOf { it.harga } },
+        )
+    }
+}
+
+/** Pembulatan total ke kelipatan terdekat (R48-AC3); setengah dibulatkan ke atas. */
+object Pembulatan {
+    val PILIHAN = listOf(0, 100, 500)
+
+    /** Selisih yang ditambahkan ke total (bisa negatif). [kelipatan] ≤ 1 = tanpa pembulatan. */
+    fun selisih(total: Long, kelipatan: Int): Long {
+        if (kelipatan <= 1 || total <= 0) return 0
+        val sisa = total % kelipatan
+        return if (sisa * 2 >= kelipatan) kelipatan - sisa else -sisa
+    }
+}
+
+/**
+ * Penyangga barcode gun HID (R48-AC4): pemindai mengetik karakter sangat cepat lalu Enter.
+ * Ketikan manual (jeda panjang) diabaikan agar tidak salah tambah.
+ */
+class PenyanggaHid(private val jedaMaksMs: Long = 80, private val panjangMin: Int = 4) {
+    private val buf = StringBuilder()
+    private var terakhir = 0L
+
+    fun karakter(c: Char, waktu: Long) {
+        if (buf.isNotEmpty() && waktu - terakhir > jedaMaksMs) buf.clear()
+        if (!c.isISOControl() && buf.length < 64) buf.append(c)
+        terakhir = waktu
+    }
+
+    /** Enter: kode bila cukup panjang dan diketik cepat, selain itu null. Penyangga dikosongkan. */
+    fun enter(waktu: Long): String? {
+        val kode = buf.toString().trim()
+        val cepat = waktu - terakhir <= jedaMaksMs
+        buf.clear()
+        return kode.takeIf { cepat && it.length >= panjangMin }
+    }
+}

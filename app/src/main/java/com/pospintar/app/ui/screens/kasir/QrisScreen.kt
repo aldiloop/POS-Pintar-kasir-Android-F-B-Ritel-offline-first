@@ -101,8 +101,13 @@ fun QrisScreen(
                 return@Column
             }
             s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
-            val total = order?.total ?: 0L
+            // Nominal di QR = sisa bayar (split bayar), bukan selalu total.
+            val total = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L
             Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineMedium)
+            if (s.sumber == SumberQris.STATIS) {
+                // R48-AC2: pengingat wajib untuk QRIS statis→dinamis tanpa verifikasi gateway.
+                KartuInfo(stringResource(R.string.qris_banner_offline), galat = true)
+            }
             namaOutlet?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             s.qrBitmap?.let { bitmap ->
                 Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
@@ -130,7 +135,12 @@ fun QrisScreen(
                         Button(
                             onClick = { tampilManual = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        ) { Text(stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(total))) }
+                        ) {
+                            Text(
+                                if (s.sumber == SumberQris.STATIS) stringResource(R.string.qris_lunas_cek, RupiahFormatter.format(total))
+                                else stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(total)),
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = vm::batalkan,
@@ -154,7 +164,7 @@ fun QrisScreen(
     if (tampilManual) {
         DialogKonfirmasiManual(
             metode = MetodeBayar.QRIS,
-            jumlah = order?.total ?: 0L,
+            jumlah = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L,
             batasManual = batasManual,
             totalManualSudahAda = totalManual,
             onKonfirmasi = { input, label, penyetujuId ->

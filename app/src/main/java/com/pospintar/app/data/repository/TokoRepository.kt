@@ -22,6 +22,18 @@ import com.pospintar.app.util.StockOpname
 import com.pospintar.app.util.idBaru
 import kotlinx.coroutines.flow.Flow
 
+/** Grup modifier + opsinya untuk bottom sheet kasir (R48-AC1). */
+data class GrupModifier(val grup: com.pospintar.app.data.ModifierGroup, val opsi: List<com.pospintar.app.data.ModifierOption>)
+
+/** Isian form modifier: opsi = (nama, tambahan harga). */
+data class IsianGrupModifier(val nama: String, val wajib: Boolean, val maksPilih: Int, val opsi: List<Pair<String, Long>>)
+
+object ATURAN_MODIFIER {
+    const val GRUP_MAKS = 5
+    const val OPSI_MAKS = 10
+    const val HARGA_MAKS = 1_000_000L
+}
+
 /** Satu baris hitungan stock opname (R47-AC3). */
 data class EntriOpname(val productId: String, val stokFisik: Int, val alasan: String)
 
@@ -116,6 +128,50 @@ class TokoRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIS
                 ProductPriceTier(idBaru(), p.outletId, productId, it.minQty, it.harga, t, t)
             }
         )
+        HasilSimpan.Berhasil
+    }
+
+    // ------------------------------------------------------------------ Modifier (R48-AC1)
+
+    fun observeProdukBermodifier(outletId: String): Flow<List<String>> = dao.observeProdukBermodifier(outletId)
+
+    suspend fun modifierProduk(productId: String): List<GrupModifier> {
+        val grup = dao.grupModifier(productId)
+        if (grup.isEmpty()) return emptyList()
+        val opsi = dao.opsiModifier(grup.map { it.id }).groupBy { it.groupId }
+        return grup.map { g -> GrupModifier(g, opsi[g.id].orEmpty()) }.filter { it.opsi.isNotEmpty() }
+    }
+
+    /** Ganti seluruh modifier produk dalam satu transaksi. Grup tanpa nama/opsi diabaikan. */
+    suspend fun simpanModifier(productId: String, isian: List<IsianGrupModifier>): HasilSimpan = db.withTransaction {
+        val p = db.produkDao().ambil(productId) ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        val bersih = isian.map { g -> g.copy(nama = g.nama.trim().take(30), opsi = g.opsi.filter { it.first.isNotBlank() }) }
+            .filter { it.nama.isNotEmpty() && it.opsi.isNotEmpty() }
+        if (bersih.size > ATURAN_MODIFIER.GRUP_MAKS || bersih.any { g -> g.opsi.size > ATURAN_MODIFIER.OPSI_MAKS || g.opsi.any { it.second !in 0..ATURAN_MODIFIER.HARGA_MAKS } }) {
+            return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
+        }
+        val t = jam.sekarang()
+        dao.hapusOpsiProduk(productId)
+        dao.hapusGrupProduk(productId)
+        val grup = ArrayList<com.pospintar.app.data.ModifierGroup>()
+        val opsi = ArrayList<com.pospintar.app.data.ModifierOption>()
+        bersih.forEachIndexed { i, g ->
+            val gid = idBaru()
+            grup += com.pospintar.app.data.ModifierGroup(gid, p.outletId, productId, g.nama, g.wajib, g.maksPilih.coerceIn(1, g.opsi.size), i, t, t)
+            g.opsi.forEachIndexed { j, (nama, harga) ->
+                opsi += com.pospintar.app.data.ModifierOption(idBaru(), gid, nama.trim().take(30), harga, j, t, t)
+            }
+        }
+        dao.insertGrup(grup)
+        dao.insertOpsi(opsi)
+        HasilSimpan.Berhasil
+    }
+
+    /** Simpan / hapus nama file foto produk (R48-AC1). Foto lokal, tidak ikut sync. */
+    suspend fun aturFoto(productId: String, fotoPath: String?): HasilSimpan = db.withTransaction {
+        val p = db.produkDao().ambil(productId) ?: return@withTransaction HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN)
+        // updatedAt sengaja tidak diubah: foto bukan data sync, jangan menang LWW atas perubahan server.
+        db.produkDao().upsert(p.copy(fotoPath = fotoPath))
         HasilSimpan.Berhasil
     }
 

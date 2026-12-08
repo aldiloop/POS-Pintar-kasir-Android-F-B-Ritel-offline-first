@@ -35,6 +35,9 @@ data class Outlet(
     /** Label pajak di struk dan laporan. Ditambah di v7 (R45). */
     @ColumnInfo(defaultValue = "'PB1'")
     val jenisPajak: JenisPajak = JenisPajak.PB1,
+    /** Pembulatan total ke Rp terdekat (R48-AC3): 0 = nonaktif, 100, 500. Ditambah di v10. */
+    @ColumnInfo(defaultValue = "0")
+    val pembulatan: Int = 0,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,
@@ -158,6 +161,8 @@ data class Product(
     @ColumnInfo(defaultValue = "0")
     val isKonsinyasi: Boolean = false,
     val namaPenitip: String? = null,
+    /** Nama file foto di `filesDir/foto_produk/` (R48-AC1). Lokal per HP; tidak ikut sync. v10. */
+    val fotoPath: String? = null,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

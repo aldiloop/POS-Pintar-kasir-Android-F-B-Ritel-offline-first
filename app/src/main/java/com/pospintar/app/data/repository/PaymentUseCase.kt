@@ -158,6 +158,28 @@ class PaymentUseCase(
         HasilKasbon.Berhasil(sisa)
     }
 
+    /**
+     * Split bayar (R48-AC3): catat bagian tunai [porsi] dengan uang diterima [diterima]
+     * (kembalian = diterima − porsi), menyisakan bagian non-tunai untuk QRIS/kartu/transfer.
+     * Ditolak bila porsi tidak menyisakan tagihan (pakai bayar tunai biasa) atau uang kurang.
+     */
+    suspend fun bayarTunaiPorsi(orderId: String, kasirId: String, porsi: Long, diterima: Long): HasilBayarSebagian = port.transaksi {
+        val order = port.ambilOrder(orderId)
+        if (order == null || order.status != StatusOrder.OPEN) return@transaksi HasilBayarSebagian.TidakDitemukan
+        if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilBayarSebagian.KeranjangKosong
+        val sisa = sisaBayar(orderId)
+        if (porsi <= 0 || porsi >= sisa || diterima < porsi) return@transaksi HasilBayarSebagian.JumlahTidakValid
+        val t = jam.sekarang()
+        val bayar = Payment(
+            id = idBaru(), outletId = order.outletId, orderId = order.id, metode = MetodeBayar.CASH,
+            jumlah = diterima, kembalian = diterima - porsi, status = StatusBayar.SUCCESS,
+            verifikasi = Verifikasi.TUNAI, dibuatOleh = kasirId, createdAt = t, updatedAt = t,
+        )
+        port.tambahPayment(bayar)
+        port.antrekanSync(PayloadSync.payment(bayar, t))
+        HasilBayarSebagian.Berhasil(lunas = false, kembalian = diterima - porsi, nomorStruk = null)
+    }
+
     /** Sisa yang belum dibayar: total − Σ Payment SUCCESS (jumlah − kembalian). */
     suspend fun sisaBayar(orderId: String): Long {
         val order = port.ambilOrder(orderId) ?: return 0

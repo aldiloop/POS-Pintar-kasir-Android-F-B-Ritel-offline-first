@@ -38,18 +38,20 @@ data class RincianHarga(
     val service: Long = 0,
     /** Pajak PB1/PPN (R45), dihitung dari tagihan setelah potongan + service. */
     val pajak: Long = 0,
+    /** Selisih pembulatan total (R48-AC3), bisa negatif. */
+    val pembulatan: Long = 0,
     val total: Long,
 ) {
     val totalDiskon: Long get() = potonganPromo + diskonMember + diskonVoucher + potonganPoin
 
     /** Tagihan sebelum service dan pajak (dasar poin yang diperoleh). */
-    val totalSebelumBiaya: Long get() = total - service - pajak
+    val totalSebelumBiaya: Long get() = total - service - pajak - pembulatan
 }
 
 /** Persentase service charge dan pajak outlet (R45). 0 = tidak dikenakan. */
-data class BiayaTambahan(val servicePersen: Int = 0, val pajakPersen: Int = 0) {
+data class BiayaTambahan(val servicePersen: Int = 0, val pajakPersen: Int = 0, val pembulatan: Int = 0) {
     init {
-        require(servicePersen in 0..PERSEN_MAKS && pajakPersen in 0..PERSEN_MAKS)
+        require(servicePersen in 0..PERSEN_MAKS && pajakPersen in 0..PERSEN_MAKS && pembulatan in 0..1_000)
     }
 
     companion object {
@@ -57,8 +59,8 @@ data class BiayaTambahan(val servicePersen: Int = 0, val pajakPersen: Int = 0) {
         val TIDAK_ADA = BiayaTambahan()
 
         /** Nilai dari data (outlet/sync) yang mungkin di luar rentang dipotong, bukan dilempar. */
-        fun aman(servicePersen: Int, pajakPersen: Int) =
-            BiayaTambahan(servicePersen.coerceIn(0, PERSEN_MAKS), pajakPersen.coerceIn(0, PERSEN_MAKS))
+        fun aman(servicePersen: Int, pajakPersen: Int, pembulatan: Int = 0) =
+            BiayaTambahan(servicePersen.coerceIn(0, PERSEN_MAKS), pajakPersen.coerceIn(0, PERSEN_MAKS), pembulatan.coerceIn(0, 1_000))
     }
 }
 
@@ -102,6 +104,8 @@ class PriceCalculator(
         // R45: service lalu pajak, setelah semua potongan.
         val service = sisa * biaya.servicePersen / 100
         val pajak = (sisa + service) * biaya.pajakPersen / 100
+        // R48-AC3: pembulatan total terakhir (contoh ke Rp100/Rp500 terdekat).
+        val bulat = Pembulatan.selisih(sisa + service + pajak, biaya.pembulatan)
         return RincianHarga(
             subtotal = subtotal,
             potonganPromo = p1,
@@ -110,7 +114,8 @@ class PriceCalculator(
             potonganPoin = p4,
             service = service,
             pajak = pajak,
-            total = sisa + service + pajak,
+            pembulatan = bulat,
+            total = sisa + service + pajak + bulat,
         )
     }
 

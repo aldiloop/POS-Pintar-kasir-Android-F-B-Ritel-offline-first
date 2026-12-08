@@ -6,6 +6,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import com.pospintar.app.data.CicilanPiutang
+import com.pospintar.app.data.ModifierGroup
+import com.pospintar.app.data.ModifierOption
 import com.pospintar.app.data.Piutang
 import com.pospintar.app.data.ProductPriceTier
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +45,28 @@ interface TokoDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertTier(tier: List<ProductPriceTier>)
+
+    // --- Modifier / topping (R48-AC1) ---
+    @Query("SELECT * FROM modifier_groups WHERE productId = :productId AND deletedAt IS NULL ORDER BY urutan")
+    suspend fun grupModifier(productId: String): List<ModifierGroup>
+
+    @Query("SELECT * FROM modifier_options WHERE groupId IN (:groupIds) AND deletedAt IS NULL ORDER BY urutan")
+    suspend fun opsiModifier(groupIds: List<String>): List<ModifierOption>
+
+    @Query("SELECT DISTINCT productId FROM modifier_groups WHERE outletId = :outletId AND deletedAt IS NULL")
+    fun observeProdukBermodifier(outletId: String): Flow<List<String>>
+
+    @Query("DELETE FROM modifier_options WHERE groupId IN (SELECT id FROM modifier_groups WHERE productId = :productId)")
+    suspend fun hapusOpsiProduk(productId: String)
+
+    @Query("DELETE FROM modifier_groups WHERE productId = :productId")
+    suspend fun hapusGrupProduk(productId: String)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertGrup(g: List<ModifierGroup>)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertOpsi(o: List<ModifierOption>)
 
     // --- Piutang (R47-AC1) ---
     @Insert(onConflict = OnConflictStrategy.ABORT)

@@ -51,6 +51,10 @@ data class QrisState(
     val lunasOrderId: String? = null,
     /** Payment PENDING yang sedang diverifikasi (gateway/demo). */
     val paymentId: String? = null,
+    /** Nominal yang ditagihkan di QR = sisa bayar (bisa < total setelah split bayar). */
+    val jumlah: Long = 0,
+    /** true bila QR statis dipakai karena HP offline walau gateway tersedia (R48-AC2). */
+    val offline: Boolean = false,
 )
 
 /**
@@ -105,19 +109,22 @@ class QrisViewModel(
             _state.update { it.copy(sedangMemuat = false, lunasOrderId = orderId) }
             return
         }
+        _state.update { it.copy(jumlah = sisa) }
         val gateway = container.gatewayAktif()
-        if (gateway != null) {
+        val statis = settings.qrisStatis.first()
+        // R48-AC2: tanpa internet, gateway tidak bisa dipakai; QRIS statis diubah jadi dinamis lokal.
+        val online = container.statusKoneksi.online.value
+        if (gateway != null && (online || statis.isNullOrBlank())) {
             buatQrGateway(order, kasir, sisa, gateway, SumberQris.GATEWAY)
             return
         }
-        val statis = settings.qrisStatis.first()
         if (!statis.isNullOrBlank()) {
             val payload = runCatching { QrisPayloadBuilder.buatDinamis(statis, sisa) }.getOrNull()
             if (payload != null) {
                 val bitmap = withContext(Dispatchers.Default) { QrRenderer.render(payload) }
                 _state.update {
                     it.copy(
-                        sedangMemuat = false, sumber = SumberQris.STATIS, qrBitmap = bitmap,
+                        sedangMemuat = false, sumber = SumberQris.STATIS, qrBitmap = bitmap, offline = !online,
                         kedaluwarsaPada = System.currentTimeMillis() + 15 * 60_000L,
                     )
                 }

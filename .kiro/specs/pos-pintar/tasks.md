@@ -532,3 +532,15 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T27.5 Sheet Tutup Kasir: rincian rumus, pecahan, selisih, cetak/bagikan ringkasan (R47-AC4).
 - [x] T27.6 Unit test aturan murni (`KontrolTokoTest`).
 - [ ] T27.7 Uji di perangkat (mode pesawat): beli grosir + dus → stok terpotong konversi; kasbon → cicil → lunas; opname (selisih besar dengan PIN Pemilik); tutup kasir + cetak.
+
+---
+
+## T28 — Operasional Cepat Tahap 3 *(Rev. 2)*
+**Requirements:** R48, R16, R39, R45, R9
+
+- [x] T28.1 `MIGRASI_9_10` + `ModifierGroup`/`ModifierOption`; editor modifier, sheet modifier kasir, foto produk, tiket dapur (R48-AC1).
+- [x] T28.2 Unggah gambar QRIS statis + validasi CRC; QRIS dinamis offline + banner + nominal = sisa (R48-AC2).
+- [x] T28.3 Split bayar + pembulatan outlet (R48-AC3).
+- [x] T28.4 Sheet retur/tukar dengan PIN Pemilik; barcode gun HID di kasir (R48-AC4).
+- [x] T28.5 Unit test `OperasionalTest` (QR dinamis dirender lalu dibaca balik dengan nominal pas, modifier, pembulatan, HID, tiket dapur).
+- [ ] T28.6 Uji di perangkat: QRIS offline dipindai aplikasi bank (nominal pas), split Tunai+QRIS, retur sebagian, modifier mode resto, barcode gun USB/Bluetooth.

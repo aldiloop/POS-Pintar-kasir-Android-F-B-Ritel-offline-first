@@ -157,6 +157,28 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    suspend fun isianModifier(productId: String): List<com.pospintar.app.data.repository.IsianGrupModifier> =
+        runCatching {
+            repo.toko.modifierProduk(productId).map { g ->
+                com.pospintar.app.data.repository.IsianGrupModifier(g.grup.nama, g.grup.wajib, g.grup.maksPilih, g.opsi.map { it.nama to it.tambahanHarga })
+            }
+        }.getOrDefault(emptyList())
+
+    fun simpanModifier(produk: Product, isian: List<com.pospintar.app.data.repository.IsianGrupModifier>) {
+        viewModelScope.launch {
+            val h = runCatching { repo.toko.simpanModifier(produk.id, isian) }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            _pesan.value = if (h == HasilSimpan.Berhasil) Pesan(R.string.modifier_tersimpan, galat = false) else Pesan(R.string.modifier_tidak_valid)
+        }
+    }
+
+    /** Simpan nama file foto (sudah dikompres layar) atau null untuk hapus (R48-AC1). */
+    fun aturFoto(produk: Product, nama: String?) {
+        viewModelScope.launch {
+            val h = runCatching { repo.toko.aturFoto(produk.id, nama) }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = if (h == HasilSimpan.Berhasil) Pesan(R.string.foto_tersimpan, galat = false) else Pesan(R.string.foto_gagal)
+        }
+    }
+
     fun simpanKonsinyasi(produk: Product, aktif: Boolean, penitip: String?, hargaSetor: Long) {
         viewModelScope.launch {
             val hasil = runCatching { repo.toko.simpanKonsinyasi(produk.id, aktif, penitip, hargaSetor) }

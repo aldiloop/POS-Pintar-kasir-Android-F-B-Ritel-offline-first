@@ -725,6 +725,16 @@ Semua alur lokal di Room (offline). Tabel baru (`piutang`, `cicilan_piutang`, `p
 4. Tutup Kasir: bottom sheet menampilkan Modal awal + Penjualan tunai + Kas masuk (termasuk cicilan kasbon tunai) − Kas keluar − Retur tunai = Saldo seharusnya, input uang di laci langsung atau lewat hitung pecahan (Rp100.000 … Rp100), selisih (+/−) tampil sebelum konfirmasi. Setelah ditutup, ringkasan dapat dicetak ke printer thermal atau dibagikan (teks sama dengan cetakan).
 5. Migrasi Room v8 → v9: kolom `products.satuanBesar/isiSatuanBesar/hargaSatuanBesar/isKonsinyasi/namaPenitip`, `order_items.faktorSatuan (default 1)/satuanSnapshot`, tabel baru; tanpa migrasi destruktif.
 
+### T. Operasional Cepat Tahap 3 (Revisi 2)
+
+#### R48 — Modifier, foto, tiket dapur, QRIS offline, split bayar, pembulatan, retur/tukar, barcode gun
+**AC:**
+1. Modifier/topping (mode F&B saja): tabel `modifier_groups` (nama, wajib, maks pilih) dan `modifier_options` (nama, tambahan harga), diatur dari Produk ⋮. Produk bermodifier yang diketuk di kasir membuka bottom sheet; harga baris = harga + Σ tambahan; baris dengan modifier berbeda tidak digabung; teks modifier tampil di keranjang, struk, dan tiket dapur. Foto produk lokal (galeri → maks 480 px JPEG 80 di `filesDir/foto_produk/`, tidak ikut sync/backup) tampil di kartu kasir. "Cetak Tiket Dapur" (mode F&B) di keranjang dan struk mencetak item, qty, modifier, catatan, meja/label tanpa harga.
+2. QRIS statis → dinamis offline: Pengaturan → Pembayaran menerima tempel payload atau unggah gambar QRIS statis (dibaca lokal dengan ZXing); disimpan hanya bila diawali `000201` dan CRC16 valid. Di layar QRIS, bila gateway tidak ada atau HP offline, tag 01 menjadi `12`, tag 54 = sisa bayar disisipkan setelah tag 53, CRC16-CCITT dihitung ulang, lalu dirender jadi QR. Banner wajib: "Mode QRIS Offline: pastikan cek notifikasi mutasi bank sebelum klik Lunas"; Lunas tetap lewat konfirmasi manual (R39).
+3. Split bayar: bottom sheet di checkout membagi sisa menjadi bagian non-tunai (QRIS/Kartu/E-Wallet) + bagian tunai; uang tunai diterima ≥ bagian tunai, kembalian = diterima − bagian tunai; bagian tunai dicatat lalu langsung lanjut ke QRIS/konfirmasi manual untuk sisa. Pembulatan total per outlet: nonaktif / Rp100 / Rp500 terdekat (setengah ke atas), dihitung setelah service & pajak (R45), tercatat di Order dan tercetak di struk.
+4. Retur/tukar dari struk (dibuka dari Riwayat): bottom sheet pilih qty per item (sebagian/semua), alasan cepat atau bebas, mode "Uang kembali" (stok kembali, kas keluar/potong kasbon, perkiraan nominal ditampilkan) atau "Tukar barang sejenis" (tanpa uang, barang pengganti ADJUSTMENT −qty, AuditLog `TUKAR_BARANG`). Selain Pemilik wajib PIN Pemilik (dicek ulang di repository; Manager tidak cukup). Barcode gun HID: ketikan sangat cepat (≤ 80 ms antar karakter, ≥ 4 karakter) diakhiri Enter di layar kasir langsung menambah produk ke keranjang tanpa kamera.
+5. Migrasi Room v9 → v10 menambah kolom (`products.fotoPath`, `outlets/orders.pembulatan`, `order_items.modifierTeks/modifierKunci`) dan 2 tabel baru; tanpa migrasi destruktif.
+
 ## 4. Ketertelusuran (Requirement → Area Paket → Tugas)
 
 | Requirement | Paket utama | Tugas (`tasks.md`) |

@@ -142,6 +142,80 @@ fun SheetKonsinyasi(p: Product, onSimpan: (aktif: Boolean, penitip: String?, har
     }
 }
 
+private data class IsianOpsi(val nama: String, val harga: String)
+private data class IsianGrup(val nama: String, val wajib: Boolean, val maks: String, val opsi: List<IsianOpsi>)
+
+/**
+ * Editor modifier/topping produk (R48-AC1, mode F&B): sampai 5 grup, tiap grup sampai 10 opsi
+ * dengan tambahan harga. Contoh: "Level gula" (wajib, pilih 1): Normal, Less, Tanpa gula.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SheetModifierEditor(
+    p: Product,
+    muat: suspend () -> List<com.pospintar.app.data.repository.IsianGrupModifier>,
+    onSimpan: (List<com.pospintar.app.data.repository.IsianGrupModifier>) -> Unit,
+    onTutup: () -> Unit,
+) {
+    val grup = remember { mutableStateListOf<IsianGrup>() }
+    LaunchedEffect(p.id) {
+        grup.clear()
+        grup.addAll(muat().map { g -> IsianGrup(g.nama, g.wajib, g.maksPilih.toString(), g.opsi.map { IsianOpsi(it.first, it.second.toString()) }) })
+    }
+    ModalBottomSheet(onDismissRequest = onTutup) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.modifier_editor_judul, p.nama), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.modifier_editor_ket), style = MaterialTheme.typography.bodySmall)
+            grup.forEachIndexed { gi, g ->
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) { KolomTeks(g.nama, { grup[gi] = g.copy(nama = it.take(30)) }, R.string.modifier_nama_grup) }
+                    TextButton(onClick = { grup.removeAt(gi) }) { Text(stringResource(R.string.hapus)) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.modifier_wajib_label), modifier = Modifier.weight(1f))
+                    Switch(checked = g.wajib, onCheckedChange = { grup[gi] = g.copy(wajib = it) })
+                    Column(Modifier.weight(1f)) { KolomAngka(g.maks, { grup[gi] = g.copy(maks = it.take(2)) }, R.string.modifier_maks_pilih) }
+                }
+                g.opsi.forEachIndexed { oi, o ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1.4f)) {
+                            KolomTeks(o.nama, { grup[gi] = g.copy(opsi = g.opsi.toMutableList().also { l -> l[oi] = o.copy(nama = it.take(30)) }) }, R.string.modifier_nama_opsi)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            KolomAngka(o.harga, { grup[gi] = g.copy(opsi = g.opsi.toMutableList().also { l -> l[oi] = o.copy(harga = it.take(7)) }) }, R.string.modifier_harga_opsi)
+                        }
+                        TextButton(onClick = { grup[gi] = g.copy(opsi = g.opsi.filterIndexed { i, _ -> i != oi }) }) { Text(stringResource(R.string.tombol_kurang)) }
+                    }
+                }
+                if (g.opsi.size < com.pospintar.app.data.repository.ATURAN_MODIFIER.OPSI_MAKS) {
+                    TextButton(onClick = { grup[gi] = g.copy(opsi = g.opsi + IsianOpsi("", "0")) }) { Text(stringResource(R.string.modifier_tambah_opsi)) }
+                }
+            }
+            if (grup.size < com.pospintar.app.data.repository.ATURAN_MODIFIER.GRUP_MAKS) {
+                TextButton(onClick = { grup.add(IsianGrup("", false, "1", listOf(IsianOpsi("", "0")))) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.modifier_tambah_grup))
+                }
+            }
+            Button(
+                onClick = {
+                    onSimpan(
+                        grup.map { g ->
+                            com.pospintar.app.data.repository.IsianGrupModifier(
+                                g.nama, g.wajib, g.maks.toIntOrNull() ?: 1, g.opsi.map { it.nama to (it.harga.toLongOrNull() ?: 0L) },
+                            )
+                        }
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.simpan)) }
+        }
+    }
+}
+
 @Composable
 private fun KolomTeks(nilai: String, onUbah: (String) -> Unit, label: Int) {
     OutlinedTextField(value = nilai, onValueChange = onUbah, label = { Text(stringResource(label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
