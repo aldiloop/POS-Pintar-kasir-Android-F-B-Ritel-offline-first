@@ -16,10 +16,7 @@ import com.pospintar.app.data.SecureStoreMemori
 import com.pospintar.app.data.SettingsStore
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.UjiAkunSintetis
-import com.pospintar.app.data.repository.CheckoutUseCase
 import com.pospintar.app.data.repository.HasilKeranjang
-import com.pospintar.app.data.repository.PaymentUseCase
-import com.pospintar.app.data.repository.RoomPortKasir
 import com.pospintar.app.net.HasilHttp
 import com.pospintar.app.net.HttpClientNyata
 import com.pospintar.app.util.KredensialStore
@@ -31,18 +28,18 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * SEMENTARA — bukti H-01 dan H-02 pada kode LAMA. Mengharapkan perilaku benar, jadi pada kode
- * lama harus GAGAL. Dihapus setelah bukti terkumpul. Data sintetis; jaringan hanya ke
- * 127.0.0.1 (port tertutup), tidak menghubungi server mana pun.
+ * Regression H-01 dan H-02 dengan data sintetis. Jaringan hanya ke 127.0.0.1 port tertutup
+ * (tidak menghubungi server mana pun). Database dan DataStore uji terpisah dari aplikasi.
  */
 @RunWith(AndroidJUnit4::class)
-class BuktiH01H02Test {
-    private val namaDb = "uji-bukti-h01.db"
+class JaringanDanVerifikasiTest {
+    private val namaDb = "uji-h01-h02.db"
     private var db: AppDatabase? = null
     private var fileSetelan: File? = null
 
@@ -53,28 +50,38 @@ class BuktiH01H02Test {
         fileSetelan?.delete()
     }
 
-    /** H-01: panggilan HTTP dari main thread (seperti viewModelScope) tidak boleh melempar exception. */
-    @Test
-    fun h01PanggilanHttpDariMainThreadTidakCrash() {
-        var galat: Throwable? = null
+    private fun panggilDariMainThread(blok: suspend () -> HasilHttp): Pair<HasilHttp?, Throwable?> {
         var hasil: HasilHttp? = null
+        var galat: Throwable? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             try {
-                hasil = runBlocking { HttpClientNyata(timeoutMs = 2_000).get("https://127.0.0.1:1/uji") }
+                hasil = runBlocking { blok() }
             } catch (t: Throwable) {
                 galat = t
             }
         }
-        assertNull("H-01: exception di main thread: $galat", galat)
+        return hasil to galat
+    }
+
+    /** H-01: GET dari main thread (seperti viewModelScope) tidak crash, hasilnya galat jaringan biasa. */
+    @Test
+    fun getDariMainThreadTidakCrash() {
+        val (hasil, galat) = panggilDariMainThread { HttpClientNyata(timeoutMs = 2_000).get("https://127.0.0.1:1/uji") }
+        assertNull("exception di main thread: $galat", galat)
         assertTrue("hasil: $hasil", hasil is HasilHttp.GalatJaringan || hasil is HasilHttp.WaktuHabis)
     }
 
-    /**
-     * H-02: susunan PaymentUseCase yang sama persis dengan VerifikasiWorker.kt:43-46 (kode lama)
-     * melunasi order tanpa diskon member, padahal QR ditagih sesudah diskon.
-     */
+    /** H-01: POST (dipakai buat QRIS dan push sync) juga aman dari main thread. */
     @Test
-    fun h02WorkerMempertahankanDiskonMember() = runBlocking {
+    fun postDariMainThreadTidakCrash() {
+        val (hasil, galat) = panggilDariMainThread { HttpClientNyata(timeoutMs = 2_000).post("https://127.0.0.1:1/uji", body = "{}") }
+        assertNull("exception di main thread: $galat", galat)
+        assertTrue("hasil: $hasil", hasil is HasilHttp.GalatJaringan || hasil is HasilHttp.WaktuHabis)
+    }
+
+    private class Dunia(val repo: Repositori, val orderId: String, val ditagih: Long, val paymentId: String)
+
+    private suspend fun siapkanOrderMember(): Dunia {
         val d = UjiAkunSintetis.bukaDb(namaDb).also { db = it }
         val f = File(UjiAkunSintetis.konteks().cacheDir, "uji-h02-${System.nanoTime()}.preferences_pb").also { fileSetelan = it }
         val setelan = SettingsStore(PreferenceDataStoreFactory.create(produceFile = { f }))
@@ -94,16 +101,28 @@ class BuktiH01H02Test {
         repo.shift.bukaShift(o, "kasir-1", 0)
         val orderId = (repo.kasir.keranjang.tambahProduk(o, "kasir-1", "p1", false) as HasilKeranjang.Berhasil).orderId
         val ditagih = repo.kasir.keranjang.aturPelanggan(orderId, "c1")!!.total
-        assertEquals("kontrol: total keranjang sudah didiskon member", 90_000L, ditagih)
         val payment = repo.payment.buatPaymentQris(orderId, "kasir-1", ditagih, "PP-uji-1", "qr-uji", 0L, PenyediaGateway.MIDTRANS)!!
+        return Dunia(repo, orderId, ditagih, payment.id)
+    }
 
-        val port = RoomPortKasir(d)
-        val pakaiWorkerLama = PaymentUseCase(port, CheckoutUseCase(port, kodePerangkat = { null }, bukaShiftOtomatis = { false }))
-        assertTrue(pakaiWorkerLama.terapkanHasilGateway(payment.id, StatusGateway.SUCCESS, ditagih, "kasir-1", false))
+    /** H-02: worker memakai PaymentUseCase aplikasi yang sama, bukan susunan baru tanpa promo. */
+    @Test
+    fun workerMemakaiPaymentUseCaseAplikasi() = runBlocking {
+        val w = siapkanOrderMember()
+        assertSame(w.repo.payment, VerifikasiWorker.paymentUseCase(w.repo))
+    }
 
-        val akhir = d.orderDao().ambilOrder(orderId)!!
+    /** H-02: QRIS lunas lewat jalur worker tetap memakai total yang ditagih (diskon member tidak hilang). */
+    @Test
+    fun lunasLewatJalurWorkerMempertahankanDiskonMember() = runBlocking {
+        val w = siapkanOrderMember()
+        assertEquals("kontrol: total keranjang sudah didiskon member", 90_000L, w.ditagih)
+        val pakai = VerifikasiWorker.paymentUseCase(w.repo)
+        assertTrue(pakai.terapkanHasilGateway(w.paymentId, StatusGateway.SUCCESS, w.ditagih, "kasir-1", false))
+        val akhir = db!!.orderDao().ambilOrder(w.orderId)!!
         assertEquals(StatusOrder.PAID, akhir.status)
-        assertEquals("H-02: total lunas harus = yang dibayar pelanggan", ditagih, akhir.total)
-        assertEquals("H-02: diskon member hilang", 10_000L, akhir.diskonMember)
+        assertEquals(w.ditagih, akhir.total)
+        assertEquals(10_000L, akhir.diskonMember)
+        assertEquals(0L, w.repo.payment.sisaBayar(w.orderId))
     }
 }
