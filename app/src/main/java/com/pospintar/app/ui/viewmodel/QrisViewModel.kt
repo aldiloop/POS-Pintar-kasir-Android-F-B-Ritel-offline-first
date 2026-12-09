@@ -55,6 +55,8 @@ data class QrisState(
     val jumlah: Long = 0,
     /** true bila QR statis dipakai karena HP offline walau gateway tersedia (R48-AC2). */
     val offline: Boolean = false,
+    /** Uang sudah diterima tetapi transaksi menunggu tinjauan Owner/Manager (H-03, M-08). */
+    val perluTinjau: Boolean = false,
 )
 
 /**
@@ -104,6 +106,13 @@ class QrisViewModel(
             return
         }
         val kasir = sesi.sesi.value?.userId ?: return
+        // H-03/M-08: uang gateway sudah diterima, transaksi menunggu tinjauan → jangan tagih lagi.
+        if (order.perluTinjauBayar) {
+            _state.update {
+                it.copy(sedangMemuat = false, status = StatusGateway.SUCCESS, perluTinjau = true, pesan = Pesan(R.string.qris_perlu_tinjau))
+            }
+            return
+        }
         val sisa = repo.payment.sisaBayar(orderId)
         if (sisa <= 0) {
             _state.update { it.copy(sedangMemuat = false, lunasOrderId = orderId) }
@@ -175,12 +184,17 @@ class QrisViewModel(
                             StatusGateway.SUCCESS -> it.copy(
                                 status = StatusGateway.SUCCESS,
                                 lunasOrderId = if (verifikasi.lunas) orderId else null,
-                                pesan = if (verifikasi.nominalTidakCocok) Pesan(R.string.qris_nominal_tidak_cocok)
-                                else Pesan(R.string.qris_lunas, galat = false),
+                                perluTinjau = verifikasi.perluTinjau,
+                                pesan = when {
+                                    verifikasi.nominalTidakCocok -> Pesan(R.string.qris_nominal_tidak_cocok)
+                                    verifikasi.perluTinjau -> Pesan(R.string.qris_perlu_tinjau)
+                                    else -> Pesan(R.string.qris_lunas, galat = false)
+                                },
                             )
                             StatusGateway.FAILED -> it.copy(status = StatusGateway.FAILED, pesan = Pesan(R.string.qris_gagal_bayar))
                             StatusGateway.EXPIRED -> it.copy(status = StatusGateway.EXPIRED, pesan = Pesan(R.string.qris_kedaluwarsa))
-                            StatusGateway.PENDING -> it
+                            // L-13: internet bermasalah sampai QR kedaluwarsa; worker mengecek lagi nanti.
+                            StatusGateway.PENDING -> it.copy(status = StatusGateway.EXPIRED, pesan = Pesan(R.string.qris_belum_terverifikasi))
                         }
                     }
                 }
@@ -211,7 +225,11 @@ class QrisViewModel(
             )).batalkanDanCekUlang(paymentId, gateway, kasir, settings.izinkanStokMinus.first())
             _state.update {
                 when (hasil.statusAkhir) {
-                    StatusGateway.SUCCESS -> it.copy(status = StatusGateway.SUCCESS, lunasOrderId = if (hasil.lunas) orderId else null, pesan = Pesan(R.string.qris_lunas, galat = false))
+                    StatusGateway.SUCCESS -> it.copy(
+                        status = StatusGateway.SUCCESS, lunasOrderId = if (hasil.lunas) orderId else null,
+                        perluTinjau = hasil.perluTinjau,
+                        pesan = if (hasil.perluTinjau) Pesan(R.string.qris_perlu_tinjau) else Pesan(R.string.qris_lunas, galat = false),
+                    )
                     else -> it.copy(status = StatusGateway.EXPIRED, pesan = Pesan(R.string.qris_dibatalkan))
                 }
             }

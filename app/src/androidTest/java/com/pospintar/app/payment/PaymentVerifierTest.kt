@@ -132,7 +132,8 @@ class PaymentVerifierTest {
         val hasil = verifier.verifikasi(paymentId, gateway, "kasir-1", false)
         assertEquals(StatusGateway.EXPIRED, hasil.statusAkhir)
         assertFalse(hasil.lunas)
-        assertEquals(StatusBayar.EXPIRED, db.orderDao().ambilPaymentById(paymentId)!!.status)
+        // M-07: gateway belum menyatakan kedaluwarsa → Payment tetap PENDING (worker masih mengecek).
+        assertEquals(StatusBayar.PENDING, db.orderDao().ambilPaymentById(paymentId)!!.status)
         assertEquals(StatusOrder.OPEN, db.orderDao().ambilOrder("ord-1")!!.status)
     }
 

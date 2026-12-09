@@ -627,6 +627,9 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
 
     /** Daftar transaksi yang perlu dicek mutasinya (T13A.9). */
     fun observePerluCekMutasi(outletId: String): Flow<List<Order>> = db.laporanDao().observePerluCekMutasi(outletId)
+
+    /** Transaksi dengan pembayaran gateway yang perlu ditinjau Owner/Manager (H-03, M-08). */
+    fun observePerluTinjauBayar(outletId: String): Flow<List<Order>> = db.laporanDao().observePerluTinjauBayar(outletId)
 }
 
 /** Arus kas periode (T16.2, R23-AC2). */

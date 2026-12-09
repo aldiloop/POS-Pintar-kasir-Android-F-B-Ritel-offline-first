@@ -440,6 +440,7 @@ fun PosNavHost(
             onPengaturan = { tampilLainnya = false; navController.navigate(Rute.PENGATURAN.path) },
             onLaporanPajak = { tampilLainnya = false; navController.navigate(Rute.LAPORAN_PAJAK.path) },
             onPaketBackup = { tampilLainnya = false; navController.navigate(Rute.PAKET_BACKUP.path) },
+            onCekMutasi = { tampilLainnya = false; navController.navigate(Rute.CEK_MUTASI.path) },
         )
     }
     if (tampilAkun) {

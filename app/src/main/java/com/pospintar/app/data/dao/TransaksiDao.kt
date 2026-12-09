@@ -81,17 +81,18 @@ interface OrderDao {
 
     /**
      * Keranjang aktif kasir (T8.1, R7-AC6): Order OPEN tanpa meja milik kasir ini. Bertahan dari
-     * kill proses karena tersimpan di Room.
+     * kill proses karena tersimpan di Room. Order yang sudah dibayar lewat gateway tetapi menunggu
+     * tinjauan (perluTinjauBayar, H-03) tidak dipakai lagi sebagai keranjang.
      */
     @Query(
         "SELECT * FROM orders WHERE outletId = :outletId AND kasirId = :kasirId AND status = 'OPEN' " +
-            "AND tableId IS NULL AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1"
+            "AND tableId IS NULL AND perluTinjauBayar = 0 AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1"
     )
     suspend fun keranjangAktif(outletId: String, kasirId: String): Order?
 
     @Query(
         "SELECT * FROM orders WHERE outletId = :outletId AND kasirId = :kasirId AND status = 'OPEN' " +
-            "AND tableId IS NULL AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1"
+            "AND tableId IS NULL AND perluTinjauBayar = 0 AND deletedAt IS NULL ORDER BY updatedAt DESC LIMIT 1"
     )
     fun observeKeranjangAktif(outletId: String, kasirId: String): Flow<Order?>
 
@@ -238,7 +239,7 @@ interface ShiftDao {
     @Query(
         "SELECT COALESCE(SUM(p.jumlah - p.kembalian), 0) FROM payments p JOIN orders o ON o.id = p.orderId " +
             "WHERE o.shiftId = :shiftId AND p.metode = 'CASH' AND p.status = 'SUCCESS' " +
-            "AND p.deletedAt IS NULL AND o.deletedAt IS NULL"
+            "AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL AND o.deletedAt IS NULL"
     )
     suspend fun tunaiBersihShift(shiftId: String): Long
 
@@ -266,7 +267,7 @@ interface ShiftDao {
     @Query(
         "SELECT p.metode AS metode, COALESCE(SUM(p.jumlah - p.kembalian), 0) AS total FROM payments p " +
             "JOIN orders o ON o.id = p.orderId WHERE o.shiftId = :shiftId AND p.status = 'SUCCESS' " +
-            "AND p.deletedAt IS NULL AND o.deletedAt IS NULL GROUP BY p.metode"
+            "AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL AND o.deletedAt IS NULL GROUP BY p.metode"
     )
     suspend fun penjualanPerMetodeShift(shiftId: String): List<KasPerMetode>
 
@@ -382,7 +383,7 @@ interface LaporanDao {
     @Query(
         "SELECT p.metode AS metode, COALESCE(SUM(p.jumlah - p.kembalian), 0) AS total FROM payments p " +
             "JOIN orders o ON o.id = p.orderId WHERE o.outletId = :outletId AND o.status = 'PAID' " +
-            "AND o.deletedAt IS NULL AND p.status = 'SUCCESS' AND p.deletedAt IS NULL " +
+            "AND o.deletedAt IS NULL AND p.status = 'SUCCESS' AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL " +
             "AND o.dibayarPada BETWEEN :dari AND :sampai GROUP BY p.metode"
     )
     suspend fun kasMasukPerMetode(outletId: String, dari: Long, sampai: Long): List<KasPerMetode>
@@ -444,4 +445,10 @@ interface LaporanDao {
         "SELECT * FROM orders WHERE outletId = :outletId AND perluCekMutasi = 1 AND deletedAt IS NULL ORDER BY dibayarPada DESC"
     )
     fun observePerluCekMutasi(outletId: String): Flow<List<Order>>
+
+    /** Transaksi yang uang gateway-nya sudah diterima tetapi perlu ditinjau (H-03, M-08). */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND perluTinjauBayar = 1 AND deletedAt IS NULL ORDER BY updatedAt DESC"
+    )
+    fun observePerluTinjauBayar(outletId: String): Flow<List<Order>>
 }
