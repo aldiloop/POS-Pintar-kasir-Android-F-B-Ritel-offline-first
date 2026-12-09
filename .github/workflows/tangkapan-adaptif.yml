@@ -5,6 +5,9 @@ name: Tangkapan Adaptif
 
 on:
   workflow_dispatch:
+  # SEMENTARA (uji H-01/H-02): dihapus lagi setelah pengujian selesai.
+  push:
+    branches: [perbaikan-h01-jaringan-main-thread]
 
 permissions:
   contents: read
@@ -49,6 +52,7 @@ jobs:
             adb shell wm density 280
             adb install -r "$(ls app/build/outputs/apk/demo/debug/*.apk | head -1)"
             adb install -r "$(ls app/build/outputs/apk/androidTest/demo/debug/*.apk | head -1)"
+            adb shell am instrument -w -e class com.pospintar.app.payment.BuktiH01H02Test com.pospintar.app.demo.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-h01.log
             adb shell am instrument -w -e class com.pospintar.app.ui.adaptif.TangkapLayarAdaptifTest com.pospintar.app.demo.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             adb shell wm size 1080x1920
             adb shell wm density 480
@@ -56,6 +60,8 @@ jobs:
             mkdir -p tangkapan
             adb pull /sdcard/Android/data/com.pospintar.app.demo.debug/files/tangkapan tangkapan/ || true
             cp instrument.log tangkapan/ || true
+            cp instrument-h01.log tangkapan/ || true
+            grep -q "^OK (" instrument-h01.log
 
       - name: Unggah tangkapan
         if: always()
