@@ -64,6 +64,15 @@ data class Order(
     val catatan: String? = null,
     /** true jika ada pembayaran konfirmasi manual yang belum dicek mutasinya (R39-AC9). */
     val perluCekMutasi: Boolean = false,
+    /**
+     * true bila uang gateway sudah diterima tetapi penjualan belum bisa diselesaikan (stok kurang /
+     * tanpa shift), atau ada pembayaran ganda. Owner/Manager meninjau: lanjutkan penjualan atau
+     * kembalikan uang (H-03, M-08). Order bertanda ini tidak dipakai sebagai keranjang aktif. v12.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val perluTinjauBayar: Boolean = false,
+    /** Kode alasan tinjauan: STOK_KURANG, BAHAN_KURANG, TANPA_SHIFT, PEMBAYARAN_GANDA, LAINNYA. v12. */
+    val alasanTinjauBayar: String? = null,
     /** Bill tujuan bila status MERGED (R13-AC2). */
     val digabungKeId: String? = null,
     /** Bill induk untuk sub-bill split per item (R14-AC1). */
@@ -153,6 +162,13 @@ data class Payment(
     val dicekMutasiOleh: String? = null,
     val dicekMutasiPada: Long? = null,
     val hasilCekMutasi: HasilCekMutasi? = null,
+    /**
+     * Uang pembayaran ini sudah dikembalikan ke pelanggan di luar aplikasi (refund lewat dashboard
+     * gateway/transfer), dicatat saat tinjauan pembayaran (H-03, M-08). Tidak dihitung lagi sebagai
+     * uang masuk. v12.
+     */
+    val dikembalikanPada: Long? = null,
+    val dikembalikanOleh: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,

@@ -53,6 +53,8 @@ import com.pospintar.app.data.dao.UserDao
  * - v10: `products.fotoPath`, `outlets/orders.pembulatan`, `order_items.modifierTeks/modifierKunci`,
  *   tabel `modifier_groups`, `modifier_options` (R48).
  * - v11: `customers.persetujuanPada`, `customers.dianonimkanPada` (UU PDP, R49).
+ * - v12: `orders.perluTinjauBayar/alasanTinjauBayar`, `payments.dikembalikanPada/dikembalikanOleh`
+ *   (tinjauan pembayaran QRIS: H-03, M-08).
  */
 @Database(
     entities = [
@@ -92,7 +94,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tokoDao(): TokoDao
 
     companion object {
-        const val VERSI = 11
+        const val VERSI = 12
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -293,10 +295,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Tinjauan pembayaran gateway (H-03, M-08). Default 0 / NULL = data lama tanpa tinjauan. */
+        val MIGRASI_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `perluTinjauBayar` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `alasanTinjauBayar` TEXT")
+                db.execSQL("ALTER TABLE `payments` ADD COLUMN `dikembalikanPada` INTEGER")
+                db.execSQL("ALTER TABLE `payments` ADD COLUMN `dikembalikanOleh` TEXT")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
         val MIGRASI = arrayOf(
             MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8, MIGRASI_8_9,
-            MIGRASI_9_10, MIGRASI_10_11,
+            MIGRASI_9_10, MIGRASI_10_11, MIGRASI_11_12,
         )
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TableRestaurant
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -204,11 +205,16 @@ fun LembarLainnya(
     onPengaturan: () -> Unit,
     onLaporanPajak: () -> Unit,
     onPaketBackup: () -> Unit,
+    /** Cek mutasi + tinjauan pembayaran QRIS (H-03, M-08); Owner/Manager. */
+    onCekMutasi: () -> Unit,
 ) {
     // HP: bottom sheet; tablet: dialog (R50-AC4). Isi sudah dapat digulir.
     AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.nav_lainnya)) {
         if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
             BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
+        }
+        if (RoleGuard.boleh(peran, Permission.TANDAI_CEK_MUTASI)) {
+            BarisLembar(Icons.Filled.Verified, stringResource(R.string.menu_cek_mutasi_tinjau), onCekMutasi)
         }
         // Simulasi PPh Final 0,5% memakai omzet semua outlet (R49-AC1) → Owner.
         if (RoleGuard.boleh(peran, Permission.LAPORAN_SEMUA_OUTLET)) {

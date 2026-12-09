@@ -65,6 +65,14 @@ object AksiAudit {
     const val KONFIRMASI_MANUAL = "KONFIRMASI_MANUAL"
     const val NOMINAL_TIDAK_COCOK = "NOMINAL_TIDAK_COCOK"
     const val CEK_MUTASI = "CEK_MUTASI"
+    /** Uang gateway diterima tetapi penjualan belum bisa diselesaikan (H-03). */
+    const val BAYAR_PERLU_TINJAU = "BAYAR_PERLU_TINJAU"
+    /** Gateway SUCCESS untuk transaksi yang sudah lunas/batal atau sudah tertutup penuh (M-08). */
+    const val PEMBAYARAN_GANDA = "PEMBAYARAN_GANDA"
+    /** Tinjauan: penjualan dilanjutkan oleh Owner/Manager (H-03). */
+    const val TINJAU_BAYAR_LANJUT = "TINJAU_BAYAR_LANJUT"
+    /** Tinjauan: uang dicatat sudah dikembalikan ke pelanggan (H-03, M-08). */
+    const val TINJAU_BAYAR_KEMBALI = "TINJAU_BAYAR_KEMBALI"
     const val RESET_PIN_KODE_PEMULIHAN = "RESET_PIN_KODE_PEMULIHAN"
     const val BUAT_ULANG_KODE_PEMULIHAN = "BUAT_ULANG_KODE_PEMULIHAN"
     const val RESTORE_BACKUP = "RESTORE_BACKUP"

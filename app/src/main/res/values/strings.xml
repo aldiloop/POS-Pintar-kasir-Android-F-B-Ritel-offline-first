@@ -550,6 +550,26 @@
     <string name="cek_mutasi_tidak_ditemukan">Tidak ditemukan</string>
     <string name="cek_mutasi_tersimpan">Hasil cek mutasi tersimpan.</string>
     <string name="cek_mutasi_gagal">Gagal menyimpan. Coba lagi.</string>
+    <!-- Tinjauan pembayaran gateway (H-03 opsi B, M-08) -->
+    <string name="menu_cek_mutasi_tinjau">Cek mutasi &amp; tinjauan bayar</string>
+    <string name="tinjau_bayar_judul">Pembayaran perlu ditinjau</string>
+    <string name="tinjau_bayar_alasan_stok">Uang QRIS sudah diterima, tetapi stok barang kurang.</string>
+    <string name="tinjau_bayar_alasan_bahan">Uang QRIS sudah diterima, tetapi bahan baku kurang.</string>
+    <string name="tinjau_bayar_alasan_shift">Uang QRIS sudah diterima, tetapi shift kasir belum dibuka atau sudah ditutup.</string>
+    <string name="tinjau_bayar_alasan_ganda">Pembayaran ganda: QRIS masuk untuk transaksi yang sudah lunas atau dibatalkan.</string>
+    <string name="tinjau_bayar_alasan_lain">Uang QRIS sudah diterima, tetapi penjualan belum bisa diselesaikan.</string>
+    <string name="tinjau_bayar_dibayar">Uang diterima: %1$s</string>
+    <string name="tinjau_bayar_lanjutkan">Lanjutkan penjualan</string>
+    <string name="tinjau_bayar_kembalikan">Uang sudah dikembalikan</string>
+    <string name="tinjau_bayar_konfirmasi_lanjut">Barang tetap diserahkan ke pelanggan dan struk diterbitkan. Stok boleh menjadi minus. Bila barang diganti, pakai Tukar Barang di struk. Lanjutkan?</string>
+    <string name="tinjau_bayar_konfirmasi_kembali">Kembalikan uang pelanggan dulu lewat dashboard gateway atau transfer. Setelah ditandai, uang ini tidak dihitung sebagai pemasukan dan transaksi yang belum selesai dibatalkan. Tandai sekarang?</string>
+    <string name="tinjau_bayar_lunas">Penjualan diselesaikan. Struk %1$s terbit.</string>
+    <string name="tinjau_bayar_dikembalikan">Pengembalian uang tercatat.</string>
+    <string name="tinjau_bayar_tanpa_shift">Buka shift Anda dulu, lalu coba lagi.</string>
+    <string name="tinjau_bayar_tidak_bisa">Penjualan tidak bisa dilanjutkan. Pilih \"Uang sudah dikembalikan\".</string>
+    <string name="tinjau_bayar_tanpa_wewenang">Hanya Owner atau Manager outlet ini yang boleh meninjau pembayaran.</string>
+    <string name="qris_perlu_tinjau">Uang sudah diterima, tetapi transaksi belum bisa diselesaikan. Minta Owner/Manager membuka menu Cek mutasi &amp; tinjauan bayar. Jangan tagih pelanggan lagi.</string>
+    <string name="qris_belum_terverifikasi">Status pembayaran belum bisa dicek karena internet bermasalah. Aplikasi akan mengecek lagi otomatis. Jangan tagih ulang sebelum dicek.</string>
     <string name="checkout_uang_kurang">Uang diterima kurang dari total %1$s.</string>
     <string name="checkout_butuh_shift">Buka shift dulu sebelum checkout (atau nyalakan \"Buka shift otomatis\" di layar Shift).</string>
     <string name="checkout_gagal_data_utuh">Checkout gagal. Data transaksi tetap utuh, silakan coba lagi.</string>

@@ -52,7 +52,8 @@ jobs:
             adb shell wm density 280
             adb install -r "$(ls app/build/outputs/apk/demo/debug/*.apk | head -1)"
             adb install -r "$(ls app/build/outputs/apk/androidTest/demo/debug/*.apk | head -1)"
-            adb shell am instrument -w -e class com.pospintar.app.payment.BuktiH03Test com.pospintar.app.demo.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-h03.log
+            adb shell am instrument -w -e class com.pospintar.app.payment.TinjauanBayarQrisTest,com.pospintar.app.payment.JaringanDanVerifikasiTest com.pospintar.app.demo.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-h03.log
+            adb shell am instrument -w -e class com.pospintar.app.payment.PaymentVerifierTest com.pospintar.app.demo.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument-verifier.log || true
             adb shell am instrument -w -e class com.pospintar.app.ui.adaptif.TangkapLayarAdaptifTest com.pospintar.app.demo.debug.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
             adb shell wm size 1080x1920
             adb shell wm density 480
@@ -61,6 +62,7 @@ jobs:
             adb pull /sdcard/Android/data/com.pospintar.app.demo.debug/files/tangkapan tangkapan/ || true
             cp instrument.log tangkapan/ || true
             cp instrument-h03.log tangkapan/ || true
+            cp instrument-verifier.log tangkapan/ || true
             grep -q "^OK (" instrument-h03.log
 
       - name: Unggah tangkapan

@@ -150,6 +150,13 @@ fun QrisScreen(
                 }
                 StatusGateway.SUCCESS -> {
                     Text(stringResource(R.string.qris_lunas), style = MaterialTheme.typography.titleMedium)
+                    if (s.perluTinjau) {
+                        Text(
+                            stringResource(R.string.qris_perlu_tinjau),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
                 else -> {
                     Button(

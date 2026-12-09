@@ -419,6 +419,8 @@ class PenerapPull(private val db: AppDatabase) {
                 poinDitukar = n(p, "poinDitukar") ?: lokal?.poinDitukar ?: 0,
                 catatan = s(p, "catatan") ?: lokal?.catatan,
                 perluCekMutasi = b(p, "perluCekMutasi") ?: lokal?.perluCekMutasi ?: false,
+                perluTinjauBayar = b(p, "perluTinjauBayar") ?: lokal?.perluTinjauBayar ?: false,
+                alasanTinjauBayar = s(p, "alasanTinjauBayar") ?: lokal?.alasanTinjauBayar,
                 digabungKeId = s(p, "digabungKeId") ?: lokal?.digabungKeId,
                 splitDariId = s(p, "splitDariId") ?: lokal?.splitDariId,
                 dibayarPada = n(p, "dibayarPada") ?: lokal?.dibayarPada,
@@ -484,6 +486,8 @@ class PenerapPull(private val db: AppDatabase) {
                     dicekMutasiOleh = s(p, "dicekMutasiOleh") ?: lokal?.dicekMutasiOleh,
                     dicekMutasiPada = n(p, "dicekMutasiPada") ?: lokal?.dicekMutasiPada,
                     hasilCekMutasi = s(p, "hasilCekMutasi")?.let { runCatching { com.pospintar.app.data.HasilCekMutasi.valueOf(it) }.getOrNull() } ?: lokal?.hasilCekMutasi,
+                    dikembalikanPada = n(p, "dikembalikanPada") ?: lokal?.dikembalikanPada,
+                    dikembalikanOleh = s(p, "dikembalikanOleh") ?: lokal?.dikembalikanOleh,
                     updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,
                 )
         )

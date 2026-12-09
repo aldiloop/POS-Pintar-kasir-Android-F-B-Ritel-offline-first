@@ -133,7 +133,8 @@ class CheckoutUseCase(
         izinkanStokMinus: Boolean,
     ): HasilCheckout = port.transaksi {
         val awal = port.ambilOrder(orderId)
-        if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null) {
+        // perluTinjauBayar: uang gateway sudah diterima → jangan tagih lagi (H-03, M-08).
+        if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null || awal.perluTinjauBayar) {
             return@transaksi HasilCheckout.TidakDitemukan
         }
         val items = port.ambilItem(orderId)

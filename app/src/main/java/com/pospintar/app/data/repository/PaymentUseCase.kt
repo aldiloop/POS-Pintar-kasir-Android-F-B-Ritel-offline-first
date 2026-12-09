@@ -62,6 +62,28 @@ sealed interface HasilKasbon {
     data object TanpaShift : HasilKasbon
 }
 
+/** Kode [com.pospintar.app.data.Order.alasanTinjauBayar] (H-03, M-08). */
+object AlasanTinjauBayar {
+    const val STOK_KURANG = "STOK_KURANG"
+    const val BAHAN_KURANG = "BAHAN_KURANG"
+    const val TANPA_SHIFT = "TANPA_SHIFT"
+    const val PEMBAYARAN_GANDA = "PEMBAYARAN_GANDA"
+    const val LAINNYA = "LAINNYA"
+}
+
+/** Hasil tinjauan pembayaran gateway oleh Owner/Manager (H-03 opsi B, M-08). */
+sealed interface HasilTinjauBayar {
+    data class Lunas(val nomorStruk: String) : HasilTinjauBayar
+    data object Dikembalikan : HasilTinjauBayar
+    data object TidakDitemukan : HasilTinjauBayar
+    /** Bukan Owner/Manager aktif di outlet ini. */
+    data object TanpaWewenang : HasilTinjauBayar
+    /** Peninjau belum punya shift terbuka (dan buka shift otomatis mati). */
+    data object TanpaShift : HasilTinjauBayar
+    /** Order sudah tidak terbuka / tagihan belum tertutup — pilih "uang dikembalikan". */
+    data object TidakBisaDilanjutkan : HasilTinjauBayar
+}
+
 /**
  * Pembayaran non-tunai-penuh (T13.2, T13A.5–T13A.7; R15, R39).
  *
@@ -94,7 +116,7 @@ class PaymentUseCase(
         penyedia: com.pospintar.app.data.PenyediaGateway,
     ): Payment? = port.transaksi {
         val order = port.ambilOrder(orderId) ?: return@transaksi null
-        if (order.status != StatusOrder.OPEN) return@transaksi null
+        if (order.status != StatusOrder.OPEN || order.perluTinjauBayar) return@transaksi null
         val t = jam.sekarang()
         val payment = Payment(
             id = idBaru(), outletId = order.outletId, orderId = order.id, metode = MetodeBayar.QRIS,
@@ -121,7 +143,9 @@ class PaymentUseCase(
         izinkanStokMinus: Boolean,
     ): HasilKasbon = port.transaksi {
         val awal = port.ambilOrder(orderId)
-        if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null) return@transaksi HasilKasbon.TidakDitemukan
+        if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null || awal.perluTinjauBayar) {
+            return@transaksi HasilKasbon.TidakDitemukan
+        }
         val pelanggan = customerId?.let { port.ambilCustomer(it) }
             ?.takeIf { it.deletedAt == null && it.outletId == awal.outletId }
             ?: return@transaksi HasilKasbon.TanpaPelanggan
@@ -165,7 +189,7 @@ class PaymentUseCase(
      */
     suspend fun bayarTunaiPorsi(orderId: String, kasirId: String, porsi: Long, diterima: Long): HasilBayarSebagian = port.transaksi {
         val order = port.ambilOrder(orderId)
-        if (order == null || order.status != StatusOrder.OPEN) return@transaksi HasilBayarSebagian.TidakDitemukan
+        if (order == null || order.status != StatusOrder.OPEN || order.perluTinjauBayar) return@transaksi HasilBayarSebagian.TidakDitemukan
         if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilBayarSebagian.KeranjangKosong
         val sisa = sisaBayar(orderId)
         if (porsi <= 0 || porsi >= sisa || diterima < porsi) return@transaksi HasilBayarSebagian.JumlahTidakValid
@@ -180,11 +204,11 @@ class PaymentUseCase(
         HasilBayarSebagian.Berhasil(lunas = false, kembalian = diterima - porsi, nomorStruk = null)
     }
 
-    /** Sisa yang belum dibayar: total − Σ Payment SUCCESS (jumlah − kembalian). */
+    /** Sisa yang belum dibayar: total − Σ Payment SUCCESS yang belum dikembalikan (jumlah − kembalian). */
     suspend fun sisaBayar(orderId: String): Long {
         val order = port.ambilOrder(orderId) ?: return 0
         val dibayar = port.ambilPayment(orderId)
-            .filter { it.status == StatusBayar.SUCCESS }
+            .filter { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null }
             .sumOf { it.jumlah - it.kembalian }
         return (order.total - dibayar).coerceAtLeast(0)
     }
@@ -203,7 +227,7 @@ class PaymentUseCase(
         izinkanStokMinus: Boolean,
     ): HasilBayarSebagian = port.transaksi {
         val order = port.ambilOrder(orderId)
-        if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null) {
+        if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null || order.perluTinjauBayar) {
             return@transaksi HasilBayarSebagian.TidakDitemukan
         }
         if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilBayarSebagian.KeranjangKosong
@@ -249,7 +273,7 @@ class PaymentUseCase(
         izinkanStokMinus: Boolean = false,
     ): HasilManual = port.transaksi {
         val order = port.ambilOrder(orderId)
-        if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null) {
+        if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null || order.perluTinjauBayar) {
             return@transaksi HasilManual.TidakDitemukan
         }
         if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilManual.KeranjangKosong
@@ -356,15 +380,22 @@ class PaymentUseCase(
      * Rekonsiliasi otomatis (T13A.10, R39-AC12): pembayaran manual yang punya gatewayOrderId
      * dicek ke gateway saat kembali online. Bila gateway SUCCESS (nominal cocok), verifikasi
      * berubah MANUAL → GATEWAY dan flag perluCekMutasi pada Order dihapus.
+     *
+     * L-11: panggilan jaringan ke gateway dilakukan DI LUAR transaksi database, supaya transaksi
+     * tulis lain (checkout kasir) tidak tertahan selama gateway lambat. Data dibaca ulang dan
+     * diperiksa lagi di dalam transaksi sebelum diubah.
      */
-    suspend fun rekonsiliasiManual(paymentId: String, gateway: com.pospintar.app.payment.PaymentGateway): Boolean =
-        port.transaksi {
+    suspend fun rekonsiliasiManual(paymentId: String, gateway: com.pospintar.app.payment.PaymentGateway): Boolean {
+        val awal = port.ambilPaymentById(paymentId) ?: return false
+        if (awal.status != StatusBayar.SUCCESS || awal.verifikasi != Verifikasi.MANUAL) return false
+        val gatewayOrderId = awal.gatewayOrderId ?: return false
+        val hasil = gateway.cekStatus(gatewayOrderId)
+        if (hasil !is com.pospintar.app.payment.HasilCekStatus.Status) return false
+        if (hasil.status != com.pospintar.app.payment.StatusGateway.SUCCESS) return false
+        return port.transaksi {
             val payment = port.ambilPaymentById(paymentId) ?: return@transaksi false
             if (payment.status != StatusBayar.SUCCESS || payment.verifikasi != Verifikasi.MANUAL) return@transaksi false
-            val gatewayOrderId = payment.gatewayOrderId ?: return@transaksi false
-            val hasil = gateway.cekStatus(gatewayOrderId)
-            if (hasil !is com.pospintar.app.payment.HasilCekStatus.Status) return@transaksi false
-            if (hasil.status != com.pospintar.app.payment.StatusGateway.SUCCESS) return@transaksi false
+            if (payment.gatewayOrderId != gatewayOrderId) return@transaksi false
             if (hasil.jumlah != null && hasil.jumlah != payment.jumlah) return@transaksi false
             val t = jam.sekarang()
             val baru = payment.copy(verifikasi = Verifikasi.GATEWAY, updatedAt = t, syncStatus = SyncStatus.PENDING)
@@ -388,11 +419,18 @@ class PaymentUseCase(
             )
             true
         }
+    }
 
     /**
      * Terapkan hasil gateway ke satu Payment PENDING (dipakai PaymentVerifier, T13A.4).
      * SUCCESS hanya bila jumlah gateway cocok persis dengan Payment (V5); bila tidak cocok,
      * Payment tetap PENDING + AuditLog NOMINAL_TIDAK_COCOK, dan Order tidak lunas.
+     *
+     * Uang yang sudah dikonfirmasi gateway selalu dicatat SUCCESS (uangnya nyata). Bila penjualan
+     * tidak bisa diselesaikan (stok/bahan kurang, tanpa shift) — H-03 — atau pembayaran ini
+     * ternyata ganda (order sudah lunas/batal atau sudah tertutup penuh) — M-08 — Order ditandai
+     * [Order.perluTinjauBayar] + AuditLog, agar Owner/Manager memutuskan: lanjutkan penjualan atau
+     * kembalikan uang. Mengembalikan true hanya bila Order kini lunas atau pembayaran sebagian sah.
      */
     suspend fun terapkanHasilGateway(
         paymentId: String,
@@ -419,14 +457,37 @@ class PaymentUseCase(
                     )
                     return@transaksi false
                 }
+                val order = port.ambilOrder(payment.orderId)
+                // M-08: order sudah tidak terbuka, atau tagihannya sudah tertutup pembayaran lain.
+                val ganda = order == null || order.deletedAt != null || order.status != StatusOrder.OPEN ||
+                    sisaBayar(payment.orderId) <= 0
                 val sukses = payment.copy(
                     status = StatusBayar.SUCCESS, verifikasi = Verifikasi.GATEWAY,
                     updatedAt = t, syncStatus = SyncStatus.PENDING,
                 )
                 port.simpanPayment(sukses)
                 port.antrekanSync(PayloadSync.payment(sukses, t))
+                if (ganda) {
+                    tandaiPerluTinjau(
+                        payment, kasirId, AksiAudit.PEMBAYARAN_GANDA, AlasanTinjauBayar.PEMBAYARAN_GANDA,
+                        "payment=${payment.id}; jumlah=${payment.jumlah}; statusOrder=${order?.status}", t,
+                    )
+                    return@transaksi false
+                }
                 if (sisaBayar(payment.orderId) > 0) return@transaksi true
-                checkout.tandaiLunas(payment.orderId, kasirId, izinkanStokMinus) is HasilCheckout.Berhasil
+                val alasan = when (val h = checkout.tandaiLunas(payment.orderId, kasirId, izinkanStokMinus)) {
+                    is HasilCheckout.Berhasil -> return@transaksi true
+                    is HasilCheckout.StokKurang -> AlasanTinjauBayar.STOK_KURANG to "produk=${h.namaProduk}; sisa=${h.sisa}"
+                    is HasilCheckout.BahanKurang -> AlasanTinjauBayar.BAHAN_KURANG to "bahan=${h.namaBahan}; menu=${h.namaMenu}"
+                    HasilCheckout.TanpaShift -> AlasanTinjauBayar.TANPA_SHIFT to "kasir=$kasirId"
+                    else -> AlasanTinjauBayar.LAINNYA to h.toString().take(80)
+                }
+                // H-03: uang sudah masuk tetapi penjualan belum selesai → tinjauan, bukan diam.
+                tandaiPerluTinjau(
+                    payment, kasirId, AksiAudit.BAYAR_PERLU_TINJAU, alasan.first,
+                    "payment=${payment.id}; jumlah=${payment.jumlah}; ${alasan.second}", t,
+                )
+                false
             }
             com.pospintar.app.payment.StatusGateway.FAILED -> {
                 val gagal = payment.copy(status = StatusBayar.FAILED, updatedAt = t, syncStatus = SyncStatus.PENDING)
@@ -442,5 +503,125 @@ class PaymentUseCase(
             }
             com.pospintar.app.payment.StatusGateway.PENDING -> false
         }
+    }
+    /** Tandai Order perlu ditinjau + AuditLog (ikut sync). Order tidak ada → audit saja. */
+    private suspend fun tandaiPerluTinjau(
+        payment: Payment,
+        userId: String,
+        aksi: String,
+        alasan: String,
+        detail: String,
+        t: Long,
+    ) {
+        port.ambilOrder(payment.orderId)?.let { o ->
+            val baru = o.copy(perluTinjauBayar = true, alasanTinjauBayar = alasan, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            port.simpanOrder(baru)
+            port.antrekanSync(PayloadSync.order(baru, t))
+        }
+        val log = AuditLog(
+            id = idBaru(), outletId = payment.outletId, userId = userId, aksi = aksi, refId = payment.orderId,
+            alasan = alasan, detail = detail, waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+    }
+
+    /** Owner/Manager aktif di outlet Order (Owner boleh semua outlet). Identitas dibaca ulang dari DB. */
+    private suspend fun peninjauSah(pelakuId: String, outletId: String): Boolean {
+        val u = port.ambilUser(pelakuId) ?: return false
+        if (!u.aktif || u.deletedAt != null) return false
+        if (!RoleGuard.boleh(u.peran, com.pospintar.app.data.Permission.TANDAI_CEK_MUTASI)) return false
+        return when (u.peran) {
+            Peran.OWNER -> u.outletId == null || u.outletId == outletId
+            Peran.MANAGER -> u.outletId == outletId
+            else -> false
+        }
+    }
+
+    /**
+     * Tinjauan "Lanjutkan penjualan" (H-03, opsi B): uang sudah diterima, Owner/Manager
+     * menyetujui barang diserahkan. Order dilunasi atas nama peninjau dengan stok boleh minus
+     * (disetujui peninjau, tercatat di AuditLog). Bila barang diganti, pakai Tukar Barang di struk.
+     */
+    suspend fun lanjutkanPenjualanTinjauan(orderId: String, pelakuId: String): HasilTinjauBayar = port.transaksi {
+        val order = port.ambilOrder(orderId)
+        if (order == null || order.deletedAt != null || !order.perluTinjauBayar) return@transaksi HasilTinjauBayar.TidakDitemukan
+        if (!peninjauSah(pelakuId, order.outletId)) return@transaksi HasilTinjauBayar.TanpaWewenang
+        if (order.status != StatusOrder.OPEN) return@transaksi HasilTinjauBayar.TidakBisaDilanjutkan
+        if (sisaBayar(orderId) > 0) return@transaksi HasilTinjauBayar.TidakBisaDilanjutkan
+        val t = jam.sekarang()
+        when (val h = checkout.tandaiLunas(orderId, pelakuId, izinkanStokMinus = true)) {
+            is HasilCheckout.Berhasil -> {
+                val lunas = port.ambilOrder(orderId)!!.copy(
+                    perluTinjauBayar = false, alasanTinjauBayar = null, updatedAt = t, syncStatus = SyncStatus.PENDING,
+                )
+                port.simpanOrder(lunas)
+                port.antrekanSync(PayloadSync.order(lunas, t))
+                val log = AuditLog(
+                    id = idBaru(), outletId = order.outletId, userId = pelakuId, aksi = AksiAudit.TINJAU_BAYAR_LANJUT,
+                    refId = orderId, alasan = order.alasanTinjauBayar, detail = "struk=${h.nomorStruk}",
+                    waktu = t, createdAt = t, updatedAt = t,
+                )
+                port.catatAudit(log)
+                port.antrekanSync(PayloadSync.audit(log, t))
+                HasilTinjauBayar.Lunas(h.nomorStruk)
+            }
+            // Order tetap OPEN + bertanda tinjauan (tidak masuk keranjang aktif).
+            HasilCheckout.TanpaShift -> HasilTinjauBayar.TanpaShift
+            else -> HasilTinjauBayar.TidakBisaDilanjutkan
+        }
+    }
+
+    /**
+     * Tinjauan "Uang sudah dikembalikan" (H-03 opsi B, M-08). Pengembalian uang dilakukan di
+     * luar aplikasi (dashboard gateway / transfer); aplikasi hanya mencatatnya:
+     * - Order masih OPEN (penjualan batal): semua Payment SUCCESS ditandai dikembalikan, Order VOID.
+     *   Stok tidak berubah karena belum pernah dipotong.
+     * - Order sudah lunas/batal (pembayaran ganda): Payment gateway terbaru yang berlebih ditandai
+     *   dikembalikan; Order tetap seperti semula.
+     * Payment dikembalikan tidak dihitung lagi di sisa bayar, ringkasan shift, dan arus kas.
+     */
+    suspend fun catatUangDikembalikanTinjauan(orderId: String, pelakuId: String): HasilTinjauBayar = port.transaksi {
+        val order = port.ambilOrder(orderId)
+        if (order == null || order.deletedAt != null || !order.perluTinjauBayar) return@transaksi HasilTinjauBayar.TidakDitemukan
+        if (!peninjauSah(pelakuId, order.outletId)) return@transaksi HasilTinjauBayar.TanpaWewenang
+        val t = jam.sekarang()
+        val aktif = port.ambilPayment(orderId).filter { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null }
+        val dikembalikan = if (order.status == StatusOrder.OPEN) {
+            aktif
+        } else {
+            var lebih = aktif.sumOf { it.jumlah - it.kembalian } - (if (order.status == StatusOrder.PAID) order.total else 0L)
+            val pilih = mutableListOf<Payment>()
+            for (p in aktif.filter { it.verifikasi == Verifikasi.GATEWAY }.sortedByDescending { it.updatedAt }) {
+                if (lebih <= 0) break
+                pilih += p
+                lebih -= p.jumlah - p.kembalian
+            }
+            pilih
+        }
+        for (p in dikembalikan) {
+            val baru = p.copy(dikembalikanPada = t, dikembalikanOleh = pelakuId, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            port.simpanPayment(baru)
+            port.antrekanSync(PayloadSync.payment(baru, t))
+        }
+        val orderBaru = if (order.status == StatusOrder.OPEN) {
+            order.copy(
+                status = StatusOrder.VOID, alasanVoid = "Uang dikembalikan (tinjauan pembayaran)",
+                perluTinjauBayar = false, updatedAt = t, syncStatus = SyncStatus.PENDING,
+            )
+        } else {
+            order.copy(perluTinjauBayar = false, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        }
+        port.simpanOrder(orderBaru)
+        port.antrekanSync(PayloadSync.order(orderBaru, t))
+        val log = AuditLog(
+            id = idBaru(), outletId = order.outletId, userId = pelakuId, aksi = AksiAudit.TINJAU_BAYAR_KEMBALI,
+            refId = orderId, alasan = order.alasanTinjauBayar,
+            detail = "payment=${dikembalikan.joinToString(",") { it.id }}; jumlah=${dikembalikan.sumOf { it.jumlah - it.kembalian }}",
+            waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+        HasilTinjauBayar.Dikembalikan
     }
 }
