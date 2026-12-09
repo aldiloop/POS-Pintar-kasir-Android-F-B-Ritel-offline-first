@@ -37,6 +37,8 @@ fun pesanHasilShift(hasil: HasilShift): Pesan? = when (hasil) {
             HasilShift.Alasan.MASIH_ADA_TRANSAKSI_TERBUKA -> R.string.shift_tutup_gagal_transaksi
             HasilShift.Alasan.PIN_TIDAK_VALID -> R.string.karyawan_pin_tidak_valid
             HasilShift.Alasan.OWNER_TERAKHIR -> R.string.karyawan_owner_terakhir
+            HasilShift.Alasan.TIDAK_BERWENANG, HasilShift.Alasan.BUKAN_OWNER -> R.string.karyawan_tidak_berwenang
+            HasilShift.Alasan.AKUN_SENDIRI -> R.string.karyawan_akun_sendiri
             else -> R.string.produk_gagal
         }
     )
@@ -216,12 +218,17 @@ class ShiftViewModel(private val container: AppContainer) : ViewModel() {
 
 /**
  * Karyawan (T17.1, R25): tambah, nonaktifkan, reset PIN, ubah peran. Hanya Owner
- * (KELOLA_KARYAWAN) dan Manager untuk kasir (KELOLA_KASIR).
+ * (KELOLA_KARYAWAN) dan Manager untuk kasir (KELOLA_KASIR). Otorisasi ditegakkan di
+ * [com.pospintar.app.data.repository.KaryawanRepository] dengan pelaku dari sesi login (C-01);
+ * [peran] dan [userIdAktif] di sini hanya untuk menyembunyikan tombol.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KaryawanViewModel(private val container: AppContainer) : ViewModel() {
     private val repo = container.repositori
     private val settings = container.settingsStore
+
+    val peran: StateFlow<Peran?> = container.sessionManager.peranAktif
+    val userIdAktif: String? get() = container.sessionManager.sesi.value?.userId
 
     val karyawan: StateFlow<List<User>> = settings.outletAktifId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.karyawan.observeAktif(id) }
@@ -234,8 +241,7 @@ class KaryawanViewModel(private val container: AppContainer) : ViewModel() {
     fun tambah(nama: String, peran: Peran, pin: CharArray) {
         viewModelScope.launch {
             val outletId = settings.outletAktifId.first()
-            val pembuatId = container.sessionManager.sesi.value?.userId ?: return@launch
-            val hasil = runCatching { repo.karyawan.tambah(nama, peran, outletId, pin, pembuatId) }
+            val hasil = runCatching { repo.karyawan.tambah(nama, peran, outletId, pin) }
                 .getOrElse { HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID) }
             _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.karyawan_tersimpan, galat = false)
         }
@@ -243,8 +249,7 @@ class KaryawanViewModel(private val container: AppContainer) : ViewModel() {
 
     fun nonaktifkan(userId: String) {
         viewModelScope.launch {
-            val pelakuId = container.sessionManager.sesi.value?.userId ?: return@launch
-            val hasil = runCatching { repo.karyawan.nonaktifkan(userId, pelakuId) }
+            val hasil = runCatching { repo.karyawan.nonaktifkan(userId) }
                 .getOrElse { HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.karyawan_tersimpan, galat = false)
         }
@@ -252,8 +257,7 @@ class KaryawanViewModel(private val container: AppContainer) : ViewModel() {
 
     fun resetPin(userId: String, pinBaru: CharArray) {
         viewModelScope.launch {
-            val pelakuId = container.sessionManager.sesi.value?.userId ?: return@launch
-            val hasil = runCatching { repo.karyawan.resetPin(userId, pinBaru, pelakuId) }
+            val hasil = runCatching { repo.karyawan.resetPin(userId, pinBaru) }
                 .getOrElse { HasilShift.Ditolak(HasilShift.Alasan.PIN_TIDAK_VALID) }
             _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.karyawan_tersimpan, galat = false)
         }
@@ -261,8 +265,7 @@ class KaryawanViewModel(private val container: AppContainer) : ViewModel() {
 
     fun ubahPeran(userId: String, peranBaru: Peran) {
         viewModelScope.launch {
-            val pelakuId = container.sessionManager.sesi.value?.userId ?: return@launch
-            val hasil = runCatching { repo.karyawan.ubahPeran(userId, peranBaru, pelakuId) }
+            val hasil = runCatching { repo.karyawan.ubahPeran(userId, peranBaru) }
                 .getOrElse { HasilShift.Ditolak(HasilShift.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = pesanHasilShift(hasil) ?: Pesan(R.string.karyawan_tersimpan, galat = false)
         }

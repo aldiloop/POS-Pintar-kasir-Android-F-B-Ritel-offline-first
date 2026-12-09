@@ -65,7 +65,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.data.JenisKas
+import com.pospintar.app.data.AksiAkun
+import com.pospintar.app.data.KebijakanAkun
 import com.pospintar.app.data.Peran
+import com.pospintar.app.data.Permission
+import com.pospintar.app.data.PutusanAkun
+import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.User
 import com.pospintar.app.shift.EvaluasiTutupShift
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -94,6 +99,9 @@ fun ShiftScreen(
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val karyawan by karyawanVm.karyawan.collectAsStateWithLifecycle()
     val pesanKaryawan by karyawanVm.pesan.collectAsStateWithLifecycle()
+    // C-01: tab Karyawan hanya untuk Owner/Manager; penegak utamanya tetap KaryawanRepository.
+    val peranAktif by karyawanVm.peran.collectAsStateWithLifecycle()
+    val bolehKelolaAkun = RoleGuard.boleh(peranAktif, Permission.KELOLA_KASIR)
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
@@ -151,11 +159,13 @@ fun ShiftScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.shift_tab_shift)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.shift_tab_karyawan)) })
+            if (bolehKelolaAkun) {
+                TabRow(selectedTabIndex = tab) {
+                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.shift_tab_shift)) })
+                    Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.shift_tab_karyawan)) })
+                }
             }
-            if (tab == 0) {
+            if (tab == 0 || !bolehKelolaAkun) {
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (shift == null) {
                         // Ringkasan tutup kasir terakhir (R47-AC4): cetak atau bagikan.
@@ -254,12 +264,22 @@ fun ShiftScreen(
                                         if (!u.aktif) {
                                             Text(stringResource(R.string.karyawan_nonaktif), color = MaterialTheme.colorScheme.error)
                                         }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(onClick = { resetPinUser = u }) {
-                                                Text(stringResource(R.string.karyawan_reset_pin))
-                                            }
-                                            OutlinedButton(onClick = { karyawanVm.nonaktifkan(u.id) }) {
-                                                Text(stringResource(R.string.karyawan_nonaktifkan))
+                                        // Tombol hanya untuk akun yang boleh dikelola pelaku (C-01).
+                                        val sendiri = u.id == karyawanVm.userIdAktif
+                                        val bolehReset = KebijakanAkun.putuskan(peranAktif, AksiAkun.RESET_PIN, u.peran, targetAdalahPelaku = sendiri) == PutusanAkun.BOLEH
+                                        val bolehNonaktif = KebijakanAkun.putuskan(peranAktif, AksiAkun.NONAKTIFKAN, u.peran, targetAdalahPelaku = sendiri, jumlahOwnerAktif = Int.MAX_VALUE) == PutusanAkun.BOLEH
+                                        if (bolehReset || bolehNonaktif) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                if (bolehReset) {
+                                                    OutlinedButton(onClick = { resetPinUser = u }) {
+                                                        Text(stringResource(R.string.karyawan_reset_pin))
+                                                    }
+                                                }
+                                                if (bolehNonaktif) {
+                                                    OutlinedButton(onClick = { karyawanVm.nonaktifkan(u.id) }) {
+                                                        Text(stringResource(R.string.karyawan_nonaktifkan))
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -407,18 +427,21 @@ fun ShiftScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = peranKasir, onCheckedChange = { peranKasir = true })
-                        Text(Peran.CASHIER.name)
-                        Checkbox(checked = !peranKasir, onCheckedChange = { peranKasir = false })
-                        Text(Peran.MANAGER.name)
+                    // Manager hanya boleh menambah Kasir (R25-AC2): pilihan Manager khusus Owner.
+                    if (peranAktif == Peran.OWNER) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = peranKasir, onCheckedChange = { peranKasir = true })
+                            Text(Peran.CASHIER.name)
+                            Checkbox(checked = !peranKasir, onCheckedChange = { peranKasir = false })
+                            Text(Peran.MANAGER.name)
+                        }
                     }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        karyawanVm.tambah(nama, if (peranKasir) Peran.CASHIER else Peran.MANAGER, pin.toCharArray())
+                        karyawanVm.tambah(nama, if (peranKasir || peranAktif != Peran.OWNER) Peran.CASHIER else Peran.MANAGER, pin.toCharArray())
                         tambahKaryawan = false
                     },
                     enabled = nama.isNotBlank(),

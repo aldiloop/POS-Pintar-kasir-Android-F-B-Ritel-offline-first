@@ -165,7 +165,12 @@ class AppContainer(context: Context) {
             cache?.takeIf { it.db === db }?.let { return it }
             synchronized(this) {
                 cache?.takeIf { it.db === db }?.let { return it }
-                return Repositori(db, settingsStore, secureStore, pinHasher, kredensial, layananPin, layananKode, kodePerangkat = { kodePerangkatAktif })
+                return Repositori(
+                    db, settingsStore, secureStore, pinHasher, kredensial, layananPin, layananKode,
+                    kodePerangkat = { kodePerangkatAktif },
+                    // C-01: pelaku kelola akun = pengguna yang login lewat PIN dan tidak terkunci.
+                    sesiPelaku = sessionManager::userIdTerautentikasi,
+                )
                     .also { cache = it }
             }
         }
@@ -182,6 +187,8 @@ class Repositori(
     layananKode: LayananKodePemulihan,
     /** Kode perangkat 2 karakter bila sync aktif (T10A.9, R43-AC10). */
     kodePerangkat: () -> String? = { null },
+    /** Id pengguna sesi login sah (lolos PIN, tidak terkunci) untuk otorisasi kelola akun (C-01). */
+    sesiPelaku: () -> String?,
 ) {
     val audit = AuditRepository(db)
     val outlet = OutletRepository(db, settingsStore, audit)
@@ -201,6 +208,6 @@ class Repositori(
     val pembelian = PembelianRepository(db, audit)
     val shift = ShiftRepository(db, audit)
     val toko = com.pospintar.app.data.repository.TokoRepository(db)
-    val karyawan = KaryawanRepository(db, layananPin, audit)
+    val karyawan = KaryawanRepository(db, layananPin, audit, sesiPelaku)
     val demoSeeder = DemoSeeder(db, user, pinHasher)
 }
