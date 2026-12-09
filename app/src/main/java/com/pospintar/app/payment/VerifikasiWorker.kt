@@ -11,7 +11,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.pospintar.app.PosPintarApp
 import com.pospintar.app.data.crypto.DatabaseManager
-import com.pospintar.app.data.repository.CheckoutUseCase
 import com.pospintar.app.data.repository.PaymentUseCase
 import com.pospintar.app.data.repository.RoomPortKasir
 import java.util.concurrent.TimeUnit
@@ -39,18 +38,19 @@ class VerifikasiWorker(appContext: Context, params: WorkerParameters) : Coroutin
         } catch (e: Exception) {
             null
         } ?: return Result.success()
-        val port = RoomPortKasir(db)
-        val paymentUseCase = PaymentUseCase(port, CheckoutUseCase(
-            port, kodePerangkat = { container.kodePerangkatAktif },
-            bukaShiftOtomatis = { container.settingsStore.bukaShiftOtomatis.first() },
-        ))
+        // H-02: pakai PaymentUseCase yang sama dengan layar kasir (promo, member, voucher, poin,
+        // service/pajak outlet), bukan susunan baru tanpa konteks promo.
+        val repo = container.repositori
+        val port = RoomPortKasir(repo.db)
+        val paymentUseCase = paymentUseCase(repo)
         val verifier = PaymentVerifier(port, paymentUseCase)
+        val izinkanStokMinus = container.settingsStore.izinkanStokMinus.first()
         return try {
             for (payment in port.daftarPaymentPendingGateway()) {
                 if (payment.kedaluwarsaPada != null && payment.kedaluwarsaPada < System.currentTimeMillis() - 24 * 60 * 60 * 1000L) {
                     continue // Lebih dari 24 jam: berhenti memeriksa (R39-AC5).
                 }
-                verifier.cekSekali(payment.id, gateway, payment.dibuatOleh ?: "sistem", false)
+                verifier.cekSekali(payment.id, gateway, payment.dibuatOleh ?: "sistem", izinkanStokMinus)
             }
             for (payment in port.daftarPaymentManualGateway()) {
                 paymentUseCase.rekonsiliasiManual(payment.id, gateway)
@@ -63,6 +63,9 @@ class VerifikasiWorker(appContext: Context, params: WorkerParameters) : Coroutin
 
     companion object {
         const val NAMA_PERIODIK = "verifikasi-pembayaran-periodik"
+
+        /** PaymentUseCase untuk worker = instance aplikasi (perbaikan H-02; diuji di androidTest). */
+        internal fun paymentUseCase(repo: com.pospintar.app.Repositori): PaymentUseCase = repo.payment
 
         private val batasan get() = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)

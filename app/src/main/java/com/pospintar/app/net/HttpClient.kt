@@ -1,5 +1,8 @@
 package com.pospintar.app.net
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -37,17 +40,21 @@ interface HttpClient {
 }
 
 /**
- * Implementasi nyata di atas `HttpURLConnection`. Dijalankan di `Dispatchers.IO` oleh pemanggil
- * (SyncWorker / PaymentVerifier memakai coroutine worker, bukan main thread).
+ * Implementasi nyata di atas `HttpURLConnection`. Panggilan jaringan yang blocking SELALU
+ * dipindah ke [io] (default `Dispatchers.IO`) di sini, sehingga aman dipanggil dari
+ * `viewModelScope` (main thread). Perbaikan H-01: sebelumnya dipanggil langsung di main
+ * thread, sehingga Android melempar `NetworkOnMainThreadException` (QRIS gateway crash,
+ * tes koneksi sync/gateway selalu gagal).
  */
 class HttpClientNyata(
     private val timeoutMs: Int = 10_000,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : HttpClient {
     override suspend fun get(url: String, header: Map<String, String>): HasilHttp =
-        panggil("GET", url, header, null)
+        withContext(io) { panggil("GET", url, header, null) }
 
     override suspend fun post(url: String, header: Map<String, String>, body: String): HasilHttp =
-        panggil("POST", url, header, body)
+        withContext(io) { panggil("POST", url, header, body) }
 
     private fun panggil(metode: String, url: String, header: Map<String, String>, body: String?): HasilHttp {
         require(url.startsWith("https://")) { "URL harus https://" }

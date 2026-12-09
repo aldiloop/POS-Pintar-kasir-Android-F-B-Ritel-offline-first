@@ -51,7 +51,7 @@ class MidtransGateway(
                 val r = h.respon
                 if (r.kode == 401 || r.kode == 403) return HasilBuatQris.TanpaKunci
                 if (!r.sukses) return HasilBuatQris.Gagal("Gateway menolak permintaan (kode ${r.kode}).")
-                val json = JsonSederhana.parseObjek(r.isi) ?: return HasilBuatQris.Gagal("Respons gateway tidak bisa dibaca.")
+                val json = jsonAman(r.isi) ?: return HasilBuatQris.Gagal("Respons gateway tidak bisa dibaca.")
                 val qr = JsonSederhana.str(json, "qr_string")
                 val status = JsonSederhana.str(json, "transaction_status") ?: "pending"
                 if (qr.isNullOrBlank()) return HasilBuatQris.Gagal("Gateway tidak mengembalikan kode QR.")
@@ -72,7 +72,7 @@ class MidtransGateway(
                 val r = h.respon
                 if (r.kode == 404) return HasilCekStatus.TidakDitemukan
                 if (!r.sukses) return HasilCekStatus.GalatJaringan
-                val json = JsonSederhana.parseObjek(r.isi) ?: return HasilCekStatus.GalatJaringan
+                val json = jsonAman(r.isi) ?: return HasilCekStatus.GalatJaringan
                 val jumlah = JsonSederhana.str(json, "gross_amount")?.toLongOrNull()
                 HasilCekStatus.Status(petakanStatusPenyedia(penyedia, JsonSederhana.str(json, "transaction_status")), jumlah)
             }
@@ -131,7 +131,7 @@ class XenditGateway(
                 val r = h.respon
                 if (r.kode == 401 || r.kode == 403) return HasilBuatQris.TanpaKunci
                 if (!r.sukses) return HasilBuatQris.Gagal("Gateway menolak permintaan (kode ${r.kode}).")
-                val json = JsonSederhana.parseObjek(r.isi) ?: return HasilBuatQris.Gagal("Respons gateway tidak bisa dibaca.")
+                val json = jsonAman(r.isi) ?: return HasilBuatQris.Gagal("Respons gateway tidak bisa dibaca.")
                 val qr = JsonSederhana.str(json, "qr_string")
                 if (qr.isNullOrBlank()) return HasilBuatQris.Gagal("Gateway tidak mengembalikan kode QR.")
                 HasilBuatQris.Berhasil(
@@ -148,7 +148,7 @@ class XenditGateway(
                 val r = h.respon
                 if (r.kode == 404) return HasilCekStatus.TidakDitemukan
                 if (!r.sukses) return HasilCekStatus.GalatJaringan
-                val json = JsonSederhana.parseObjek(r.isi) ?: return HasilCekStatus.GalatJaringan
+                val json = jsonAman(r.isi) ?: return HasilCekStatus.GalatJaringan
                 val jumlah = JsonSederhana.num(json, "amount")
                 HasilCekStatus.Status(petakanStatusPenyedia(penyedia, JsonSederhana.str(json, "status")), jumlah)
             }
@@ -170,3 +170,9 @@ class XenditGateway(
         }
     }
 }
+
+/**
+ * Parse JSON respons gateway tanpa melempar exception (perbaikan H-01): respons yang bukan JSON
+ * (contoh halaman HTML dari proxy/Wi-Fi publik) dianggap "tidak bisa dibaca", bukan crash.
+ */
+internal fun jsonAman(teks: String): Map<String, Any?>? = runCatching { JsonSederhana.parseObjek(teks) }.getOrNull()
