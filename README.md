@@ -127,23 +127,56 @@ peringatan (tanda tangan gateway bisa ditolak).
 { "accepted": ["01J..."], "rejected": [] }
 ```
 
-Perubahan yang ditolak (mis. payload tidak valid) dicatat dan **tidak** dikirim ulang
-tanpa batas — aplikasi menampilkannya di layar Sinkronisasi.
+Perubahan yang ditolak (mis. payload tidak valid) dicatat beserta alasannya lalu
+**diparkir**: tidak dikirim ulang otomatis dan tidak menahan perubahan lain di antrean.
+Layar Sinkronisasi menampilkan jumlah yang ditolak dan alasan terakhir; Owner dapat
+menekan **Kirim ulang yang ditolak** untuk memasukkannya lagi ke antrean kirim.
+Jawaban 401/403 (token ditolak) menghentikan sync sampai token diperbaiki; 5xx, timeout,
+atau tanpa internet dicoba lagi nanti.
 
 ### `GET /v1/sync/pull?outletId=<id>&cursor=<c>&limit=500`
 
 ```json
 // Response 200
 {
-  "changes": [ { "entityType": "products", "entityId": "01J...", "outletId": "01J...", "updatedAt": 1733300000000, "payload": { "...": "..." }, "deleted": false } ],
-  "nextCursor": "1733300000000:01J..."
+  "changes": [ { "entityType": "products", "entityId": "01J...", "outletId": "01J...", "operasi": "UPSERT", "updatedAt": 1733300000000, "payload": { "...": "..." } } ],
+  "nextCursor": "1733300000000:01J...",
+  "hasMore": false,
+  "serverTime": 1733300000000
 }
 ```
 
-`cursor` null = tarik dari awal. Konflik diselesaikan **last-write-wins** berdasarkan
-`updatedAt` (seri: `outletId` lebih besar menang). Stok dan poin tidak ditimpa LWW —
-dihitung dari data append-only (mutasi stok, ledger poin). Bill `OPEN`/`HELD`, status
-meja, hash PIN, dan kode pemulihan **tidak pernah** disinkronkan.
+`cursor` null = tarik dari awal. `operasi` bernilai `UPSERT` (bawaan bila kosong) atau
+`DELETE` (tombstone). Aplikasi menarik halaman berikutnya selama `hasMore` true. Bila
+server menjawab `hasMore` true tetapi `nextCursor` kosong atau tidak berubah, atau sudah
+1000 halaman dalam satu siklus, pull outlet itu dihentikan dan layar Sinkronisasi
+menandainya (tidak berputar tanpa akhir).
+
+Konflik diselesaikan **last-write-wins** berdasarkan `updatedAt`: perubahan dari server
+dipakai hanya bila `updatedAt`-nya lebih baru dari data lokal. Bila `updatedAt` sama,
+versi lokal dipertahankan (tie-break `outletId`/`deviceId` dari spec R43-AC5 tidak dapat
+dihitung karena pull tidak membawa `deviceId`; lihat `ConflictResolver`). Stok dan poin
+tidak ditimpa LWW, tetapi dihitung dari data append-only (mutasi stok, ledger poin). Bill
+`OPEN`/`HELD`, status meja, hash PIN, dan kode pemulihan **tidak pernah** disinkronkan.
+
+Aturan penerapan pull (Tahap D):
+
+- Tombstone (`DELETE`) juga mengikuti LWW: tombstone yang lebih lama dari data lokal
+  diabaikan. Transaksi, item, dan pembayaran **tidak pernah** dihapus oleh pull.
+- Perubahan untuk outlet lain (bukan outlet yang sedang di-pull) ditolak. Log audit
+  dengan `outletId` kosong diterima sebagai log umum.
+- Pengguna: pull tidak membuat akun Owner baru, tidak menaikkan peran, tidak
+  mengaktifkan kembali pengguna nonaktif, dan tidak mengubah Owner lokal. Outlet
+  pengguna tetap mengikuti data lokal.
+- Produk dengan angka di luar rentang aman ditolak utuh (tidak dipotong): nominal uang
+  harus 0 sampai Rp 10 miliar, stok/jumlah 0 sampai 1 miliar.
+- Payload yang tidak bisa dibaca dilewati per perubahan, tanpa membatalkan perubahan
+  lain dalam halaman yang sama.
+
+Batas keamanan jawaban server (berlaku juga untuk gateway pembayaran): body lebih dari
+8 MiB ditolak sebagai galat jaringan tanpa dibaca habis, dan JSON yang bersarang lebih
+dari 64 tingkat dianggap tidak valid. Keduanya membuat sync gagal sementara (dicoba lagi
+nanti), bukan aplikasi tertutup paksa.
 
 ## Printer yang diuji
 
