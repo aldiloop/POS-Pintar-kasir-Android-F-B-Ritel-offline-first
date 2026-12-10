@@ -643,12 +643,13 @@ private fun FormProdukTerhubung(
         hppResep?.let { it + ada.biayaTenagaKerja.coerceAtLeast(0) + (ada.biayaOverhead.takeIf { o -> o > 0 } ?: ada.biayaLain.coerceAtLeast(0)) }
     } else null
     val onSimpan: (IsianProduk, Boolean) -> Unit = { i, bukaResep ->
-        vm.simpanProduk(
+        val diterima = vm.simpanProduk(
             ada, i.nama, i.hargaJual, i.hpp, i.stok, i.stokMinimum, i.barcode, i.sku,
             i.categoryId, i.tipe, i.lacakStok, i.biayaLain,
             setelahTersimpan = if (bukaResep) onAturResep else null,
         )
-        onSelesai()
+        // F5: form tetap terbuka bila simpan ditolak (simpan sebelumnya masih berjalan) agar isian tidak hilang.
+        if (diterima) onSelesai()
     }
     if (tertanam) {
         // key: isian form direset saat produk lain dipilih.

@@ -83,7 +83,11 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** Simpan produk baru atau ubah yang sudah ada (T14.2, R18-AC2/AC3). */
+    /**
+     * Simpan produk baru atau ubah yang sudah ada (T14.2, R18-AC2/AC3).
+     * Mengembalikan false bila ditolak karena simpan sebelumnya masih berjalan (F5);
+     * pemanggil tidak boleh menutup form agar isian tidak hilang.
+     */
     fun simpanProduk(
         ada: Product?,
         nama: String,
@@ -99,9 +103,12 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
         biayaLain: Long,
         /** Dipanggil dengan id produk bila tersimpan (mis. lanjut ke layar resep & HPP). */
         setelahTersimpan: ((String) -> Unit)? = null,
-    ) {
+    ): Boolean {
         // F5: tolak panggilan kedua selama simpan pertama berjalan (cegah produk ganda dari ketukan ganda).
-        if (_sedangMenyimpan.value) return
+        if (_sedangMenyimpan.value) {
+            _pesan.value = Pesan(R.string.produk_sedang_menyimpan)
+            return false
+        }
         _sedangMenyimpan.value = true
         viewModelScope.launch {
             try {
@@ -113,6 +120,7 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
                 _sedangMenyimpan.value = false
             }
         }
+        return true
     }
 
     private suspend fun simpanProdukInti(

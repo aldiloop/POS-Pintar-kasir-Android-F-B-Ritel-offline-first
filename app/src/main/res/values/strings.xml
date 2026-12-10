@@ -725,6 +725,7 @@
     <string name="produk_hapus_pesan">Produk yang sudah pernah terjual tidak bisa dihapus permanen — akan diarsipkan.</string>
     <string name="produk_tersimpan">Produk tersimpan.</string>
     <string name="produk_gagal">Produk gagal disimpan. Periksa nama dan harga.</string>
+    <string name="produk_sedang_menyimpan">Produk sebelumnya masih disimpan. Tunggu sebentar lalu ketuk Simpan lagi.</string>
     <string name="produk_nama_kosong">Nama produk wajib diisi.</string>
     <string name="produk_harga_tidak_valid">Harga harus angka dan tidak negatif.</string>
     <string name="produk_barcode_duplikat">Barcode sudah dipakai produk lain.</string>
