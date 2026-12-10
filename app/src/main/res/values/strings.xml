@@ -593,6 +593,15 @@
     <string name="metode_kartu">Kartu Debit/Kredit</string>
     <string name="metode_ewallet">E-Wallet</string>
     <string name="metode_qris">QRIS</string>
+    <string name="mutasi_jenis_penjualan">Penjualan</string>
+    <string name="mutasi_jenis_retur">Retur</string>
+    <string name="mutasi_jenis_pembelian">Pembelian</string>
+    <string name="mutasi_jenis_penyesuaian">Penyesuaian</string>
+    <string name="poin_jenis_dapat">Dapat poin</string>
+    <string name="poin_jenis_tukar">Tukar poin</string>
+    <string name="poin_jenis_batal">Pembatalan poin</string>
+    <string name="penyedia_midtrans">Midtrans</string>
+    <string name="penyedia_xendit">Xendit</string>
     <string name="potongan_b1g1">Promo B1G1</string>
     <string name="potongan_member">Diskon member</string>
     <string name="potongan_voucher">Voucher</string>

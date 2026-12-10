@@ -89,7 +89,7 @@ data class QrisState(
     val sumber: SumberQris? = null,
     /** true bila pembuatan QR gagal (tanpa kunci / gateway galat); layar menawarkan buat ulang. */
     val gagalBuat: Boolean = false,
-    val namaPenyedia: String? = null,
+    val penyedia: PenyediaGateway? = null,
     val qrBitmap: Bitmap? = null,
     val kedaluwarsaPada: Long? = null,
     val status: StatusGateway = StatusGateway.PENDING,
@@ -214,7 +214,7 @@ class QrisViewModel(
                 _state.update {
                     it.copy(
                         sedangMemuat = false, sumber = sumber,
-                        namaPenyedia = gateway.penyedia.name,
+                        penyedia = gateway.penyedia,
                         qrBitmap = bitmap, kedaluwarsaPada = hasil.qris.kedaluwarsaPada,
                         paymentId = payment.id,
                     )

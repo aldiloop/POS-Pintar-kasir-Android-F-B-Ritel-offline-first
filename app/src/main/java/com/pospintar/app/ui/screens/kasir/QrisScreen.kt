@@ -39,6 +39,7 @@ import com.pospintar.app.R
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.payment.StatusGateway
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.settings.namaPenyedia
 import com.pospintar.app.ui.viewmodel.QrisViewModel
 import com.pospintar.app.ui.viewmodel.SumberQris
 import com.pospintar.app.util.RupiahFormatter
@@ -113,7 +114,7 @@ fun QrisScreen(
                 Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
             }
             when (s.sumber) {
-                SumberQris.GATEWAY -> Text(stringResource(R.string.qris_sumber_gateway, s.namaPenyedia ?: ""))
+                SumberQris.GATEWAY -> Text(stringResource(R.string.qris_sumber_gateway, s.penyedia?.let { namaPenyedia(it) } ?: ""))
                 SumberQris.STATIS -> Text(stringResource(R.string.qris_sumber_statis))
                 SumberQris.DEMO -> Text(
                     stringResource(R.string.qris_sumber_demo),

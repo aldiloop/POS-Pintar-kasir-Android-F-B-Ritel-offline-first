@@ -53,6 +53,15 @@ import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.screens.kasir.metodeLabel
 import com.pospintar.app.ui.viewmodel.PembayaranViewModel
 
+/** Nama penyedia gateway untuk ditampilkan (F1): dari strings.xml, bukan nama enum. */
+@Composable
+fun namaPenyedia(p: PenyediaGateway): String = stringResource(
+    when (p) {
+        PenyediaGateway.MIDTRANS -> R.string.penyedia_midtrans
+        PenyediaGateway.XENDIT -> R.string.penyedia_xendit
+    }
+)
+
 /**
  * Pengaturan → Pembayaran (T13.6, T13A.2; R16-AC6, R17-AC2, AC7). Owner only.
  * Kunci hanya tampil 4 karakter terakhir; peringatan kunci ditampilkan saat menyimpan.
@@ -132,7 +141,7 @@ fun PembayaranScreen(
                     FilterChip(
                         selected = penyedia == p,
                         onClick = { vm.pilihPenyedia(p) },
-                        label = { Text(p.name) },
+                        label = { Text(namaPenyedia(p)) },
                     )
                 }
             }

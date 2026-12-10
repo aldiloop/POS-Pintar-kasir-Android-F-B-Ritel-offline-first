@@ -64,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.Category
+import com.pospintar.app.data.JenisMutasiStok
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -80,6 +81,17 @@ import com.pospintar.app.util.marginBersihDariHarga
 import com.pospintar.app.util.marginKotorDariHarga
 import com.pospintar.app.util.markupDariHarga
 import com.pospintar.app.util.parseJumlahDesimal
+
+/** Label jenis mutasi stok untuk riwayat stok (F1): dari strings.xml, bukan nama enum. */
+@Composable
+private fun namaJenisMutasi(j: JenisMutasiStok): String = stringResource(
+    when (j) {
+        JenisMutasiStok.SALE -> R.string.mutasi_jenis_penjualan
+        JenisMutasiStok.RETURN -> R.string.mutasi_jenis_retur
+        JenisMutasiStok.PURCHASE -> R.string.mutasi_jenis_pembelian
+        JenisMutasiStok.ADJUSTMENT -> R.string.mutasi_jenis_penyesuaian
+    }
+)
 
 /**
  * Inventori (T14, R18–R20): produk (CRUD, arsip/hapus), kategori (CRUD, urutan),
@@ -529,7 +541,7 @@ fun ProdukScreen(
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(riwayatStok, key = { it.id }) { m ->
                                 Text(
-                                    TanggalFormatter.tanggalJam(m.createdAt) + " — " + m.jenis.name +
+                                    TanggalFormatter.tanggalJam(m.createdAt) + " — " + namaJenisMutasi(m.jenis) +
                                         " " + (if (m.qty >= 0) "+" else "") + m.qty +
                                         (m.catatan?.let { " (" + it + ")" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,

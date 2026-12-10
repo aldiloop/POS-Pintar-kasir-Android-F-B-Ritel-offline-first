@@ -61,11 +61,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.data.Customer
+import com.pospintar.app.data.JenisPoin
 import com.pospintar.app.data.JenisVoucher
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CrmViewModel
 import com.pospintar.app.ui.viewmodel.ProdukViewModel
 import com.pospintar.app.util.RupiahFormatter
+
+/** Label jenis riwayat poin (F1): dari strings.xml, bukan nama enum. */
+@Composable
+private fun namaJenisPoin(j: JenisPoin): String = stringResource(
+    when (j) {
+        JenisPoin.EARN -> R.string.poin_jenis_dapat
+        JenisPoin.REDEEM -> R.string.poin_jenis_tukar
+        JenisPoin.REVERSAL -> R.string.poin_jenis_batal
+    }
+)
 
 /**
  * Pelanggan, promo B1G1 & voucher (T19–T20, R28–R31). Guard rute: KELOLA_PROMO_PELANGGAN.
@@ -395,7 +406,7 @@ private fun SheetDetailPelanggan(
                 Text(stringResource(R.string.pelanggan_poin_kosong), style = MaterialTheme.typography.bodySmall)
             } else {
                 riwayatPoin.take(20).forEach { baris ->
-                    Text(stringResource(R.string.pelanggan_poin_baris, baris.jenis.name, baris.jumlah))
+                    Text(stringResource(R.string.pelanggan_poin_baris, namaJenisPoin(baris.jenis), baris.jumlah))
                 }
             }
             HorizontalDivider()
