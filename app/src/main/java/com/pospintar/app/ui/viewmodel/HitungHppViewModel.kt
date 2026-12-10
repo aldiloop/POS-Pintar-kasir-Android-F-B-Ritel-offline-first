@@ -11,6 +11,8 @@ import com.pospintar.app.data.PembelianBahan
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.repository.HasilSimpan
+import com.pospintar.app.data.repository.HasilSimpanResep
+import com.pospintar.app.util.AlasanTolakResep
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.idBaru
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -346,27 +348,33 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
                     createdAt = t, updatedAt = t,
                 )
             }
-            val hasilSimpan = runCatching { repo.produk.simpanProdukLengkap(produk) }
-                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
-            if (hasilSimpan != HasilSimpan.Berhasil) {
-                _pesan.value = Pesan(R.string.produk_gagal)
-                return@launch
-            }
-            // Ganti resep dengan isi draft (qty tampil → qty per porsi).
+            // Draft resep (qty tampil → qty per porsi). Produk + resep + HPP disimpan dalam
+            // SATU transaksi: bahan tidak valid = tidak ada yang berubah.
             val qtyPerPorsi = baris.associate { b ->
                 b.bahanId to if (cara == CaraHitungHpp.PER_BATCH) b.qtyTampil / hasil else b.qtyTampil
             }
-            val lamaResep = repo.bahanBaku.ambilResep(produk.id)
-            for (r in lamaResep) {
-                if (r.bahanId !in qtyPerPorsi) runCatching { repo.bahanBaku.hapusResep(r.id) }
+            val hasilSimpan = runCatching {
+                repo.bahanBaku.simpanResepLengkap(produk, qtyPerPorsi) { repo.produk.simpanProdukLengkap(it) }
+            }.getOrNull()
+            when (hasilSimpan) {
+                is HasilSimpanResep.Berhasil -> {
+                    _menuTerpilihId.value = produk.id
+                    _produkTerpilih.value = hasilSimpan.produk
+                    _pesan.value = Pesan(R.string.hpp_tersimpan, galat = false)
+                }
+                is HasilSimpanResep.ResepDitolak -> _pesan.value = Pesan(
+                    when (hasilSimpan.alasan) {
+                        AlasanTolakResep.RESEP_KOSONG -> R.string.resep_kosong
+                        AlasanTolakResep.QTY_TIDAK_VALID -> R.string.hpp_qty_tidak_valid
+                        else -> R.string.hpp_bahan_tidak_tersedia
+                    }
+                )
+                is HasilSimpanResep.ProdukDitolak -> _pesan.value = Pesan(
+                    if (hasilSimpan.alasan == HasilSimpan.Alasan.NAMA_KOSONG) R.string.produk_nama_kosong
+                    else R.string.produk_gagal
+                )
+                HasilSimpanResep.BukanMenu, null -> _pesan.value = Pesan(R.string.produk_gagal)
             }
-            for ((bahanId, qty) in qtyPerPorsi) {
-                if (qty > 0) runCatching { repo.bahanBaku.tambahResep(produk.id, bahanId, qty) }
-            }
-            runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
-            _menuTerpilihId.value = produk.id
-            _produkTerpilih.value = repo.produk.ambil(produk.id) ?: produk
-            _pesan.value = Pesan(R.string.hpp_tersimpan, galat = false)
         }
     }
 

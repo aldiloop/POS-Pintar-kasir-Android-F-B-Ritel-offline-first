@@ -4,12 +4,16 @@ import androidx.room.withTransaction
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.PembelianBahan
+import com.pospintar.app.data.Product
 import com.pospintar.app.data.ResepItem
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.faktorKonversiEfektif
 import com.pospintar.app.data.satuanBeliEfektif
+import com.pospintar.app.util.AlasanTolakResep
 import com.pospintar.app.util.Jam
+import com.pospintar.app.util.RencanaResep
+import com.pospintar.app.util.rencanakanResep
 import com.pospintar.app.util.hitungHargaRataRata
 import com.pospintar.app.util.hitungHppMenu
 import com.pospintar.app.util.BarisResep
@@ -29,6 +33,18 @@ import kotlin.math.roundToLong
  * - Bahan/resep belum disinkronkan (hanya lokal di HP ini); syncStatus tetap ditulis
  *   PENDING mengikuti pola entity lain.
  */
+/** Hasil [BahanBakuRepository.simpanResepLengkap]. Selain [Berhasil], tidak ada yang tersimpan. */
+sealed interface HasilSimpanResep {
+    /** Produk, resep, dan HPP tersimpan; [produk] = isi produk terbaru dari database. */
+    data class Berhasil(val produk: Product) : HasilSimpanResep
+    /** Simpan produk ditolak (nama/harga/barcode). */
+    data class ProdukDitolak(val alasan: HasilSimpan.Alasan) : HasilSimpanResep
+    /** Draft resep tidak valid; [bahanId] bahan penyebabnya (null bila draft kosong). */
+    data class ResepDitolak(val alasan: AlasanTolakResep, val bahanId: String?) : HasilSimpanResep
+    /** Resep hanya untuk produk tipe MENU. */
+    data object BukanMenu : HasilSimpanResep
+}
+
 class BahanBakuRepository(
     private val db: AppDatabase,
     private val jam: Jam = Jam.SISTEM,
@@ -143,6 +159,52 @@ class BahanBakuRepository(
         db.resepDao().upsert(item)
         perbaruiHppDariResep(productId)
         return HasilSimpan.Berhasil
+    }
+
+    /**
+     * Simpan produk menu + ganti seluruh resepnya + hitung ulang HPP dalam SATU transaksi
+     * (layar HPP & Bahan Baku, "Simpan ke produk").
+     *
+     * Draft [qtyPerPorsi] (bahanId → jumlah per porsi) divalidasi lewat [rencanakanResep]
+     * SEBELUM ada yang ditulis: satu bahan tidak valid = produk dan resep tidak berubah.
+     * [simpanProduk] dipanggil di dalam transaksi ini (mis. ProdukRepository.simpanProdukLengkap;
+     * withTransaction bersarang ikut transaksi luar). Exception apa pun membatalkan semuanya.
+     * HPP tetap hanya dari bahan resep ([perbaruiHppDariResep]).
+     */
+    suspend fun simpanResepLengkap(
+        produk: Product,
+        qtyPerPorsi: Map<String, Double>,
+        simpanProduk: suspend (Product) -> HasilSimpan,
+    ): HasilSimpanResep = db.withTransaction {
+        if (produk.tipe != TipeProduk.MENU) return@withTransaction HasilSimpanResep.BukanMenu
+        val bahan = qtyPerPorsi.keys.associateWith { db.bahanBakuDao().ambil(it) }
+        val rencana = rencanakanResep(
+            resepLama = db.resepDao().ambilPerProduk(produk.id),
+            qtyPerPorsi = qtyPerPorsi,
+            outletId = produk.outletId,
+            cariBahan = { bahan[it] },
+        )
+        val siap = when (rencana) {
+            is RencanaResep.Ditolak -> return@withTransaction HasilSimpanResep.ResepDitolak(rencana.alasan, rencana.bahanId)
+            is RencanaResep.Siap -> rencana
+        }
+        val hasilProduk = simpanProduk(produk)
+        if (hasilProduk is HasilSimpan.Ditolak) {
+            return@withTransaction HasilSimpanResep.ProdukDitolak(hasilProduk.alasan)
+        }
+        val t = jam.sekarang()
+        for (r in siap.hapus) db.resepDao().hapus(r.id)
+        for (b in siap.simpan) {
+            val item = (b.lama ?: ResepItem(
+                id = idBaru(), outletId = produk.outletId, productId = produk.id, bahanId = b.bahanId,
+                qtyPerPorsi = b.qtyPerPorsi, createdAt = t, updatedAt = t,
+            )).copy(qtyPerPorsi = b.qtyPerPorsi, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            db.resepDao().upsert(item)
+        }
+        perbaruiHppDariResep(produk.id)
+        val tersimpan = db.produkDao().ambil(produk.id)
+            ?: throw IllegalStateException("Produk hilang setelah disimpan")
+        HasilSimpanResep.Berhasil(tersimpan)
     }
 
     /** Ubah qty satu baris resep; qty ≤ 0 menghapus baris. */
