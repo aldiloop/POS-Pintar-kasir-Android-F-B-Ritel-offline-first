@@ -133,7 +133,13 @@ data class Voucher(
     val deletedAt: Long? = null,
 )
 
-/** Antrean sinkronisasi (R10-AC2). Lokal per perangkat, tidak ikut disinkronkan. */
+/**
+ * Antrean sinkronisasi (R10-AC2). Lokal per perangkat, tidak ikut disinkronkan.
+ *
+ * `terakhirError` berawalan `DITOLAK:` berarti entri ditolak server dan "diparkir": tidak
+ * diambil lagi oleh `SyncDao.ambilBatch` sampai Owner menekan "Kirim ulang yang ditolak"
+ * (R43-AC2). Error lain (jaringan, `PERMANEN:` token) tetap ikut dikirim ulang.
+ */
 @Entity(
     tableName = "sync_queue",
     indices = [Index(value = ["entityType", "entityId"]), Index(value = ["outletId"])],

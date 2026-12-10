@@ -39,6 +39,15 @@ class RestSyncApiTest {
         assertTrue(apiMati.tesKoneksi() is HasilTesKoneksi.Gagal)
     }
 
+    /** D4: jawaban health rusak atau bersarang sangat dalam menjadi Gagal, bukan exception di ViewModel. */
+    @Test fun tesKoneksiJawabanRusakAtauTerlaluDalamGagalBersih() = runBlocking {
+        for (isi in listOf("<html>portal wifi</html>", "[".repeat(10_000))) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).tesKoneksi()
+            assertTrue("isi ${isi.take(10)}", hasil is HasilTesKoneksi.Gagal)
+        }
+    }
+
     @Test fun pushSemuaDiterima() = runBlocking {
         val hasil = api.kirimBatch(listOf(entri(1, "e1"), entri(2, "e2")))
         assertTrue(hasil is HasilKirim.Berhasil)
@@ -65,6 +74,60 @@ class RestSyncApiTest {
         val hasil = api.kirimBatch(listOf(entri(1, "e1")))
         assertTrue(hasil is HasilKirim.Sementara)
         server.gagal500 = false
+    }
+
+    /**
+     * Review D2 #1: kode yang menolak seluruh permintaan tanpa alasan per perubahan (408/429
+     * sementara, 404/413/400 salah konfigurasi) dicoba lagi nanti, bukan "semua ditolak" yang
+     * akan diparkir.
+     */
+    @Test fun pushKodeTolakSeluruhPermintaanJadiSementara() = runBlocking {
+        for (kode in listOf(400, 404, 408, 413, 429, 302)) {
+            val http = HttpClientPalsu().apply { antre(ok(kode, "{}")) }
+            val hasil = RestSyncApi(http, konfigurasi).kirimBatch(listOf(entri(1, "e1")))
+            assertTrue("kode $kode: $hasil", hasil is HasilKirim.Sementara)
+            assertEquals("Server menjawab kode $kode.", (hasil as HasilKirim.Sementara).pesan)
+        }
+    }
+
+    /** Review D2 #1 + D4 #6: jawaban 2xx rusak/bukan objek/terlalu dalam dicoba lagi, tanpa exception. */
+    @Test fun pushJawaban2xxTakTerbacaJadiSementara() = runBlocking {
+        for (isi in listOf("<html>portal wifi</html>", "[1,2]", "[".repeat(10_000))) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).kirimBatch(listOf(entri(1, "e1")))
+            assertTrue("isi ${isi.take(10)}: $hasil", hasil is HasilKirim.Sementara)
+            assertEquals("Jawaban server tidak dapat dibaca.", (hasil as HasilKirim.Sementara).pesan)
+        }
+    }
+
+    /**
+     * Review D v2 #5: jawaban 2xx yang tidak menyebut setiap entri di `accepted` bukan Berhasil;
+     * yang diterima hanya id yang benar-benar disebut server.
+     */
+    @Test fun pushJawaban2xxTanpaKonfirmasiLengkapBukanBerhasil() = runBlocking {
+        val batch = listOf(entri(1, "e1"), entri(2, "e2"))
+        val kasus = mapOf(
+            "{}" to emptyList(),
+            "{\"accepted\":[],\"rejected\":[]}" to emptyList(),
+            "{\"accepted\":[\"e2\"]}" to listOf("e2"),
+        )
+        for ((isi, harapan) in kasus) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).kirimBatch(batch)
+            assertTrue("isi $isi: $hasil", hasil is HasilKirim.Sebagian)
+            val sebagian = hasil as HasilKirim.Sebagian
+            assertEquals("isi $isi", harapan, sebagian.diterima)
+            assertTrue("isi $isi", sebagian.ditolak.isEmpty())
+        }
+    }
+
+    /** Review D4 #6: envelope pull rusak/terlalu dalam menjadi Sementara, bukan exception. */
+    @Test fun pullJawabanTakTerbacaJadiSementara() = runBlocking {
+        for (isi in listOf("<html>portal wifi</html>", "{\"changes\":" + "[".repeat(10_000))) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).pull("o1", null)
+            assertTrue("isi ${isi.take(10)}: $hasil", hasil is HasilPull.Sementara)
+        }
     }
 
     @Test fun pullMengembalikanPerubahanDenganCursor() = runBlocking {

@@ -68,18 +68,29 @@ data class HasilTerap(
  *   setelah batch (R43-AC6).
  * - Cakupan (R43-AC7): master + transaksi final (PAID/VOID/MERGED) + shift tertutup +
  *   pengeluaran + PO + mutasi stok. Bill OPEN/HELD dan status meja tidak diterapkan.
+ * - Tombstone (hapus lunak) mengikuti LWW yang sama dengan upsert: tombstone lama tidak
+ *   menghapus record lokal yang lebih baru. Order, item order, dan pembayaran tidak pernah
+ *   dihapus oleh pull (append-only, R43-AC6/F11). Aturan keputusan ada di [AturanPull].
+ * - Isolasi outlet (R43-AC5): setiap perubahan (upsert, tombstone, dan sisipan append-only)
+ *   wajib ber-outlet sama dengan outlet yang di-pull, dan record lokal yang sudah ada wajib
+ *   ber-outlet sama; perubahan lain dilewati ([AturanPull.outletCocok]).
+ * - Pengguna: pull tidak pernah membuat Owner, menaikkan peran, mengaktifkan kembali,
+ *   memindahkan outlet, atau menghapus/menonaktifkan/menurunkan Owner lokal
+ *   ([AturanPull.gabungPengguna], [AturanPull.bolehHapusPengguna]).
+ * - Produk dengan angka harga/biaya/stok di luar rentang aman ditolak utuh, tidak dipotong
+ *   ([AturanPull.produkAngkaValid]).
  */
-class PenerapPull(private val db: AppDatabase) {
+class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
 
-    suspend fun daftarOutletIds(): List<String> = db.outletDao().daftarId()
+    override suspend fun daftarOutletIds(): List<String> = db.outletDao().daftarId()
 
-    suspend fun ambilCursor(outletId: String): SyncCursor? = db.syncDao().ambilCursor(outletId)
+    override suspend fun ambilCursor(outletId: String): SyncCursor? = db.syncDao().ambilCursor(outletId)
 
-    suspend fun simpanCursor(outletId: String, cursor: String?, waktu: Long) {
+    override suspend fun simpanCursor(outletId: String, cursor: String?, waktu: Long) {
         db.syncDao().simpanCursor(SyncCursor(outletId, cursor, waktu))
     }
 
-    suspend fun terapkan(outletId: String, batch: List<PerubahanSync>, jamSekarang: Long): HasilTerap {
+    override suspend fun terapkan(outletId: String, batch: List<PerubahanSync>, jamSekarang: Long): HasilTerap {
         var diterapkan = 0
         var dilewati = 0
         val produkTerpengaruh = mutableSetOf<String>()
@@ -87,18 +98,19 @@ class PenerapPull(private val db: AppDatabase) {
         val voucherTerpengaruh = mutableSetOf<String>()
         db.withTransaction {
             for (c in batch) {
-                val payload = JsonSederhana.parseObjek(c.payload)
+                // Payload rusak/terlalu dalam dilewati per baris, tidak membatalkan seluruh batch (D4).
+                val payload = JsonSederhana.parseObjekAman(c.payload)
                 if (payload == null) {
                     dilewati++
                     continue
                 }
-                val ok = terapkanSatu(c, payload, produkTerpengaruh, pelangganTerpengaruh, voucherTerpengaruh)
+                val ok = terapkanSatu(outletId, c, payload, produkTerpengaruh, pelangganTerpengaruh, voucherTerpengaruh)
                 if (ok) diterapkan++ else dilewati++
             }
             // Hitung ulang nilai turunan dari data append-only (R43-AC6).
             for (productId in produkTerpengaruh) {
                 val produk = db.produkDao().ambil(productId) ?: continue
-                val stok = (produk.stokAwal + db.stokDao().totalMutasi(productId)).toInt()
+                val stok = AturanPull.stokCache(produk.stokAwal, db.stokDao().totalMutasi(productId))
                 db.produkDao().setStok(productId, stok, jamSekarang)
             }
             for (customerId in pelangganTerpengaruh) {
@@ -114,6 +126,7 @@ class PenerapPull(private val db: AppDatabase) {
     }
 
     private suspend fun terapkanSatu(
+        ditarik: String,
         c: PerubahanSync,
         p: Map<String, Any?>,
         produkTerpengaruh: MutableSet<String>,
@@ -122,29 +135,29 @@ class PenerapPull(private val db: AppDatabase) {
     ): Boolean {
         // Tombstone: operasi DELETE atau payload membawa deletedAt.
         val hapus = c.operasi == OperasiSync.DELETE || JsonSederhana.num(p, "deletedAt") != null
-        if (hapus) return tandaiHapus(c)
+        if (hapus) return tandaiHapus(ditarik, c)
 
         return when (c.entityType) {
-            PayloadSync.PRODUCT -> terapkanProduk(c, p, produkTerpengaruh)
-            PayloadSync.CATEGORY -> terapkanKategori(c, p)
-            PayloadSync.TABLE -> terapkanMeja(c, p)
-            PayloadSync.OUTLET -> terapkanOutlet(c, p)
-            PayloadSync.CUSTOMER -> terapkanPelanggan(c, p)
-            PayloadSync.USER -> terapkanUser(c, p)
-            PayloadSync.ORDER -> terapkanOrder(c, p, voucherTerpengaruh)
-            PayloadSync.ORDER_ITEM -> terapkanItem(c, p)
-            PayloadSync.PAYMENT -> terapkanPayment(c, p)
-            PayloadSync.STOCK_MOVEMENT -> terapkanMutasi(c, p, produkTerpengaruh)
-            PayloadSync.CASH_MOVEMENT -> terapkanKas(c, p)
-            PayloadSync.POINT_LEDGER -> terapkanLedger(c, p, pelangganTerpengaruh)
-            PayloadSync.AUDIT_LOG -> terapkanAudit(c, p)
-            "suppliers" -> terapkanSupplier(c, p)
-            "purchase_orders" -> terapkanPo(c, p)
-            "purchase_order_items" -> terapkanItemPo(c, p)
-            "shifts" -> terapkanShift(c, p)
-            "expenses" -> terapkanExpense(c, p)
-            "promos" -> terapkanPromo(c, p)
-            "vouchers" -> terapkanVoucher(c, p)
+            PayloadSync.PRODUCT -> terapkanProduk(ditarik, c, p, produkTerpengaruh)
+            PayloadSync.CATEGORY -> terapkanKategori(ditarik, c, p)
+            PayloadSync.TABLE -> terapkanMeja(ditarik, c, p)
+            PayloadSync.OUTLET -> terapkanOutlet(ditarik, c, p)
+            PayloadSync.CUSTOMER -> terapkanPelanggan(ditarik, c, p)
+            PayloadSync.USER -> terapkanUser(ditarik, c, p)
+            PayloadSync.ORDER -> terapkanOrder(ditarik, c, p, voucherTerpengaruh)
+            PayloadSync.ORDER_ITEM -> terapkanItem(ditarik, c, p)
+            PayloadSync.PAYMENT -> terapkanPayment(ditarik, c, p)
+            PayloadSync.STOCK_MOVEMENT -> terapkanMutasi(ditarik, c, p, produkTerpengaruh)
+            PayloadSync.CASH_MOVEMENT -> terapkanKas(ditarik, c, p)
+            PayloadSync.POINT_LEDGER -> terapkanLedger(ditarik, c, p, pelangganTerpengaruh)
+            PayloadSync.AUDIT_LOG -> terapkanAudit(ditarik, c, p)
+            "suppliers" -> terapkanSupplier(ditarik, c, p)
+            "purchase_orders" -> terapkanPo(ditarik, c, p)
+            "purchase_order_items" -> terapkanItemPo(ditarik, c, p)
+            "shifts" -> terapkanShift(ditarik, c, p)
+            "expenses" -> terapkanExpense(ditarik, c, p)
+            "promos" -> terapkanPromo(ditarik, c, p)
+            "vouchers" -> terapkanVoucher(ditarik, c, p)
             else -> false // Tipe tak dikenal: lewati, jangan gagalkan batch.
         }
     }
@@ -159,73 +172,106 @@ class PenerapPull(private val db: AppDatabase) {
     private fun jenisPajak(p: Map<String, Any?>): JenisPajak? =
         s(p, "jenisPajak")?.let { runCatching { JenisPajak.valueOf(it) }.getOrNull() }
 
-    /** true bila pendatang boleh menimpa lokal (lokal tidak ada, atau pendatang lebih baru). */
-    private fun bolehTimpa(lokalUpdatedAt: Long?, pendatangUpdatedAt: Long): Boolean =
-        lokalUpdatedAt == null || pendatangUpdatedAt > lokalUpdatedAt
+    /** Isolasi outlet [AturanPull.outletCocok] untuk perubahan [c] dari pull outlet [ditarik]. */
+    private fun cocok(ditarik: String, c: PerubahanSync, adaLokal: Boolean, outletLokal: String?): Boolean =
+        AturanPull.outletCocok(c.entityType, c.entityId, ditarik, c.outletId, adaLokal, outletLokal)
 
     // -- Tombstone -----------------------------------------------------------
-    private suspend fun tandaiHapus(c: PerubahanSync): Boolean {
+    /**
+     * Hapus lunak dari server. Record lokal yang tidak ada dilewati; tombstone hanya diterapkan
+     * bila outlet cocok ([AturanPull.outletCocok]) dan [AturanPull.bolehHapus] mengizinkan
+     * (LWW, dan order/item/pembayaran tidak pernah dihapus oleh pull). Owner lokal tidak
+     * pernah dihapus ([AturanPull.bolehHapusPengguna]).
+     */
+    private suspend fun tandaiHapus(ditarik: String, c: PerubahanSync): Boolean {
         val waktu = c.updatedAt
+        fun boleh(outletLokal: String?, lokalUpdatedAt: Long) =
+            cocok(ditarik, c, adaLokal = true, outletLokal = outletLokal) &&
+                AturanPull.bolehHapus(c.entityType, lokalUpdatedAt, waktu)
         when (c.entityType) {
-            PayloadSync.PRODUCT -> db.produkDao().ambil(c.entityId)?.let {
-                db.produkDao().upsert(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.CATEGORY -> db.produkDao().ambilKategoriById(c.entityId)?.let {
-                db.produkDao().upsertKategori(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.TABLE -> db.mejaDao().ambil(c.entityId)?.let {
-                db.mejaDao().upsert(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.OUTLET -> db.outletDao().ambil(c.entityId)?.let {
-                db.outletDao().upsert(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.CUSTOMER -> db.pelangganDao().ambil(c.entityId)?.let {
-                db.pelangganDao().upsert(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.USER -> db.userDao().ambil(c.entityId)?.let {
-                db.userDao().upsert(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.ORDER -> db.orderDao().ambilOrder(c.entityId)?.let {
-                db.orderDao().upsertOrder(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.ORDER_ITEM -> db.orderDao().ambilItemById(c.entityId)?.let {
-                db.orderDao().upsertItem(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
-            PayloadSync.PAYMENT -> db.orderDao().ambilPaymentById(c.entityId)?.let {
-                db.orderDao().upsertPayment(it.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
-            } ?: return false
+            PayloadSync.PRODUCT -> {
+                val l = db.produkDao().ambil(c.entityId) ?: return false
+                if (!boleh(l.outletId, l.updatedAt)) return false
+                db.produkDao().upsert(l.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
+            }
+            PayloadSync.CATEGORY -> {
+                val l = db.produkDao().ambilKategoriById(c.entityId) ?: return false
+                if (!boleh(l.outletId, l.updatedAt)) return false
+                db.produkDao().upsertKategori(l.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
+            }
+            PayloadSync.TABLE -> {
+                val l = db.mejaDao().ambil(c.entityId) ?: return false
+                if (!boleh(l.outletId, l.updatedAt)) return false
+                db.mejaDao().upsert(l.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
+            }
+            PayloadSync.OUTLET -> {
+                val l = db.outletDao().ambil(c.entityId) ?: return false
+                if (!boleh(l.id, l.updatedAt)) return false
+                db.outletDao().upsert(l.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
+            }
+            PayloadSync.CUSTOMER -> {
+                val l = db.pelangganDao().ambil(c.entityId) ?: return false
+                if (!boleh(l.outletId, l.updatedAt)) return false
+                db.pelangganDao().upsert(l.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
+            }
+            PayloadSync.USER -> {
+                val l = db.userDao().ambil(c.entityId) ?: return false
+                if (!boleh(l.outletId, l.updatedAt)) return false
+                // Owner lokal tidak pernah dihapus lewat pull (cegah alur buat PIN Owner pertama).
+                if (!AturanPull.bolehHapusPengguna(l)) return false
+                db.userDao().upsert(l.copy(deletedAt = waktu, updatedAt = waktu, syncStatus = SyncStatus.SYNCED))
+            }
+            // Order, item order, pembayaran: tidak pernah dihapus oleh pull, sama dengan
+            // AturanPull.bolehHapus (R43-AC6/AC7, F11). Tipe lain tanpa tombstone: lewati.
             else -> return false
         }
         return true
     }
 
     // -- Master --------------------------------------------------------------
-    private suspend fun terapkanProduk(c: PerubahanSync, p: Map<String, Any?>, produkTerpengaruh: MutableSet<String>): Boolean {
+    private suspend fun terapkanProduk(ditarik: String, c: PerubahanSync, p: Map<String, Any?>, produkTerpengaruh: MutableSet<String>): Boolean {
         val lokal = db.produkDao().ambil(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
+        val hargaJual = n(p, "hargaJual") ?: lokal?.hargaJual ?: 0
+        val hpp = n(p, "hpp") ?: lokal?.hpp ?: 0
+        val biayaLain = n(p, "biayaLain") ?: lokal?.biayaLain ?: 0
+        val biayaTenagaKerja = n(p, "biayaTenagaKerja") ?: lokal?.biayaTenagaKerja ?: 0
+        // Payload perangkat lama tidak punya biayaOverhead: biayaLain di sana
+        // artinya sama (overhead), jadi dipakai sebagai fallback.
+        val biayaOverhead = n(p, "biayaOverhead") ?: n(p, "biayaLain") ?: lokal?.biayaOverhead ?: 0
+        val hargaSatuanBesar = n(p, "hargaSatuanBesar") ?: lokal?.hargaSatuanBesar ?: 0
+        // Angka Int dibaca sebagai Long mentah dulu agar angka raksasa tidak terpotong `toInt`.
+        val hasilBatchPorsi = n(p, "hasilBatchPorsi") ?: lokal?.hasilBatchPorsi?.toLong() ?: 0
+        val stokAwal = n(p, "stokAwal") ?: lokal?.stokAwal?.toLong() ?: 0
+        val stokMinimum = n(p, "stokMinimum") ?: lokal?.stokMinimum?.toLong() ?: 0
+        // Angka di luar rentang aman: tolak utuh (dilewati), jangan dipotong diam-diam.
+        if (!AturanPull.produkAngkaValid(
+                hargaJual, hpp, biayaLain, biayaTenagaKerja, biayaOverhead, hargaSatuanBesar,
+                stokAwal, stokMinimum, hasilBatchPorsi,
+            )
+        ) return false
         val produk = (lokal ?: Product(
             id = c.entityId, outletId = c.outletId, categoryId = s(p, "categoryId") ?: "",
-            nama = nama, hargaJual = n(p, "hargaJual") ?: 0, createdAt = c.updatedAt,
+            nama = nama, hargaJual = hargaJual, createdAt = c.updatedAt,
             updatedAt = c.updatedAt,
         )).copy(
             categoryId = s(p, "categoryId") ?: lokal?.categoryId ?: "",
             nama = nama,
             sku = s(p, "sku") ?: lokal?.sku,
             barcode = s(p, "barcode") ?: lokal?.barcode,
-            hargaJual = n(p, "hargaJual") ?: lokal?.hargaJual ?: 0,
-            hpp = n(p, "hpp") ?: lokal?.hpp ?: 0,
-            biayaLain = n(p, "biayaLain") ?: lokal?.biayaLain ?: 0,
-            biayaTenagaKerja = n(p, "biayaTenagaKerja") ?: lokal?.biayaTenagaKerja ?: 0,
-            // Payload perangkat lama tidak punya biayaOverhead: biayaLain di sana
-            // artinya sama (overhead), jadi dipakai sebagai fallback.
-            biayaOverhead = n(p, "biayaOverhead") ?: n(p, "biayaLain") ?: lokal?.biayaOverhead ?: 0,
+            hargaJual = hargaJual,
+            hpp = hpp,
+            biayaLain = biayaLain,
+            biayaTenagaKerja = biayaTenagaKerja,
+            biayaOverhead = biayaOverhead,
             // Payload perangkat lama tidak punya cara hitung batch: default per porsi.
             caraHitungHpp = s(p, "caraHitungHpp")?.let { runCatching { CaraHitungHpp.valueOf(it) }.getOrNull() }
                 ?: lokal?.caraHitungHpp ?: CaraHitungHpp.PER_PORSI,
-            hasilBatchPorsi = n(p, "hasilBatchPorsi")?.toInt() ?: lokal?.hasilBatchPorsi ?: 0,
-            stokAwal = n(p, "stokAwal")?.toInt() ?: lokal?.stokAwal ?: 0,
-            stokMinimum = n(p, "stokMinimum")?.toInt() ?: lokal?.stokMinimum ?: 0,
+            hasilBatchPorsi = hasilBatchPorsi.toInt(),
+            stokAwal = stokAwal.toInt(),
+            stokMinimum = stokMinimum.toInt(),
             lacakStok = b(p, "lacakStok") ?: lokal?.lacakStok ?: true,
             tipe = s(p, "tipe")?.let { runCatching { TipeProduk.valueOf(it) }.getOrNull() } ?: lokal?.tipe ?: TipeProduk.RETAIL,
             aktif = b(p, "aktif") ?: lokal?.aktif ?: true,
@@ -233,7 +279,7 @@ class PenerapPull(private val db: AppDatabase) {
             satuan = s(p, "satuan") ?: lokal?.satuan,
             satuanBesar = s(p, "satuanBesar") ?: lokal?.satuanBesar,
             isiSatuanBesar = n(p, "isiSatuanBesar")?.toInt()?.coerceIn(0, 10_000) ?: lokal?.isiSatuanBesar ?: 0,
-            hargaSatuanBesar = n(p, "hargaSatuanBesar") ?: lokal?.hargaSatuanBesar ?: 0,
+            hargaSatuanBesar = hargaSatuanBesar,
             isKonsinyasi = b(p, "isKonsinyasi") ?: lokal?.isKonsinyasi ?: false,
             namaPenitip = s(p, "namaPenitip") ?: lokal?.namaPenitip,
             updatedAt = c.updatedAt,
@@ -245,9 +291,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanKategori(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanKategori(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.produkDao().ambilKategoriById(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
         db.produkDao().upsertKategori(
             (lokal ?: Category(id = c.entityId, outletId = c.outletId, nama = nama, createdAt = c.updatedAt, updatedAt = c.updatedAt))
@@ -260,9 +307,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanMeja(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanMeja(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.mejaDao().ambil(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nomor = n(p, "nomor")?.toInt() ?: lokal?.nomor ?: return false
         val nama = s(p, "nama") ?: lokal?.nama ?: "Meja $nomor"
         db.mejaDao().upsert(
@@ -276,9 +324,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanOutlet(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanOutlet(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.outletDao().ambil(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.id)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
         val kode = s(p, "kodeStruk") ?: lokal?.kodeStruk ?: return false
         db.outletDao().upsert(
@@ -296,9 +345,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanPelanggan(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanPelanggan(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.pelangganDao().ambil(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
         // Anonimisasi dari perangkat lain wajib menghapus HP lokal juga (R49-AC2).
         val anonim = n(p, "dianonimkanPada") ?: lokal?.dianonimkanPada
@@ -316,26 +366,30 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanUser(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanUser(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.userDao().ambil(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
         val peran = s(p, "peran")?.let { runCatching { Peran.valueOf(it) }.getOrNull() } ?: lokal?.peran ?: return false
-        db.userDao().upsert(
-            (lokal ?: User(id = c.entityId, outletId = s(p, "outletId"), nama = nama, peran = peran, createdAt = c.updatedAt, updatedAt = c.updatedAt))
-                .copy(
-                    outletId = s(p, "outletId") ?: lokal?.outletId, nama = nama, peran = peran,
-                    aktif = b(p, "aktif") ?: lokal?.aktif ?: true,
-                    pinDemo = b(p, "pinDemo") ?: lokal?.pinDemo ?: false,
-                    updatedAt = c.updatedAt, syncStatus = SyncStatus.SYNCED, deletedAt = null,
-                )
+        // Outlet pengguna baru diambil dari outlet perubahan (sudah dicek = outlet yang di-pull),
+        // bukan dari payload; "" = sentinel Owner. Hak akses digabung oleh AturanPull (D3).
+        val usulan = User(
+            id = c.entityId, outletId = c.outletId.ifEmpty { null }, nama = nama, peran = peran,
+            aktif = b(p, "aktif") ?: lokal?.aktif ?: true,
+            pinDemo = b(p, "pinDemo") ?: false,
+            createdAt = lokal?.createdAt ?: c.updatedAt, updatedAt = c.updatedAt,
+            syncStatus = SyncStatus.SYNCED, deletedAt = null,
         )
+        val simpan = AturanPull.gabungPengguna(lokal, usulan) ?: return false
+        db.userDao().upsert(simpan)
         return true
     }
 
-    private suspend fun terapkanSupplier(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanSupplier(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.pembelianDao().ambilSupplier(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val nama = s(p, "nama") ?: lokal?.nama ?: return false
         db.pembelianDao().upsertSupplier(
             (lokal ?: Supplier(id = c.entityId, outletId = c.outletId, nama = nama, createdAt = c.updatedAt, updatedAt = c.updatedAt))
@@ -348,9 +402,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanPromo(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanPromo(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.promoDao().ambilPromoById(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val productId = s(p, "productId") ?: lokal?.productId ?: return false
         db.promoDao().upsertPromo(
             (lokal ?: Promo(id = c.entityId, outletId = c.outletId, productId = productId, createdAt = c.updatedAt, updatedAt = c.updatedAt))
@@ -364,9 +419,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanVoucher(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanVoucher(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.promoDao().ambilVoucherById(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val kode = s(p, "kode") ?: lokal?.kode ?: return false
         val jenis = s(p, "jenis")?.let { runCatching { JenisVoucher.valueOf(it) }.getOrNull() } ?: lokal?.jenis ?: return false
         db.promoDao().upsertVoucher(
@@ -386,12 +442,13 @@ class PenerapPull(private val db: AppDatabase) {
     }
 
     // -- Transaksi -----------------------------------------------------------
-    private suspend fun terapkanOrder(c: PerubahanSync, p: Map<String, Any?>, voucherTerpengaruh: MutableSet<String>): Boolean {
+    private suspend fun terapkanOrder(ditarik: String, c: PerubahanSync, p: Map<String, Any?>, voucherTerpengaruh: MutableSet<String>): Boolean {
         val status = s(p, "status")?.let { runCatching { StatusOrder.valueOf(it) }.getOrNull() }
         // Hanya transaksi final yang disinkronkan (R43-AC7); bill OPEN/HELD tetap lokal.
         if (status == StatusOrder.OPEN || status == StatusOrder.HELD) return false
         val lokal = db.orderDao().ambilOrder(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val statusFinal = status ?: lokal?.status ?: return false
         val order = (lokal ?: Order(id = c.entityId, outletId = c.outletId, createdAt = n(p, "createdAt") ?: c.updatedAt, updatedAt = c.updatedAt))
             .copy(
@@ -432,9 +489,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanItem(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanItem(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.orderDao().ambilItemById(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val orderId = s(p, "orderId") ?: lokal?.orderId ?: return false
         val productId = s(p, "productId") ?: lokal?.productId ?: return false
         val nama = s(p, "namaSnapshot") ?: lokal?.namaSnapshot ?: return false
@@ -460,9 +518,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanPayment(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanPayment(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.orderDao().ambilPaymentById(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val orderId = s(p, "orderId") ?: lokal?.orderId ?: return false
         val metode = s(p, "metode")?.let { runCatching { MetodeBayar.valueOf(it) }.getOrNull() } ?: lokal?.metode ?: return false
         val verifikasi = s(p, "verifikasi")?.let { runCatching { Verifikasi.valueOf(it) }.getOrNull() } ?: lokal?.verifikasi ?: return false
@@ -494,14 +553,22 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanMutasi(c: PerubahanSync, p: Map<String, Any?>, produkTerpengaruh: MutableSet<String>): Boolean {
-        if (db.stokDao().ambil(c.entityId) != null) return true // Sudah ada: append-only, tidak ditimpa.
+    private suspend fun terapkanMutasi(ditarik: String, c: PerubahanSync, p: Map<String, Any?>, produkTerpengaruh: MutableSet<String>): Boolean {
+        val ada = db.stokDao().ambil(c.entityId)
+        if (!cocok(ditarik, c, ada != null, ada?.outletId)) return false
+        if (ada != null) return true // Sudah ada: append-only, tidak ditimpa.
         val productId = s(p, "productId") ?: return false
+        // Mutasi outlet ini tidak boleh mengubah stok produk outlet lain (R43-AC5).
+        val produk = db.produkDao().ambil(productId)
+        if (produk != null && produk.outletId != c.outletId) return false
         val jenis = s(p, "jenis")?.let { runCatching { JenisMutasiStok.valueOf(it) }.getOrNull() } ?: return false
+        // qty dibaca sebagai Long mentah: angka di luar rentang ditolak, tidak dipotong `toInt`.
+        val qty = n(p, "qty") ?: return false
+        if (!AturanPull.mutasiQtyValid(qty)) return false
         db.stokDao().insert(
             StockMovement(
                 id = c.entityId, outletId = c.outletId, productId = productId, jenis = jenis,
-                qty = n(p, "qty")?.toInt() ?: return false, refId = s(p, "refId"),
+                qty = qty.toInt(), refId = s(p, "refId"),
                 catatan = s(p, "catatan"), userId = s(p, "userId"),
                 createdAt = n(p, "createdAt") ?: c.updatedAt, updatedAt = c.updatedAt,
                 syncStatus = SyncStatus.SYNCED,
@@ -511,8 +578,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanKas(c: PerubahanSync, p: Map<String, Any?>): Boolean {
-        if (db.shiftDao().ambilKas(c.entityId) != null) return true
+    private suspend fun terapkanKas(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
+        val ada = db.shiftDao().ambilKas(c.entityId)
+        if (!cocok(ditarik, c, ada != null, ada?.outletId)) return false
+        if (ada != null) return true
         val jenis = s(p, "jenis")?.let { runCatching { JenisKas.valueOf(it) }.getOrNull() } ?: return false
         db.shiftDao().insertKas(
             CashMovement(
@@ -526,8 +595,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanLedger(c: PerubahanSync, p: Map<String, Any?>, pelangganTerpengaruh: MutableSet<String>): Boolean {
-        if (db.pelangganDao().ambilLedger(c.entityId) != null) return true
+    private suspend fun terapkanLedger(ditarik: String, c: PerubahanSync, p: Map<String, Any?>, pelangganTerpengaruh: MutableSet<String>): Boolean {
+        val ada = db.pelangganDao().ambilLedger(c.entityId)
+        if (!cocok(ditarik, c, ada != null, ada?.outletId)) return false
+        if (ada != null) return true
         val customerId = s(p, "customerId") ?: return false
         val jenis = s(p, "jenis")?.let { runCatching { JenisPoin.valueOf(it) }.getOrNull() } ?: return false
         db.pelangganDao().insertLedger(
@@ -542,8 +613,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanAudit(c: PerubahanSync, p: Map<String, Any?>): Boolean {
-        if (db.auditDao().ambil(c.entityId) != null) return true
+    private suspend fun terapkanAudit(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
+        val ada = db.auditDao().ambil(c.entityId)
+        if (!cocok(ditarik, c, ada != null, ada?.outletId)) return false
+        if (ada != null) return true
         db.auditDao().insert(
             AuditLog(
                 id = c.entityId, outletId = c.outletId, userId = s(p, "userId"),
@@ -556,9 +629,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanPo(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanPo(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.pembelianDao().ambilPo(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val supplierId = s(p, "supplierId") ?: lokal?.supplierId ?: return false
         db.pembelianDao().upsertPo(
             (lokal ?: PurchaseOrder(id = c.entityId, outletId = c.outletId, supplierId = supplierId, tanggal = n(p, "tanggal") ?: c.updatedAt, createdAt = c.updatedAt, updatedAt = c.updatedAt))
@@ -576,9 +650,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanItemPo(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanItemPo(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.pembelianDao().ambilItemPoById(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val poId = s(p, "poId") ?: lokal?.poId ?: return false
         val productId = s(p, "productId") ?: lokal?.productId ?: return false
         db.pembelianDao().upsertItemPo(
@@ -594,9 +669,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanShift(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanShift(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.shiftDao().ambilShift(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val kasirId = s(p, "kasirId") ?: lokal?.kasirId ?: return false
         db.shiftDao().upsert(
             (lokal ?: Shift(id = c.entityId, outletId = c.outletId, kasirId = kasirId, mulai = n(p, "mulai") ?: c.updatedAt, modalAwal = n(p, "modalAwal") ?: 0, createdAt = c.updatedAt, updatedAt = c.updatedAt))
@@ -613,9 +689,10 @@ class PenerapPull(private val db: AppDatabase) {
         return true
     }
 
-    private suspend fun terapkanExpense(c: PerubahanSync, p: Map<String, Any?>): Boolean {
+    private suspend fun terapkanExpense(ditarik: String, c: PerubahanSync, p: Map<String, Any?>): Boolean {
         val lokal = db.expenseDao().ambil(c.entityId)
-        if (!bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
+        if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
+        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val kategori = s(p, "kategori") ?: lokal?.kategori ?: return false
         db.expenseDao().upsert(
             (lokal ?: Expense(id = c.entityId, outletId = c.outletId, kategori = kategori, jumlah = n(p, "jumlah") ?: 0, tanggal = n(p, "tanggal") ?: c.updatedAt, createdAt = c.updatedAt, updatedAt = c.updatedAt))

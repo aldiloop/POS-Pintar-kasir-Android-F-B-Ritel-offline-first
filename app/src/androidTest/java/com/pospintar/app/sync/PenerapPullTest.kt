@@ -6,12 +6,19 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.Category
 import com.pospintar.app.data.JenisMutasiStok
+import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.ModeUsaha
+import com.pospintar.app.data.OperasiSync
 import com.pospintar.app.data.Order
 import com.pospintar.app.data.Outlet
+import com.pospintar.app.data.Payment
+import com.pospintar.app.data.Peran
 import com.pospintar.app.data.Product
+import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.StockMovement
+import com.pospintar.app.data.User
+import com.pospintar.app.data.Verifikasi
 import com.pospintar.app.data.repository.PayloadSync
 import com.pospintar.app.net.HttpClientPalsu
 import kotlinx.coroutines.runBlocking
@@ -162,6 +169,70 @@ class PenerapPullTest {
         val hasil = PenerapPull(dbB).terapkan("o1", pullOpen.perubahan, 2000L)
         assertEquals(0, hasil.diterapkan)
         assertNull(dbB.orderDao().ambilOrder("oX"))
+    }
+
+    /** Satu perubahan DELETE (tombstone) untuk [tipe]/[id] di outlet o1 dengan [updatedAt]. */
+    private fun tombstone(tipe: String, id: String, updatedAt: Long) =
+        PerubahanSync(tipe, id, "o1", OperasiSync.DELETE, updatedAt, "{\"id\":\"$id\",\"deletedAt\":$updatedAt}")
+
+    @Test
+    fun tombstoneLamaTidakMenghapusProdukLokalYangLebihBaru() = runBlocking {
+        dbB.produkDao().upsert(dbB.produkDao().ambil("p1")!!.copy(hargaJual = 15_000, updatedAt = 3000L))
+        val hasil = PenerapPull(dbB).terapkan("o1", listOf(tombstone(PayloadSync.PRODUCT, "p1", 2000L)), 4000L)
+        assertEquals(0, hasil.diterapkan)
+        assertNull(dbB.produkDao().ambil("p1")!!.deletedAt)
+    }
+
+    @Test
+    fun tombstoneTidakMenghapusOrderPaidDanPembayarannya() = runBlocking {
+        val order = Order(id = "oP", outletId = "o1", status = StatusOrder.PAID, total = 10_000, createdAt = 1000L, updatedAt = 1000L)
+        dbB.orderDao().upsertOrder(order)
+        val bayar = Payment(id = "pay1", outletId = "o1", orderId = "oP", metode = MetodeBayar.CASH, jumlah = 10_000, status = StatusBayar.SUCCESS, verifikasi = Verifikasi.TUNAI, createdAt = 1000L, updatedAt = 1000L)
+        dbB.orderDao().upsertPayment(bayar)
+        val hasil = PenerapPull(dbB).terapkan(
+            "o1",
+            listOf(tombstone(PayloadSync.ORDER, "oP", 5000L), tombstone(PayloadSync.PAYMENT, "pay1", 5000L)),
+            6000L,
+        )
+        assertEquals(0, hasil.diterapkan)
+        assertNull(dbB.orderDao().ambilOrder("oP")!!.deletedAt)
+        assertNull(dbB.orderDao().ambilPaymentById("pay1")!!.deletedAt)
+    }
+
+    @Test
+    fun perubahanOutletLainDilewati() = runBlocking {
+        // Perubahan produk dari outlet o2 masuk di pull outlet o1: tidak boleh menimpa p1.
+        val asing = produk().copy(outletId = "o2", hargaJual = 1, updatedAt = 5000L)
+        val c = PerubahanSync(PayloadSync.PRODUCT, "p1", "o2", OperasiSync.UPSERT, 5000L, PayloadSync.produk(asing, 5000L).payload)
+        val hasil = PenerapPull(dbB).terapkan("o1", listOf(c), 6000L)
+        assertEquals(0, hasil.diterapkan)
+        assertEquals(10_000L, dbB.produkDao().ambil("p1")!!.hargaJual)
+    }
+
+    @Test
+    fun produkHargaNegatifDitolak() = runBlocking {
+        val rusak = produk().copy(hargaJual = -5_000, updatedAt = 5000L)
+        val c = PerubahanSync(PayloadSync.PRODUCT, "p1", "o1", OperasiSync.UPSERT, 5000L, PayloadSync.produk(rusak, 5000L).payload)
+        val hasil = PenerapPull(dbB).terapkan("o1", listOf(c), 6000L)
+        assertEquals(0, hasil.diterapkan)
+        assertEquals(10_000L, dbB.produkDao().ambil("p1")!!.hargaJual)
+    }
+
+    @Test
+    fun kasirTidakDinaikkanJadiOwner() = runBlocking {
+        val kasir = User(id = "u1", outletId = "o1", nama = "Kasir", peran = Peran.CASHIER, createdAt = 1L, updatedAt = 1000L)
+        dbB.userDao().upsert(kasir)
+        val naik = kasir.copy(outletId = null, peran = Peran.OWNER, updatedAt = 5000L)
+        val c1 = PerubahanSync(PayloadSync.USER, "u1", "o1", OperasiSync.UPSERT, 5000L, PayloadSync.pengguna(naik, 5000L).payload)
+        PenerapPull(dbB).terapkan("o1", listOf(c1), 6000L)
+        val hasil = dbB.userDao().ambil("u1")!!
+        assertEquals(Peran.CASHIER, hasil.peran)
+        assertEquals("o1", hasil.outletId)
+        // Owner baru dari pull juga ditolak.
+        val ownerBaru = User(id = "u9", outletId = null, nama = "Owner Lain", peran = Peran.OWNER, createdAt = 1L, updatedAt = 5000L)
+        val c2 = PerubahanSync(PayloadSync.USER, "u9", "", OperasiSync.UPSERT, 5000L, PayloadSync.pengguna(ownerBaru, 5000L).payload)
+        PenerapPull(dbB).terapkan("o1", listOf(c2), 6000L)
+        assertNull(dbB.userDao().ambil("u9"))
     }
 
     @Test

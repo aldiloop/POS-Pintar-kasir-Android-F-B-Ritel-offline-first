@@ -21,7 +21,7 @@ sealed interface HasilKirim {
     data class Sementara(val pesan: String) : HasilKirim
 
     /**
-     * Gagal permanen (400/401/403): antrean tetap dipertahankan (tidak dihapus diam-diam),
+     * Gagal permanen (401/403): antrean tetap dipertahankan (tidak dihapus diam-diam),
      * tetapi Worker tidak me-retry membabi-buta — perbaikan butuh campur tangan pemilik
      * (misalnya token kedaluwarsa diisi ulang di Pengaturan).
      */

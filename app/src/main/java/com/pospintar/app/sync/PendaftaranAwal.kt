@@ -22,7 +22,7 @@ class PendaftaranAwal(private val db: AppDatabase) {
     suspend fun daftarkanSemua(jamSekarang: Long): Int {
         var jumlah = 0
         db.withTransaction {
-            val sudahAda = db.syncDao().ambilBatch(Int.MAX_VALUE)
+            val sudahAda = db.syncDao().ambilSemua()
                 .map { it.entityType to it.entityId }.toSet()
             suspend fun antrekan(entri: com.pospintar.app.data.SyncQueue): Boolean {
                 if (sudahAda.contains(entri.entityType to entri.entityId)) return false

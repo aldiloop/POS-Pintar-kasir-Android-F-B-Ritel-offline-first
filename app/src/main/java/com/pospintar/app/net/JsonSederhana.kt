@@ -22,6 +22,22 @@ object JsonSederhana {
 
     fun parseObjek(teks: String): Map<String, Any?>? = parse(teks) as? Map<String, Any?>
 
+    /**
+     * Seperti [parseObjek], tetapi JSON rusak atau terlalu dalam menghasilkan null, bukan
+     * exception (D4). Dipakai pada jalur yang tidak punya penangkap exception (tes koneksi di
+     * ViewModel) atau yang tidak boleh gagal satu batch penuh (payload pull per baris).
+     */
+    fun parseObjekAman(teks: String): Map<String, Any?>? = try {
+        parseObjek(teks)
+    } catch (e: IllegalArgumentException) {
+        null
+    } catch (e: IllegalStateException) {
+        null
+    }
+
+    /** Batas kedalaman objek/array bersarang (D4): mencegah StackOverflowError pada parser rekursif. */
+    const val KEDALAMAN_MAKS = 64
+
     @Suppress("UNCHECKED_CAST")
     fun parseArray(teks: String): List<Any?>? = parse(teks) as? List<Any?>
 
@@ -77,6 +93,13 @@ object JsonSederhana {
 
     private class Parser(private val teks: String) {
         private var pos = 0
+        private var kedalaman = 0
+
+        /** Masuk satu tingkat objek/array; JSON lebih dalam dari [KEDALAMAN_MAKS] dianggap tidak valid. */
+        private fun masuk() {
+            kedalaman++
+            require(kedalaman <= KEDALAMAN_MAKS) { "JSON tidak valid: terlalu dalam" }
+        }
 
         fun selesai(): Boolean = pos >= teks.length
 
@@ -88,8 +111,14 @@ object JsonSederhana {
             lewatiSpasi()
             require(pos < teks.length) { "JSON tidak valid: berakhir tiba-tiba" }
             return when (val c = teks[pos]) {
-                '{' -> objek()
-                '[' -> array()
+                '{' -> {
+                    masuk()
+                    objek().also { kedalaman-- }
+                }
+                '[' -> {
+                    masuk()
+                    array().also { kedalaman-- }
+                }
                 '"' -> string()
                 't', 'f' -> boolean()
                 'n' -> nullLiteral()

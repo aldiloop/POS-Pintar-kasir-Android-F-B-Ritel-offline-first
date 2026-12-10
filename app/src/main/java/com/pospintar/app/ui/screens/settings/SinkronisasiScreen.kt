@@ -118,6 +118,24 @@ fun SinkronisasiScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
+                status.alasanDitolak?.let { alasan ->
+                    Text(
+                        stringResource(R.string.sync_ditolak_alasan, alasan),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    stringResource(R.string.sync_ditolak_petunjuk),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedButton(
+                    onClick = vm::kirimUlangDitolak,
+                    enabled = !state.sedangKirimUlang && status.jumlahDitolak > 0,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    if (state.sedangKirimUlang) CircularProgressIndicator() else Text(stringResource(R.string.sync_kirim_ulang_ditolak))
+                }
             }
             Text(
                 status.syncTerakhir?.let { stringResource(R.string.sync_terakhir, TanggalFormatter.tanggalJam(it)) }
