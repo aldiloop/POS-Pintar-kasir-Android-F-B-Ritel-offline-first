@@ -5,6 +5,7 @@ import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.Order
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Product
+import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.util.BarisHarga
@@ -32,6 +33,12 @@ sealed interface HasilKeranjang {
      * [BillMejaUseCase.ubahQtyItemTerkirim] (persetujuan Manager + AuditLog, R12-AC3).
      */
     data object ItemSudahTerkirim : HasilKeranjang
+    /**
+     * Transaksi ditahan sudah punya pembayaran masuk (contoh bagian tunai bayar terpisah), QRIS
+     * yang masih menunggu, atau sedang ditinjau (perluTinjauBayar). Menghapusnya akan membuat
+     * uang itu yatim; selesaikan transaksinya atau kembalikan pembayarannya dulu.
+     */
+    data object SudahAdaPembayaran : HasilKeranjang
 }
 
 /**
@@ -248,10 +255,15 @@ class KeranjangUseCase(
         HasilKeranjang.Berhasil(held.id)
     }
 
-    /** Hapus transaksi ditahan → VOID, tercatat di log audit dengan nama pengguna (R8-AC4). */
+    /**
+     * Hapus transaksi ditahan → VOID, tercatat di log audit dengan nama pengguna (R8-AC4).
+     * Ditolak ([HasilKeranjang.SudahAdaPembayaran]) bila sudah ada pembayaran efektif, QRIS
+     * menunggu, atau perluTinjauBayar; aturan sama dengan [CheckoutUseCase.batalkanBillTerbuka].
+     */
     suspend fun hapusDitahan(heldId: String, userId: String): HasilKeranjang = port.transaksi {
         val held = port.ambilOrder(heldId)
         if (held == null || held.status != StatusOrder.HELD) return@transaksi HasilKeranjang.TidakDitemukan
+        if (sudahAdaPembayaran(held)) return@transaksi HasilKeranjang.SudahAdaPembayaran
         val t = jam.sekarang()
         val dibatalkan = held.copy(status = StatusOrder.VOID, updatedAt = t, syncStatus = SyncStatus.PENDING)
         port.simpanOrder(dibatalkan)
@@ -267,6 +279,22 @@ class KeranjangUseCase(
         port.antrekanSync(PayloadSync.audit(log, t))
         HasilKeranjang.Berhasil(held.id)
     }
+
+    /**
+     * Pemeriksaan baca-saja sebelum layar menawarkan "Urungkan" (C3): null bila transaksi ditahan
+     * boleh dihapus, selain itu alasan penolakannya. [hapusDitahan] tetap memeriksa ulang.
+     */
+    suspend fun cekHapusDitahan(heldId: String): HasilKeranjang? {
+        val held = port.ambilOrder(heldId)
+        if (held == null || held.status != StatusOrder.HELD) return HasilKeranjang.TidakDitemukan
+        return if (sudahAdaPembayaran(held)) HasilKeranjang.SudahAdaPembayaran else null
+    }
+
+    private suspend fun sudahAdaPembayaran(held: Order): Boolean =
+        held.perluTinjauBayar || port.ambilPayment(held.id).any {
+            (it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null) ||
+                it.status == StatusBayar.PENDING
+        }
 
     /** Hitung ulang subtotal/diskon/total Order dari barisnya (R7-AC5). */
     suspend fun hitungUlang(orderId: String): Order? {

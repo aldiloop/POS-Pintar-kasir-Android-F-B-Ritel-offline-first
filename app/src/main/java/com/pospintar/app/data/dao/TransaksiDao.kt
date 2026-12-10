@@ -243,7 +243,11 @@ interface ShiftDao {
     suspend fun ambilKas(id: String): CashMovement?
 
     // --- Agregasi tutup shift (T17.4, R26-AC3) ---
-    /** Penjualan tunai bersih shift = Σ (jumlah − kembalian) Payment CASH SUCCESS. */
+    /**
+     * Uang tunai yang diterima di laci selama shift = Σ (jumlah − kembalian) Payment CASH SUCCESS,
+     * termasuk transaksi yang kemudian di-void: uangnya memang masuk di shift ini. Uang yang
+     * dikembalikan karena void/retur dikurangkan lewat [returShift] di shift pelaku void/retur (C1).
+     */
     @Query(
         "SELECT COALESCE(SUM(p.jumlah - p.kembalian), 0) FROM payments p JOIN orders o ON o.id = p.orderId " +
             "WHERE o.shiftId = :shiftId AND p.metode = 'CASH' AND p.status = 'SUCCESS' " +
@@ -264,18 +268,22 @@ interface ShiftDao {
     )
     suspend fun kasKeluarShift(shiftId: String): Long
 
-    /** Uang retur tunai yang keluar dari laci selama shift (CashMovement OUT ber-refId Order). */
+    /**
+     * Uang retur dan void tunai yang keluar dari laci selama shift (CashMovement OUT ber-refId
+     * Order; alasan berawalan "Retur " atau "Void "), C1.
+     */
     @Query(
         "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE shiftId = :shiftId AND jenis = 'OUT' " +
             "AND refId IS NOT NULL AND deletedAt IS NULL"
     )
     suspend fun returShift(shiftId: String): Long
 
-    /** Penjualan bersih per metode selama shift (T17.5). */
+    /** Penjualan bersih per metode selama shift (T17.5); transaksi VOID tidak dihitung (C1). */
     @Query(
         "SELECT p.metode AS metode, COALESCE(SUM(p.jumlah - p.kembalian), 0) AS total FROM payments p " +
             "JOIN orders o ON o.id = p.orderId WHERE o.shiftId = :shiftId AND p.status = 'SUCCESS' " +
-            "AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL AND o.deletedAt IS NULL GROUP BY p.metode"
+            "AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL AND o.deletedAt IS NULL " +
+            "AND o.status != 'VOID' GROUP BY p.metode"
     )
     suspend fun penjualanPerMetodeShift(shiftId: String): List<KasPerMetode>
 
@@ -368,22 +376,24 @@ interface LaporanDao {
 
     /**
      * Bagian pajak dari uang retur periode (R45): uang retur sudah proporsional terhadap total
-     * Order, jadi bagian pajaknya = jumlah × pajak / total Order (dibulatkan ke bawah).
+     * Order, jadi bagian pajaknya = jumlah × pajak / total Order (dibulatkan ke bawah). Satu retur
+     * bisa tercatat dua baris (tunai dan non-tunai, C2) dengan refId dan createdAt yang sama;
+     * baris itu dijumlahkan dulu agar pembulatan tetap sekali per retur.
      */
     @Query(
-        "SELECT COALESCE(SUM(cm.jumlah * o.pajak / o.total), 0) FROM cash_movements cm " +
-            "JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
+        "SELECT COALESCE(SUM(bagian), 0) FROM (SELECT SUM(cm.jumlah) * o.pajak / o.total AS bagian " +
+            "FROM cash_movements cm JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
             "AND cm.alasan LIKE 'Retur %' AND cm.deletedAt IS NULL AND o.total > 0 " +
-            "AND cm.createdAt BETWEEN :dari AND :sampai"
+            "AND cm.createdAt BETWEEN :dari AND :sampai GROUP BY cm.refId, cm.createdAt, o.pajak, o.total)"
     )
     suspend fun pajakRetur(outletId: String, dari: Long, sampai: Long): Long
 
     /** Bagian service dari uang retur periode (R45), dihitung seperti [pajakRetur]. */
     @Query(
-        "SELECT COALESCE(SUM(cm.jumlah * o.service / o.total), 0) FROM cash_movements cm " +
-            "JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
+        "SELECT COALESCE(SUM(bagian), 0) FROM (SELECT SUM(cm.jumlah) * o.service / o.total AS bagian " +
+            "FROM cash_movements cm JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
             "AND cm.alasan LIKE 'Retur %' AND cm.deletedAt IS NULL AND o.total > 0 " +
-            "AND cm.createdAt BETWEEN :dari AND :sampai"
+            "AND cm.createdAt BETWEEN :dari AND :sampai GROUP BY cm.refId, cm.createdAt, o.service, o.total)"
     )
     suspend fun serviceRetur(outletId: String, dari: Long, sampai: Long): Long
 

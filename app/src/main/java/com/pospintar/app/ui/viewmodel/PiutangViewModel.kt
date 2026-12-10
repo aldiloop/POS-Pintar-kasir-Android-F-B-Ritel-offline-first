@@ -65,6 +65,7 @@ class PiutangViewModel(private val container: AppContainer) : ViewModel() {
                     if (h.lunas) Pesan(R.string.piutang_lunas_pesan, galat = false)
                     else Pesan(R.string.piutang_cicil_berhasil, RupiahFormatter.format(h.sisaBaru), galat = false)
                 HitungPiutang.HasilCicilan.SudahLunas -> Pesan(R.string.piutang_sudah_lunas)
+                HitungPiutang.HasilCicilan.TanpaShift -> Pesan(R.string.piutang_cicil_butuh_shift)
                 else -> Pesan(R.string.piutang_jumlah_tidak_valid)
             }
         }

@@ -37,6 +37,11 @@ object HitungPiutang {
         data class Berhasil(val sisaBaru: Long, val lunas: Boolean) : HasilCicilan
         data object JumlahTidakValid : HasilCicilan
         data object SudahLunas : HasilCicilan
+        /**
+         * Cicilan tunai tanpa shift terbuka milik penerima: uangnya tidak akan masuk laci shift
+         * mana pun (R47-AC1/AC4). Buka shift dulu atau catat sebagai non-tunai.
+         */
+        data object TanpaShift : HasilCicilan
     }
 
     /** Cicilan harus 1..sisa; melebihi sisa ditolak agar tidak ada kembalian tak tercatat. */
@@ -44,6 +49,15 @@ object HitungPiutang {
         sisa <= 0 -> HasilCicilan.SudahLunas
         jumlah <= 0 || jumlah > sisa -> HasilCicilan.JumlahTidakValid
         else -> HasilCicilan.Berhasil(sisa - jumlah, sisa - jumlah == 0L)
+    }
+
+    /**
+     * Seperti [cicil], ditambah syarat shift: cicilan [tunai] wajib ada shift terbuka agar
+     * tercatat sebagai kas masuk laci (R47-AC1). Non-tunai tidak butuh shift.
+     */
+    fun cicil(sisa: Long, jumlah: Long, tunai: Boolean, adaShiftTerbuka: Boolean): HasilCicilan {
+        val h = cicil(sisa, jumlah)
+        return if (h is HasilCicilan.Berhasil && tunai && !adaShiftTerbuka) HasilCicilan.TanpaShift else h
     }
 
     /** Retur pada transaksi kasbon: potong piutang dulu, sisanya baru uang kembali tunai. */

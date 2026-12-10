@@ -311,6 +311,19 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
         _dilanjutkan.value = false
     }
 
+    /**
+     * C3: periksa dulu apakah transaksi ditahan boleh dihapus sebelum layar menampilkan
+     * "Pesanan dibatalkan" + Urungkan. Bila ditolak (mis. sudah ada pembayaran) pesan galat
+     * langsung tampil dan [onBoleh] tidak dipanggil.
+     */
+    fun mintaHapusDitahan(heldId: String, onBoleh: () -> Unit) = jalankan {
+        if (!RoleGuard.boleh(sesi.peranAktif.value, Permission.TRANSAKSI)) return@jalankan
+        when (val h = repo.kasir.keranjang.cekHapusDitahan(heldId)) {
+            null -> onBoleh()
+            else -> { _pesan.value = pesanKeranjang(h) }
+        }
+    }
+
     /** Hapus transaksi ditahan (status VOID) + AuditLog dengan nama pengguna (R8-AC4). */
     fun hapusDitahan(heldId: String) {
         val u = sesi.sesi.value?.userId ?: return
@@ -356,6 +369,7 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
             HasilKeranjang.IsianTidakValid -> Pesan(R.string.item_cepat_tidak_valid)
             HasilKeranjang.PerluTahanKeranjangAktif -> null
             HasilKeranjang.ItemSudahTerkirim -> Pesan(R.string.meja_kurangi_butuh_manager)
+            HasilKeranjang.SudahAdaPembayaran -> Pesan(R.string.ditahan_sudah_dibayar)
         }
     }
 }
@@ -897,7 +911,19 @@ class StrukViewModel(
 
         private fun pesanVoidRetur(h: HasilVoidRetur?, berhasil: Int): Pesan = when (h) {
             HasilVoidRetur.Berhasil -> Pesan(berhasil, galat = false)
-            is HasilVoidRetur.BerhasilRetur -> Pesan(R.string.retur_berhasil_nominal, RupiahFormatter.format(h.uangKembali), galat = false)
+            is HasilVoidRetur.BerhasilRetur -> if (h.uangKembali - h.tunai > 0) {
+                Pesan(
+                    R.string.retur_berhasil_rincian,
+                    listOf(
+                        RupiahFormatter.format(h.uangKembali),
+                        RupiahFormatter.format(h.tunai),
+                        RupiahFormatter.format(h.uangKembali - h.tunai),
+                    ),
+                    galat = false,
+                )
+            } else {
+                Pesan(R.string.retur_berhasil_nominal, RupiahFormatter.format(h.uangKembali), galat = false)
+            }
             HasilVoidRetur.AlasanWajib -> Pesan(R.string.alasan_wajib)
             HasilVoidRetur.ButuhPersetujuanManager -> Pesan(R.string.butuh_persetujuan_manager)
             HasilVoidRetur.BukanTransaksiLunas -> Pesan(R.string.bukan_transaksi_lunas)
@@ -908,6 +934,7 @@ class StrukViewModel(
             HasilVoidRetur.ButuhPinPemilik -> Pesan(R.string.retur_butuh_pemilik)
             HasilVoidRetur.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
             HasilVoidRetur.SudahAdaPembayaran -> Pesan(R.string.meja_batal_sudah_dibayar)
+            HasilVoidRetur.TanpaShift -> Pesan(R.string.void_retur_butuh_shift)
             null -> Pesan(R.string.galat_umum)
         }
     }

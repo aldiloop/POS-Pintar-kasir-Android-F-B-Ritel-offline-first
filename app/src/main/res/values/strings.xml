@@ -403,6 +403,7 @@
     <string name="ditahan_batalkan">Batalkan</string>
     <string name="ditahan_dibatalkan">Pesanan dibatalkan.</string>
     <string name="ditahan_urungkan">Urungkan</string>
+    <string name="ditahan_sudah_dibayar">Transaksi ditahan ini sudah ada pembayaran. Lanjutkan dan selesaikan transaksinya, jangan dihapus.</string>
     <!-- Tahap 1 (R46): item cepat, favorit, impor produk, WhatsApp, printer -->
     <string name="item_cepat_chip">Item Cepat</string>
     <string name="item_cepat_judul">Item cepat</string>
@@ -613,9 +614,11 @@
     <string name="void_berhasil">Transaksi berhasil di-void.</string>
     <string name="void_butuh_manager">Void butuh persetujuan Manager atau Owner.</string>
     <string name="void_sudah_ada_retur">Transaksi ini sudah ada retur, jadi tidak bisa di-void. Pakai retur untuk sisanya.</string>
+    <string name="void_retur_butuh_shift">Buka shift dulu: uang tunai pengembalian harus tercatat keluar dari laci shift Anda.</string>
     <string name="retur_judul">Retur</string>
     <string name="retur_berhasil">Retur berhasil dicatat.</string>
     <string name="retur_berhasil_nominal">Retur berhasil. Uang kembali %1$s.</string>
+    <string name="retur_berhasil_rincian">Retur berhasil. Uang kembali %1$s: tunai %2$s dari laci, non-tunai %3$s dikembalikan lewat metode bayar asal.</string>
     <string name="retur_butuh_manager">Retur butuh persetujuan Manager atau Owner.</string>
     <string name="retur_sisa">Sisa %1$d</string>
     <string name="riwayat_judul">Riwayat transaksi</string>
@@ -1171,6 +1174,7 @@
     <string name="piutang_lunas_pesan">Kasbon lunas.</string>
     <string name="piutang_sudah_lunas">Kasbon ini sudah lunas.</string>
     <string name="piutang_jumlah_tidak_valid">Jumlah harus antara Rp1 dan sisa hutang.</string>
+    <string name="piutang_cicil_butuh_shift">Buka shift dulu untuk menerima cicilan tunai, atau pilih non-tunai.</string>
     <string name="grosir_menu">Grosir &amp; satuan</string>
     <string name="grosir_judul">Grosir &amp; satuan: %1$s</string>
     <string name="grosir_harga_dasar">Harga jual %1$s per %2$s</string>
@@ -1222,7 +1226,7 @@
     <string name="shift_modal_awal_singkat">Modal awal</string>
     <string name="shift_penjualan_tunai">Penjualan tunai</string>
     <string name="shift_kas_masuk_termasuk">Kas masuk (termasuk cicilan kasbon tunai)</string>
-    <string name="shift_retur_tunai">Retur tunai</string>
+    <string name="shift_retur_tunai">Retur/void tunai</string>
     <string name="shift_non_tunai">Non-tunai (tidak masuk laci):</string>
     <string name="shift_jumlah_transaksi">%1$d transaksi di shift ini</string>
     <string name="shift_hitung_pecahan">Hitung per pecahan uang</string>

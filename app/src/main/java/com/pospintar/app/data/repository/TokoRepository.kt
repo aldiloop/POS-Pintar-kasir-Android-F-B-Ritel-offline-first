@@ -62,13 +62,17 @@ class TokoRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIS
 
     /**
      * Catat cicilan. [tunai] true: uang masuk laci, dicatat sebagai kas masuk shift terbuka
-     * pelaku (ikut rekonsiliasi tutup kasir, R47-AC4).
+     * pelaku (ikut rekonsiliasi tutup kasir, R47-AC4). Tanpa shift terbuka, cicilan tunai
+     * ditolak ([HitungPiutang.HasilCicilan.TanpaShift]) tanpa perubahan data.
      */
     suspend fun cicil(piutangId: String, jumlah: Long, tunai: Boolean, catatan: String?, userId: String?): HitungPiutang.HasilCicilan =
         db.withTransaction {
             val p = dao.ambilPiutang(piutangId)?.takeIf { it.dibatalkanPada == null }
                 ?: return@withTransaction HitungPiutang.HasilCicilan.JumlahTidakValid
-            val h = HitungPiutang.cicil(p.sisaHutang, jumlah)
+            // C4: cicilan tunai wajib masuk shift terbuka penerima; shift TIDAK dibuka otomatis
+            // (R26-AC7 hanya untuk pelunasan penjualan). Dicek sebelum ada penulisan.
+            val shift = if (tunai) userId?.let { db.shiftDao().ambilShiftTerbuka(p.outletId, it) } else null
+            val h = HitungPiutang.cicil(p.sisaHutang, jumlah, tunai, adaShiftTerbuka = shift != null || !GuardShift.AKTIF)
             if (h !is HitungPiutang.HasilCicilan.Berhasil) return@withTransaction h
             val t = jam.sekarang()
             dao.upsertPiutang(p.copy(sisaHutang = h.sisaBaru, lunasPada = if (h.lunas) t else null, updatedAt = t))
@@ -79,7 +83,6 @@ class TokoRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIS
                 )
             )
             if (tunai) {
-                val shift = userId?.let { db.shiftDao().ambilShiftTerbuka(p.outletId, it) }
                 val kas = CashMovement(
                     id = idBaru(), outletId = p.outletId, shiftId = shift?.id, jenis = JenisKas.IN, jumlah = jumlah,
                     alasan = "Cicilan kasbon ${p.nomorStruk.orEmpty()}".trim().take(120), userId = userId, createdAt = t, updatedAt = t,
