@@ -52,4 +52,50 @@ class EksporCsvTest {
         assertEquals("\"a\"\"b\"", EksporCsv.csv("a\"b"))
         assertEquals("biasa", EksporCsv.csv("biasa"))
     }
+
+    // --- E6: injeksi formula CSV ---
+
+    @Test fun `sel diawali sama dengan dinetralkan`() {
+        assertEquals(
+            "\"'=HYPERLINK(\"\"http://contoh.invalid\"\",\"\"klik\"\")\"",
+            EksporCsv.csv("=HYPERLINK(\"http://contoh.invalid\",\"klik\")"),
+        )
+    }
+
+    @Test fun `sel diawali plus minus at dinetralkan`() {
+        assertEquals("\"'+SUM(1)\"", EksporCsv.csv("+SUM(1)"))
+        assertEquals("\"'-1+1\"", EksporCsv.csv("-1+1"))
+        assertEquals("\"'@cmd\"", EksporCsv.csv("@cmd"))
+        assertEquals("\"'-Teh\"", EksporCsv.csv("-Teh"))
+    }
+
+    @Test fun `sel diawali tab atau cr dinetralkan`() {
+        assertEquals("\"'\t=1+1\"", EksporCsv.csv("\t=1+1"))
+        assertEquals("\"'\r=1+1\"", EksporCsv.csv("\r=1+1"))
+    }
+
+    @Test fun `angka dan nomor telepon tidak diubah`() {
+        assertEquals("+6281234", EksporCsv.csv("+6281234"))
+        assertEquals("-5000", EksporCsv.csv("-5000"))
+        assertEquals("+62 812-3456", EksporCsv.csv("+62 812-3456"))
+        assertEquals("081234", EksporCsv.csv("081234"))
+    }
+
+    @Test fun `teks biasa tidak diubah`() {
+        assertEquals("Kopi Susu", EksporCsv.csv("Kopi Susu"))
+        assertEquals("Es teh = manis", EksporCsv.csv("Es teh = manis"))
+        assertEquals("", EksporCsv.csv(""))
+    }
+
+    @Test fun `nama produk berformula di laporan dinetralkan`() {
+        val csv = EksporCsv.laporan(
+            judulPeriode = "uji",
+            ringkasan = RingkasanLaporan(omzet = 0, labaKotor = 0, labaBersih = 0, jumlahTransaksi = 0),
+            arusKas = ArusKas(perMetode = emptyList(), totalMasuk = 0, totalKeluar = 0, bersih = 0),
+            topProduk = listOf(ProdukTerlaris("p1", "=1+1", 2, 10_000)),
+            omzetHarian = emptyList(),
+        )
+        assertTrue(csv.contains("\"'=1+1\";2;10000"))
+        assertTrue(csv.lines().none { it.startsWith("=1+1") })
+    }
 }

@@ -1027,6 +1027,9 @@
     <string name="hpp_simpan">Simpan ke produk</string>
     <string name="hpp_tersimpan">HPP &amp; bahan disimpan ke produk.</string>
     <string name="hpp_nama_kosong">Isi nama menu dulu.</string>
+    <string name="hpp_bahan_tidak_tersedia">Ada bahan di resep yang sudah dihapus, nonaktif, atau milik outlet lain. Hapus atau ganti bahan itu lalu simpan lagi. Belum ada yang disimpan.</string>
+    <string name="hpp_masih_memuat">Data menu masih dimuat. Tunggu sebentar lalu simpan lagi.</string>
+    <string name="hpp_qty_tidak_valid">Jumlah setiap bahan di resep harus lebih dari 0. Belum ada yang disimpan.</string>
     <string name="hpp_target_laba_judul">Target penjualan</string>
     <string name="hpp_target_laba">Target laba per hari (Rp)</string>
     <string name="hpp_porsi_per_hari">porsi per hari</string>

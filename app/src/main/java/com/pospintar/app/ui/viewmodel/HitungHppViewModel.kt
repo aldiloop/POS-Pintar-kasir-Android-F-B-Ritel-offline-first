@@ -11,9 +11,12 @@ import com.pospintar.app.data.PembelianBahan
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.repository.HasilSimpan
+import com.pospintar.app.data.repository.HasilSimpanResep
+import com.pospintar.app.util.AlasanTolakResep
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.idBaru
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -162,9 +165,17 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
         muatDraft(productId)
     }
 
-    /** Muat resep + biaya menu ke draft; null = draft kosong baru. */
+    /** Pemuatan draft yang sedang berjalan; dibatalkan bila menu lain dipilih. */
+    private var muatJob: Job? = null
+
+    /**
+     * Muat resep + biaya menu ke draft; null = draft kosong baru.
+     * Pemuatan sebelumnya dibatalkan, dan setelah tiap baca database dicek lagi bahwa
+     * menu ini masih yang terpilih, supaya draft menu A tidak menimpa layar menu B.
+     */
     private fun muatDraft(productId: String?) {
-        viewModelScope.launch {
+        muatJob?.cancel()
+        muatJob = viewModelScope.launch {
             if (productId == null) {
                 _produkTerpilih.value = null
                 _draftBaris.value = emptyList()
@@ -175,12 +186,14 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
                 return@launch
             }
             val produk = repo.produk.ambil(productId) ?: return@launch
+            val resep = repo.bahanBaku.ambilResep(productId)
+            if (_menuTerpilihId.value != productId) return@launch
             // Per porsi = jumlah produksi 1 (nilai hasilBatchPorsi lama diabaikan).
             val hasil = if (produk.caraHitungHpp == CaraHitungHpp.PER_BATCH) produk.hasilBatchPorsi.coerceAtLeast(1) else 1
             val overheadPorsi = produk.biayaOverhead.takeIf { it > 0 } ?: produk.biayaLain.coerceAtLeast(0)
             _biayaTenaga.value = barisMuat(produk.biayaTenagaKerja.coerceAtLeast(0) * hasil)
             _biayaOverhead.value = barisMuat(overheadPorsi * hasil)
-            val baris = repo.bahanBaku.ambilResep(productId).map { r ->
+            val baris = resep.map { r ->
                 // Tampil batch = qty per porsi × hasil porsi; tampil per porsi = apa adanya.
                 val qtyTampil = if (produk.caraHitungHpp == CaraHitungHpp.PER_BATCH) r.qtyPerPorsi * hasil else r.qtyPerPorsi
                 DraftBaris(r.bahanId, qtyTampil)
@@ -303,6 +316,13 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
     fun simpanKeProduk(namaBaru: String, tenagaKerja: Long, overhead: Long, hargaJual: Long) {
         viewModelScope.launch {
             val baris = _draftBaris.value
+            // Draft dan menu tujuan dibaca sekali di awal supaya keduanya selalu sepasang.
+            val targetId = _menuTerpilihId.value
+            if (muatJob?.isActive == true) {
+                // Draft di layar masih milik menu sebelumnya; jangan simpan ke menu yang baru dipilih.
+                _pesan.value = Pesan(R.string.hpp_masih_memuat)
+                return@launch
+            }
             if (baris.isEmpty()) {
                 _pesan.value = Pesan(R.string.resep_kosong)
                 return@launch
@@ -315,8 +335,8 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
             val tk = tenagaKerja.coerceAtLeast(0)
             val oh = overhead.coerceAtLeast(0)
             val harga = hargaJual.coerceAtLeast(0)
-            val produk: Product = if (_menuTerpilihId.value != null) {
-                val lama = repo.produk.ambil(_menuTerpilihId.value!!) ?: return@launch
+            val produk: Product = if (targetId != null) {
+                val lama = repo.produk.ambil(targetId) ?: return@launch
                 lama.copy(
                     hargaJual = harga, biayaTenagaKerja = tk, biayaOverhead = oh, biayaLain = oh,
                     caraHitungHpp = cara, hasilBatchPorsi = if (cara == CaraHitungHpp.PER_BATCH) hasil else 0,
@@ -346,27 +366,36 @@ class HitungHppViewModel(private val container: AppContainer) : ViewModel() {
                     createdAt = t, updatedAt = t,
                 )
             }
-            val hasilSimpan = runCatching { repo.produk.simpanProdukLengkap(produk) }
-                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
-            if (hasilSimpan != HasilSimpan.Berhasil) {
-                _pesan.value = Pesan(R.string.produk_gagal)
-                return@launch
-            }
-            // Ganti resep dengan isi draft (qty tampil → qty per porsi).
+            // Draft resep (qty tampil → qty per porsi). Produk + resep + HPP disimpan dalam
+            // SATU transaksi: bahan tidak valid = tidak ada yang berubah.
             val qtyPerPorsi = baris.associate { b ->
                 b.bahanId to if (cara == CaraHitungHpp.PER_BATCH) b.qtyTampil / hasil else b.qtyTampil
             }
-            val lamaResep = repo.bahanBaku.ambilResep(produk.id)
-            for (r in lamaResep) {
-                if (r.bahanId !in qtyPerPorsi) runCatching { repo.bahanBaku.hapusResep(r.id) }
+            val hasilSimpan = runCatching {
+                repo.bahanBaku.simpanResepLengkap(produk, qtyPerPorsi) { repo.produk.simpanProdukLengkap(it) }
+            }.getOrNull()
+            when (hasilSimpan) {
+                is HasilSimpanResep.Berhasil -> {
+                    // Bila pengguna sudah pindah menu selama menyimpan, layar menu itu tidak ditimpa.
+                    if (_menuTerpilihId.value == targetId) {
+                        _menuTerpilihId.value = produk.id
+                        _produkTerpilih.value = hasilSimpan.produk
+                    }
+                    _pesan.value = Pesan(R.string.hpp_tersimpan, galat = false)
+                }
+                is HasilSimpanResep.ResepDitolak -> _pesan.value = Pesan(
+                    when (hasilSimpan.alasan) {
+                        AlasanTolakResep.RESEP_KOSONG -> R.string.resep_kosong
+                        AlasanTolakResep.QTY_TIDAK_VALID -> R.string.hpp_qty_tidak_valid
+                        else -> R.string.hpp_bahan_tidak_tersedia
+                    }
+                )
+                is HasilSimpanResep.ProdukDitolak -> _pesan.value = Pesan(
+                    if (hasilSimpan.alasan == HasilSimpan.Alasan.NAMA_KOSONG) R.string.produk_nama_kosong
+                    else R.string.produk_gagal
+                )
+                HasilSimpanResep.BukanMenu, null -> _pesan.value = Pesan(R.string.produk_gagal)
             }
-            for ((bahanId, qty) in qtyPerPorsi) {
-                if (qty > 0) runCatching { repo.bahanBaku.tambahResep(produk.id, bahanId, qty) }
-            }
-            runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
-            _menuTerpilihId.value = produk.id
-            _produkTerpilih.value = repo.produk.ambil(produk.id) ?: produk
-            _pesan.value = Pesan(R.string.hpp_tersimpan, galat = false)
         }
     }
 
