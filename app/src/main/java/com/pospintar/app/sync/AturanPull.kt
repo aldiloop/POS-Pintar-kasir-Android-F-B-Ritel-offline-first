@@ -94,6 +94,10 @@ object AturanPull {
      *   pernah naik. Owner lokal tetap OWNER dan status aktifnya tidak diubah. `aktif` hanya
      *   boleh berubah true → false (penonaktifan); aktif kembali dari pull diabaikan. Outlet,
      *   `pinDemo`, dan status hapus lunak tetap nilai lokal. Nama boleh diperbarui.
+     * - Bila sebagian perubahan ditolak (peran, aktif, atau pemulihan dari hapus lunak tidak
+     *   diterapkan), `updatedAt` dan `syncStatus` tetap nilai lokal. Dengan begitu record lokal
+     *   tidak mengaku sudah sama dengan versi server, dan edit server berikutnya yang lebih baru
+     *   tetap bisa diterapkan.
      */
     fun gabungPengguna(lokal: User?, usulan: User): User? {
         if (lokal == null) {
@@ -101,17 +105,18 @@ object AturanPull {
             if (usulan.outletId.isNullOrEmpty()) return null
             return usulan.copy(pinDemo = false, deletedAt = null)
         }
-        if (lokal.peran == Peran.OWNER) {
-            return lokal.copy(nama = usulan.nama, updatedAt = usulan.updatedAt, syncStatus = usulan.syncStatus)
+        val gabung = if (lokal.peran == Peran.OWNER) {
+            lokal.copy(nama = usulan.nama)
+        } else {
+            val peran = if (tingkat(usulan.peran) <= tingkat(lokal.peran)) usulan.peran else lokal.peran
+            lokal.copy(nama = usulan.nama, peran = peran, aktif = lokal.aktif && usulan.aktif)
         }
-        val peran = if (tingkat(usulan.peran) <= tingkat(lokal.peran)) usulan.peran else lokal.peran
-        return lokal.copy(
-            nama = usulan.nama,
-            peran = peran,
-            aktif = lokal.aktif && usulan.aktif,
-            updatedAt = usulan.updatedAt,
-            syncStatus = usulan.syncStatus,
-        )
+        val adaYangDitolak = gabung.peran != usulan.peran || gabung.aktif != usulan.aktif || lokal.deletedAt != null
+        return if (adaYangDitolak) {
+            gabung // updatedAt + syncStatus lokal (sudah dari lokal.copy).
+        } else {
+            gabung.copy(updatedAt = usulan.updatedAt, syncStatus = usulan.syncStatus)
+        }
     }
 
     /** true bila tombstone pull boleh menghapus pengguna [lokal]: Owner lokal tidak pernah dihapus. */
@@ -127,11 +132,26 @@ object AturanPull {
     const val HARGA_MAKS = 10_000_000_000L
 
     /**
-     * Batas atas stok awal, stok minimum, dan hasil batch dari pull. Di atas batas impor CSV
+     * Batas atas stok awal, stok minimum, dan hasil batch dari pull, serta batas nilai mutlak
+     * `qty` satu mutasi stok dari pull ([mutasiQtyValid]). Di atas batas impor CSV
      * (BatasImpor.STOK_MAKS = 1 juta) karena form produk menerima angka sampai batas Int; tetap
-     * di bawah batas Int agar stokAwal + Σ mutasi tidak meluap.
+     * di bawah batas Int agar satu angka tidak terpotong `toInt`. Jumlah banyak mutasi masih
+     * bisa melewati batas Int, karena itu cache stok dihitung lewat [stokCache].
      */
     const val STOK_MAKS = 1_000_000_000L
+
+    /**
+     * true bila `qty` mutasi stok dari pull (Long mentah, sebelum `toInt`) berada di rentang
+     * -[STOK_MAKS]..[STOK_MAKS]. Mutasi di luar rentang ditolak utuh (dilewati), tidak dipotong.
+     */
+    fun mutasiQtyValid(qty: Long): Boolean = qty in -STOK_MAKS..STOK_MAKS
+
+    /**
+     * Cache stok produk = stokAwal + Σ mutasi, dibatasi ke rentang Int agar tidak "berputar"
+     * menjadi angka berlawanan tanda bila jumlahnya melewati batas Int.
+     */
+    fun stokCache(stokAwal: Int, totalMutasi: Long): Int =
+        (stokAwal.toLong() + totalMutasi).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
     /**
      * true bila semua angka produk dari pull berada dalam rentang aman. Nilai Int dikirim

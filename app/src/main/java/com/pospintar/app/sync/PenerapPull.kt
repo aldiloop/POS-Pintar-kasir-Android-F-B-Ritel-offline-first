@@ -110,7 +110,7 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
             // Hitung ulang nilai turunan dari data append-only (R43-AC6).
             for (productId in produkTerpengaruh) {
                 val produk = db.produkDao().ambil(productId) ?: continue
-                val stok = (produk.stokAwal + db.stokDao().totalMutasi(productId)).toInt()
+                val stok = AturanPull.stokCache(produk.stokAwal, db.stokDao().totalMutasi(productId))
                 db.produkDao().setStok(productId, stok, jamSekarang)
             }
             for (customerId in pelangganTerpengaruh) {
@@ -562,10 +562,13 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
         val produk = db.produkDao().ambil(productId)
         if (produk != null && produk.outletId != c.outletId) return false
         val jenis = s(p, "jenis")?.let { runCatching { JenisMutasiStok.valueOf(it) }.getOrNull() } ?: return false
+        // qty dibaca sebagai Long mentah: angka di luar rentang ditolak, tidak dipotong `toInt`.
+        val qty = n(p, "qty") ?: return false
+        if (!AturanPull.mutasiQtyValid(qty)) return false
         db.stokDao().insert(
             StockMovement(
                 id = c.entityId, outletId = c.outletId, productId = productId, jenis = jenis,
-                qty = n(p, "qty")?.toInt() ?: return false, refId = s(p, "refId"),
+                qty = qty.toInt(), refId = s(p, "refId"),
                 catatan = s(p, "catatan"), userId = s(p, "userId"),
                 createdAt = n(p, "createdAt") ?: c.updatedAt, updatedAt = c.updatedAt,
                 syncStatus = SyncStatus.SYNCED,

@@ -142,6 +142,41 @@ class AturanPullTest {
         assertTrue(AturanPull.bolehHapusPengguna(user(Peran.CASHIER)))
     }
 
+    /**
+     * Review D3 #2: bila sebagian perubahan pengguna ditolak, record lokal tidak mengambil
+     * `updatedAt`/SYNCED server, agar tidak mengaku sama dengan versi server dan edit server
+     * berikutnya tetap bisa diterapkan.
+     */
+    @Test fun perubahanPenggunaYangDitolakSebagianMempertahankanUpdatedAtLokal() {
+        val lokalPending = user(Peran.CASHIER, aktif = false, updatedAt = 1000).copy(syncStatus = SyncStatus.PENDING)
+        // Naik peran ditolak.
+        val naik = AturanPull.gabungPengguna(user(Peran.CASHIER), user(Peran.MANAGER, nama = "Budi S", updatedAt = 2000))!!
+        assertEquals(1000L, naik.updatedAt)
+        assertEquals("Budi S", naik.nama)
+        // Aktif kembali ditolak.
+        val aktifLagi = AturanPull.gabungPengguna(lokalPending, user(Peran.CASHIER, aktif = true, updatedAt = 2000))!!
+        assertEquals(1000L, aktifLagi.updatedAt)
+        assertEquals(SyncStatus.PENDING, aktifLagi.syncStatus)
+        // Owner lokal: turun peran/nonaktif ditolak.
+        val owner = AturanPull.gabungPengguna(
+            user(Peran.OWNER, outletId = null),
+            user(Peran.CASHIER, outletId = null, aktif = false, updatedAt = 2000),
+        )!!
+        assertEquals(1000L, owner.updatedAt)
+        // Pemulihan dari hapus lunak ditolak.
+        val terhapus = AturanPull.gabungPengguna(user(Peran.CASHIER, deletedAt = 500), user(Peran.CASHIER, updatedAt = 2000))!!
+        assertEquals(1000L, terhapus.updatedAt)
+        // Tanpa penolakan: updatedAt + status server diambil.
+        val owner2 = AturanPull.gabungPengguna(
+            user(Peran.OWNER, outletId = null),
+            user(Peran.OWNER, outletId = null, nama = "Bu Ani", updatedAt = 2000),
+        )!!
+        assertEquals(2000L, owner2.updatedAt)
+        val turun = AturanPull.gabungPengguna(lokalPending, user(Peran.CASHIER, aktif = false, updatedAt = 2000))!!
+        assertEquals(2000L, turun.updatedAt)
+        assertEquals(SyncStatus.SYNCED, turun.syncStatus)
+    }
+
     @Test fun outletPinDemoDanHapusLunakTetapLokal() {
         val lokal = user(Peran.CASHIER, outletId = "o1", pinDemo = true, deletedAt = 500)
         val hasil = AturanPull.gabungPengguna(lokal, user(Peran.CASHIER, outletId = null, pinDemo = false))!!
@@ -194,5 +229,24 @@ class AturanPullTest {
         assertFalse(produkValid(hasilBatchPorsi = -1))
         // Angka raksasa yang bila di-toInt() terpotong jadi angka lain tetap ditolak.
         assertFalse(produkValid(stokAwal = 4_294_967_306L))
+    }
+
+    // -- Mutasi stok (review D3 #5) ------------------------------------------
+
+    @Test fun qtyMutasiDiLuarRentangTidakValid() {
+        assertTrue(AturanPull.mutasiQtyValid(5))
+        assertTrue(AturanPull.mutasiQtyValid(-3))
+        assertTrue(AturanPull.mutasiQtyValid(AturanPull.STOK_MAKS))
+        assertTrue(AturanPull.mutasiQtyValid(-AturanPull.STOK_MAKS))
+        assertFalse(AturanPull.mutasiQtyValid(AturanPull.STOK_MAKS + 1))
+        assertFalse(AturanPull.mutasiQtyValid(-AturanPull.STOK_MAKS - 1))
+        // 2^32 + 10: bila di-toInt() menjadi 10 yang kelihatan sah.
+        assertFalse(AturanPull.mutasiQtyValid(4_294_967_306L))
+    }
+
+    @Test fun stokCacheTidakBerputarSaatMelewatiBatasInt() {
+        assertEquals(7, AturanPull.stokCache(10, -3))
+        assertEquals(Int.MAX_VALUE, AturanPull.stokCache(Int.MAX_VALUE, 3 * AturanPull.STOK_MAKS))
+        assertEquals(Int.MIN_VALUE, AturanPull.stokCache(0, -3 * AturanPull.STOK_MAKS))
     }
 }
