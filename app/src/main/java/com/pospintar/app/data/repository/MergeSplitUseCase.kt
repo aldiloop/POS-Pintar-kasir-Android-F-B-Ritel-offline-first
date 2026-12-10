@@ -51,12 +51,19 @@ sealed interface HasilSplit {
  *   bila bill sudah punya pembayaran. Pembayaran menempel pada bill asal, jadi memindah item
  *   akan membuat pelanggan ditagih dua kali dan uang di laci tidak masuk shift. Bill juga harus
  *   satu outlet, tidak terhapus, dan tidak sedang ditinjau (perluTinjauBayar).
+ * - Total bill hasil gabung/split dihitung dengan [pembangunKalkulator] yang sama seperti
+ *   keranjang dan checkout, sehingga total tersimpan sama dengan total saat dilunasi.
  */
 class MergeSplitUseCase(
     private val port: PortKasir,
     private val meja: PortMeja,
     private val jam: Jam = Jam.SISTEM,
     private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
+    /**
+     * Pembangun kalkulator dengan promo/member/voucher/poin aktif (T19–T20), sama dengan yang
+     * dipakai keranjang dan [CheckoutUseCase]; null = subtotal saja.
+     */
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
     /** true bila order punya pembayaran yang sudah masuk atau QRIS yang masih menunggu. */
     private suspend fun adaPembayaran(orderId: String): Boolean =
@@ -205,7 +212,8 @@ class MergeSplitUseCase(
 
     private suspend fun hitungUlang(order: Order): Order {
         // Setiap bill hasil gabung/split dikenai service/pajak outlet sendiri (R45).
-        val (kalk, biaya) = port.kalkulatorOutlet(kalkulator, order.outletId)
+        // Promo/member/voucher/poin memakai pembangun yang sama dengan checkout (B1).
+        val (kalk, biaya) = port.kalkulatorOutlet(pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator, order.outletId)
         val r = kalk.hitung(port.ambilItem(order.id).map { it.keBarisHarga() })
         return order.denganRincian(r, biaya, jam.sekarang())
     }

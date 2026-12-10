@@ -77,6 +77,9 @@ sealed interface HasilPindah {
  *   AuditLog (R12-AC3).
  * - Bill bertahan di Room (Order OPEN + DiningTable.billAktifId) sehingga selamat dari
  *   restart aplikasi/perangkat (R12-AC5).
+ * - Total bill dihitung dengan [pembangunKalkulator] yang sama seperti keranjang dan checkout,
+ *   sehingga total tersimpan sama dengan total yang dihitung [CheckoutUseCase.tandaiLunas]
+ *   (tidak ada tagihan berlebih karena promo/member/voucher/poin terlewat).
  */
 class BillMejaUseCase(
     private val port: PortKasir,
@@ -84,6 +87,11 @@ class BillMejaUseCase(
     private val jam: Jam = Jam.SISTEM,
     private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
     private val izinkanStokMinus: Boolean = false,
+    /**
+     * Pembangun kalkulator dengan promo/member/voucher/poin aktif (T19–T20), sama dengan yang
+     * dipakai keranjang dan [CheckoutUseCase]; null = subtotal saja.
+     */
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
     /** Buka bill: meja kosong → bill baru; meja terisi → bill berjalan (R12-AC1). */
     suspend fun bukaBill(outletId: String, tableId: String, kasirId: String): HasilBukaBill =
@@ -232,7 +240,8 @@ class BillMejaUseCase(
     private suspend fun hitungUlang(orderId: String) {
         val order = port.ambilOrder(orderId) ?: return
         // Service/pajak outlet ikut dihitung agar total bill meja (dasar QRIS & sisa bayar) benar (R45).
-        val (kalk, biaya) = port.kalkulatorOutlet(kalkulator, order.outletId)
+        // Promo/member/voucher/poin memakai pembangun yang sama dengan checkout (B1).
+        val (kalk, biaya) = port.kalkulatorOutlet(pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator, order.outletId)
         val r = kalk.hitung(port.ambilItem(orderId).map { it.keBarisHarga() })
         port.simpanOrder(order.denganRincian(r, biaya, jam.sekarang()))
     }
