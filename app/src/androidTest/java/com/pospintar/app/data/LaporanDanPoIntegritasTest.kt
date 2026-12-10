@@ -3,6 +3,7 @@ package com.pospintar.app.data
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pospintar.app.data.repository.AuditRepository
 import com.pospintar.app.data.repository.HasilSimpan
+import com.pospintar.app.data.repository.LaporanRepository
 import com.pospintar.app.data.repository.PayloadSync
 import com.pospintar.app.data.repository.PembelianRepository
 import kotlinx.coroutines.runBlocking
@@ -13,7 +14,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Regression Tahap E: E4 terima PO dengan "perbarui HPP" mengantrekan sync produk.
+ * Regression Tahap E: E4 terima PO dengan "perbarui HPP" mengantrekan sync produk,
+ * E5 laporan HPP dan produk terlaris mengurangi unit yang diretur (dan diskon item).
  * Data sintetis, database uji terpisah dari aplikasi.
  */
 @RunWith(AndroidJUnit4::class)
@@ -81,5 +83,71 @@ class LaporanDanPoIntegritasTest {
         repo.terimaBarang(po, emptyMap(), perbaruiHpp = false, bayar = false, userId = null)
         assertEquals(3_000L, d.produkDao().ambil("p1")!!.hpp)
         assertTrue(d.syncDao().ambilSemua().none { it.entityType == PayloadSync.PRODUCT })
+    }
+
+    private suspend fun isiPenjualan(d: AppDatabase) {
+        d.orderDao().insertOrder(
+            Order(id = "or1", outletId = o, status = StatusOrder.PAID, subtotal = 40_000, total = 40_000, dibayarPada = 1_000L, createdAt = 1_000L, updatedAt = 1_000L)
+        )
+        // p1: 4 unit @5.000, HPP 3.000, diskon item 2.000 (baris), 1 unit diretur.
+        // p2: 1 dus isi 3 (faktor 3) @24.000, HPP 12.000 per dus, diretur penuh.
+        d.orderDao().insertItemSemua(
+            listOf(
+                OrderItem(
+                    id = "oi1", outletId = o, orderId = "or1", productId = "p1", namaSnapshot = "Teh Botol",
+                    hargaSnapshot = 5_000, hppSnapshot = 3_000, qty = 4, diskonItem = 2_000, qtyRetur = 1,
+                    createdAt = 1_000L, updatedAt = 1_000L,
+                ),
+                OrderItem(
+                    id = "oi2", outletId = o, orderId = "or1", productId = "p2", namaSnapshot = "Roti",
+                    hargaSnapshot = 24_000, hppSnapshot = 12_000, qty = 1, faktorSatuan = 3, qtyRetur = 1,
+                    createdAt = 1_000L, updatedAt = 1_000L,
+                ),
+            )
+        )
+    }
+
+    @Test
+    fun e5TotalHppMengurangiUnitDiretur() = runBlocking {
+        val d = siapkan()
+        isiPenjualan(d)
+        // p1: 3.000 x (4 - 1) = 9.000; p2 diretur penuh = 0 (tanpa faktorSatuan).
+        assertEquals(9_000L, d.laporanDao().totalHpp(o, 0L, 2_000L))
+        assertEquals(9_000L, LaporanRepository(d).ringkasan(o, 0L, 2_000L).hpp)
+    }
+
+    @Test
+    fun e5ProdukTerlarisMengurangiReturDanDiskonItem() = runBlocking {
+        val d = siapkan()
+        isiPenjualan(d)
+        // p1 sisa 3 unit: 5.000 x 3 - (2.000 - 2.000 x 1 / 4) = 15.000 - 1.500 = 13.500.
+        // p2 diretur penuh: tidak muncul di daftar.
+        val perQty = d.laporanDao().topProdukQty(o, 0L, 2_000L)
+        assertEquals(listOf("p1"), perQty.map { it.productId })
+        assertEquals(3L, perQty.single().qty)
+        assertEquals(13_500L, perQty.single().omzet)
+        val perOmzet = d.laporanDao().topProdukOmzet(o, 0L, 2_000L)
+        assertEquals(perQty, perOmzet)
+    }
+
+    @Test
+    fun e5TanpaReturNilaiBarisSamaDenganHargaKaliQtyMinusDiskon() = runBlocking {
+        val d = siapkan()
+        d.orderDao().insertOrder(
+            Order(id = "or2", outletId = o, status = StatusOrder.PAID, total = 27_000, dibayarPada = 1_000L, createdAt = 1_000L, updatedAt = 1_000L)
+        )
+        d.orderDao().insertItemSemua(
+            listOf(
+                OrderItem(
+                    id = "oi3", outletId = o, orderId = "or2", productId = "p2", namaSnapshot = "Roti",
+                    hargaSnapshot = 10_000, hppSnapshot = 5_000, qty = 3, faktorSatuan = 2, diskonItem = 3_000,
+                    createdAt = 1_000L, updatedAt = 1_000L,
+                ),
+            )
+        )
+        val top = d.laporanDao().topProdukQty(o, 0L, 2_000L).single()
+        assertEquals(6L, top.qty)
+        assertEquals(27_000L, top.omzet)
+        assertEquals(15_000L, d.laporanDao().totalHpp(o, 0L, 2_000L))
     }
 }

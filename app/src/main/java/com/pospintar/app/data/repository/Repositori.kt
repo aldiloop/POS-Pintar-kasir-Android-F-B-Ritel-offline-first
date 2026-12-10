@@ -543,7 +543,7 @@ data class RingkasanLaporan(
     val labaKotor: Long,
     val labaBersih: Long,
     val jumlahTransaksi: Int,
-    /** Total HPP tercatat periode ini (Σ hppSnapshot × qty) — dasar food cost %. */
+    /** Total HPP tercatat periode ini (Σ hppSnapshot × (qty − qtyRetur)) — dasar food cost %. */
     val hpp: Long = 0,
     /** Pajak terkumpul bersih setelah retur (R45); tidak termasuk omzet. */
     val pajak: Long = 0,

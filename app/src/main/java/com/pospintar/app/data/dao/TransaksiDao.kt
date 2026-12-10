@@ -332,9 +332,14 @@ interface LaporanDao {
     )
     suspend fun jumlahTransaksi(outletId: String, dari: Long, sampai: Long): Int
 
-    /** Σ (hppSnapshot × qty) item terjual (R22-AC2). */
+    /**
+     * Σ (hppSnapshot × (qty − qtyRetur)) item terjual (R22-AC2): unit yang sudah diretur tidak
+     * lagi dihitung sebagai HPP, sejalan dengan omzet yang dikurangi retur. hppSnapshot per unit
+     * jual, jadi tidak dikali faktorSatuan. Catatan: pengurangan HPP mengikuti tanggal jual
+     * (dibayarPada), sedangkan pengurangan omzet karena retur mengikuti tanggal retur.
+     */
     @Query(
-        "SELECT COALESCE(SUM(oi.hppSnapshot * oi.qty), 0) FROM order_items oi " +
+        "SELECT COALESCE(SUM(oi.hppSnapshot * (oi.qty - oi.qtyRetur)), 0) FROM order_items oi " +
             "JOIN orders o ON o.id = oi.orderId " +
             "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
             "AND oi.deletedAt IS NULL AND o.dibayarPada BETWEEN :dari AND :sampai"
@@ -420,24 +425,35 @@ interface LaporanDao {
     )
     suspend fun totalKasKeluarShift(outletId: String, dari: Long, sampai: Long): Long
 
-    /** 10 produk terlaris periode, diurutkan qty (R24-AC1). */
+    /**
+     * 10 produk terlaris periode, diurutkan qty (R24-AC1). Unit yang diretur dikeluarkan:
+     * qty = Σ (qty − qtyRetur) × faktorSatuan (satuan dasar); omzet = nilai baris sisa setelah
+     * diskon item, yaitu harga × sisa − (diskonItem − diskonItem × qtyRetur / qty). Bagian diskon
+     * yang dikurangkan saat retur sama dengan rumus retur di CheckoutUseCase (pembulatan ke bawah).
+     * Baris yang sudah diretur penuh tidak dihitung (juga mencegah pembagian dengan qty = 0).
+     * Diskon tingkat transaksi (promo, member, voucher, poin) tidak dibagi ke produk.
+     */
     @Query(
-        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty * oi.faktorSatuan), 0) AS qty, " +
-            "COALESCE(SUM(oi.hargaSnapshot * oi.qty), 0) AS omzet FROM order_items oi " +
+        "SELECT oi.productId AS productId, p.nama AS nama, " +
+            "COALESCE(SUM((oi.qty - oi.qtyRetur) * oi.faktorSatuan), 0) AS qty, " +
+            "COALESCE(SUM(oi.hargaSnapshot * (oi.qty - oi.qtyRetur) - " +
+            "(oi.diskonItem - oi.diskonItem * oi.qtyRetur / oi.qty)), 0) AS omzet FROM order_items oi " +
             "JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
             "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
-            "AND oi.deletedAt IS NULL AND o.dibayarPada BETWEEN :dari AND :sampai " +
+            "AND oi.deletedAt IS NULL AND oi.qty > oi.qtyRetur AND o.dibayarPada BETWEEN :dari AND :sampai " +
             "GROUP BY oi.productId, p.nama ORDER BY qty DESC LIMIT 10"
     )
     suspend fun topProdukQty(outletId: String, dari: Long, sampai: Long): List<ProdukTerlaris>
 
-    /** 10 produk terlaris periode, diurutkan omzet (R24-AC1). */
+    /** 10 produk terlaris periode, diurutkan omzet (R24-AC1); rumus qty/omzet sama dengan [topProdukQty]. */
     @Query(
-        "SELECT oi.productId AS productId, p.nama AS nama, COALESCE(SUM(oi.qty * oi.faktorSatuan), 0) AS qty, " +
-            "COALESCE(SUM(oi.hargaSnapshot * oi.qty), 0) AS omzet FROM order_items oi " +
+        "SELECT oi.productId AS productId, p.nama AS nama, " +
+            "COALESCE(SUM((oi.qty - oi.qtyRetur) * oi.faktorSatuan), 0) AS qty, " +
+            "COALESCE(SUM(oi.hargaSnapshot * (oi.qty - oi.qtyRetur) - " +
+            "(oi.diskonItem - oi.diskonItem * oi.qtyRetur / oi.qty)), 0) AS omzet FROM order_items oi " +
             "JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
             "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL " +
-            "AND oi.deletedAt IS NULL AND o.dibayarPada BETWEEN :dari AND :sampai " +
+            "AND oi.deletedAt IS NULL AND oi.qty > oi.qtyRetur AND o.dibayarPada BETWEEN :dari AND :sampai " +
             "GROUP BY oi.productId, p.nama ORDER BY omzet DESC LIMIT 10"
     )
     suspend fun topProdukOmzet(outletId: String, dari: Long, sampai: Long): List<ProdukTerlaris>
