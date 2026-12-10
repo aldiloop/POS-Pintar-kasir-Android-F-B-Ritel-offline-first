@@ -41,9 +41,21 @@ import kotlinx.coroutines.withContext
 /** Sumber QR yang ditampilkan (T13.7, R16-AC2). */
 enum class SumberQris { GATEWAY, STATIS, DEMO }
 
+/**
+ * A2: konfirmasi manual di layar QRIS hanya untuk QR statis atau QR Mode Demo yang benar-benar
+ * tampil dan masih menunggu. Gagal membuat QR (gateway maupun stub) tidak pernah membuka jalur
+ * manual; sumber null (belum ada QR) juga tidak.
+ */
+fun bolehKonfirmasiManualQris(sumber: SumberQris?, gagalBuat: Boolean, adaQr: Boolean, status: StatusGateway): Boolean =
+    !gagalBuat && adaQr && status == StatusGateway.PENDING &&
+        (sumber == SumberQris.STATIS || sumber == SumberQris.DEMO)
+
 data class QrisState(
     val sedangMemuat: Boolean = true,
-    val sumber: SumberQris = SumberQris.DEMO,
+    /** null = belum ada QR. DEMO hanya setelah QR stub Mode Demo berhasil dibuat (A2). */
+    val sumber: SumberQris? = null,
+    /** true bila pembuatan QR gagal (tanpa kunci / gateway galat); layar menawarkan buat ulang. */
+    val gagalBuat: Boolean = false,
     val namaPenyedia: String? = null,
     val qrBitmap: Bitmap? = null,
     val kedaluwarsaPada: Long? = null,
@@ -59,7 +71,10 @@ data class QrisState(
     val offline: Boolean = false,
     /** Uang sudah diterima tetapi transaksi menunggu tinjauan Owner/Manager (H-03, M-08). */
     val perluTinjau: Boolean = false,
-)
+) {
+    val bolehKonfirmasiManual: Boolean
+        get() = bolehKonfirmasiManualQris(sumber, gagalBuat, qrBitmap != null, status)
+}
 
 /**
  * Layar QRIS (T13.4, T13.7, T13A.4): prioritas sumber QR gateway → QRIS statis + nominal
@@ -159,7 +174,7 @@ class QrisViewModel(
                     hasil.qris.kedaluwarsaPada, gateway.penyedia,
                 )
                 if (payment == null) {
-                    _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.qris_gagal)) }
+                    _state.update { it.gagalDibuat(sumber, Pesan(R.string.qris_gagal)) }
                     return
                 }
                 val bitmap = withContext(Dispatchers.Default) { QrRenderer.render(hasil.qris.qrPayload) }
@@ -204,10 +219,10 @@ class QrisViewModel(
                 }
             }
             com.pospintar.app.payment.HasilBuatQris.TanpaKunci -> {
-                _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.qris_tanpa_kunci)) }
+                _state.update { it.gagalDibuat(sumber, Pesan(R.string.qris_tanpa_kunci)) }
             }
             is com.pospintar.app.payment.HasilBuatQris.Gagal -> {
-                _state.update { it.copy(sedangMemuat = false, pesan = Pesan(R.string.qris_gagal)) }
+                _state.update { it.gagalDibuat(sumber, Pesan(R.string.qris_gagal)) }
             }
         }
     }
@@ -242,16 +257,23 @@ class QrisViewModel(
         }
     }
 
-    /** Konfirmasi manual untuk sumber statis/demo (T13A.6). */
+    /**
+     * Konfirmasi manual untuk sumber statis/demo (T13A.6). A2: ditolak bila QR gagal dibuat atau
+     * sumbernya gateway; ketersediaan gateway (V11) dibaca dari konfigurasi nyata + status online,
+     * bukan dari sumber QR di layar.
+     */
     fun konfirmasiManual(input: ManualInput, penyetujuId: String?, labelMetode: String?) {
         val kasir = sesi.sesi.value?.userId ?: return
+        val awal = _state.value
+        if (!awal.bolehKonfirmasiManual) return
         viewModelScope.launch {
             val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull() ?: return@launch
+            val gatewayTersedia = container.gatewayTersedia() && container.statusKoneksi.online.value
             val h = repo.payment.konfirmasiManual(
                 orderId, kasir, MetodeBayar.QRIS, labelMetode, sisa, input, penyetujuId,
-                gatewayTersedia = _state.value.sumber == SumberQris.GATEWAY,
+                gatewayTersedia = gatewayTersedia,
                 batasManual = settings.batasManual.first(),
-                demo = _state.value.sumber == SumberQris.DEMO,
+                demo = awal.sumber == SumberQris.DEMO,
                 izinkanStokMinus = settings.izinkanStokMinus.first(),
             )
             _state.update {
@@ -285,6 +307,16 @@ class QrisViewModel(
         if (o.status != StatusOrder.OPEN || o.perluTinjauBayar) return null
         return runCatching { repo.payment.sisaBayar(orderId) }.getOrNull()?.takeIf { it > 0 }
     }
+
+    /**
+     * A2: QR gagal dibuat. Sumber = sumber yang dicoba (GATEWAY), tidak pernah DEMO; status FAILED
+     * supaya layar menampilkan tombol "Buat QR Baru", bukan konfirmasi manual.
+     */
+    private fun QrisState.gagalDibuat(dicoba: SumberQris, pesan: Pesan) = copy(
+        sedangMemuat = false, gagalBuat = true, status = StatusGateway.FAILED,
+        sumber = dicoba.takeIf { it != SumberQris.DEMO }, qrBitmap = null, kedaluwarsaPada = null,
+        paymentId = null, pesan = pesan,
+    )
 
     /**
      * Uang sudah diterima tetapi total naik (A1): QR lama disembunyikan (sudah terbayar), nominal

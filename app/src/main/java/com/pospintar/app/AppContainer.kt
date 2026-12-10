@@ -170,6 +170,8 @@ class AppContainer(context: Context) {
                     kodePerangkat = { kodePerangkatAktif },
                     // C-01: pelaku kelola akun = pengguna yang login lewat PIN dan tidak terkunci.
                     sesiPelaku = sessionManager::userIdTerautentikasi,
+                    // A2: dievaluasi saat konfirmasi manual (bukan saat Repositori dibuat).
+                    gatewayTerkonfigurasi = { gatewayTersedia() },
                 )
                     .also { cache = it }
             }
@@ -189,6 +191,8 @@ class Repositori(
     kodePerangkat: () -> String? = { null },
     /** Id pengguna sesi login sah (lolos PIN, tidak terkunci) untuk otorisasi kelola akun (C-01). */
     sesiPelaku: () -> String?,
+    /** A2: true bila gateway nyata terkonfigurasi; Mode Demo hanya sah bila false (R16-AC2c). */
+    gatewayTerkonfigurasi: suspend () -> Boolean = { false },
 ) {
     val audit = AuditRepository(db)
     val outlet = OutletRepository(db, settingsStore, audit)
@@ -202,7 +206,7 @@ class Repositori(
     val meja = MejaRepository(db)
     val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db))
     val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db))
-    val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout)
+    val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout, gatewayTerkonfigurasi = gatewayTerkonfigurasi)
     val laporan = LaporanRepository(db)
     val crm = CrmRepository(db)
     val pembelian = PembelianRepository(db, audit)

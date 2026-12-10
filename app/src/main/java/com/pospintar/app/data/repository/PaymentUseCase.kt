@@ -103,6 +103,12 @@ class PaymentUseCase(
     private val port: PortKasir,
     private val checkout: CheckoutUseCase,
     private val jam: Jam = Jam.SISTEM,
+    /**
+     * A2: true bila gateway nyata terkonfigurasi (penyedia + kunci terisi), terlepas dari status
+     * online. Mode Demo hanya sah bila ini false (R16-AC2c: "jika belum ada konfigurasi"), jadi
+     * flag `demo` dari UI tidak dipercaya begitu saja.
+     */
+    private val gatewayTerkonfigurasi: suspend () -> Boolean = { false },
 ) {
     companion object {
         /** Alasan konfirmasi manual dari daftar (R39-AC7). */
@@ -265,6 +271,10 @@ class PaymentUseCase(
      * T13A.6–T13A.7 — konfirmasi manual (kartu EDC / transfer / e-wallet / QRIS statis / demo).
      * [gatewayTersedia]: true bila jalur gateway utama bisa dipakai (untuk aturan V11).
      * [demo]: true bila pembayaran berasal dari Mode Demo (verifikasi=DEMO).
+     * A2: [demo] hanya sah bila [gatewayTerkonfigurasi] false. Bila gateway terkonfigurasi,
+     * permintaan demo untuk QRIS ditolak ([HasilManual.ManualDitolakGatewayTersedia]); untuk
+     * metode lain dicatat sebagai MANUAL biasa. Verifikasi.DEMO tidak pernah tercatat saat
+     * gateway terkonfigurasi.
      */
     suspend fun konfirmasiManual(
         orderId: String,
@@ -279,74 +289,82 @@ class PaymentUseCase(
         demo: Boolean = false,
         gatewayOrderId: String? = null,
         izinkanStokMinus: Boolean = false,
-    ): HasilManual = port.transaksi {
-        val order = port.ambilOrder(orderId)
-        if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null || order.perluTinjauBayar) {
-            return@transaksi HasilManual.TidakDitemukan
-        }
-        if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilManual.KeranjangKosong
-        if (jumlah <= 0) return@transaksi HasilManual.InputTidakLengkap
-        // Validasi form (V10): referensi ≥ 4 karakter, 4 digit angka, alasan dari daftar,
-        // "Lainnya" wajib teks.
-        val referensi = input.referensi.trim()
-        val alasan = input.alasan.trim()
-        val alasanLain = input.alasanLain?.trim().orEmpty()
-        val lengkap = referensi.length >= 4 &&
-            input.empatDigit.length == 4 && input.empatDigit.all { it.isDigit() } &&
-            alasan in ALASAN_MANUAL &&
-            (alasan != "Lainnya" || alasanLain.isNotEmpty())
-        if (!lengkap) return@transaksi HasilManual.InputTidakLengkap
-        // V11: QRIS gateway tersedia → manual ditolak.
-        if (metode == MetodeBayar.QRIS && gatewayTersedia && !demo) {
-            return@transaksi HasilManual.ManualDitolakGatewayTersedia
-        }
-        // V12–V15: batas dihitung dari total manual per Order.
-        val totalManualBaru = totalManual(orderId) + jumlah
-        var disetujuiOleh: String? = null
-        if (totalManualBaru > batasManual) {
-            val penyetuju = penyetujuId?.let { port.ambilUser(it) }
-            val sah = penyetuju != null && penyetuju.aktif && penyetuju.deletedAt == null &&
-                RoleGuard.boleh(penyetuju.peran, com.pospintar.app.data.Permission.KONFIRMASI_MANUAL_BESAR) &&
-                (penyetuju.peran == Peran.MANAGER || penyetuju.peran == Peran.OWNER)
-            if (!sah) return@transaksi HasilManual.ButuhPersetujuanManager
-            disetujuiOleh = penyetujuId
-        }
-        val t = jam.sekarang()
-        val bayar = Payment(
-            id = idBaru(), outletId = order.outletId, orderId = order.id, metode = metode,
-            labelMetode = labelMetode, jumlah = jumlah, kembalian = 0,
-            referensi = referensi, status = StatusBayar.SUCCESS,
-            verifikasi = if (demo) Verifikasi.DEMO else Verifikasi.MANUAL,
-            gatewayOrderId = gatewayOrderId,
-            empatDigitTerakhir = input.empatDigit,
-            alasanManual = if (alasan == "Lainnya") alasanLain else alasan,
-            disetujuiOleh = disetujuiOleh,
-            dibuatOleh = kasirId, createdAt = t, updatedAt = t,
-        )
-        port.tambahPayment(bayar)
-        port.antrekanSync(PayloadSync.payment(bayar, t))
-        val orderBaru = order.copy(perluCekMutasi = true, updatedAt = t, syncStatus = SyncStatus.PENDING)
-        port.simpanOrder(orderBaru)
-        port.antrekanSync(PayloadSync.order(orderBaru, t))
-        port.catatAudit(
-            AuditLog(
-                id = idBaru(), outletId = order.outletId, userId = kasirId,
-                aksi = AksiAudit.KONFIRMASI_MANUAL, refId = order.id,
-                alasan = "$metode ${referensi.take(8)}",
-                waktu = t,
-                createdAt = t,
-                updatedAt = t,
-            ),
-        )
-        if (sisaBayar(orderId) > 0) return@transaksi HasilManual.Berhasil(lunas = false)
-        when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
-            is HasilCheckout.Berhasil -> HasilManual.Berhasil(lunas = true)
-            // A1: konfirmasi ini tetap tercatat; Order OPEN dengan total baru.
-            is HasilCheckout.TotalBerubah -> HasilManual.TotalBerubah(lunas.totalBaru, lunas.sisa)
-            is HasilCheckout.StokKurang -> HasilManual.StokKurang(lunas.namaProduk, lunas.sisa)
-            is HasilCheckout.BahanKurang -> HasilManual.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
-            HasilCheckout.TanpaShift -> HasilManual.TanpaShift
-            else -> HasilManual.Berhasil(lunas = false)
+    ): HasilManual {
+        // Dibaca sebelum transaksi database (pengaturan/kunci gateway, bukan tabel Room).
+        val demoSah = demo && !gatewayTerkonfigurasi()
+        return port.transaksi {
+            val order = port.ambilOrder(orderId)
+            if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null || order.perluTinjauBayar) {
+                return@transaksi HasilManual.TidakDitemukan
+            }
+            if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilManual.KeranjangKosong
+            if (jumlah <= 0) return@transaksi HasilManual.InputTidakLengkap
+            // Validasi form (V10): referensi ≥ 4 karakter, 4 digit angka, alasan dari daftar,
+            // "Lainnya" wajib teks.
+            val referensi = input.referensi.trim()
+            val alasan = input.alasan.trim()
+            val alasanLain = input.alasanLain?.trim().orEmpty()
+            val lengkap = referensi.length >= 4 &&
+                input.empatDigit.length == 4 && input.empatDigit.all { it.isDigit() } &&
+                alasan in ALASAN_MANUAL &&
+                (alasan != "Lainnya" || alasanLain.isNotEmpty())
+            if (!lengkap) return@transaksi HasilManual.InputTidakLengkap
+            // A2: QRIS "demo" padahal gateway terkonfigurasi (mis. gagal buat QR gateway) → tolak.
+            if (metode == MetodeBayar.QRIS && demo && !demoSah) {
+                return@transaksi HasilManual.ManualDitolakGatewayTersedia
+            }
+            // V11: QRIS gateway tersedia → manual ditolak.
+            if (metode == MetodeBayar.QRIS && gatewayTersedia && !demoSah) {
+                return@transaksi HasilManual.ManualDitolakGatewayTersedia
+            }
+            // V12–V15: batas dihitung dari total manual per Order.
+            val totalManualBaru = totalManual(orderId) + jumlah
+            var disetujuiOleh: String? = null
+            if (totalManualBaru > batasManual) {
+                val penyetuju = penyetujuId?.let { port.ambilUser(it) }
+                val sah = penyetuju != null && penyetuju.aktif && penyetuju.deletedAt == null &&
+                    RoleGuard.boleh(penyetuju.peran, com.pospintar.app.data.Permission.KONFIRMASI_MANUAL_BESAR) &&
+                    (penyetuju.peran == Peran.MANAGER || penyetuju.peran == Peran.OWNER)
+                if (!sah) return@transaksi HasilManual.ButuhPersetujuanManager
+                disetujuiOleh = penyetujuId
+            }
+            val t = jam.sekarang()
+            val bayar = Payment(
+                id = idBaru(), outletId = order.outletId, orderId = order.id, metode = metode,
+                labelMetode = labelMetode, jumlah = jumlah, kembalian = 0,
+                referensi = referensi, status = StatusBayar.SUCCESS,
+                verifikasi = if (demoSah) Verifikasi.DEMO else Verifikasi.MANUAL,
+                gatewayOrderId = gatewayOrderId,
+                empatDigitTerakhir = input.empatDigit,
+                alasanManual = if (alasan == "Lainnya") alasanLain else alasan,
+                disetujuiOleh = disetujuiOleh,
+                dibuatOleh = kasirId, createdAt = t, updatedAt = t,
+            )
+            port.tambahPayment(bayar)
+            port.antrekanSync(PayloadSync.payment(bayar, t))
+            val orderBaru = order.copy(perluCekMutasi = true, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            port.simpanOrder(orderBaru)
+            port.antrekanSync(PayloadSync.order(orderBaru, t))
+            port.catatAudit(
+                AuditLog(
+                    id = idBaru(), outletId = order.outletId, userId = kasirId,
+                    aksi = AksiAudit.KONFIRMASI_MANUAL, refId = order.id,
+                    alasan = "$metode ${referensi.take(8)}",
+                    waktu = t,
+                    createdAt = t,
+                    updatedAt = t,
+                ),
+            )
+            if (sisaBayar(orderId) > 0) return@transaksi HasilManual.Berhasil(lunas = false)
+            when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
+                is HasilCheckout.Berhasil -> HasilManual.Berhasil(lunas = true)
+                // A1: konfirmasi ini tetap tercatat; Order OPEN dengan total baru.
+                is HasilCheckout.TotalBerubah -> HasilManual.TotalBerubah(lunas.totalBaru, lunas.sisa)
+                is HasilCheckout.StokKurang -> HasilManual.StokKurang(lunas.namaProduk, lunas.sisa)
+                is HasilCheckout.BahanKurang -> HasilManual.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
+                HasilCheckout.TanpaShift -> HasilManual.TanpaShift
+                else -> HasilManual.Berhasil(lunas = false)
+            }
         }
     }
 
