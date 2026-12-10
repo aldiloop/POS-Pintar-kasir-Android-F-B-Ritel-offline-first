@@ -12,3 +12,7 @@ app/build/
 *.keystore
 *.jks
 # Jangan pernah commit keystore / API key / token
+# Kunci PRIVAT aktivasi (tools/aktivasi/BuatKodeAktivasi.java) RAHASIA: jangan pernah di-commit
+*.pem
+*.p8
+kunci-privat-aktivasi*

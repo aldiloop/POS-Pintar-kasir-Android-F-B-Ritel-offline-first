@@ -1,0 +1,19 @@
+# Kunci PUBLIK untuk memeriksa kode aktivasi POS Pintar (flavor prod).
+#
+# File ini PUBLIK dan AMAN di-commit: kunci publik hanya bisa MEMERIKSA kode aktivasi,
+# tidak bisa MEMBUAT kode. Karena itu orang yang membongkar APK tetap tidak bisa
+# membuat kode aktivasi sendiri.
+#
+# JANGAN PERNAH menaruh KUNCI PRIVAT (file kunci-privat-aktivasi.pem) di sini atau di
+# mana pun di repo ini. Kunci privat hanya disimpan pemilik di komputernya + cadangan.
+#
+# Cara mengisi (sekali saja):
+#   1. Di komputer pemilik (butuh Java/JDK 11 ke atas), dari folder repo jalankan:
+#        java tools/aktivasi/BuatKodeAktivasi.java buat-kunci
+#   2. Simpan baik-baik file kunci-privat-aktivasi.pem yang dibuat (rahasia, buat cadangan).
+#   3. Salin satu baris kunci publik yang dicetak, lalu ganti tulisan BELUM_DIISI di bawah.
+#   4. Commit file ini.
+#
+# Selama masih BELUM_DIISI: build prod rilis sengaja gagal, dan aktivasi di APK debug
+# selalu ditolak. Baris yang diawali '#' diabaikan. Lihat README bagian "Kode aktivasi".
+BELUM_DIISI

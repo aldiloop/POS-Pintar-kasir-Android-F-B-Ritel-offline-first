@@ -8,10 +8,13 @@
 # Kunci asli tetap terdeteksi: SB-Mid-server-xxxxxxxx, Mid-server-xxxxxxxx, xnd_xxxxxxxx.
 set -euo pipefail
 
-DIR="app/src/main"
-POLA='SB-Mid-server-[A-Za-z0-9]{8,}|Mid-server-[A-Za-z0-9]{8,}|xnd_[A-Za-z0-9]{8,}|-----BEGIN (RSA )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|Authorization: Bearer [A-Za-z0-9._-]{20,}'
+# Keputusan Owner 2: ikut pindai app/src (termasuk test) dan tools/ (generator kunci aktivasi),
+# supaya kunci privat PEM (PKCS#8 / EC / RSA / terenkripsi) yang tidak sengaja masuk terdeteksi.
+DIR="app/src tools"
+POLA='SB-Mid-server-[A-Za-z0-9]{8,}|Mid-server-[A-Za-z0-9]{8,}|xnd_[A-Za-z0-9]{8,}|-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|Authorization: Bearer [A-Za-z0-9._-]{20,}'
 
-if hasil=$(grep -rnE "$POLA" "$DIR" --include='*.kt' --include='*.xml' --include='*.kts'); then
+# shellcheck disable=SC2086 # DIR sengaja dipecah menjadi beberapa folder
+if hasil=$(grep -rnE "$POLA" $DIR --include='*.kt' --include='*.xml' --include='*.kts' --include='*.java' --include='*.txt' --include='*.pem'); then
   echo "Ditemukan pola secret di source — build digagalkan:"
   echo "$hasil"
   exit 1
