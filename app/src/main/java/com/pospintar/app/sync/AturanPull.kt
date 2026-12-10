@@ -1,5 +1,7 @@
 package com.pospintar.app.sync
 
+import com.pospintar.app.data.Peran
+import com.pospintar.app.data.User
 import com.pospintar.app.data.repository.PayloadSync
 
 /**
@@ -35,5 +37,121 @@ object AturanPull {
     fun bolehHapus(entityType: String, lokalUpdatedAt: Long, pendatangUpdatedAt: Long): Boolean {
         if (entityType in TIPE_TANPA_HAPUS) return false
         return bolehTimpa(lokalUpdatedAt, pendatangUpdatedAt)
+    }
+
+    // -- Isolasi outlet (D3, R43-AC5) -------------------------------------------
+
+    /**
+     * Tipe yang sah memakai outlet "" (semua outlet): USER untuk Owner ([PayloadSync.pengguna]
+     * memakai "" bila `outletId` null) dan AUDIT_LOG untuk aksi karyawan Owner
+     * (`audit.catat(target.outletId ?: "", ...)` di Repositori). Audit hanya disisipkan
+     * (append-only), tidak pernah menimpa data outlet lain.
+     */
+    private val TIPE_GLOBAL = setOf(PayloadSync.USER, PayloadSync.AUDIT_LOG)
+
+    /**
+     * true bila perubahan boleh diterapkan menurut isolasi outlet (data outlet A tidak pernah
+     * menimpa outlet B, R43-AC5):
+     * - [outletPerubahan] wajib sama dengan outlet yang sedang di-pull ([outletDitarik]),
+     *   kecuali [TIPE_GLOBAL] dengan outlet "" (sentinel semua outlet);
+     * - entitas OUTLET hanya boleh mengubah outlet yang sedang di-pull ([entityId] = [outletDitarik]);
+     * - bila record lokal ada ([adaLokal]), outlet lokalnya wajib sama dengan [outletPerubahan].
+     *   Untuk USER, outlet lokal null (Owner) setara dengan "". Untuk OUTLET, isi [outletLokal]
+     *   dengan id outlet lokal.
+     */
+    fun outletCocok(
+        entityType: String,
+        entityId: String,
+        outletDitarik: String,
+        outletPerubahan: String,
+        adaLokal: Boolean,
+        outletLokal: String?,
+    ): Boolean {
+        val global = entityType in TIPE_GLOBAL && outletPerubahan.isEmpty()
+        if (!global && outletPerubahan != outletDitarik) return false
+        if (entityType == PayloadSync.OUTLET && entityId != outletDitarik) return false
+        if (adaLokal && (outletLokal ?: "") != outletPerubahan) return false
+        return true
+    }
+
+    // -- Pengguna (D3) ------------------------------------------------------------
+
+    private fun tingkat(peran: Peran): Int = when (peran) {
+        Peran.OWNER -> 3
+        Peran.MANAGER -> 2
+        Peran.CASHIER -> 1
+    }
+
+    /**
+     * Gabungkan pengguna dari pull ([usulan], sudah lolos LWW dan isolasi outlet) dengan record
+     * [lokal]. Mengembalikan pengguna yang disimpan, atau null bila perubahan dilewati.
+     *
+     * Aturan paling aman, karena pull tidak boleh menjadi jalan menaikkan hak akses (Owner yang
+     * tidak ada atau tanpa PIN membuka alur buat PIN Owner pertama di AuthRepository):
+     * - Pengguna baru: peran OWNER ditolak; MANAGER/CASHIER wajib punya outlet (bukan null/"");
+     *   `pinDemo` selalu false (PIN tidak pernah disinkronkan).
+     * - Pengguna lama: peran hanya boleh tetap atau turun (OWNER > MANAGER > CASHIER), tidak
+     *   pernah naik. Owner lokal tetap OWNER dan status aktifnya tidak diubah. `aktif` hanya
+     *   boleh berubah true → false (penonaktifan); aktif kembali dari pull diabaikan. Outlet,
+     *   `pinDemo`, dan status hapus lunak tetap nilai lokal. Nama boleh diperbarui.
+     */
+    fun gabungPengguna(lokal: User?, usulan: User): User? {
+        if (lokal == null) {
+            if (usulan.peran == Peran.OWNER) return null
+            if (usulan.outletId.isNullOrEmpty()) return null
+            return usulan.copy(pinDemo = false, deletedAt = null)
+        }
+        if (lokal.peran == Peran.OWNER) {
+            return lokal.copy(nama = usulan.nama, updatedAt = usulan.updatedAt, syncStatus = usulan.syncStatus)
+        }
+        val peran = if (tingkat(usulan.peran) <= tingkat(lokal.peran)) usulan.peran else lokal.peran
+        return lokal.copy(
+            nama = usulan.nama,
+            peran = peran,
+            aktif = lokal.aktif && usulan.aktif,
+            updatedAt = usulan.updatedAt,
+            syncStatus = usulan.syncStatus,
+        )
+    }
+
+    /** true bila tombstone pull boleh menghapus pengguna [lokal]: Owner lokal tidak pernah dihapus. */
+    fun bolehHapusPengguna(lokal: User): Boolean = lokal.peran != Peran.OWNER
+
+    // -- Angka produk (D3) --------------------------------------------------------
+
+    /**
+     * Batas atas nominal uang per produk dari pull (Rp 10 miliar). Sengaja jauh di atas batas
+     * impor CSV (BatasImpor.HARGA_MAKS = Rp 100 juta) karena form produk hanya menolak harga
+     * negatif; batas ini hanya menolak angka rusak/tidak masuk akal.
+     */
+    const val HARGA_MAKS = 10_000_000_000L
+
+    /**
+     * Batas atas stok awal, stok minimum, dan hasil batch dari pull. Di atas batas impor CSV
+     * (BatasImpor.STOK_MAKS = 1 juta) karena form produk menerima angka sampai batas Int; tetap
+     * di bawah batas Int agar stokAwal + Σ mutasi tidak meluap.
+     */
+    const val STOK_MAKS = 1_000_000_000L
+
+    /**
+     * true bila semua angka produk dari pull berada dalam rentang aman. Nilai Int dikirim
+     * sebagai Long mentah (sebelum `toInt`) agar angka raksasa tidak terpotong menjadi angka
+     * lain yang kebetulan valid. Batas bawah 0: form produk hanya menerima digit (tanpa minus).
+     * Produk yang tidak valid ditolak utuh (tidak dipotong), supaya harga tidak berubah diam-diam.
+     */
+    fun produkAngkaValid(
+        hargaJual: Long,
+        hpp: Long,
+        biayaLain: Long,
+        biayaTenagaKerja: Long,
+        biayaOverhead: Long,
+        hargaSatuanBesar: Long,
+        stokAwal: Long,
+        stokMinimum: Long,
+        hasilBatchPorsi: Long,
+    ): Boolean {
+        val uang = listOf(hargaJual, hpp, biayaLain, biayaTenagaKerja, biayaOverhead, hargaSatuanBesar)
+        val jumlah = listOf(stokAwal, stokMinimum, hasilBatchPorsi)
+        return uang.all { it in 0..HARGA_MAKS } && jumlah.all { it in 0..STOK_MAKS }
     }
 }
