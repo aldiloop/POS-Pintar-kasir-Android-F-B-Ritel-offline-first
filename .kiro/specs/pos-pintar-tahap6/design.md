@@ -1,4 +1,4 @@
-# Design — POS Pintar Tahap 6 (R51–R60)
+# Design — POS Pintar Tahap 6 (R51–R63)
 
 Dasar kode: branch `tahap5-adaptif` (commit `6006cb8`, Room `VERSI = 12`). Semua path relatif ke `app/src/main/java/com/pospintar/app/`.
 
@@ -21,8 +21,13 @@ Semua prinsip ini sudah berlaku di proyek (spec.md §2.2), lalu ditegaskan untuk
 | 12 → 13 | R54 | tabel `order_types`, `order_type_prices`; kolom `orders.jenisOrderId`, `orders.jenisOrderNama` |
 | 13 → 14 | R55 | kolom `order_items.pelayanId`; tabel `commission_rules`, `commission_ledger` |
 | 14 → 15 | R56 | kolom `stock_movements.kategori`, `stock_movements.hppSnapshot` |
+| 15 → 16 | R61 | kolom `order_items.diskonItemPersen`, `orders.diskonManual`, `orders.diskonManualPersen` |
+| 16 → 17 | R62 | kolom `purchase_orders.jatuhTempo`; tabel `pembayaran_po` |
+| 17 → 18 | R63 | tabel `absensi` |
 
 R51, R52, R53, R57–R60 tidak mengubah skema. Setiap migrasi masuk PR-nya sendiri, berurutan, supaya mudah direview dan dibatalkan.
+
+**Nomor versi final mengikuti urutan merge, bukan tabel ini.** Bila sesi lain (mis. PR #15) atau fitur lain lebih dulu menaikkan `VERSI`, migrasi berikutnya memakai nomor setelahnya. Satu PR tidak boleh mengubah migrasi yang sudah di-merge.
 
 `app/schemas/` belum ada di repo walau `exportSchema = true`. Task 0.3 meng-commit JSON skema v12 sebagai dasar uji migrasi.
 
@@ -255,9 +260,121 @@ Bill meja, QRIS, dan split bayar melewati `tandaiLunas`, jadi ikut otomatis. Ini
 
 Semua perubahan UI memakai komponen Material 3 dan `AdaptiveSheetOrDialog` yang sudah ada, tanpa dependency baru.
 
+## 9a. R61 — Diskon manual
+
+### Data (v16)
+
+- `order_items.diskonItemPersen INTEGER NULL` (basis poin). NULL berarti diskon item diisi Rupiah, atau tidak ada diskon.
+- `orders.diskonManual INTEGER NOT NULL DEFAULT 0` (Rupiah, snapshot hasil hitung) dan `orders.diskonManualPersen INTEGER NULL` (basis poin).
+- Komentar `Order.diskon` diperbarui menjadi "jumlah lima kolom". `diskon` = promo + member + voucher + **manual** + poin.
+
+`diskonItem` sudah ada sejak v1 tapi belum pernah diisi UI. Semua data lama bernilai 0, jadi tidak ada data lama yang berubah arti.
+
+### Hitung
+
+- **Diskon item**: `BarisHarga.nilai` sudah memakai `harga*qty − diskonItem` (`util/PriceCalculator.kt:27`). Bila `diskonItemPersen` terisi, `KeranjangUseCase` menghitung `diskonItem = floor(harga*qty*persen/10_000)` setiap kali qty atau harga berubah. Semua lewat `ubahQty`/`tambahProduk`/`gantiJenisOrder`.
+- **Diskon transaksi**: `PriceCalculator` mendapat parameter `diskonManual: LangkahPotongan` yang dipanggil **setelah `voucher` dan sebelum `poin`**. Komentar "Urutan pemanggilan … R31-AC5" diperbarui ke urutan baru. Langkahnya:
+  ```
+  LangkahPotongan { _, sisa -> persen?.let { floor(sisa * it / 10_000) } ?: nominal }
+  ```
+  `coerceIn(0, sisa)` dari `PriceCalculator` mencegah nilai negatif.
+- `KalkulatorTransaksi.bangun` membaca `order.diskonManual/diskonManualPersen`. Order yang tidak punya diskon manual menghasilkan langkah `TIDAK_ADA`, sehingga angka order lama sama persis.
+
+### Batas dan izin
+
+- `Permission.DISKON_MANUAL_BESAR`: Owner/Manager `DIIZINKAN`, Kasir `BUTUH_PIN_MANAGER`.
+- `SettingsStore.batasDiskonKasir` (basis poin, default `1_000` = 10%) diatur Pemilik di Pengaturan → Pembayaran.
+- Fungsi murni `util/BatasDiskon.kt`:
+  ```
+  melebihi(diskonRp, dasarRp, batasBp) = diskonRp * 10_000 > dasarRp * batasBp
+  ```
+  Dicek dua kali: per baris (`diskonItem` vs `harga*qty`) dan per transaksi (Σ diskonItem + diskonManual vs subtotal sebelum diskon). Ini menutup celah memecah diskon ke banyak baris.
+- `KeranjangUseCase.aturDiskonItem(itemId, nilai, persen?, pelakuId, penyetujuId?)` dan `aturDiskonTransaksi(orderId, …)`:
+  - order harus `OPEN`
+  - bila melebihi batas dan pelaku tidak berizin, kembalikan `HasilKeranjang.ButuhPersetujuanManager`. UI lalu membuka `DialogPersetujuanManager` yang sudah ada.
+  - simpan, antre sync, dan AuditLog `DISKON_MANUAL` dalam satu transaksi.
+- `CheckoutUseCase.tandaiLunas` tidak perlu cek ulang batas. Diskon sudah tervalidasi saat diatur, dan harga dihitung ulang dari snapshot. Total yang dihitung ulang tetap memakai diskon tersimpan.
+
+### UI
+
+- Keranjang: ketuk baris item → lembar "Diskon item" (pilihan % / Rp, field angka, chip cepat 5/10/15%). Di bawah ringkasan ada tombol "Diskon transaksi". Nilai efektif dan sisa batas tampil sebelum disimpan.
+- Struk (`ReceiptRenderer`): baris "Diskon" di bawah item dan "Diskon transaksi" di ringkasan, bila > 0. Golden test diperbarui.
+- Laporan: kartu "Diskon manual" (total, per kasir), diambil dari `orders.diskonManual` + Σ `order_items.diskonItem` pada order `PAID`.
+
+### Sync
+
+Field baru masuk payload `orders` dan `order_items`. Perangkat lama mengabaikannya, tapi tetap menerima `total` yang benar karena total disimpan sebagai snapshot.
+
+## 9b. R62 — Hutang ke supplier
+
+### Data (v17)
+
+```kotlin
+// kolom baru: purchase_orders.jatuhTempo INTEGER NULL
+@Entity(tableName = "pembayaran_po", indices = [Index("poId"), Index(value = ["outletId", "createdAt"])])
+data class PembayaranPo(@PrimaryKey val id: String, val outletId: String, val poId: String,
+    val jumlah: Long, val caraBayar: String,   // TUNAI | TRANSFER (String)
+    val catatan: String?, val userId: String?, val kasId: String?,   // id CashMovement terkait
+    val createdAt: Long, val updatedAt: Long, val deletedAt: Long? = null)
+```
+
+Polanya meniru `cicilan_piutang` (R47). Seperti tabel piutang, `pembayaran_po` belum ikut sync REST v1 tapi ikut backup. Status lunas tetap tersinkron lewat `purchase_orders.dibayarPada`.
+
+### Aturan
+
+- `sisaHutang(po) = if (po.dibayarPada != null) 0 else po.total − Σ pembayaran_po.jumlah`. Ini fungsi murni di `util/KontrolToko.kt` (objek baru `HitungHutangSupplier`) dan diuji unit.
+- `PembelianRepository.terimaBarang(…, bayar, jatuhTempo)`: jalur `bayar = true` tetap sama seperti sekarang. Jalur `bayar = false` menyimpan `jatuhTempo`.
+- `PembelianRepository.bayarHutang(poId, jumlah, caraBayar, catatan, userId)` dalam satu transaksi:
+  1. `RoleGuard.pastikan(KELOLA_INVENTORI)`.
+  2. PO harus `RECEIVED` dan `1 ≤ jumlah ≤ sisa`.
+  3. Insert `CashMovement(OUT, shiftId = null, refId = po.id, alasan = "Bayar PO <id8>")`. Formatnya sama dengan `terimaBarang`, jadi query `totalBayarPo` (`alasan LIKE 'Bayar PO %'`) di arus kas langsung benar tanpa diubah.
+  4. Insert `PembayaranPo`.
+  5. Bila sisa jadi 0, isi `dibayarPada` lalu upsert dan antre sync PO.
+  6. AuditLog `BAYAR_HUTANG_SUPPLIER`.
+- `shiftId = null` disengaja, supaya pembayaran supplier tidak terbaca sebagai retur di Tutup Kasir. Query `returShift` menghitung kas OUT ber-`refId`, tapi hanya yang punya `shiftId`.
+
+### UI
+
+- Dialog Terima Barang: bila "Bayar sekarang" tidak dicentang, tampil pilihan jatuh tempo.
+- Kelola → Stok → "Hutang Supplier" (izin `KELOLA_INVENTORI`): total di atas, daftar per supplier lalu per PO, label "Lewat tempo" merah, dan lembar "Bayar" (nominal, cara bayar, catatan). Di layar Expanded memakai `DaftarDetail` seperti Piutang.
+
+## 9c. R63 — Absensi
+
+### Data (v18)
+
+```kotlin
+@Entity(tableName = "absensi",
+        indices = [Index(value = ["outletId", "userId", "keluar"]), Index(value = ["outletId", "masuk"])])
+data class Absensi(@PrimaryKey val id: String, val outletId: String, val userId: String,
+    val masuk: Long, val keluar: Long? = null,
+    val dikoreksiOleh: String? = null, val catatan: String? = null,
+    val createdAt: Long, val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING, val deletedAt: Long? = null)
+```
+
+### Aturan
+
+- `AbsensiRepository.masuk(outletId, userId, pin)` / `pulang(...)`:
+  - verifikasi lewat `LayananPin.verifikasi` (lockout ikut berlaku)
+  - `masuk` ditolak bila masih ada absensi terbuka; `pulang` ditolak bila tidak ada
+  - simpan dan antre sync dalam satu transaksi
+- `koreksi(absensiId, masukBaru, keluarBaru, alasan, pelakuId)`:
+  - izin baru `Permission.KELOLA_ABSENSI` (Owner/Manager)
+  - `keluar > masuk`, durasi ≤ 24 jam
+  - simpan `dikoreksiOleh` dan AuditLog `KOREKSI_ABSENSI` dengan detail nilai lama → baru
+- Fungsi murni `util/HitungAbsensi.kt`: jam kerja per karyawan per periode. Absensi lintas tengah malam dihitung ke tanggal masuk, dan absensi terbuka tidak ikut dijumlah.
+- Sync: `PayloadSync.ABSENSI = "absensi"`, dengan cabang di `PenerapPull` dan `SyncWorker.tandaiSynced`. LWW (last-write-wins) cukup, karena satu baris hanya diubah saat pulang atau dikoreksi.
+
+### UI
+
+- Lembar Akun: tombol "Absen masuk" / "Absen pulang" (status hari ini) → `DialogPin` milik pengguna aktif. Pengguna lain bisa absen dari daftar karyawan dengan PIN-nya sendiri.
+- `ShiftViewModel.bukaShift`: setelah berhasil, bila kasir belum absen, tampil tawaran "Absen masuk sekarang?".
+- Kelola → Toko & Karyawan → "Absensi" (izin `KELOLA_ABSENSI`): rekap per karyawan, detail harian, dan tombol koreksi. Teks batasan jam HP tampil di bawah judul.
+
 ## 10. Keamanan dan integritas
 
-- Izin baru (`KAS_KELUAR_BESAR`, `LIHAT_JEJAK`, `KELOLA_KOMISI`) dicek di repository, dan matriksnya diuji di `RoleGuardTest`.
+- Izin baru (`KAS_KELUAR_BESAR`, `LIHAT_JEJAK`, `KELOLA_KOMISI`, `DISKON_MANUAL_BESAR`, `KELOLA_ABSENSI`) dicek di repository/UseCase, dan matriksnya diuji di `RoleGuardTest`.
+- Diskon manual tidak bisa melewati batas dengan dipecah per baris, karena batas transaksi dicek atas Σ diskon (§9a).
 - Komisi, jenis order, dan stok terbuang tidak menyentuh pembayaran atau gateway.
 - Harga selalu dihitung ulang dari data lokal di UseCase. Tidak ada harga dari UI yang dipercaya begitu saja.
 - Ledger dan AuditLog ditulis dalam transaksi yang sama dengan aksi utamanya. Bila salah satu gagal, semuanya dibatalkan.
@@ -275,7 +392,11 @@ Unit test JUnit 4. Proyek tidak punya library property-based testing, jadi prope
 | P4 | `totalHpp` = Σ hppSnapshot × (qty − qtyRetur). Laba kotor tidak berubah bila retur 0. | androidTest |
 | P5 | Ganti jenis order pada `OPEN` tidak mengubah order `PAID` mana pun. | androidTest |
 | P6 | Kas keluar > batas oleh Kasir tanpa penyetuju → ditolak, tanpa baris `cash_movements` dan tanpa audit. | androidTest |
-| P7 | Migrasi 12→13→14→15 mempertahankan seluruh baris dan nilai kolom lama. | androidTest (`MigrationTestHelper`; butuh `androidTestImplementation("androidx.room:room-testing")`, versi sama dengan Room 2.6.1, hanya untuk test) |
+| P8 | `BatasDiskon`: tidak ada kombinasi diskon baris yang lolos batas transaksi bila Σ-nya melebihi batas. Total ≥ 0 untuk diskon apa pun. Order tanpa diskon manual punya total identik dengan kalkulator lama. | unit |
+| P9 | `HitungHutangSupplier`: sisa ≥ 0. Σ pembayaran ≤ total. PO lama (`dibayarPada` terisi) sisa = 0. | unit + androidTest |
+| P10 | Bayar hutang tidak mengubah `kasAkhirSistem` shift mana pun, tapi menambah `totalBayarPo` di arus kas. | androidTest |
+| P11 | `HitungAbsensi`: jam kerja ≥ 0. Absensi terbuka tidak dijumlah. Koreksi tidak menghapus baris. | unit |
+| P7 | Migrasi 12→…→18 mempertahankan seluruh baris dan nilai kolom lama. | androidTest (`MigrationTestHelper`; butuh `androidTestImplementation("androidx.room:room-testing")`, versi sama dengan Room 2.6.1, hanya untuk test) |
 
 Catatan CI: workflow `android.yml` hanya menjalankan unit test. AndroidTest dijalankan lewat workflow emulator manual (Task 0.4). Hasilnya dilampirkan di PR sebagai bukti uji.
 
@@ -283,6 +404,7 @@ Catatan CI: workflow `android.yml` hanya menjalankan unit test. AndroidTest dija
 
 | Risiko | Mitigasi |
 |---|---|
+| Sesi lain sedang memperbaiki pembayaran di PR #15 (`perbaikan-tahap-a-pembayaran`), yang mengubah `CheckoutUseCase.kt`, `PaymentUseCase.kt`, `KasirViewModels.kt`, `Enums.kt`, `strings.xml`. | Tugas yang menyentuh file itu (T3.3, T4.4–4.5, T5.3, T11) baru dimulai setelah #15 di-merge, lalu branch diperbarui dari `tahap5-adaptif`. Tugas lain boleh jalan lebih dulu. Lihat aturan koordinasi di `tasks.md`. |
 | Rantai PR #4–#9 belum merge ke `main`. Pekerjaan Tahap 6 ikut tertahan. | Branch kerja dibuat dari `tahap5-adaptif` dengan PR ke `tahap5-adaptif`. Rebase bila rantai di-merge. |
 | Perangkat versi lama menerima entity atau kolom baru lewat sync | Hanya kolom nullable, tabel baru, dan nilai String. `PenerapPull` sudah melewati tipe yang tidak dikenal. Diuji ulang di Task 0.2. |
 | Perubahan harga karena jenis order membingungkan kasir | Jenis order tampil di keranjang dan struk. Pratinjau harga di pengaturan. Default NULL = perilaku lama. |

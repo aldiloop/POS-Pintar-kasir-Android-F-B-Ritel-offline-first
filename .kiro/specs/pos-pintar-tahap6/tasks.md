@@ -1,4 +1,4 @@
-# Tasks — POS Pintar Tahap 6 (R51–R60)
+# Tasks — POS Pintar Tahap 6 (R51–R63)
 
 Acuan: `requirements.md` dan `design.md` di folder ini. Dasar kode: branch `tahap5-adaptif`.
 
@@ -7,6 +7,16 @@ Aturan untuk semua tugas:
 - Sebelum PR: `./gradlew lint testDemoDebugUnitTest testProdDebugUnitTest assembleDemoDebug`, `scripts/cek-string-hardcode.sh`, `scripts/pindai-secret.sh`. Untuk tugas yang menyentuh database, androidTest dijalankan lewat workflow emulator (Task 0.4) dan hasilnya dilampirkan di PR.
 - Teks UI baru masuk `res/values/strings.xml`.
 - Setiap tulis lintas tabel dikerjakan di dalam `withTransaction`.
+
+### Koordinasi dengan sesi lain (wajib)
+
+PR #15 (`perbaikan-tahap-a-pembayaran`, sesi perbaikan bug) sedang mengubah `CheckoutUseCase.kt`, `PaymentUseCase.kt`, `KasirViewModels.kt`, `Enums.kt`, `strings.xml`, `CheckoutScreen.kt`, dan `QrisScreen.kt`.
+
+1. Sebelum mulai tugas apa pun, cek PR terbuka: `gh api "repos/aldiloop/POS-Pintar-kasir-Android-F-B-Ritel-offline-first/pulls?state=open"`.
+2. Tugas bertanda 🔒 menyentuh file di atas dan **baru dimulai setelah PR #15 di-merge**. Setelah itu branch kerja dibuat dari `tahap5-adaptif` terbaru.
+3. Tugas tanpa 🔒 boleh dikerjakan kapan saja, tapi tetap diperbarui dari `tahap5-adaptif` sebelum PR.
+4. Penambahan `AksiAudit` dan string baru ditulis di akhir blok supaya konflik merge mudah diselesaikan.
+5. Nomor versi Room diambil saat mengerjakan (`VERSI` terbaru + 1), bukan dari tabel di design.
 
 ---
 
@@ -39,7 +49,7 @@ Aturan untuk semua tugas:
 
 - [ ] 3.1 `HakAkses.kt`: `KAS_KELUAR_BESAR` (Kasir = PIN Manager) dan `LIHAT_JEJAK` (Owner saja). Perbarui `RoleGuardTest`. _(design §5.1)_
 - [ ] 3.2 `SettingsStore.batasKasKeluar` (default 100.000) dan isiannya di layar Pembayaran (Owner). _(R53-2)_
-- [ ] 3.3 `AksiAudit`: `KAS_MASUK`, `KAS_KELUAR`, `STOK_TERBUANG`, `UBAH_JENIS_ORDER`, `UBAH_ATURAN_KOMISI`.
+- [ ] 3.3 🔒 `AksiAudit`: `KAS_MASUK`, `KAS_KELUAR`, `STOK_TERBUANG`, `UBAH_JENIS_ORDER`, `UBAH_ATURAN_KOMISI`, `DISKON_MANUAL`, `BAYAR_HUTANG_SUPPLIER`, `KOREKSI_ABSENSI`.
 - [ ] 3.4 `ShiftRepository.catatKas(…, penyetujuId)`: cek izin di atas batas, AuditLog di transaksi yang sama, dan hasil `ButuhPersetujuanManager`. _(R53-1, R53-2)_
 - [ ] 3.5 `ShiftViewModel`/`ShiftScreens`: tampilkan `DialogPersetujuanManager` lalu ulangi pencatatan dengan penyetuju.
 - [ ] 3.6 androidTest `KasKeluarTest`: Kasir di atas batas tanpa penyetuju ditolak, tanpa baris kas dan audit; dengan Manager berhasil dan audit berisi penyetuju; di bawah batas langsung berhasil. _(P6)_
@@ -51,8 +61,8 @@ Aturan untuk semua tugas:
 - [ ] 4.1 Entity `OrderType`, `OrderTypePrice`, kolom `orders.jenisOrderId/jenisOrderNama`, DAO, `MIGRASI_12_13`, `VERSI = 13`, dan skema 13.json. _(design §6.1)_
 - [ ] 4.2 androidTest migrasi 12→13: data order lama utuh, kolom baru NULL. _(P7)_
 - [ ] 4.3 `util/HargaJenisOrder.kt` dan unit test properti P1 (1.000 kasus ber-seed): TIDAK_ADA, PERSEN, NOMINAL, harga khusus, pembulatan naik, modifier, satuan besar.
-- [ ] 4.4 `KeranjangUseCase`: harga jenis order sebelum fallback grosir, plus `gantiJenisOrder(orderId, jenisId)` atomik dengan hitung ulang item. _(R54-4, R54-5)_
-- [ ] 4.5 Order baru memakai jenis default, dan order meja memakai jenis `untukMeja` (`KasirRepository`, `BillMejaUseCase`). Gabung bill mengikuti bill tujuan (`MergeSplitUseCase`). _(R54-3)_
+- [ ] 4.4 🔒 `KeranjangUseCase`: harga jenis order sebelum fallback grosir, plus `gantiJenisOrder(orderId, jenisId)` atomik dengan hitung ulang item. _(R54-4, R54-5)_
+- [ ] 4.5 🔒 Order baru memakai jenis default, dan order meja memakai jenis `untukMeja` (`KasirRepository`, `BillMejaUseCase`). Gabung bill mengikuti bill tujuan (`MergeSplitUseCase`). _(R54-3)_
 - [ ] 4.6 androidTest `JenisOrderTest`: ganti jenis di OPEN menghitung ulang harga; order PAID tidak berubah; outlet tanpa jenis order sama dengan perilaku lama. _(P5, R54-8)_
 - [ ] 4.7 UI keranjang: baris "Jenis order" + lembar pilihan, hanya tampil bila ada jenis aktif.
 - [ ] 4.8 UI Pengaturan → Jenis Order (CRUD + pratinjau harga) dan bagian "Harga per jenis order" di form produk. AuditLog `UBAH_JENIS_ORDER`. _(R54-1, R54-2)_
@@ -64,7 +74,7 @@ Aturan untuk semua tugas:
 
 - [ ] 5.1 Kolom `order_items.pelayanId`, entity `CommissionRule`, `CommissionEntry`, DAO, `MIGRASI_13_14`, `VERSI = 14`, skema 14.json, dan androidTest migrasi 13→14. _(design §7.1, P7)_
 - [ ] 5.2 `util/HitungKomisi.kt` dan unit test properti P2: pemilihan aturan produk → kategori → default; batas 0..dasar; Σ EARN + REVERSAL = 0 untuk urutan retur acak.
-- [ ] 5.3 `CheckoutUseCase`: EARN di `tandaiLunas`, REVERSAL di `void` dan `retur`, `tukar` tanpa perubahan. Semua di transaksi yang sama. _(R55-4, R55-5)_
+- [ ] 5.3 🔒 `CheckoutUseCase`: EARN di `tandaiLunas`, REVERSAL di `void` dan `retur`, `tukar` tanpa perubahan. Semua di transaksi yang sama. _(R55-4, R55-5)_
 - [ ] 5.4 androidTest `KomisiTest`: tunai, QRIS manual, bill meja, split bayar → EARN benar; void → total 0; retur 1 dari 3 → sepertiga dibalik; item tanpa pelayan → tidak ada baris. _(R55-7)_
 - [ ] 5.5 `Permission.KELOLA_KOMISI` (Owner) dan layar Pengaturan → Komisi dengan AuditLog `UBAH_ATURAN_KOMISI`. _(R55-2)_
 - [ ] 5.6 UI keranjang dan bill meja: chip "Pelayan" per item, default pelayan terakhir di memori sesi. _(R55-1)_
@@ -100,11 +110,44 @@ Aturan untuk semua tugas:
 
 - [ ] 9.1 `LembarLainnya` memakai `KelompokMenu` dengan judul kelompok. Kelompok kosong disembunyikan, dan Jejak Aktivitas masuk Toko & Karyawan.
 - [ ] 9.2 Cek tampilan per peran (Owner, Manager, Kasir) di mode Ritel dan F&B lewat tangkapan layar.
+- [ ] 9.3 Tambah menu Hutang Supplier (Stok) dan Absensi (Toko & Karyawan) setelah T12 dan T13 selesai. _(R60-3)_
+
+## T11 — Diskon manual (R61) · P1 🔒
+
+- [ ] 11.1 Kolom `order_items.diskonItemPersen`, `orders.diskonManual`, `orders.diskonManualPersen`, migrasi berikutnya, skema JSON, dan androidTest migrasi. _(design §9a)_
+- [ ] 11.2 `util/BatasDiskon.kt` dan unit test properti P8, termasuk kasus memecah diskon ke banyak baris.
+- [ ] 11.3 `PriceCalculator`: langkah `diskonManual` setelah voucher, sebelum poin. Perbarui komentar urutan dan `PriceCalculatorTest`. Order tanpa diskon manual harus menghasilkan angka identik. _(R61-3)_
+- [ ] 11.4 `KalkulatorTransaksi.bangun` membaca diskon manual order. `Order.diskon` = jumlah lima kolom.
+- [ ] 11.5 `Permission.DISKON_MANUAL_BESAR`, `SettingsStore.batasDiskonKasir` (default 1.000 bp = 10%) beserta isiannya di Pengaturan → Pembayaran, dan perbarui `RoleGuardTest`. _(R61-5)_
+- [ ] 11.6 `KeranjangUseCase.aturDiskonItem` / `aturDiskonTransaksi` dengan cek batas, `ButuhPersetujuanManager`, dan AuditLog `DISKON_MANUAL` di transaksi yang sama. Diskon persen dihitung ulang saat qty atau harga berubah. _(R61-2, R61-6, R61-7)_
+- [ ] 11.7 androidTest `DiskonManualTest`: Kasir 10% berhasil; 11% tanpa penyetuju ditolak tanpa perubahan data; dengan Manager berhasil dan audit berisi penyetuju; diskon + retur → uang kembali sesuai proporsi; diskon + komisi → dasar komisi setelah diskon. _(R61-10)_
+- [ ] 11.8 UI keranjang: lembar diskon item, tombol diskon transaksi, tampilan nilai efektif dan sisa batas.
+- [ ] 11.9 Struk (`ReceiptRenderer`) dengan baris diskon, dan perbarui `ReceiptGoldenTest`. _(R61-8)_
+- [ ] 11.10 Laporan diskon manual per periode dan per kasir. _(R61-9)_
+- [ ] 11.11 Payload sync `orders`/`order_items` dengan field baru, dan perbarui `SyncPayloadTest`.
+
+## T12 — Hutang ke supplier (R62) · P1
+
+- [ ] 12.1 Kolom `purchase_orders.jatuhTempo`, tabel `pembayaran_po`, DAO, migrasi berikutnya, skema JSON, dan androidTest migrasi. _(design §9b)_
+- [ ] 12.2 `HitungHutangSupplier` di `util/KontrolToko.kt` dan unit test P9.
+- [ ] 12.3 `PembelianRepository.terimaBarang(…, jatuhTempo)` dan `bayarHutang(...)` atomik: kas keluar "Bayar PO …" dengan `shiftId = null`, `PembayaranPo`, `dibayarPada` saat lunas, dan AuditLog. _(R62-2–R62-7)_
+- [ ] 12.4 androidTest `HutangSupplierTest`: bayar sebagian lalu lunas; bayar > sisa ditolak; Kasir ditolak; PO lama dianggap lunas; arus kas bertambah dan Tutup Kasir tidak berubah. _(P10)_
+- [ ] 12.5 UI pilihan jatuh tempo di dialog Terima Barang. _(R62-1)_
+- [ ] 12.6 Layar Hutang Supplier (total, daftar, lewat tempo, lembar bayar, riwayat), dengan daftar-detail di tablet. _(R62-5)_
+
+## T13 — Absensi (R63) · P2
+
+- [ ] 13.1 Entity `Absensi`, DAO, migrasi berikutnya, skema JSON, dan androidTest migrasi. _(design §9c)_
+- [ ] 13.2 `util/HitungAbsensi.kt` dan unit test P11 (lintas tengah malam, absensi terbuka, periode).
+- [ ] 13.3 `AbsensiRepository.masuk/pulang` (PIN + lockout) dan `koreksi` (izin `KELOLA_ABSENSI` + AuditLog). _(R63-1–R63-3)_
+- [ ] 13.4 androidTest `AbsensiTest`: masuk dua kali ditolak; pulang tanpa masuk ditolak; PIN salah 5× terkunci; Kasir tidak bisa koreksi; koreksi tercatat di audit.
+- [ ] 13.5 UI tombol absen di lembar Akun, tawaran absen saat buka shift, dan layar rekap Absensi dengan teks batasan jam HP. _(R63-4, R63-6, R63-7)_
+- [ ] 13.6 Sync `absensi` (`PayloadSync`, `PenerapPull`, `SyncWorker.tandaiSynced`) beserta testnya. _(R63-8)_
 
 ## T10 — Penutup
 
 - [ ] 10.1 Perbarui `README.md` (fitur baru, batas kas keluar) dan "Apa yang Baru".
-- [ ] 10.2 Tambahkan R51–R60 ke tabel status di `.kiro/specs/pos-pintar/spec.md` §9, dengan hasil uji yang benar-benar dijalankan.
+- [ ] 10.2 Tambahkan R51–R63 ke tabel status di `.kiro/specs/pos-pintar/spec.md` §9, dengan hasil uji yang benar-benar dijalankan.
 - [ ] 10.3 Laporan akhir dalam bahasa Indonesia sederhana: masalah, perbaikan, bukti uji, risiko tersisa.
 
 ---
@@ -112,11 +155,17 @@ Aturan untuk semua tugas:
 ## Urutan dan ketergantungan
 
 ```
-T0 ─┬─ T1, T2, T3 (P0, bisa paralel)
-    ├─ T4 (v13) ── T5 (v14) ── T6 (v15)   (berurutan karena nomor migrasi)
-    └─ T7, T8, T9 (UI, bisa paralel; T9 setelah 3.7)
+T0 ─┬─ T1, T2 (P0, tidak bentrok dengan PR #15, bisa langsung)
+    ├─ T3 (P0; 3.3 menunggu PR #15)
+    ├─ T7, T8, T9 (UI, bisa paralel; T9 setelah 3.7)
+    ├─ T12 (hutang supplier, tidak bentrok dengan PR #15)
+    └─ [setelah PR #15 merge] T4 ── T5 ── T11 ── T6 ── T13
+                               (berurutan karena migrasi; komisi sebelum diskon
+                                agar dasar komisi langsung diuji dengan diskon)
 T10 setelah semuanya
 ```
+
+Saran urutan pertama: **T1 → T2 → T12**. Ketiganya tidak menyentuh file yang sedang diubah PR #15.
 
 ## Ketertelusuran
 
@@ -131,4 +180,7 @@ T10 setelah semuanya
 | R57 | 7.1–7.3, 7.7 |
 | R58 | 7.4–7.7 |
 | R59 | 8.1–8.5 |
-| R60 | 9.1–9.2 |
+| R60 | 9.1–9.3 |
+| R61 | 11.1–11.11 |
+| R62 | 12.1–12.6 |
+| R63 | 13.1–13.6 |

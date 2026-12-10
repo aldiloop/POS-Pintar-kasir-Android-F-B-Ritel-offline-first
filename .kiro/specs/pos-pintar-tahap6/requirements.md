@@ -1,4 +1,4 @@
-# Requirements — POS Pintar Tahap 6 (R51–R60)
+# Requirements — POS Pintar Tahap 6 (R51–R63)
 
 ## Pengantar
 
@@ -103,6 +103,47 @@ Prioritas: **P0** = bug atau angka uang yang salah, **P1** = fitur operasional b
 
 1. Menu Kelola SHALL punya judul kelompok: **Penjualan** (Laporan, Laporan Pajak, Cek mutasi, Piutang, Pelanggan, Promo & Voucher), **Meja** (mode F&B), **Stok** (Supplier & PO), **Toko & Karyawan** (Shift & Karyawan, Outlet, Jejak Aktivitas), dan **Aplikasi** (Sinkronisasi, Backup & Pulihkan, Pengaturan).
 2. Aturan izin per menu yang sudah ada SHALL tetap berlaku. Kelompok yang semua menunya tersembunyi SHALL tidak ditampilkan.
+3. Menu baru dari R62 (Hutang Supplier, kelompok Stok) dan R63 (Absensi, kelompok Toko & Karyawan) SHALL masuk ke kelompok yang sesuai.
+
+## R61 (P1) — Diskon manual per item dan per transaksi
+
+**User story:** Sebagai kasir, saya ingin bisa memberi potongan harga, tapi potongan besar harus disetujui Manager agar tidak disalahgunakan.
+
+1. Kasir SHALL bisa memberi diskon pada satu baris item dan/atau pada seluruh transaksi, dalam bentuk persen atau Rupiah.
+2. Diskon item SHALL disimpan di kolom `order_items.diskonItem` yang sudah ada. Diskon persen SHALL dihitung ulang otomatis bila qty atau harga baris berubah.
+3. Diskon transaksi SHALL dihitung sebagai langkah potongan baru, **setelah voucher dan sebelum poin**. Urutan lengkapnya: B1G1 → member → voucher → diskon manual → poin → service → pajak → pembulatan.
+4. Diskon SHALL tidak membuat nilai baris atau total menjadi negatif.
+5. WHEN Kasir memberi diskon yang efektifnya di atas batas (default **10%** dari nilai yang didiskon, bisa diatur Pemilik) THEN sistem SHALL meminta PIN Manager/Pemilik. Owner dan Manager tidak dibatasi.
+6. Batas SHALL dicek di UseCase (bukan hanya di UI), memakai nilai efektif dalam Rupiah. Kasir tidak bisa lolos dengan memecah diskon ke beberapa baris, karena batas juga berlaku untuk total diskon manual satu transaksi.
+7. Setiap diskon manual SHALL dicatat di AuditLog `DISKON_MANUAL` (nilai, item/transaksi, pelaku, penyetuju, alasan opsional).
+8. Struk SHALL menampilkan "Diskon" per baris dan "Diskon transaksi" bila nilainya > 0.
+9. Laporan SHALL menampilkan total diskon manual per periode dan per kasir.
+10. Retur SHALL tetap memakai rumus proporsi yang sudah ada, sehingga uang yang dikembalikan sudah memperhitungkan diskon.
+
+## R62 (P1) — Hutang ke supplier
+
+**User story:** Sebagai pemilik, saya ingin tahu berapa yang masih harus dibayar ke supplier dan kapan jatuh temponya.
+
+1. Saat menerima barang PO tanpa langsung membayar, pengguna SHALL bisa mengisi jatuh tempo (7/14/30 hari, tanggal tertentu, atau tanpa).
+2. Sisa hutang PO SHALL = `total` PO − Σ pembayaran PO. PO lama yang sudah punya `dibayarPada` SHALL dianggap lunas.
+3. Pengguna dengan `KELOLA_INVENTORI` SHALL bisa mencatat pembayaran sebagian atau penuh (1..sisa) dengan catatan cara bayar (tunai/transfer). Setiap pembayaran SHALL membuat kas keluar "Bayar PO …" seperti yang sudah dilakukan sekarang, supaya Laporan arus kas tetap benar.
+4. WHEN sisa hutang menjadi 0 THEN `purchase_orders.dibayarPada` SHALL terisi.
+5. Menu "Hutang Supplier" SHALL menampilkan total hutang, daftar per supplier yang diurutkan berdasarkan jatuh tempo, tanda "lewat tempo", dan riwayat pembayaran.
+6. Pembayaran SHALL dicatat di AuditLog `BAYAR_HUTANG_SUPPLIER`.
+7. Pembayaran SHALL tidak tercatat di laci shift kasir. Ini sama dengan perilaku pembayaran PO sekarang (`shiftId = null`).
+
+## R63 (P2) — Absensi sederhana
+
+**User story:** Sebagai pemilik, saya ingin tahu jam masuk dan pulang karyawan, tanpa alat tambahan.
+
+1. Karyawan SHALL bisa absen masuk dan pulang dengan PIN miliknya sendiri. Pengecekan PIN memakai `LayananPin` yang sudah ada, termasuk penguncian setelah salah berulang kali.
+2. Setiap karyawan SHALL hanya punya satu absensi terbuka per outlet. Absen pulang SHALL menutup absensi itu.
+3. Owner/Manager SHALL bisa mengoreksi jam masuk/pulang dengan alasan wajib. Koreksi SHALL dicatat di AuditLog `KOREKSI_ABSENSI` (nilai lama → baru), dan data asli tidak dihapus.
+4. Laporan absensi SHALL menampilkan per karyawan per periode: jumlah hari hadir, total jam kerja, dan absensi yang belum ditutup.
+5. Absensi SHALL tidak memakai lokasi GPS, kamera, atau izin baru (sesuai R32).
+6. Batasan yang ditulis di layar: jam diambil dari jam HP. Kalau jam HP diubah, jam absensi ikut salah.
+7. Absensi SHALL terpisah dari shift. Shift adalah laci uang, absensi adalah kehadiran. WHEN kasir membuka shift dan belum absen masuk THEN aplikasi SHALL menawarkan absen masuk sekaligus.
+8. Data absensi SHALL ikut sync dan backup.
 
 ---
 
@@ -126,3 +167,6 @@ Sampai dijawab, nilai usulan dipakai sebagai default yang bisa diubah di Pengatu
 | Q4 | Komisi saat retur | Dibalik sebanding qty retur |
 | Q5 | Harga grosir di jenis order berpenyesuaian (mis. ojol) | Tidak berlaku |
 | Q6 | Siapa yang boleh mengatur komisi | Hanya Pemilik |
+| Q7 | Batas diskon kasir tanpa PIN Manager | **10%** (disetujui Pemilik 2026-12-10, bisa diubah di Pengaturan) |
+| Q8 | Apakah Manager juga dibatasi diskonnya | Tidak dibatasi |
+| Q9 | Siapa yang boleh mengoreksi absensi | Owner dan Manager |
