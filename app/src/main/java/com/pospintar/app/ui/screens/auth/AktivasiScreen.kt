@@ -236,12 +236,16 @@ fun AktivasiScreen(
         when (statusKamera) {
             StatusKamera.TERBUKA -> {
                 Spacer(Modifier.height(12.dp))
-                // Hanya QR pertama yang terbaca dipakai; kamera langsung ditutup.
+                // Hanya kode aktivasi pertama yang terbaca dipakai; kamera langsung ditutup.
+                // Barcode lain (misalnya barcode produk) diabaikan dan kamera tetap terbuka.
                 var sudahTerbaca by remember { mutableStateOf(false) }
                 Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
                     BarcodeScanner(
                         onKode = { teks ->
-                            if (!sudahTerbaca && teks.isNotBlank()) {
+                            if (sudahTerbaca) return@BarcodeScanner
+                            if (!Aktivasi.miripKode(teks)) {
+                                pesanInput = R.string.aktivasi_qr_bukan_kode
+                            } else {
                                 sudahTerbaca = true
                                 statusKamera = StatusKamera.TERTUTUP
                                 pakaiKode(teks)
@@ -252,7 +256,10 @@ fun AktivasiScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
-                    onClick = { statusKamera = StatusKamera.TERTUTUP },
+                    onClick = {
+                        statusKamera = StatusKamera.TERTUTUP
+                        pesanInput = null
+                    },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(stringResource(R.string.aktivasi_tutup_kamera))

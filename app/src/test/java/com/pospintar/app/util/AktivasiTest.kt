@@ -234,4 +234,30 @@ class AktivasiTest {
         // Belum pernah aktivasi.
         assertFalse(Aktivasi.statusAktifBerlaku(false, false, deviceA, deviceA))
     }
+
+    @Test
+    fun `miripKode hanya menerima teks berbentuk kode aktivasi`() {
+        val kode = buatKode(deviceA)
+        assertTrue(Aktivasi.miripKode(kode))
+        assertTrue(Aktivasi.miripKode(Aktivasi.formatTampil(kode).lowercase()))
+        assertTrue(Aktivasi.miripKode(kode.chunked(10).joinToString("\n")))
+        // Barcode produk (EAN-13), kode lama 8 huruf, dan teks bebas diabaikan kamera.
+        assertFalse(Aktivasi.miripKode("8991234567890"))
+        assertFalse(Aktivasi.miripKode("ABCDEFGH"))
+        assertFalse(Aktivasi.miripKode("https://contoh.id/produk/123"))
+        assertFalse(Aktivasi.miripKode(""))
+        assertFalse(Aktivasi.miripKode(kode.dropLast(1)))
+        assertFalse(Aktivasi.miripKode(kode.dropLast(1) + "0"))
+    }
+
+    @Test
+    fun `vektor tetap dari generator pemilik juga dipakai test perangkat`() {
+        // Sama dengan AktivasiPerangkatTest (androidTest). Kunci privat ujinya sudah dibuang.
+        val publik = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtqs7MbyrbFfembglAKyYt95rTuIPw5VK6UrQ6ToIcHiRPFj5" +
+            "+gPg4DSiEZnXkYIoyjbtU17owaoIxZYPLbddwg=="
+        val kode = "NC6M-SE3T-8C79-CMQ2-TENS-3MC4-2JT2-R355-93NN-KRML-XPET-MYBB-PM6N-YY8J-RBJD-49V2-FTX9-" +
+            "AGGA-ZUZ5-ECH9-C3YY-WJ9Z-3TKM-TL7T-8EYM-W2S"
+        assertEquals(HasilPeriksa.BERHASIL, Aktivasi.periksa("0123456789abcdef", publik, kode))
+        assertEquals(HasilPeriksa.TIDAK_COCOK, Aktivasi.periksa("fedcba9876543210", publik, kode))
+    }
 }

@@ -1080,6 +1080,7 @@
     <string name="aktivasi_tutup_kamera">Tutup kamera</string>
     <string name="aktivasi_clipboard_kosong">Belum ada kode yang disalin. Salin dulu seluruh kode aktivasi dari WhatsApp, lalu tekan Tempel kode lagi.</string>
     <string name="aktivasi_qr_tidak_terbaca">QR tidak terbaca dari gambar itu. Pilih gambar QR yang lebih jelas, atau tempel kodenya.</string>
+    <string name="aktivasi_qr_bukan_kode">Yang terbaca bukan QR kode aktivasi. Arahkan kamera ke QR dari penjual.</string>
     <string name="aktivasi_rasional_kamera">Kamera dipakai hanya untuk memindai QR kode aktivasi. Tanpa kamera, kamu tetap bisa menempel kode atau memilih gambar QR.</string>
     <string name="aktivasi_izinkan_kamera">Izinkan kamera</string>
     <string name="aktivasi_izin_kamera_ditolak">Izin kamera ditolak. Kamu tetap bisa menempel kode atau memilih gambar QR, atau izinkan kamera lewat Pengaturan HP.</string>

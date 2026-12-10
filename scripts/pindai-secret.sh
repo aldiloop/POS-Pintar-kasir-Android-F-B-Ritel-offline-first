@@ -19,4 +19,21 @@ if hasil=$(grep -rnE "$POLA" $DIR --include='*.kt' --include='*.xml' --include='
   echo "$hasil"
   exit 1
 fi
-echo "OK: tidak ada pola secret di $DIR"
+
+# Tindak lanjut review Keputusan Owner 2: kunci privat PEM dicari di SELURUH folder repo
+# (semua file teks, termasuk root tempat `buat-kunci` menaruh kunci-privat-aktivasi.pem),
+# karena unggah lewat GitHub web tidak dilindungi .gitignore. Folder hasil build dilewati.
+POLA_PEM='-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----'
+status=0
+hasil=$(grep -rlIE -e "$POLA_PEM" . --exclude-dir=.git --exclude-dir=build --exclude-dir=.gradle \
+  --exclude-dir=.kotlin --exclude-dir=.idea) || status=$?
+if [ "$status" -eq 0 ]; then
+  echo "Ditemukan file kunci privat (PEM) di folder repo, build digagalkan:"
+  echo "$hasil"
+  echo "Pindahkan file itu ke luar folder repo (misalnya ke flashdisk). Jangan di-commit atau diunggah."
+  exit 1
+elif [ "$status" -ne 1 ]; then
+  echo "Pemindaian kunci privat gagal dijalankan (kode $status), build digagalkan."
+  exit 1
+fi
+echo "OK: tidak ada pola secret di $DIR dan tidak ada kunci privat PEM di folder repo"

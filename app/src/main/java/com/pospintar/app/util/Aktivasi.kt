@@ -148,6 +148,16 @@ object Aktivasi {
     fun normalisasiKode(input: String): String =
         input.uppercase().filterNot { it.isWhitespace() || it == '\u00A0' || it == '-' }
 
+    /**
+     * Teks hasil pindai kamera tampak seperti kode aktivasi (103 karakter alfabet kode setelah
+     * normalisasi)? Dipakai supaya barcode produk yang ikut terbaca kamera diabaikan.
+     * Tidak memeriksa tanda tangan; itu tetap tugas [periksa].
+     */
+    fun miripKode(teks: String): Boolean {
+        val bersih = normalisasiKode(teks)
+        return bersih.length == PANJANG_KODE && bersih.all { it in ALFABET_KODE }
+    }
+
     /** Kode untuk ditampilkan: kelompok 4 karakter dipisah '-'. */
     fun formatTampil(kode: String): String =
         normalisasiKode(kode).chunked(4).joinToString("-")
