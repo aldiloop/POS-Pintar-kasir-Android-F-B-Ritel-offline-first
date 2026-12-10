@@ -35,11 +35,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.pospintar.app.PosPintarApp
 import com.pospintar.app.R
 import com.pospintar.app.backup.BackupExporter
 import com.pospintar.app.ui.screens.kasir.BagikanStruk
+import com.pospintar.app.ui.viewmodel.BackupViewModel
 import com.pospintar.app.util.NomorWhatsApp
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Bantuan (R49-AC4): video tutorial, WhatsApp Support dengan jam layanan, dan "Apa yang Baru".
@@ -61,6 +67,9 @@ fun BantuanScreen(onKembali: () -> Unit, onChangelog: () -> Unit) {
     val jamLayanan = stringResource(R.string.dukungan_jam_layanan)
     val teksWa = stringResource(R.string.bantuan_wa_pesan, versi)
     val gagalBuka = stringResource(R.string.bantuan_gagal_buka)
+    val adaCrash = remember { File(context.filesDir, PosPintarApp.NAMA_BERKAS_CRASH).exists() }
+    val judulBagikanCrash = stringResource(R.string.bantuan_crash_bagikan)
+    val gagalBagikanCrash = stringResource(R.string.bantuan_crash_gagal)
 
     Scaffold(
         topBar = {
@@ -118,6 +127,17 @@ fun BantuanScreen(onKembali: () -> Unit, onChangelog: () -> Unit) {
             OutlinedButton(onClick = onChangelog, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.changelog_judul))
             }
+            if (adaCrash) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            if (!bagikanLaporanCrash(context, judulBagikanCrash)) snackbar.showSnackbar(gagalBagikanCrash)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.bantuan_crash_bagikan)) }
+                Text(stringResource(R.string.bantuan_crash_catatan), style = MaterialTheme.typography.bodySmall)
+            }
             Text(stringResource(R.string.bantuan_versi, versi), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -157,6 +177,36 @@ fun ChangelogScreen(onKembali: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Salin log crash dari filesDir ke cache/berbagi (satu-satunya folder FileProvider) lalu buka
+ * share sheet. Hanya atas tindakan pengguna. Mengembalikan false bila gagal.
+ */
+private suspend fun bagikanLaporanCrash(context: Context, judul: String): Boolean {
+    val salinan = withContext(Dispatchers.IO) {
+        runCatching {
+            val sumber = File(context.filesDir, PosPintarApp.NAMA_BERKAS_CRASH)
+            val folder = BackupExporter.folderBagikan(context).apply { mkdirs() }
+            sumber.copyTo(File(folder, PosPintarApp.NAMA_BERKAS_CRASH), overwrite = true)
+        }.getOrNull()
+    } ?: return false
+    return try {
+        val uri = FileProvider.getUriForFile(context, context.packageName + BackupViewModel.OTORITAS_BERKAS, salinan)
+        val kirim = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(
+            Intent.createChooser(kirim, judul).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: IllegalArgumentException) {
+        false
     }
 }
 

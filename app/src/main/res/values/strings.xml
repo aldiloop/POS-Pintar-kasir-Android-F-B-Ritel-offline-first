@@ -1383,6 +1383,9 @@
     <string name="bantuan_wa_privasi">Pesan awal hanya berisi versi aplikasi. Jangan kirim PIN, password backup, atau kode pemulihan ke siapa pun.</string>
     <string name="bantuan_gagal_buka">Tidak ada aplikasi untuk membuka link ini.</string>
     <string name="bantuan_versi">Versi aplikasi: %1$s</string>
+    <string name="bantuan_crash_bagikan">Bagikan laporan crash</string>
+    <string name="bantuan_crash_catatan">Aplikasi pernah tertutup paksa. Kirim laporan ini ke tim support agar penyebabnya bisa diperbaiki. Laporan hanya berisi catatan teknis error.</string>
+    <string name="bantuan_crash_gagal">Laporan crash tidak bisa dibagikan.</string>
     <string name="changelog_judul">Apa yang Baru</string>
     <!-- R50: adaptive layout HP/tablet -->
     <string name="riwayat_pilih">Pilih transaksi di kiri untuk melihat struk.</string>
