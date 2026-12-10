@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,6 +69,8 @@ fun CheckoutScreen(
     val order by vm.keranjang.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
+    // F3: tombol Back sistem diblokir selama pembayaran diproses (sama dengan tombol kembali di toolbar).
+    BackHandler(enabled = s.sedangProses) {}
     val metode by vm.metode.collectAsStateWithLifecycle()
     val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
