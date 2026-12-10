@@ -98,7 +98,8 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
         val voucherTerpengaruh = mutableSetOf<String>()
         db.withTransaction {
             for (c in batch) {
-                val payload = JsonSederhana.parseObjek(c.payload)
+                // Payload rusak/terlalu dalam dilewati per baris, tidak membatalkan seluruh batch (D4).
+                val payload = JsonSederhana.parseObjekAman(c.payload)
                 if (payload == null) {
                     dilewati++
                     continue

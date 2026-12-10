@@ -39,6 +39,15 @@ class RestSyncApiTest {
         assertTrue(apiMati.tesKoneksi() is HasilTesKoneksi.Gagal)
     }
 
+    /** D4: jawaban health rusak atau bersarang sangat dalam menjadi Gagal, bukan exception di ViewModel. */
+    @Test fun tesKoneksiJawabanRusakAtauTerlaluDalamGagalBersih() = runBlocking {
+        for (isi in listOf("<html>portal wifi</html>", "[".repeat(10_000))) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).tesKoneksi()
+            assertTrue("isi ${isi.take(10)}", hasil is HasilTesKoneksi.Gagal)
+        }
+    }
+
     @Test fun pushSemuaDiterima() = runBlocking {
         val hasil = api.kirimBatch(listOf(entri(1, "e1"), entri(2, "e2")))
         assertTrue(hasil is HasilKirim.Berhasil)

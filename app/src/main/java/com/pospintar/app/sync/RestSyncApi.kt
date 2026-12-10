@@ -76,7 +76,9 @@ class RestSyncApi(
             is HasilHttp.Ok -> when (hasil.respon.kode) {
                 401, 403 -> HasilTesKoneksi.TokenDitolak
                 in 200..299 -> {
-                    val isi = JsonSederhana.parseObjek(hasil.respon.isi)
+                    // Dipanggil dari ViewModel tanpa penangkap exception: JSON rusak/terlalu
+                    // dalam harus menjadi "Gagal", bukan crash (D4).
+                    val isi = JsonSederhana.parseObjekAman(hasil.respon.isi)
                     val serverTime = isi?.let { JsonSederhana.num(it, "serverTime") }
                     if (isi?.let { JsonSederhana.bool(it, "ok") } == true && serverTime != null) {
                         HasilTesKoneksi.Ok(serverTime, jamSekarangMs - serverTime)

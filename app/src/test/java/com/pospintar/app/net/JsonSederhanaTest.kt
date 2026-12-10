@@ -3,6 +3,7 @@ package com.pospintar.app.net
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** Unit test parser JSON minimal (T10A.1). */
@@ -47,6 +48,41 @@ class JsonSederhanaTest {
             gagal = true
         }
         assertTrue(gagal)
+    }
+
+    /** D4: 10.000 '[' bersarang dulu memicu StackOverflowError (Error, lolos dari catch Exception). */
+    @Test fun bersarangSangatDalamDitolakSebagaiJsonTidakValid() {
+        for (teks in listOf("[".repeat(10_000), "{\"a\":".repeat(10_000))) {
+            try {
+                JsonSederhana.parse(teks)
+                fail("harus ditolak")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message!!.contains("terlalu dalam"))
+            }
+            assertNull(JsonSederhana.parseObjekAman(teks))
+        }
+    }
+
+    @Test fun bersarangSampaiBatasTetapTerbaca() {
+        val dalam10 = "[".repeat(10) + "1" + "]".repeat(10)
+        var v: Any? = JsonSederhana.parse(dalam10)
+        repeat(10) { v = (v as List<*>).single() }
+        assertEquals(1L, v)
+        val tepatBatas = "[".repeat(JsonSederhana.KEDALAMAN_MAKS) + "]".repeat(JsonSederhana.KEDALAMAN_MAKS)
+        assertTrue(JsonSederhana.parse(tepatBatas) is List<*>)
+        val lewatBatas = "[".repeat(JsonSederhana.KEDALAMAN_MAKS + 1) + "]".repeat(JsonSederhana.KEDALAMAN_MAKS + 1)
+        assertNull(JsonSederhana.parseObjekAman("{\"a\":$lewatBatas}"))
+        // Array/objek berurutan (bukan bersarang) tidak menambah kedalaman.
+        val berurutan = (1..1000).joinToString(",", "[", "]") { "[{\"x\":[$it]}]" }
+        assertEquals(1000, (JsonSederhana.parse(berurutan) as List<*>).size)
+    }
+
+    @Test fun parseObjekAmanNullUntukJsonRusakDanBukanObjek() {
+        assertNull(JsonSederhana.parseObjekAman("<html>"))
+        assertNull(JsonSederhana.parseObjekAman("{\"a\":}"))
+        assertNull(JsonSederhana.parseObjekAman("{\"a\":1,}"))
+        assertNull(JsonSederhana.parseObjekAman("[1]"))
+        assertEquals(1L, JsonSederhana.parseObjekAman("{\"a\":1}")!!["a"])
     }
 
     @Test fun numMengembalikanNullUntukBukanAngka() {
