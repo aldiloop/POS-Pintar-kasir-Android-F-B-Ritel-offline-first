@@ -34,7 +34,10 @@ class PaymentVerifier(
 ) {
     data class HasilVerifikasi(
         val statusAkhir: StatusGateway,
-        /** true bila Order kini PAID. */
+        /**
+         * true bila pembayaran diterima sah: Order kini PAID, ATAU pembayaran sebagian sah dan Order
+         * masih OPEN (mis. total dihitung ulang naik, A1). Cek status Order sebelum membuka struk.
+         */
         val lunas: Boolean,
         /** true bila nominal gateway tidak cocok dengan tagihan (V5). */
         val nominalTidakCocok: Boolean = false,
@@ -70,7 +73,8 @@ class PaymentVerifier(
                             val lunas = paymentUseCase.terapkanHasilGateway(
                                 paymentId, StatusGateway.SUCCESS, hasil.jumlah, kasirId, izinkanStokMinus,
                             )
-                            val cocok = hasil.jumlah == null || hasil.jumlah == payment.jumlah
+                            // A3: nominal kosong dari gateway tidak dianggap cocok.
+                            val cocok = hasil.jumlah != null && hasil.jumlah == payment.jumlah
                             return HasilVerifikasi(
                                 StatusGateway.SUCCESS, lunas, nominalTidakCocok = !cocok,
                                 perluTinjau = !lunas && perluTinjau(payment.orderId),

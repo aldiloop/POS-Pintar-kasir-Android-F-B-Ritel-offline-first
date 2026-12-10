@@ -50,6 +50,15 @@ sealed interface HasilCheckout {
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilCheckout
     /** Tidak ada shift terbuka untuk kasir (R9-AC5); UI menampilkan pintasan "Buka Shift" (T17). */
     data object TanpaShift : HasilCheckout
+    /**
+     * Total dihitung ulang saat lunas dan ternyata naik (mis. kuota voucher habis, promo/voucher
+     * kedaluwarsa, persen pajak/service outlet berubah selama bill terbuka), sehingga pembayaran
+     * yang sudah masuk belum menutupi tagihan (A1). Order tetap OPEN dengan total baru
+     * [totalBaru]; [sisa] harus ditagih dulu sebelum transaksi bisa lunas.
+     * [kembalianDipakai]: bagian kembalian Payment tunai pelunas yang sudah dipakai menutup
+     * kenaikan (lihat parameter `tunaiPenutupId` pada [CheckoutUseCase.tandaiLunas]).
+     */
+    data class TotalBerubah(val totalBaru: Long, val sisa: Long, val kembalianDipakai: Long = 0) : HasilCheckout
 }
 
 sealed interface HasilVoidRetur {
@@ -177,8 +186,32 @@ class CheckoutUseCase(
      * Dipanggil SETELAH Payment pelunas dicatat; Payment yang sudah dicatat tidak ditulis
      * ulang di sini. Bila stok tidak cukup, Order tetap OPEN (Payment pelunas tetap tercatat
      * sebagai SUCCESS dan dihitung pada percobaan lunas berikutnya).
+     *
+     * A1 — total dihitung ulang di sini (promo/member/voucher/poin + service/pajak/pembulatan
+     * outlet), jadi bisa berbeda dari total yang tersimpan saat pembayaran dicatat:
+     * - Total naik dan Σ Payment SUCCESS efektif (belum dikembalikan, jumlah − kembalian) kurang:
+     *   Order TIDAK ditandai PAID. Kolom uang Order disimpan dengan total baru (status tetap OPEN,
+     *   tanpa nomor struk, stok tidak dipotong), AuditLog [AksiAudit.TOTAL_BERUBAH] dicatat, dan
+     *   hasilnya [HasilCheckout.TotalBerubah] agar kasir menagih sisanya. Tidak melempar exception
+     *   supaya simpanan ini ikut ter-commit bersama Payment pemanggil.
+     * - [izinkanSisaPiutang] = true (hanya kasbon): sisa setelah hitung ulang menjadi piutang,
+     *   jadi Order tetap boleh PAID.
+     * - Total turun sehingga pembayaran berlebih: Order tetap PAID (barang diserahkan, Payment
+     *   tidak diubah sehingga uang tetap tercatat), tetapi AuditLog [AksiAudit.LEBIH_BAYAR] dicatat
+     *   agar Owner/Manager dapat melihat dan mengembalikan kelebihannya secara manual.
+     * - [tunaiPenutupId] (hanya bayar tunai sebagian): id Payment tunai pelunas yang kembaliannya
+     *   dihitung dari sisa lama. Bila total naik, kembalian itu dipakai dulu (maks. sebesar
+     *   kenaikan) sebelum memutuskan kurang/lunas; Payment ditulis ulang dengan `updatedAt` lebih
+     *   besar. Hanya satu AuditLog [AksiAudit.TOTAL_BERUBAH] dicatat (dengan `kembalianDipakai`),
+     *   baik Order jadi PAID maupun tetap OPEN.
      */
-    suspend fun tandaiLunas(orderId: String, kasirId: String, izinkanStokMinus: Boolean): HasilCheckout =
+    suspend fun tandaiLunas(
+        orderId: String,
+        kasirId: String,
+        izinkanStokMinus: Boolean,
+        izinkanSisaPiutang: Boolean = false,
+        tunaiPenutupId: String? = null,
+    ): HasilCheckout =
         port.transaksi {
             val awal = port.ambilOrder(orderId)
             if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null) {
@@ -192,23 +225,63 @@ class CheckoutUseCase(
 
             val outlet = port.ambilOutlet(awal.outletId) ?: return@transaksi HasilCheckout.TidakDitemukan
             val t = jam.sekarang()
+            val konteks = pembangunKalkulator?.invoke(awal)
+                ?: KonteksPromo(kalkulator, com.pospintar.app.util.LangkahPoin(0, 100, 50), 10_000L)
+            // Service/pajak outlet (R45) dibekukan di Order saat lunas.
+            val biaya = BiayaOutlet(BiayaTambahan.aman(outlet.servicePersen, outlet.pajakPersen, outlet.pembulatan), outlet.jenisPajak)
+            val r = konteks.kalkulator.denganBiaya(biaya.biaya).hitung(items.map { it.keBarisHarga() })
+
+            // A1: cek pembayaran terhadap total hasil hitung ulang SEBELUM nomor struk dipakai.
+            val efektif = port.ambilPayment(orderId)
+                .filter { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null }
+            val dibayarAwal = efektif.sumOf { it.jumlah - it.kembalian }
+            var dibayar = dibayarAwal
+            // A1 (review): total naik → kembalian Payment tunai pelunas dipakai dulu menutup kenaikan.
+            var kembalianDipakai = 0L
+            val penutup = efektif.firstOrNull { it.id == tunaiPenutupId && it.metode == MetodeBayar.CASH && it.kembalian > 0 }
+            if (penutup != null && dibayar < r.total && !izinkanSisaPiutang) {
+                kembalianDipakai = minOf(penutup.kembalian, r.total - dibayar)
+                // updatedAt harus lebih besar dari versi yang sudah antre: last-write-wins
+                // (ConflictResolver) mempertahankan versi lama bila updatedAt sama.
+                val tp = maxOf(t, penutup.updatedAt + 1)
+                val disesuaikan = penutup.copy(
+                    kembalian = penutup.kembalian - kembalianDipakai, updatedAt = tp, syncStatus = SyncStatus.PENDING,
+                )
+                port.simpanPayment(disesuaikan)
+                port.antrekanSync(PayloadSync.payment(disesuaikan, tp))
+                dibayar += kembalianDipakai
+            }
+            val detailTotalBerubah = "totalLama=${awal.total}; totalBaru=${r.total}; dibayar=$dibayarAwal" +
+                if (kembalianDipakai > 0) "; kembalianDipakai=$kembalianDipakai" else ""
+            if (dibayar < r.total && !izinkanSisaPiutang) {
+                val terbuka = awal.denganRincian(r, biaya, t)
+                port.simpanOrder(terbuka)
+                port.antrekanSync(PayloadSync.order(terbuka, t))
+                catatAuditUang(terbuka, kasirId, AksiAudit.TOTAL_BERUBAH, detailTotalBerubah, t)
+                return@transaksi HasilCheckout.TotalBerubah(r.total, r.total - dibayar, kembalianDipakai)
+            }
+
             val tanggal = TanggalFormatter.keTanggalLokal(t, zona())
             val kp = kodePerangkat()
             val prefiks = NomorStrukGenerator.prefiks(outlet.kodeStruk, tanggal, kp)
             val nomor = NomorStrukGenerator.berikutnya(
                 outlet.kodeStruk, tanggal, port.nomorStrukTerakhir(outlet.id, prefiks), kp,
             )
-            val konteks = pembangunKalkulator?.invoke(awal)
-                ?: KonteksPromo(kalkulator, com.pospintar.app.util.LangkahPoin(0, 100, 50), 10_000L)
-            // Service/pajak outlet (R45) dibekukan di Order saat lunas.
-            val biaya = BiayaOutlet(BiayaTambahan.aman(outlet.servicePersen, outlet.pajakPersen, outlet.pembulatan), outlet.jenisPajak)
-            val r = konteks.kalkulator.denganBiaya(biaya.biaya).hitung(items.map { it.keBarisHarga() })
             val order = awal.denganRincian(r, biaya, t).copy(
                 status = StatusOrder.PAID, nomorStruk = nomor, kasirId = kasirId, shiftId = shift?.id,
                 dibayarPada = t,
             )
             port.simpanOrder(order)
             port.antrekanSync(PayloadSync.order(order, t))
+            if (dibayar > r.total) {
+                catatAuditUang(
+                    order, kasirId, AksiAudit.LEBIH_BAYAR,
+                    "lebih=${dibayar - r.total}; totalBaru=${r.total}; dibayar=$dibayar", t,
+                )
+            }
+            // Kenaikan tertutup penuh oleh kembalian: satu jejak audit pada Order yang sudah PAID
+            // (tanpa snapshot OPEN sementara), agar pengurangan kembalian tetap terlihat.
+            if (kembalianDipakai > 0) catatAuditUang(order, kasirId, AksiAudit.TOTAL_BERUBAH, detailTotalBerubah, t)
 
             val produk = items.map { it.productId }.distinct().associateWith { port.ambilProduk(it) }
             for (item in items) {
@@ -231,6 +304,16 @@ class CheckoutUseCase(
             kurangiStokBahan(items, t)
             HasilCheckout.Berhasil(order.id, nomor, 0)
         }
+
+    /** AuditLog selisih uang saat lunas (A1: TOTAL_BERUBAH / LEBIH_BAYAR) + antrean sync. */
+    private suspend fun catatAuditUang(order: Order, userId: String, aksi: String, detail: String, t: Long) {
+        val log = AuditLog(
+            id = idBaru(), outletId = order.outletId, userId = userId, aksi = aksi, refId = order.id,
+            detail = detail, waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+    }
 
     /**
      * Kurangi stok bahan baku resep untuk item terjual. Dipanggil sekali di [tandaiLunas]

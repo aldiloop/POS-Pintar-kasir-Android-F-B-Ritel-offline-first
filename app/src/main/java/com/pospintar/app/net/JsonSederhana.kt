@@ -36,6 +36,24 @@ object JsonSederhana {
         else -> null
     }
 
+    /**
+     * Ambil nominal rupiah utuh (A3). Gateway bisa mengirim angka (10000, 10000.0) atau teks
+     * desimal (Midtrans `gross_amount` "10000.00"). Hasil null bila tidak ada, kosong, bukan
+     * angka, negatif, punya pecahan sen (contoh "10000.50"), atau melebihi batas Long, supaya
+     * pemanggil tidak pernah menganggap nominal yang tidak terbaca sebagai cocok.
+     */
+    fun rupiah(m: Map<String, Any?>, kunci: String): Long? {
+        val desimal = when (val v = m[kunci]) {
+            is Long -> java.math.BigDecimal.valueOf(v)
+            is Int -> java.math.BigDecimal.valueOf(v.toLong())
+            is Double -> if (v.isFinite()) java.math.BigDecimal.valueOf(v) else null
+            is String -> v.trim().takeIf { it.isNotEmpty() }?.let { runCatching { java.math.BigDecimal(it) }.getOrNull() }
+            else -> null
+        } ?: return null
+        if (desimal.signum() < 0) return null
+        return runCatching { desimal.stripTrailingZeros().longValueExact() }.getOrNull()
+    }
+
     fun bool(m: Map<String, Any?>, kunci: String): Boolean? = m[kunci] as? Boolean
 
     @Suppress("UNCHECKED_CAST")

@@ -120,6 +120,7 @@ fun QrisScreen(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.titleMedium,
                 )
+                null -> Unit
             }
             s.kedaluwarsaPada?.let { kedaluwarsa ->
                 val sisaMs = (kedaluwarsa - sekarang).coerceAtLeast(0)
@@ -131,7 +132,8 @@ fun QrisScreen(
             when (s.status) {
                 StatusGateway.PENDING -> {
                     Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
-                    if (s.sumber != SumberQris.GATEWAY) {
+                    // A2: hanya QR statis / Mode Demo yang tampil; gagal buat QR tidak membuka manual.
+                    if (s.bolehKonfirmasiManual) {
                         Button(
                             onClick = { tampilManual = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -168,7 +170,7 @@ fun QrisScreen(
         }
     }
 
-    if (tampilManual) {
+    if (tampilManual && s.bolehKonfirmasiManual) {
         DialogKonfirmasiManual(
             metode = MetodeBayar.QRIS,
             jumlah = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L,

@@ -73,7 +73,8 @@ class MidtransGateway(
                 if (r.kode == 404) return HasilCekStatus.TidakDitemukan
                 if (!r.sukses) return HasilCekStatus.GalatJaringan
                 val json = jsonAman(r.isi) ?: return HasilCekStatus.GalatJaringan
-                val jumlah = JsonSederhana.str(json, "gross_amount")?.toLongOrNull()
+                // A3: Midtrans mengirim gross_amount sebagai teks desimal ("10000.00").
+                val jumlah = JsonSederhana.rupiah(json, "gross_amount")
                 HasilCekStatus.Status(petakanStatusPenyedia(penyedia, JsonSederhana.str(json, "transaction_status")), jumlah)
             }
         }
@@ -149,7 +150,7 @@ class XenditGateway(
                 if (r.kode == 404) return HasilCekStatus.TidakDitemukan
                 if (!r.sukses) return HasilCekStatus.GalatJaringan
                 val json = jsonAman(r.isi) ?: return HasilCekStatus.GalatJaringan
-                val jumlah = JsonSederhana.num(json, "amount")
+                val jumlah = JsonSederhana.rupiah(json, "amount")
                 HasilCekStatus.Status(petakanStatusPenyedia(penyedia, JsonSederhana.str(json, "status")), jumlah)
             }
         }
