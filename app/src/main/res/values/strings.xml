@@ -403,6 +403,7 @@
     <string name="ditahan_batalkan">Batalkan</string>
     <string name="ditahan_dibatalkan">Pesanan dibatalkan.</string>
     <string name="ditahan_urungkan">Urungkan</string>
+    <string name="ditahan_sudah_dibayar">Transaksi ditahan ini sudah ada pembayaran. Lanjutkan dan selesaikan transaksinya, jangan dihapus.</string>
     <!-- Tahap 1 (R46): item cepat, favorit, impor produk, WhatsApp, printer -->
     <string name="item_cepat_chip">Item Cepat</string>
     <string name="item_cepat_judul">Item cepat</string>
