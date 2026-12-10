@@ -259,7 +259,7 @@ fun ProdukScreen(
                                         )
                                         Box {
                                             IconButton(onClick = { menuBuka = true }) {
-                                                Icon(Icons.Filled.MoreVert, contentDescription = null)
+                                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi_untuk, p.nama))
                                             }
                                             DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
                                                 DropdownMenuItem(
@@ -377,10 +377,10 @@ fun ProdukScreen(
                                             Text(k.nama, style = MaterialTheme.typography.titleMedium)
                                             Row {
                                                 IconButton(onClick = { vm.geserKategori(k, true) }) {
-                                                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
+                                                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.kategori_naikkan, k.nama))
                                                 }
                                                 IconButton(onClick = { vm.geserKategori(k, false) }) {
-                                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.kategori_turunkan, k.nama))
                                                 }
                                                 OutlinedButton(onClick = { kategoriDihapus = k }) { Text(stringResource(R.string.hapus)) }
                                             }

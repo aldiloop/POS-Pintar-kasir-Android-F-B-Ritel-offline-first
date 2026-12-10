@@ -424,6 +424,7 @@
     <string name="item_cepat_tidak_valid">Isi nama dan harga item (harga lebih dari 0).</string>
     <string name="kasir_favorit">Favorit</string>
     <string name="produk_opsi">Opsi</string>
+    <string name="produk_opsi_untuk">Opsi untuk %1$s</string>
     <string name="produk_favorit_jadikan">Jadikan favorit</string>
     <string name="produk_favorit_lepas">Hapus dari favorit</string>
     <string name="produk_favorit_ditambah">Ditambahkan ke Favorit kasir.</string>
@@ -774,6 +775,8 @@
     <string name="kategori_tambah">Tambah Kategori</string>
     <string name="kategori_nama">Nama kategori</string>
     <string name="kategori_kosong">Belum ada kategori.</string>
+    <string name="kategori_naikkan">Naikkan urutan %1$s</string>
+    <string name="kategori_turunkan">Turunkan urutan %1$s</string>
     <string name="kategori_hapus_judul">Hapus kategori?</string>
     <string name="kategori_hapus_konfirmasi">Kategori \"%1$s\" akan dihapus. Lanjutkan?</string>
     <string name="kategori_hapus_gagal">Kategori masih berisi produk, tidak bisa dihapus.</string>
