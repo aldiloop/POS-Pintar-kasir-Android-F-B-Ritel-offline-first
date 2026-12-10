@@ -930,8 +930,13 @@ class PembelianRepository(
                     )
                     db.stokDao().insert(mutasi)
                     db.syncDao().antrekan(PayloadSync.mutasi(mutasi, t))
-                    if (perbaruiHpp) {
-                        db.produkDao().upsert(p.copy(hpp = item.hargaBeli, updatedAt = t, syncStatus = SyncStatus.PENDING))
+                    // Kebijakan tetap: HPP = harga beli terakhir (bukan rata-rata). Perubahan HPP
+                    // ikut diantrekan ke sync agar perangkat lain/server tidak memakai HPP lama.
+                    // PayloadSync.produk tidak memuat stok, jadi urutan terhadap tambahStok aman.
+                    if (perbaruiHpp && p.hpp != item.hargaBeli) {
+                        val produkBaru = p.copy(hpp = item.hargaBeli, updatedAt = t, syncStatus = SyncStatus.PENDING)
+                        db.produkDao().upsert(produkBaru)
+                        db.syncDao().antrekan(PayloadSync.produk(produkBaru, t))
                     }
                     db.produkDao().tambahStok(p.id, diterima, t)
                 }
