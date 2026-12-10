@@ -34,6 +34,26 @@ class RoomPortMeja(private val db: AppDatabase) : PortMeja {
         db.mejaDao().ubahStatus(mejaId, status, billId, waktu)
 }
 
+/**
+ * B3 — selaraskan status meja dengan bill OPEN di meja itu (dipakai bersama oleh
+ * [BillMejaUseCase] dan [MergeSplitUseCase]; panggil di dalam transaksi):
+ * - tidak ada bill OPEN → meja Kosong (billAktifId null);
+ * - billAktifId bukan salah satu bill OPEN (mis. induk split sudah lunas) → meja Terisi dengan
+ *   billAktifId = bill OPEN terlama;
+ * - selain itu tidak diubah. Tidak menulis bila status sudah sesuai (idempoten).
+ */
+internal suspend fun rapikanStatusMeja(port: PortKasir, meja: PortMeja, tableId: String, waktu: Long) {
+    val m = meja.ambilMeja(tableId) ?: return
+    val terbuka = port.orderTerbukaPerMeja(tableId)
+    if (terbuka.isEmpty()) {
+        if (m.status != StatusMeja.EMPTY || m.billAktifId != null) {
+            meja.ubahStatusMeja(tableId, StatusMeja.EMPTY, null, waktu)
+        }
+    } else if (m.status != StatusMeja.OCCUPIED || terbuka.none { it.id == m.billAktifId }) {
+        meja.ubahStatusMeja(tableId, StatusMeja.OCCUPIED, terbuka.first().id, waktu)
+    }
+}
+
 /** Satu baris pesanan dalam satu ronde. */
 data class ItemRonde(val productId: String, val qty: Int, val catatan: String? = null)
 
@@ -94,17 +114,25 @@ class BillMejaUseCase(
      */
     private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
-    /** Buka bill: meja kosong → bill baru; meja terisi → bill berjalan (R12-AC1). */
+    /**
+     * Buka bill: meja kosong → bill baru; meja terisi → bill berjalan (R12-AC1).
+     * B3: bila bill aktif tercatat sudah tidak OPEN (mis. induk split sudah lunas) tetapi masih
+     * ada bill OPEN lain di meja itu (sub-bill), billAktifId dialihkan ke bill itu dan bill itu
+     * yang dibuka. Bill baru hanya dibuat bila tidak ada satu pun bill OPEN di meja.
+     */
     suspend fun bukaBill(outletId: String, tableId: String, kasirId: String): HasilBukaBill =
         meja.transaksi {
             val m = meja.ambilMeja(tableId) ?: return@transaksi HasilBukaBill.MejaTidakDitemukan
             if (m.status == StatusMeja.OCCUPIED && m.billAktifId != null) {
                 val berjalan = port.ambilOrder(m.billAktifId)
-                if (berjalan != null && berjalan.status == StatusOrder.OPEN) {
+                if (berjalan != null && berjalan.status == StatusOrder.OPEN && berjalan.deletedAt == null) {
                     return@transaksi HasilBukaBill.Berhasil(berjalan)
                 }
-                // Bill aktif tercatat tapi tidak ada/tidak OPEN (mis. sudah lunas di perangkat
-                // lain): meja dianggap kosong dan bill baru dibuat.
+            }
+            val sisa = port.orderTerbukaPerMeja(tableId).firstOrNull()
+            if (sisa != null) {
+                meja.ubahStatusMeja(tableId, StatusMeja.OCCUPIED, sisa.id, jam.sekarang())
+                return@transaksi HasilBukaBill.Berhasil(sisa)
             }
             val t = jam.sekarang()
             val order = Order(
@@ -199,7 +227,10 @@ class BillMejaUseCase(
         HasilKurangiRonde.Berhasil
     }
 
-    /** Pindah bill terbuka ke meja kosong lain (R12-AC4). Atomik. */
+    /**
+     * Pindah bill terbuka ke meja kosong lain (R12-AC4). Atomik. B3: meja asal hanya jadi
+     * Kosong bila tidak ada bill OPEN lain (sub-bill) yang tertinggal di sana.
+     */
     suspend fun pindahBill(orderId: String, mejaTujuanId: String, pelakuId: String): HasilPindah =
         meja.transaksi {
             val order = port.ambilOrder(orderId)
@@ -209,8 +240,8 @@ class BillMejaUseCase(
             val t = jam.sekarang()
             val asalId = order.tableId
             port.simpanOrder(order.copy(tableId = mejaTujuanId, updatedAt = t, syncStatus = SyncStatus.PENDING))
-            if (asalId != null) meja.ubahStatusMeja(asalId, StatusMeja.EMPTY, null, t)
             meja.ubahStatusMeja(mejaTujuanId, StatusMeja.OCCUPIED, order.id, t)
+            if (asalId != null && asalId != mejaTujuanId) rapikanStatusMeja(port, meja, asalId, t)
             port.catatAudit(
                 AuditLog(
                     id = idBaru(), outletId = order.outletId, userId = pelakuId,
@@ -222,19 +253,15 @@ class BillMejaUseCase(
         }
 
     /**
-     * Kosongkan meja setelah bill lunas/di-void (R11-AC3, T11.7, T12.4). Dipanggil ViewModel
-     * setelah checkout/void berhasil. Idempoten: bila meja sudah kosong, tidak melakukan
-     * apa-apa; bila masih ada bill OPEN lain di meja itu (sisa split bill), meja tetap Terisi.
+     * Kosongkan meja setelah bill lunas/di-void (R11-AC3, R14-AC3, T11.7, T12.4). Dipanggil
+     * ViewModel setelah checkout/void berhasil. B3: meja Kosong tepat saat tidak ada lagi bill
+     * OPEN di meja itu, apa pun urutan pelunasan induk/sub-bill; bila bill aktif sudah tutup
+     * tetapi sub-bill masih OPEN, billAktifId dialihkan ke sub-bill itu. Idempoten.
      */
     suspend fun kosongkanMejaUntukOrder(orderId: String) {
         val order = port.ambilOrder(orderId) ?: return
         val tableId = order.tableId ?: return
-        val m = meja.ambilMeja(tableId) ?: return
-        if (m.status == StatusMeja.OCCUPIED && m.billAktifId == orderId) {
-            if (port.jumlahOrderTerbukaPerMeja(tableId) == 0) {
-                meja.ubahStatusMeja(tableId, StatusMeja.EMPTY, null, jam.sekarang())
-            }
-        }
+        meja.transaksi { rapikanStatusMeja(port, meja, tableId, jam.sekarang()) }
     }
 
     /** Hitung ulang subtotal/total bill dari item (sama seperti keranjang, T8). */

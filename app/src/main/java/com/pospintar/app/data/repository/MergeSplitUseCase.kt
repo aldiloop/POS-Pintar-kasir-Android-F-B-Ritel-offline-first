@@ -4,7 +4,6 @@ import com.pospintar.app.data.AksiAudit
 import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.Order
 import com.pospintar.app.data.StatusBayar
-import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.util.Jam
@@ -40,7 +39,8 @@ sealed interface HasilSplit {
  * Gabung & split bill meja F&B (T12, R13–R14).
  *
  * - Gabung: atomik; item bill asal pindah ke bill tujuan (nomor ronde dipertahankan),
- *   bill asal jadi MERGED + digabungKeId, meja asal jadi Kosong. Total tujuan dihitung ulang.
+ *   bill asal jadi MERGED + digabungKeId, meja asal jadi Kosong bila tidak ada bill OPEN lain
+ *   di sana (B3). Total tujuan dihitung ulang.
  * - Split per item: item (atau sebagian qty) pindah ke sub-bill baru di meja yang sama;
  *   sub-bill bisa dibayar terpisah. Meja kosong hanya setelah semua bagian lunas (T12.4,
  *   ditegakkan BillMejaUseCase.kosongkanMejaUntukOrder).
@@ -97,12 +97,9 @@ class MergeSplitUseCase(
                 )
                 port.simpanOrder(asalMerged)
                 port.antrekanSync(PayloadSync.order(asalMerged, sekarang))
-                asal.tableId?.let { tableId ->
-                    val m = meja.ambilMeja(tableId)
-                    if (m != null && m.billAktifId == asal.id) {
-                        meja.ubahStatusMeja(tableId, StatusMeja.EMPTY, null, sekarang)
-                    }
-                }
+                // B3: meja asal Kosong hanya bila tidak ada bill OPEN lain di sana; gabung
+                // sub-bill ke induk di meja yang sama membuat meja tetap Terisi.
+                asal.tableId?.let { tableId -> rapikanStatusMeja(port, meja, tableId, sekarang) }
             }
             val tujuanBaru = hitungUlang(tujuan.copy(updatedAt = sekarang))
             port.simpanOrder(tujuanBaru)

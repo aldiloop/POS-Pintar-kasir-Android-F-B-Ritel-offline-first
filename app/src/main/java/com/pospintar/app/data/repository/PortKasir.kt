@@ -51,6 +51,8 @@ interface PortKasir {
     suspend fun keranjangAktif(outletId: String, kasirId: String): Order?
     suspend fun simpanOrder(order: Order)
     suspend fun jumlahOrderTerbukaPerMeja(tableId: String): Int
+    /** Bill OPEN (tidak terhapus) pada meja, urut createdAt terlama dulu. */
+    suspend fun orderTerbukaPerMeja(tableId: String): List<Order>
     suspend fun ambilItem(orderId: String): List<OrderItem>
     suspend fun simpanItem(item: OrderItem)
 
@@ -116,6 +118,7 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     override suspend fun keranjangAktif(outletId: String, kasirId: String) = db.orderDao().keranjangAktif(outletId, kasirId)
     override suspend fun simpanOrder(order: Order) = db.orderDao().upsertOrder(order)
     override suspend fun jumlahOrderTerbukaPerMeja(tableId: String) = db.orderDao().jumlahOrderTerbukaPerMeja(tableId)
+    override suspend fun orderTerbukaPerMeja(tableId: String) = db.orderDao().orderTerbukaPerMeja(tableId)
     override suspend fun ambilItem(orderId: String) = db.orderDao().ambilItem(orderId)
     override suspend fun simpanItem(item: OrderItem) = db.orderDao().upsertItem(item)
 
