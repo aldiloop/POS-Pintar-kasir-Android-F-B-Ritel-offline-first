@@ -165,6 +165,7 @@ class QrisViewModel(
         }
         val sisa = repo.payment.sisaBayar(orderId)
         if (sisa <= 0) {
+            rapikanMeja()
             _state.update { it.copy(sedangMemuat = false, lunasOrderId = orderId) }
             return
         }
@@ -229,6 +230,7 @@ class QrisViewModel(
                     val verifikasi = verifierBaru.verifikasi(
                         payment.id, gateway, kasir, settings.izinkanStokMinus.first(),
                     )
+                    if (verifikasi.statusAkhir == StatusGateway.SUCCESS && verifikasi.lunas) rapikanMeja()
                     val sisaBaru = sisaSetelahSukses(verifikasi)
                     _state.update {
                         if (sisaBaru != null) return@update it.denganTotalBerubah(sisaBaru)
@@ -275,6 +277,7 @@ class QrisViewModel(
             val hasil = (verifier ?: PaymentVerifier(
                 com.pospintar.app.data.repository.RoomPortKasir(repo.db), repo.payment,
             )).batalkanDanCekUlang(paymentId, gateway, kasir, settings.izinkanStokMinus.first())
+            if (hasil.statusAkhir == StatusGateway.SUCCESS && hasil.lunas) rapikanMeja()
             val sisaBaru = sisaSetelahSukses(hasil)
             _state.update {
                 if (sisaBaru != null) return@update it.denganTotalBerubah(sisaBaru)
@@ -310,6 +313,7 @@ class QrisViewModel(
                 demo = awal.sumber == SumberQris.DEMO,
                 izinkanStokMinus = settings.izinkanStokMinus.first(),
             )
+            if (h is HasilManual.Berhasil && h.lunas) rapikanMeja()
             _state.update {
                 when (h) {
                     is HasilManual.Berhasil -> it.copy(
@@ -329,6 +333,15 @@ class QrisViewModel(
     }
 
     fun lunasDitangani() = _state.update { it.copy(lunasOrderId = null) }
+
+    /**
+     * F8: setelah Order lunas lewat QRIS, rapikan status meja seperti jalur tunai/kasbon.
+     * Idempoten; meja baru Kosong bila tidak ada lagi bill OPEN. Gagal merapikan tidak
+     * membatalkan pembayaran yang sudah tercatat.
+     */
+    private suspend fun rapikanMeja() {
+        runCatching { repo.billMeja.kosongkanMejaUntukOrder(orderId) }
+    }
 
     /** Struk hanya dibuka bila Order benar-benar PAID; lihat [sisaTagihSetelahSukses]. */
     private suspend fun sisaSetelahSukses(h: PaymentVerifier.HasilVerifikasi): Long? {
