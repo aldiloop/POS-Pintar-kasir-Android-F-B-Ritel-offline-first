@@ -536,6 +536,8 @@
     <string name="pembayaran_qris_statis">QRIS statis merchant</string>
     <string name="pembayaran_qris_statis_jelasan">Dipakai bila gateway tidak tersedia. Tempel string QRIS statis dari bank/penyedia. Pembayaran lewat QR ini wajib dikonfirmasi manual dan dicek mutasi.</string>
     <string name="pembayaran_batas_manual">Batas konfirmasi manual</string>
+    <string name="pembayaran_batas_kasbon">Batas kasbon per pelanggan</string>
+    <string name="pembayaran_batas_kasbon_jelasan">Total kasbon aktif satu pelanggan (termasuk kasbon baru) di atas batas ini butuh PIN Manager/Owner. Owner dan Manager yang mencatat sendiri tidak perlu PIN. Isi 0–100.000.000.</string>
     <string name="pembayaran_batas_manual_jelasan">Konfirmasi manual di atas batas ini butuh PIN Manager/Owner. Batas dihitung dari total manual per transaksi. Isi 0–100.000.000.</string>
     <string name="pembayaran_metode_aktif">Metode bayar aktif</string>
     <string name="pembayaran_demo_catatan">Bila gateway dan QRIS statis belum diisi, QRIS berjalan dalam Mode Demo berlabel — bukan pembayaran sungguhan.</string>
@@ -555,6 +557,8 @@
     <string name="gateway_qris_statis_salah">String QRIS statis tidak valid (harus diawali 000201).</string>
     <string name="gateway_qris_statis_tersimpan">QRIS statis tersimpan.</string>
     <string name="gateway_batas_tersimpan">Batas manual tersimpan.</string>
+    <string name="gateway_batas_kasbon_tersimpan">Batas kasbon tersimpan.</string>
+    <string name="pembayaran_batas_kasbon_kosong">Isi batas kasbon dulu (angka 0 sampai 100.000.000).</string>
     <string name="gateway_metode_minimal_satu">Minimal satu metode bayar harus aktif.</string>
     <!-- Perlu Cek Mutasi (T13A.9, R39-AC11) -->
     <string name="cek_mutasi_judul">Perlu Cek Mutasi</string>
@@ -824,15 +828,16 @@
     <string name="laporan_periode_bulan_ini">Bulan ini</string>
     <string name="laporan_omzet">Omzet</string>
     <string name="laporan_laba_kotor">Laba kotor</string>
-    <string name="laporan_food_cost_judul">Food Cost</string>
+    <string name="laporan_food_cost_judul">Rasio HPP (Food Cost)</string>
     <string name="laporan_food_cost_persen">Food cost: %1$s</string>
     <string name="laporan_food_cost_aman">Aman — di bawah target 30%</string>
     <string name="laporan_food_cost_waspada">Waspada — mendekati batas 30%</string>
     <string name="laporan_food_cost_tinggi">Terlalu tinggi — di atas 35%</string>
-    <string name="laporan_food_cost_hpp">HPP</string>
-    <string name="laporan_food_cost_catatan">Dihitung dari HPP tercatat dibagi omzet periode ini.</string>
+    <string name="laporan_food_cost_hpp">HPP tercatat</string>
+    <string name="laporan_food_cost_catatan">HPP tercatat dibagi omzet periode ini. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead; batas target di atas biasanya dipakai untuk bahan baku saja.</string>
     <string name="laporan_food_cost_kosong">Belum ada penjualan di periode ini.</string>
     <string name="laporan_laba_bersih">Laba bersih</string>
+    <string name="laporan_laba_bersih_catatan">Laba bersih = laba kotor dikurangi pengeluaran. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead dari layar Hitung HPP. Jangan catat biaya yang sama (misalnya gaji dapur atau listrik yang sudah dihitung di HPP) lagi sebagai pengeluaran, supaya tidak terhitung dua kali.</string>
     <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
     <string name="laporan_service">Service charge</string>
     <string name="laporan_pajak">Pajak terkumpul</string>
@@ -1166,6 +1171,11 @@
     <string name="kasbon_hari">%1$d hari</string>
     <string name="kasbon_tanpa_tempo">Tanpa tempo</string>
     <string name="kasbon_catat">Catat Kasbon %1$s</string>
+    <string name="kasbon_aktif_batas">Kasbon aktif pelanggan: %1$s • Batas: %2$s</string>
+    <string name="kasbon_melebihi_batas_kasir">Melebihi batas kasbon. Perlu PIN Manager/Owner.</string>
+    <string name="kasbon_melebihi_batas_info">Melebihi batas kasbon. Anda Owner/Manager, jadi kasbon tetap bisa dicatat dan tercatat di log aktivitas.</string>
+    <string name="kasbon_butuh_manager">Kasbon aktif %1$s + kasbon baru %2$s melewati batas %3$s. Minta PIN Manager atau Owner.</string>
+    <string name="kasbon_penyetuju_tidak_sah">Persetujuan ditolak. Hanya Manager/Owner aktif di outlet ini yang bisa menyetujui kasbon di atas batas.</string>
     <string name="kasbon_cari_pelanggan">Cari nama atau nomor HP</string>
     <string name="kasbon_pelanggan_tidak_ada">Pelanggan tidak ditemukan.</string>
     <string name="kasbon_tambah_pelanggan">+ Tambah pelanggan baru</string>

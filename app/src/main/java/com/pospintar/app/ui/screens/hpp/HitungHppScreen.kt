@@ -83,8 +83,7 @@ import com.pospintar.app.util.hargaDariTargetUntung
 import com.pospintar.app.util.hargaSetelahDiskon
 import com.pospintar.app.util.hitungHargaRataRata
 import com.pospintar.app.util.hitungHppMenu
-import com.pospintar.app.util.hitungHppPerPorsiBatch
-import com.pospintar.app.util.hitungHppTotal
+import com.pospintar.app.util.hitungRincianHppPorsi
 import com.pospintar.app.util.kebutuhanBelanja
 import com.pospintar.app.util.labaSetelahDiskon
 import com.pospintar.app.util.marginBersihDariHarga
@@ -181,10 +180,15 @@ fun HitungHppScreen(
     val totalTenaga = biayaTenaga.sumOf { it.nilai }
     val totalOverhead = biayaOverhead.sumOf { it.nilai }
     val totalProduksi = totalBahan + totalTenaga + totalOverhead
-    val bahanPorsi = hitungHppPerPorsiBatch(totalBahan, jumlahProduksi.toLong())
-    val tenagaPorsi = hitungHppPerPorsiBatch(totalTenaga, jumlahProduksi.toLong())
-    val overheadPorsi = hitungHppPerPorsiBatch(totalOverhead, jumlahProduksi.toLong())
-    val hppPorsi = hitungHppTotal(bahanPorsi, tenagaPorsi, overheadPorsi)
+    // Rumus yang sama dipakai BahanBakuRepository untuk Product.hpp (Keputusan Owner 1).
+    val rincianPorsi = hitungRincianHppPorsi(
+        barisTampil.map { (d, b) -> BarisResep(d.qtyTampil, b.hargaPerSatuan) },
+        jumlahProduksi, totalTenaga, totalOverhead,
+    )
+    val bahanPorsi = rincianPorsi.bahan
+    val tenagaPorsi = rincianPorsi.tenagaKerja
+    val overheadPorsi = rincianPorsi.overhead
+    val hppPorsi = rincianPorsi.total
     val targetVal = targetPersen.trim().replace(',', '.').toDoubleOrNull()
     val hargaTarget = targetVal?.let { hargaDariTargetUntung(hppPorsi, it, dariHargaJual, kelipatan) } ?: 0L
     val ikutTarget = hargaTarget > 0

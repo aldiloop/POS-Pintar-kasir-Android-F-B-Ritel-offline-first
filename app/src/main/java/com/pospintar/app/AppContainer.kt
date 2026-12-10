@@ -52,6 +52,7 @@ import com.pospintar.app.util.KredensialStore
 import com.pospintar.app.util.LayananKodePemulihan
 import com.pospintar.app.util.LayananPin
 import com.pospintar.app.util.Pbkdf2PinHasher
+import com.pospintar.app.util.SafeLog
 import com.pospintar.app.util.PinHasher
 import com.pospintar.app.util.SecureStore
 import kotlinx.coroutines.CoroutineScope
@@ -153,6 +154,27 @@ class AppContainer(context: Context) {
         if (!backupOtomatis.aktif()) return false
         BackupOtomatis.jadwalkan(appContext)
         return true
+    }
+
+    /**
+     * Keputusan Owner 1: sekali per instalasi (dan sekali lagi setelah restore backup), hitung ulang
+     * HPP semua menu ber-resep menjadi HPP lengkap (bahan + tenaga kerja + overhead). Dijalankan di
+     * [appScope] setelah database terbuka (StartupViewModel) dan langsung setelah restore berhasil
+     * (PulihkanViewModel). Tanda di [SettingsStore.hppLengkapSelesai] baru diset
+     * setelah berhasil; gagal hanya dicatat (tidak membuat aplikasi berhenti) dan dicoba lagi saat
+     * start berikutnya. Aman diulang: produk yang HPP-nya sudah benar tidak ditulis ulang.
+     * hppSnapshot penjualan lama tidak disentuh.
+     */
+    fun hitungUlangHppSekali() {
+        appScope.launch {
+            try {
+                if (settingsStore.hppLengkapSelesai.first()) return@launch
+                repositori.bahanBaku.hitungUlangHppSemuaMenuBerResep()
+                settingsStore.setHppLengkapSelesai(true)
+            } catch (e: Exception) {
+                SafeLog.w("Hitung ulang HPP lengkap gagal; dicoba lagi saat start berikutnya", e)
+            }
+        }
     }
 
     @Volatile

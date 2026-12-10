@@ -68,7 +68,15 @@ sealed interface HasilKasbon {
     data class StokKurang(val namaProduk: String, val sisa: Int) : HasilKasbon
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilKasbon
     data object TanpaShift : HasilKasbon
+    /**
+     * Keputusan Owner 3: [totalAktif] (kasbon aktif pelanggan) + [kasbonBaru] melewati [batas] dan
+     * tidak ada persetujuan Manager/Owner yang sah. Tidak ada data yang berubah (Order tetap OPEN).
+     */
+    data class ButuhPersetujuan(val totalAktif: Long, val kasbonBaru: Long, val batas: Long) : HasilKasbon
 }
+
+/** Dilempar di dalam transaksi kasbon agar pelunasan Order dan potong stok ikut dibatalkan. */
+private class KasbonMelebihiBatas(val hasil: HasilKasbon.ButuhPersetujuan) : Exception()
 
 /** Kode [com.pospintar.app.data.Order.alasanTinjauBayar] (H-03, M-08). */
 object AlasanTinjauBayar {
@@ -104,6 +112,9 @@ sealed interface HasilTinjauBayar {
  *   sehingga memecah bill tidak bisa dipakai untuk melewati batas.
  * - Nomor kartu lengkap tidak pernah diminta/disimpan — hanya 4 digit terakhir (R39-AC7).
  * - Setiap konfirmasi manual masuk AuditLog; Order.perluCekMutasi = true (T13A.8).
+ * - Kasbon (Keputusan Owner 3): total kasbon aktif pelanggan + kasbon baru di atas batas butuh
+ *   PIN Manager/Owner aktif di outlet Order; Owner/Manager yang mencatat sendiri tidak perlu PIN.
+ *   Penolakan membatalkan seluruh transaksi (Order tetap OPEN, stok tidak terpotong).
  */
 class PaymentUseCase(
     private val port: PortKasir,
@@ -152,6 +163,12 @@ class PaymentUseCase(
      * ini; uang masuk saat cicilan dicatat. Pembayaran sebagian sebelumnya tetap dihitung.
      * A1: total dihitung ulang di [CheckoutUseCase.tandaiLunas] (izinkanSisaPiutang = true); piutang
      * = sisa terhadap total baru yang sudah disimpan di Order.
+     *
+     * Keputusan Owner 3: bila Σ sisa piutang aktif pelanggan (tidak dibatalkan, sisa > 0) + sisa
+     * baru > [batasKasbon], kasbon hanya sah bila pelaku Owner/Manager, atau [penyetujuId] adalah
+     * Owner/Manager aktif di outlet Order (dibaca ulang dari DB). Bila tidak sah hasilnya
+     * [HasilKasbon.ButuhPersetujuan] dan seluruh perubahan (termasuk pelunasan Order) dibatalkan.
+     * Total tepat sama dengan batas masih boleh tanpa persetujuan.
      */
     suspend fun kasbon(
         orderId: String,
@@ -159,6 +176,22 @@ class PaymentUseCase(
         customerId: String?,
         jatuhTempo: Long?,
         izinkanStokMinus: Boolean,
+        batasKasbon: Long,
+        penyetujuId: String? = null,
+    ): HasilKasbon = try {
+        kasbonDalamTransaksi(orderId, kasirId, customerId, jatuhTempo, izinkanStokMinus, batasKasbon, penyetujuId)
+    } catch (e: KasbonMelebihiBatas) {
+        e.hasil
+    }
+
+    private suspend fun kasbonDalamTransaksi(
+        orderId: String,
+        kasirId: String,
+        customerId: String?,
+        jatuhTempo: Long?,
+        izinkanStokMinus: Boolean,
+        batasKasbon: Long,
+        penyetujuId: String?,
     ): HasilKasbon = port.transaksi {
         val awal = port.ambilOrder(orderId)
         if (awal == null || awal.status != StatusOrder.OPEN || awal.deletedAt != null || awal.perluTinjauBayar) {
@@ -182,7 +215,28 @@ class PaymentUseCase(
         }
         val order = port.ambilOrder(orderId) ?: return@transaksi HasilKasbon.TidakDitemukan
         val sisa = sisaBayar(orderId)
+        var catatanBatas = ""
         if (sisa > 0) {
+            val totalAktif = port.piutangAktifPelanggan(pelanggan.id)
+                .filter { it.sisaHutang > 0 && it.dibatalkanPada == null }
+                .sumOf { it.sisaHutang }
+            val totalBaru = totalAktif + sisa
+            if (totalBaru > batasKasbon) {
+                val pelaku = port.ambilUser(kasirId)
+                catatanBatas = if (wewenangKasbon(pelaku, order.outletId) &&
+                    RoleGuard.boleh(pelaku?.peran, com.pospintar.app.data.Permission.KASBON_MELEBIHI_BATAS)
+                ) {
+                    "; olehPeran=${pelaku?.peran?.name}"
+                } else {
+                    val penyetuju = penyetujuId?.let { port.ambilUser(it) }
+                    if (!wewenangKasbon(penyetuju, order.outletId)) {
+                        // Lempar agar pelunasan Order + potong stok dari tandaiLunas ikut batal.
+                        throw KasbonMelebihiBatas(HasilKasbon.ButuhPersetujuan(totalAktif, sisa, batasKasbon))
+                    }
+                    "; disetujuiOleh=${penyetuju?.id}"
+                }
+                catatanBatas += "; totalKasbon=$totalBaru; batas=$batasKasbon"
+            }
             port.simpanPiutang(
                 com.pospintar.app.data.Piutang(
                     id = idBaru(), outletId = order.outletId, customerId = pelanggan.id, orderId = order.id,
@@ -192,7 +246,8 @@ class PaymentUseCase(
             )
             val log = AuditLog(
                 id = idBaru(), outletId = order.outletId, userId = kasirId, aksi = AksiAudit.KASBON, refId = order.id,
-                detail = "struk=${order.nomorStruk}; pelanggan=${pelanggan.id}; jumlah=$sisa", waktu = t, createdAt = t, updatedAt = t,
+                detail = "struk=${order.nomorStruk}; pelanggan=${pelanggan.id}; jumlah=$sisa$catatanBatas",
+                waktu = t, createdAt = t, updatedAt = t,
             )
             port.catatAudit(log)
             port.antrekanSync(PayloadSync.audit(log, t))
@@ -603,6 +658,19 @@ class PaymentUseCase(
         )
         port.catatAudit(log)
         port.antrekanSync(PayloadSync.audit(log, t))
+    }
+
+    /**
+     * Owner/Manager aktif yang boleh mengizinkan kasbon di atas batas untuk [outletId]
+     * (Manager wajib outlet yang sama; Owner tanpa outlet atau outlet yang sama). PIN kasir ditolak.
+     */
+    private fun wewenangKasbon(u: com.pospintar.app.data.User?, outletId: String): Boolean {
+        if (u == null || !u.aktif || u.deletedAt != null || !RoleGuard.bolehMenyetujui(u.peran)) return false
+        return when (u.peran) {
+            Peran.OWNER -> u.outletId == null || u.outletId == outletId
+            Peran.MANAGER -> u.outletId == outletId
+            else -> false
+        }
     }
 
     /** Owner/Manager aktif di outlet Order (Owner boleh semua outlet). Identitas dibaca ulang dari DB. */

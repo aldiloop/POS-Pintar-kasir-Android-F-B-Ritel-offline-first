@@ -6,6 +6,8 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.PenyediaGateway
+import com.pospintar.app.data.Permission
+import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.SettingsStore
 import com.pospintar.app.payment.HasilTesKoneksi
 import com.pospintar.app.payment.MidtransGateway
@@ -45,6 +47,8 @@ class PembayaranViewModel(private val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val batasManual: StateFlow<Long> = settings.batasManual
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsStore.BATAS_MANUAL_DEFAULT)
+    val batasKasbon: StateFlow<Long> = settings.batasKasbon
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsStore.BATAS_KASBON_DEFAULT)
     val metodeAktif: StateFlow<Set<MetodeBayar>> = settings.outletAktifId
         .flatMapLatest { id ->
             if (id == null) flowOf(MetodeBayar.entries.toSet())
@@ -123,6 +127,18 @@ class PembayaranViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             settings.setBatasManual(batas)
             _pesan.value = Pesan(R.string.gateway_batas_tersimpan, galat = false)
+        }
+    }
+
+    /** Keputusan Owner 3: batas total kasbon aktif per pelanggan. Hanya Owner (PENGATURAN_PEMBAYARAN). */
+    fun simpanBatasKasbon(batas: Long) {
+        if (!RoleGuard.boleh(container.sessionManager.peranAktif.value, Permission.PENGATURAN_PEMBAYARAN)) {
+            _pesan.value = Pesan(R.string.akses_ditolak_pesan)
+            return
+        }
+        viewModelScope.launch {
+            settings.setBatasKasbon(batas)
+            _pesan.value = Pesan(R.string.gateway_batas_kasbon_tersimpan, galat = false)
         }
     }
 

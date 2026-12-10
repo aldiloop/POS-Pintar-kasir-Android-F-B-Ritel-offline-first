@@ -194,6 +194,7 @@ fun LaporanScreen(
                         Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
                         Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
+                        Text(stringResource(R.string.laporan_laba_bersih_catatan), style = MaterialTheme.typography.bodySmall)
                         Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
                         if (r.service != 0L) {
                             Text(stringResource(R.string.laporan_service) + ": " + RupiahFormatter.format(r.service))

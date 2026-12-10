@@ -100,6 +100,12 @@ data class Product(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val sku: String? = null,
     val barcode: String? = null,
     val hargaJual: Long,
+    /**
+     * HPP (modal) per porsi/pcs, disalin ke hppSnapshot saat dijual.
+     * Menu ber-resep: dihitung otomatis dari resep = bahan + [biayaTenagaKerja] + overhead
+     * per porsi (Keputusan Owner 1; rumus layar Hitung HPP, lihat BahanBakuRepository.hitungHpp).
+     * Produk tanpa resep: HPP manual yang diketik di form produk (tidak ditambah [biayaLain]).
+     */
     val hpp: Long = 0,
     /**
      * Biaya lain per porsi di luar HPP bahan (gas, kemasan, listrik, dsb.), dipakai

@@ -44,6 +44,8 @@ enum class Permission {
     KELOLA_MEJA,
     /** Ganti PIN milik sendiri. */
     GANTI_PIN_SENDIRI,
+    /** Kasbon yang membuat total kasbon aktif pelanggan melewati batas (Keputusan Owner 3). */
+    KASBON_MELEBIHI_BATAS,
 }
 
 enum class Keputusan { DIIZINKAN, BUTUH_PIN_MANAGER, DITOLAK }
@@ -90,6 +92,7 @@ object RoleGuard {
         Permission.RESET_DATA_DEMO -> Triple(SEMUA, TIDAK, TIDAK)
         Permission.KELOLA_MEJA -> Triple(SEMUA, SEMUA, TIDAK)
         Permission.GANTI_PIN_SENDIRI -> Triple(SEMUA, SEMUA, SEMUA)
+        Permission.KASBON_MELEBIHI_BATAS -> Triple(SEMUA, SEMUA, PIN_MANAGER)
     }
 
     fun cek(peran: Peran?, izin: Permission): Keputusan {

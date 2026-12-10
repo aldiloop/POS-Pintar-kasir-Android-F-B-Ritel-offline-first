@@ -238,6 +238,16 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
     }
 
+    /**
+     * true bila HPP semua menu ber-resep sudah dihitung ulang ke HPP lengkap
+     * (bahan + tenaga kerja + overhead, Keputusan Owner 1). Lihat AppContainer.hitungUlangHppSekali.
+     */
+    val hppLengkapSelesai: Flow<Boolean> = dataStore.data.map { it[HPP_LENGKAP_SELESAI] ?: false }
+
+    suspend fun setHppLengkapSelesai(selesai: Boolean) {
+        dataStore.edit { it[HPP_LENGKAP_SELESAI] = selesai }
+    }
+
     suspend fun setOutletAktif(outletId: String, mode: ModeUsaha) {
         dataStore.edit {
             it[OUTLET_AKTIF] = outletId
@@ -272,6 +282,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
     val qrisStatis: Flow<String?> = dataStore.data.map { it[QRIS_STATIS]?.trim()?.ifEmpty { null } }
     /** Batas nominal konfirmasi manual di atas batas ini butuh PIN Manager (default Rp500.000). */
     val batasManual: Flow<Long> = dataStore.data.map { it[BATAS_MANUAL] ?: BATAS_MANUAL_DEFAULT }
+    /**
+     * Batas total kasbon aktif per pelanggan (Keputusan Owner 3). Kasbon yang membuat total
+     * melewati batas ini butuh PIN Manager/Owner. Default [BATAS_KASBON_DEFAULT].
+     */
+    val batasKasbon: Flow<Long> = dataStore.data.map { it[BATAS_KASBON] ?: BATAS_KASBON_DEFAULT }
 
     // --- CRM / promo (T19–T20, R28–R29) ---
     /** Diskon member persen per outlet aktif (R29-AC1, default 0%). */
@@ -335,6 +350,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[BATAS_MANUAL] = batas.coerceIn(0L, 100_000_000L) }
     }
 
+    suspend fun setBatasKasbon(batas: Long) {
+        dataStore.edit { it[BATAS_KASBON] = batas.coerceIn(0L, 100_000_000L) }
+    }
+
     /** Metode bayar yang diaktifkan untuk satu outlet (T13.2); default semua aktif. */
     fun metodeAktif(outletId: String): Flow<Set<MetodeBayar>> = dataStore.data.map { p ->
         val mentah = p[stringPreferencesKey("metode_aktif_$outletId")]
@@ -351,6 +370,8 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         const val TIMEOUT_SESI_DEFAULT = 5
         /** Batas default konfirmasi manual (R39-AC8). */
         const val BATAS_MANUAL_DEFAULT = 500_000L
+        /** Keputusan Owner 3: total kasbon aktif per pelanggan tanpa persetujuan Manager. */
+        const val BATAS_KASBON_DEFAULT = 100_000L
         private val ONBOARDING_SELESAI = booleanPreferencesKey("onboarding_selesai")
         private val OUTLET_AKTIF = stringPreferencesKey("outlet_aktif_id")
         private val MODE = stringPreferencesKey("mode_usaha")
@@ -382,11 +403,13 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val GATEWAY_SANDBOX = booleanPreferencesKey("gateway_sandbox")
         private val QRIS_STATIS = stringPreferencesKey("qris_statis")
         private val BATAS_MANUAL = longPreferencesKey("batas_manual")
+        private val BATAS_KASBON = longPreferencesKey("batas_kasbon")
         private val DISKON_MEMBER = intPreferencesKey("diskon_member_persen")
         private val POIN_PER_RUPIAH = longPreferencesKey("poin_per_rupiah")
         private val NILAI_POIN = longPreferencesKey("nilai_poin_rupiah")
         private val MAKS_TUKAR_POIN = intPreferencesKey("maks_tukar_poin_persen")
         private val NOTIFIKASI_STOK = booleanPreferencesKey("notifikasi_stok_aktif")
         private val STOK_DIBERITAHU = stringPreferencesKey("stok_menipis_diberitahu")
+        private val HPP_LENGKAP_SELESAI = booleanPreferencesKey("hpp_lengkap_v1_selesai")
     }
 }

@@ -183,7 +183,7 @@ class TotalBerubahSaatLunasTest {
         assertTrue(dp is HasilBayarSebagian.Berhasil && !dp.lunas)
         ubahPajak(10)
 
-        val h = payment.kasbon(orderId, kasir, "c1", jatuhTempo = null, izinkanStokMinus = false)
+        val h = payment.kasbon(orderId, kasir, "c1", jatuhTempo = null, izinkanStokMinus = false, batasKasbon = Long.MAX_VALUE)
 
         assertEquals(HasilKasbon.Berhasil(piutang = 70_000), h)
         pastikanLunasKasbon()

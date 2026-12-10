@@ -99,7 +99,7 @@ class HppResepIntegritasTest {
         val produk = d.produkDao().ambil("m1")!!.copy(hargaJual = 25_000)
         val h = bb.simpanResepLengkap(produk, mapOf("b1" to 100.0, "b2" to 150.0)) { pr.simpanProdukLengkap(it) }
         assertTrue("hasil: $h", h is HasilSimpanResep.Berhasil)
-        // HPP hanya bahan: 100 x 50 + 150 x 10 = 6.500 (tenaga kerja/overhead tidak ditambahkan).
+        // Produk uji tanpa tenaga kerja/overhead, jadi HPP = bahan: 100 x 50 + 150 x 10 = 6.500.
         val p = d.produkDao().ambil("m1")!!
         assertEquals(6_500L, p.hpp)
         assertEquals(25_000L, p.hargaJual)
@@ -139,5 +139,38 @@ class HppResepIntegritasTest {
         val h = bb.simpanResepLengkap(produk, mapOf("b1" to 20.0, "bx" to 4.0)) { pr.simpanProdukLengkap(it) }
         assertTrue("hasil: $h", h is HasilSimpanResep.Berhasil)
         assertEquals(4.0, d.resepDao().ambil("rx")!!.qtyPerPorsi, 0.0)
+    }
+
+    /** Keputusan Owner 1: hitung ulang sekali mengubah HPP lama (hanya bahan) menjadi HPP lengkap. */
+    @Test
+    fun hitungUlangSemuaMenuBerResepMenjadiHppLengkap() = runBlocking {
+        val d = siapkan()
+        // m1: resep 20 gram x 50 = 1.000 (sama dengan HPP lama), tenaga 300, overhead lewat biayaLain 200.
+        d.produkDao().upsert(d.produkDao().ambil("m1")!!.copy(biayaTenagaKerja = 300, biayaLain = 200))
+        // m2: tanpa resep, HPP manual harus tetap.
+        d.produkDao().upsert(
+            Product(
+                id = "m2", outletId = o, categoryId = "k1", nama = "Menu Manual", hargaJual = 10_000, hpp = 4_000,
+                tipe = TipeProduk.MENU, lacakStok = false, biayaTenagaKerja = 500, createdAt = 1L, updatedAt = 1L,
+            )
+        )
+        BahanBakuRepository(d).hitungUlangHppSemuaMenuBerResep()
+        assertEquals(1_500L, d.produkDao().ambil("m1")!!.hpp)
+        assertEquals(4_000L, d.produkDao().ambil("m2")!!.hpp)
+        assertTrue(d.syncDao().ambilSemua().any { it.entityId == "m1" })
+        assertTrue(d.syncDao().ambilSemua().none { it.entityId == "m2" })
+    }
+
+    /** Hitung ulang aman diulang: HPP yang sudah benar tidak ditulis ulang dan tidak diantrekan sync. */
+    @Test
+    fun hitungUlangMelewatiProdukYangHppSudahBenar() = runBlocking {
+        val d = siapkan()
+        // m1: resep 20 gram x 50 = 1.000, tanpa tenaga/overhead = HPP tersimpan 1.000.
+        val sebelum = d.produkDao().ambil("m1")!!
+        BahanBakuRepository(d).hitungUlangHppSemuaMenuBerResep()
+        val sesudah = d.produkDao().ambil("m1")!!
+        assertEquals(1_000L, sesudah.hpp)
+        assertEquals(sebelum.updatedAt, sesudah.updatedAt)
+        assertTrue(d.syncDao().ambilSemua().none { it.entityId == "m1" })
     }
 }

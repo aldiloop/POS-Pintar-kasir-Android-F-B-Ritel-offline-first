@@ -76,6 +76,8 @@ import com.pospintar.app.util.formatJumlah
 import com.pospintar.app.util.formatPersen
 import com.pospintar.app.util.hargaDariMarginBersih
 import com.pospintar.app.util.hargaDariMarkup
+import com.pospintar.app.util.hitungHppPorsiProduk
+import com.pospintar.app.util.overheadPorsi
 import com.pospintar.app.util.labaPerPcs
 import com.pospintar.app.util.marginBersihDariHarga
 import com.pospintar.app.util.marginKotorDariHarga
@@ -635,12 +637,15 @@ private fun FormProdukTerhubung(
     tertanam: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val hppResep by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+    val barisResep by vmBahan.barisResepTerhitung.collectAsStateWithLifecycle()
     val sedangMenyimpan by vm.sedangMenyimpan.collectAsStateWithLifecycle()
     LaunchedEffect(ada?.id) { ada?.let { vmBahan.muatResep(it.id) } }
-    // Modal menu ber-resep = HPP bahan dari resep + tenaga kerja + overhead per porsi.
+    // Modal menu ber-resep = HPP per porsi lengkap (bahan + tenaga kerja + overhead), rumus
+    // yang sama dengan layar Hitung HPP dan Product.hpp (Keputusan Owner 1).
     val modalResep = if (ada != null && ada.tipe == TipeProduk.MENU) {
-        hppResep?.let { it + ada.biayaTenagaKerja.coerceAtLeast(0) + (ada.biayaOverhead.takeIf { o -> o > 0 } ?: ada.biayaLain.coerceAtLeast(0)) }
+        barisResep?.let {
+            hitungHppPorsiProduk(it, ada.caraHitungHpp, ada.hasilBatchPorsi, ada.biayaTenagaKerja, overheadPorsi(ada)).total
+        }
     } else null
     val onSimpan: (IsianProduk, Boolean) -> Unit = { i, bukaResep ->
         val diterima = vm.simpanProduk(

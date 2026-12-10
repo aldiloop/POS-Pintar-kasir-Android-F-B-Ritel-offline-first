@@ -59,6 +59,7 @@ class TokoRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIS
     fun observeTotalPiutang(outletId: String): Flow<Long> = dao.observeTotalPiutang(outletId)
     fun observeCicilan(piutangId: String): Flow<List<CicilanPiutang>> = dao.observeCicilan(piutangId)
     suspend fun piutangAktifPelanggan(customerId: String): List<Piutang> = dao.piutangAktifPelanggan(customerId)
+    fun observeKasbonAktifPelanggan(customerId: String): Flow<Long> = dao.observeKasbonAktifPelanggan(customerId)
 
     /**
      * Catat cicilan. [tunai] true: uang masuk laci, dicatat sebagai kas masuk shift terbuka
