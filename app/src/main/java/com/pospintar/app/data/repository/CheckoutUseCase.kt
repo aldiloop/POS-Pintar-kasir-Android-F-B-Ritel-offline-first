@@ -69,6 +69,8 @@ sealed interface HasilVoidRetur {
     data object BerhasilTukar : HasilVoidRetur
     /** Retur/tukar wajib PIN Pemilik bila pelaku bukan Pemilik (R48-AC4). */
     data object ButuhPinPemilik : HasilVoidRetur
+    /** Bill terbuka sudah punya pembayaran (masuk / QRIS menunggu): tidak boleh dibatalkan (M-05). */
+    data object SudahAdaPembayaran : HasilVoidRetur
 }
 
 /**
@@ -281,6 +283,33 @@ class CheckoutUseCase(
      * Manager/Owner ([penyetujuId] dari dialog T5.7). Stok dikembalikan (RETURN), alasan dicatat
      * di Order dan AuditLog.
      */
+    /**
+     * M-05 — batalkan bill yang BELUM dibayar (status OPEN, mis. bill meja salah input).
+     * Wewenang sama dengan void (Kasir butuh PIN Manager/Owner), alasan wajib, tercatat di
+     * AuditLog VOID_TRANSAKSI. Stok tidak berubah karena stok baru dipotong saat lunas.
+     * Ditolak bila sudah ada pembayaran masuk atau QRIS yang masih menunggu, atau bill sedang
+     * ditinjau (uang gateway sudah diterima) — selesaikan lewat tinjauan pembayaran.
+     */
+    suspend fun batalkanBillTerbuka(orderId: String, pelakuId: String, penyetujuId: String?, alasan: String): HasilVoidRetur =
+        port.transaksi {
+            val bersih = alasan.trim()
+            if (bersih.isEmpty()) return@transaksi HasilVoidRetur.AlasanWajib
+            val order = port.ambilOrder(orderId)
+            if (order == null || order.deletedAt != null) return@transaksi HasilVoidRetur.TidakDitemukan
+            if (order.status != StatusOrder.OPEN) return@transaksi HasilVoidRetur.TidakDitemukan
+            val penyetuju = periksaWewenang(pelakuId, penyetujuId) ?: return@transaksi HasilVoidRetur.ButuhPersetujuanManager
+            val adaBayar = order.perluTinjauBayar || port.ambilPayment(orderId).any {
+                (it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null) || it.status == StatusBayar.PENDING
+            }
+            if (adaBayar) return@transaksi HasilVoidRetur.SudahAdaPembayaran
+            val t = jam.sekarang()
+            val batal = order.copy(status = StatusOrder.VOID, alasanVoid = bersih, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            port.simpanOrder(batal)
+            port.antrekanSync(PayloadSync.order(batal, t))
+            catatAudit(batal, pelakuId, penyetuju, AksiAudit.VOID_TRANSAKSI, bersih, "bill terbuka", t)
+            HasilVoidRetur.Berhasil
+        }
+
     suspend fun void(orderId: String, pelakuId: String, penyetujuId: String?, alasan: String): HasilVoidRetur =
         port.transaksi {
             val bersih = alasan.trim()

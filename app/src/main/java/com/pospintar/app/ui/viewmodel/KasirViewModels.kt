@@ -856,6 +856,7 @@ class StrukViewModel(
             HasilVoidRetur.BerhasilTukar -> Pesan(R.string.tukar_berhasil, galat = false)
             HasilVoidRetur.ButuhPinPemilik -> Pesan(R.string.retur_butuh_pemilik)
             HasilVoidRetur.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
+            HasilVoidRetur.SudahAdaPembayaran -> Pesan(R.string.meja_batal_sudah_dibayar)
             null -> Pesan(R.string.galat_umum)
         }
     }

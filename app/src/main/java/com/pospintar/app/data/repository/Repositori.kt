@@ -284,7 +284,13 @@ class ProdukRepository(private val db: AppDatabase, private val jam: Jam = Jam.S
     suspend fun ambilByBarcode(outletId: String, barcode: String): Product? =
         db.produkDao().ambilByBarcode(outletId, barcode.trim())
 
-    /** Simpan produk dengan validasi barcode unik per outlet (R18-AC3). Validasi lengkap di T14.1. */
+    /**
+     * Simpan produk dengan validasi barcode unik per outlet (R18-AC3). Validasi lengkap di T14.1.
+     *
+     * H-05: untuk produk yang SUDAH ada, `stok` dan `stokAwal` selalu diambil dari database di
+     * dalam transaksi ini, bukan dari objek pemanggil (form bisa dibuka lama dan nilainya basi).
+     * Perubahan stok hanya lewat [InventoryRepository.sesuaikanStok] (tercatat sebagai mutasi).
+     */
     suspend fun simpan(produk: Product): HasilSimpan = db.withTransaction {
         val barcode = produk.barcode?.trim()?.ifEmpty { null }
         if (barcode != null) {
@@ -294,7 +300,9 @@ class ProdukRepository(private val db: AppDatabase, private val jam: Jam = Jam.S
             }
         }
         val t = jam.sekarang()
-        val tersimpan = produk.copy(barcode = barcode, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        val lama = db.produkDao().ambil(produk.id)
+        val dasar = if (lama != null) produk.copy(stok = lama.stok, stokAwal = lama.stokAwal) else produk
+        val tersimpan = dasar.copy(barcode = barcode, updatedAt = t, syncStatus = SyncStatus.PENDING)
         db.produkDao().upsert(tersimpan)
         db.syncDao().antrekan(PayloadSync.produk(tersimpan, t))
         HasilSimpan.Berhasil
@@ -430,6 +438,11 @@ class InventoryRepository(
      * Penyesuaian stok / stok opname (R19-AC1): mutasi ADJUSTMENT wajib alasan, dicatat bersama
      * perubahan stok dalam satu transaksi (R19-AC2).
      */
+    companion object {
+        /** Alasan mutasi ADJUSTMENT saat stok diubah dari form edit produk (H-05). */
+        const val ALASAN_EDIT_FORM_PRODUK = "Ubah stok di form produk"
+    }
+
     suspend fun sesuaikanStok(productId: String, stokBaru: Int, alasan: String, userId: String?): HasilSimpan {
         if (alasan.isBlank()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.ALASAN_WAJIB)
         return db.withTransaction {
