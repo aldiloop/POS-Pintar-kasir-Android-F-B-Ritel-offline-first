@@ -355,6 +355,7 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
             HasilKeranjang.QtyTidakValid -> Pesan(R.string.kasir_qty_tidak_valid)
             HasilKeranjang.IsianTidakValid -> Pesan(R.string.item_cepat_tidak_valid)
             HasilKeranjang.PerluTahanKeranjangAktif -> null
+            HasilKeranjang.ItemSudahTerkirim -> Pesan(R.string.meja_kurangi_butuh_manager)
         }
     }
 }

@@ -128,6 +128,14 @@ interface OrderDao {
     @Query("SELECT COUNT(*) FROM orders WHERE tableId = :tableId AND status = 'OPEN' AND deletedAt IS NULL")
     suspend fun jumlahOrderTerbukaPerMeja(tableId: String): Int
 
+    /** Bill OPEN pada satu meja, terlama dulu (B3: billAktifId dialihkan ke sisa sub-bill). */
+    @Query("SELECT * FROM orders WHERE tableId = :tableId AND status = 'OPEN' AND deletedAt IS NULL ORDER BY createdAt, id")
+    suspend fun orderTerbukaPerMeja(tableId: String): List<Order>
+
+    /** Sub-bill hasil split langsung dari [splitDariId] (B4: batas manual per keluarga split). */
+    @Query("SELECT * FROM orders WHERE splitDariId = :splitDariId AND deletedAt IS NULL")
+    suspend fun ambilOrderPecahan(splitDariId: String): List<Order>
+
     @Query("SELECT * FROM order_items WHERE orderId = :orderId AND deletedAt IS NULL ORDER BY ronde, createdAt")
     fun observeItem(orderId: String): Flow<List<OrderItem>>
 

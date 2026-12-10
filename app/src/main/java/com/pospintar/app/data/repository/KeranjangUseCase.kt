@@ -27,6 +27,11 @@ sealed interface HasilKeranjang {
     data object IsianTidakValid : HasilKeranjang
     /** "Lanjutkan" saat keranjang aktif berisi: tawarkan tahan keranjang aktif dulu (R8-AC3). */
     data object PerluTahanKeranjangAktif : HasilKeranjang
+    /**
+     * Item ronde meja sudah dikirim ke dapur: pengurangan/hapus wajib lewat
+     * [BillMejaUseCase.ubahQtyItemTerkirim] (persetujuan Manager + AuditLog, R12-AC3).
+     */
+    data object ItemSudahTerkirim : HasilKeranjang
 }
 
 /**
@@ -133,7 +138,8 @@ class KeranjangUseCase(
 
     /**
      * Ubah qty baris (tambah/kurang/ketik, R7-AC2). Qty ≤ 0 ditolak di sini: UI wajib meminta
-     * konfirmasi lalu memanggil [hapusItem].
+     * konfirmasi lalu memanggil [hapusItem]. Mengurangi item ronde meja yang sudah terkirim
+     * ditolak ([HasilKeranjang.ItemSudahTerkirim], R12-AC3).
      */
     suspend fun ubahQty(itemId: String, orderId: String, qtyBaru: Int, izinkanStokMinus: Boolean): HasilKeranjang =
         port.transaksi {
@@ -141,6 +147,7 @@ class KeranjangUseCase(
             val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
             val items = port.ambilItem(order.id)
             val item = items.firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
+            if (item.rondeTerkirim && qtyBaru < item.qty) return@transaksi HasilKeranjang.ItemSudahTerkirim
             if (qtyBaru > item.qty && !apakahItemCepat(item.productId)) {
                 val p = port.ambilProduk(item.productId) ?: return@transaksi HasilKeranjang.ProdukTidakTersedia
                 val lain = items.filter { it.productId == p.id && it.id != item.id }.sumOf { it.qtyDasar }
@@ -168,10 +175,14 @@ class KeranjangUseCase(
         return HargaGrosir.hargaSatuanDasar(p.hargaJual, tier.map { HargaGrosir.Tier(it.minQty, it.hargaGrosir) }, qty)
     }
 
-    /** Hapus baris (hapus lunak) setelah konfirmasi di UI (R7-AC2). */
+    /**
+     * Hapus baris (hapus lunak) setelah konfirmasi di UI (R7-AC2). Item ronde meja yang sudah
+     * terkirim ditolak ([HasilKeranjang.ItemSudahTerkirim], R12-AC3).
+     */
     suspend fun hapusItem(itemId: String, orderId: String): HasilKeranjang = port.transaksi {
         val order = orderTerbuka(orderId) ?: return@transaksi HasilKeranjang.TidakDitemukan
         val item = port.ambilItem(order.id).firstOrNull { it.id == itemId } ?: return@transaksi HasilKeranjang.TidakDitemukan
+        if (item.rondeTerkirim) return@transaksi HasilKeranjang.ItemSudahTerkirim
         val t = jam.sekarang()
         port.simpanItem(item.copy(deletedAt = t, updatedAt = t, syncStatus = SyncStatus.PENDING))
         hitungUlang(order.id)

@@ -105,6 +105,11 @@ class PortKasirMemori : PortKasir {
     override suspend fun simpanOrder(order: Order) { this.order[order.id] = order }
     override suspend fun jumlahOrderTerbukaPerMeja(tableId: String) =
         order.values.count { it.tableId == tableId && it.status == StatusOrder.OPEN && it.deletedAt == null }
+    override suspend fun orderTerbukaPerMeja(tableId: String) = order.values
+        .filter { it.tableId == tableId && it.status == StatusOrder.OPEN && it.deletedAt == null }
+        .sortedWith(compareBy({ it.createdAt }, { it.id }))
+    override suspend fun ambilOrderPecahan(splitDariId: String) = order.values
+        .filter { it.splitDariId == splitDariId && it.deletedAt == null }
     override suspend fun ambilItem(orderId: String) = item.values
         .filter { it.orderId == orderId && it.deletedAt == null }
         .sortedWith(compareBy({ it.ronde }, { it.createdAt }))

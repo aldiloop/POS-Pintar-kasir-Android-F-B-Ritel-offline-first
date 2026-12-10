@@ -4,7 +4,6 @@ import com.pospintar.app.data.AksiAudit
 import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.Order
 import com.pospintar.app.data.StatusBayar
-import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.util.Jam
@@ -40,7 +39,8 @@ sealed interface HasilSplit {
  * Gabung & split bill meja F&B (T12, R13–R14).
  *
  * - Gabung: atomik; item bill asal pindah ke bill tujuan (nomor ronde dipertahankan),
- *   bill asal jadi MERGED + digabungKeId, meja asal jadi Kosong. Total tujuan dihitung ulang.
+ *   bill asal jadi MERGED + digabungKeId, meja asal jadi Kosong bila tidak ada bill OPEN lain
+ *   di sana (B3). Total tujuan dihitung ulang.
  * - Split per item: item (atau sebagian qty) pindah ke sub-bill baru di meja yang sama;
  *   sub-bill bisa dibayar terpisah. Meja kosong hanya setelah semua bagian lunas (T12.4,
  *   ditegakkan BillMejaUseCase.kosongkanMejaUntukOrder).
@@ -51,12 +51,19 @@ sealed interface HasilSplit {
  *   bila bill sudah punya pembayaran. Pembayaran menempel pada bill asal, jadi memindah item
  *   akan membuat pelanggan ditagih dua kali dan uang di laci tidak masuk shift. Bill juga harus
  *   satu outlet, tidak terhapus, dan tidak sedang ditinjau (perluTinjauBayar).
+ * - Total bill hasil gabung/split dihitung dengan [pembangunKalkulator] yang sama seperti
+ *   keranjang dan checkout, sehingga total tersimpan sama dengan total saat dilunasi.
  */
 class MergeSplitUseCase(
     private val port: PortKasir,
     private val meja: PortMeja,
     private val jam: Jam = Jam.SISTEM,
     private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
+    /**
+     * Pembangun kalkulator dengan promo/member/voucher/poin aktif (T19–T20), sama dengan yang
+     * dipakai keranjang dan [CheckoutUseCase]; null = subtotal saja.
+     */
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
     /** true bila order punya pembayaran yang sudah masuk atau QRIS yang masih menunggu. */
     private suspend fun adaPembayaran(orderId: String): Boolean =
@@ -90,12 +97,9 @@ class MergeSplitUseCase(
                 )
                 port.simpanOrder(asalMerged)
                 port.antrekanSync(PayloadSync.order(asalMerged, sekarang))
-                asal.tableId?.let { tableId ->
-                    val m = meja.ambilMeja(tableId)
-                    if (m != null && m.billAktifId == asal.id) {
-                        meja.ubahStatusMeja(tableId, StatusMeja.EMPTY, null, sekarang)
-                    }
-                }
+                // B3: meja asal Kosong hanya bila tidak ada bill OPEN lain di sana; gabung
+                // sub-bill ke induk di meja yang sama membuat meja tetap Terisi.
+                asal.tableId?.let { tableId -> rapikanStatusMeja(port, meja, tableId, sekarang) }
             }
             val tujuanBaru = hitungUlang(tujuan.copy(updatedAt = sekarang))
             port.simpanOrder(tujuanBaru)
@@ -205,7 +209,8 @@ class MergeSplitUseCase(
 
     private suspend fun hitungUlang(order: Order): Order {
         // Setiap bill hasil gabung/split dikenai service/pajak outlet sendiri (R45).
-        val (kalk, biaya) = port.kalkulatorOutlet(kalkulator, order.outletId)
+        // Promo/member/voucher/poin memakai pembangun yang sama dengan checkout (B1).
+        val (kalk, biaya) = port.kalkulatorOutlet(pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator, order.outletId)
         val r = kalk.hitung(port.ambilItem(order.id).map { it.keBarisHarga() })
         return order.denganRincian(r, biaya, jam.sekarang())
     }
