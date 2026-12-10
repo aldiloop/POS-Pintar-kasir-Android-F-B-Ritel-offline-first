@@ -376,22 +376,24 @@ interface LaporanDao {
 
     /**
      * Bagian pajak dari uang retur periode (R45): uang retur sudah proporsional terhadap total
-     * Order, jadi bagian pajaknya = jumlah × pajak / total Order (dibulatkan ke bawah).
+     * Order, jadi bagian pajaknya = jumlah × pajak / total Order (dibulatkan ke bawah). Satu retur
+     * bisa tercatat dua baris (tunai dan non-tunai, C2) dengan refId dan createdAt yang sama;
+     * baris itu dijumlahkan dulu agar pembulatan tetap sekali per retur.
      */
     @Query(
-        "SELECT COALESCE(SUM(cm.jumlah * o.pajak / o.total), 0) FROM cash_movements cm " +
-            "JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
+        "SELECT COALESCE(SUM(bagian), 0) FROM (SELECT SUM(cm.jumlah) * o.pajak / o.total AS bagian " +
+            "FROM cash_movements cm JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
             "AND cm.alasan LIKE 'Retur %' AND cm.deletedAt IS NULL AND o.total > 0 " +
-            "AND cm.createdAt BETWEEN :dari AND :sampai"
+            "AND cm.createdAt BETWEEN :dari AND :sampai GROUP BY cm.refId, cm.createdAt, o.pajak, o.total)"
     )
     suspend fun pajakRetur(outletId: String, dari: Long, sampai: Long): Long
 
     /** Bagian service dari uang retur periode (R45), dihitung seperti [pajakRetur]. */
     @Query(
-        "SELECT COALESCE(SUM(cm.jumlah * o.service / o.total), 0) FROM cash_movements cm " +
-            "JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
+        "SELECT COALESCE(SUM(bagian), 0) FROM (SELECT SUM(cm.jumlah) * o.service / o.total AS bagian " +
+            "FROM cash_movements cm JOIN orders o ON o.id = cm.refId WHERE cm.outletId = :outletId AND cm.jenis = 'OUT' " +
             "AND cm.alasan LIKE 'Retur %' AND cm.deletedAt IS NULL AND o.total > 0 " +
-            "AND cm.createdAt BETWEEN :dari AND :sampai"
+            "AND cm.createdAt BETWEEN :dari AND :sampai GROUP BY cm.refId, cm.createdAt, o.service, o.total)"
     )
     suspend fun serviceRetur(outletId: String, dari: Long, sampai: Long): Long
 

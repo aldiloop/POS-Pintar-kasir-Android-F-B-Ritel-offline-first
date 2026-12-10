@@ -177,4 +177,62 @@ class KasShiftVoidReturTest {
         assertEquals(120_000L, repo.shift.hitungKasSeharusnya(shift.id))
         assertEquals(2, d.tokoDao().jumlahCicilan("pt-1"))
     }
+
+    /** Order PAID [id] satu item, dibayar [bayar] (metode, jumlah). */
+    private suspend fun orderLunas(d: AppDatabase, id: String, subtotal: Long, pajak: Long, vararg bayar: Pair<MetodeBayar, Long>) {
+        d.orderDao().upsertOrder(
+            Order(
+                id = id, outletId = o, kasirId = "kasir-1", status = StatusOrder.PAID, nomorStruk = "UJI-$id",
+                subtotal = subtotal, pajak = pajak, total = subtotal + pajak, dibayarPada = 3L, createdAt = 2L, updatedAt = 3L,
+            )
+        )
+        d.orderDao().upsertItem(OrderItem(id = "it-$id", outletId = o, orderId = id, productId = "p1", namaSnapshot = "Barang Uji", hargaSnapshot = subtotal, hppSnapshot = 0, qty = 1, createdAt = 2L, updatedAt = 2L))
+        bayar.forEachIndexed { i, (metode, jumlah) ->
+            d.orderDao().upsertPayment(
+                Payment(
+                    id = "pay-$id-$i", outletId = o, orderId = id, metode = metode, jumlah = jumlah, status = StatusBayar.SUCCESS,
+                    verifikasi = if (metode == MetodeBayar.CASH) Verifikasi.TUNAI else Verifikasi.MANUAL, createdAt = 3L, updatedAt = 3L,
+                )
+            )
+        }
+    }
+
+    @Test
+    fun c2ReturKasbonLunasCicilanTunaiMengurangiKasLaci() = runBlocking {
+        val (repo, d) = siapkan()
+        d.userDao().upsert(UjiAkunSintetis.user("own-1", Peran.OWNER, outletId = o))
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "own-1", 100_000))
+        val shift = repo.shift.shiftTerbuka(o, "own-1")!!
+        // Order 50.000 = QRIS 20.000 + kasbon 30.000 yang lalu dilunasi tunai.
+        orderLunas(d, "K", 50_000, 0, MetodeBayar.QRIS to 20_000L)
+        d.tokoDao().upsertPiutang(
+            Piutang(
+                id = "pt-K", outletId = o, customerId = "c-1", orderId = "K", nomorStruk = "UJI-K",
+                totalTagihan = 30_000, sisaHutang = 30_000, jatuhTempo = null, dibuatOleh = "kasir-1", createdAt = 2L, updatedAt = 2L,
+            )
+        )
+        assertEquals(HitungPiutang.HasilCicilan.Berhasil(0, true), TokoRepository(d).cicil("pt-K", 30_000, true, null, "own-1"))
+        assertEquals(130_000L, repo.shift.hitungKasSeharusnya(shift.id))
+
+        val h = repo.kasir.checkout.retur("K", "own-1", null, mapOf("it-K" to 1), "barang rusak")
+
+        assertEquals(HasilVoidRetur.BerhasilRetur(50_000, 30_000), h)
+        assertEquals(100_000L, repo.shift.hitungKasSeharusnya(shift.id))
+        assertEquals(50_000L, d.laporanDao().totalRetur(o, 0L, Long.MAX_VALUE))
+    }
+
+    @Test
+    fun c2PajakReturCampuranDibulatkanSekaliPerRetur() = runBlocking {
+        val (repo, d) = siapkan()
+        d.userDao().upsert(UjiAkunSintetis.user("own-1", Peran.OWNER, outletId = o))
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "own-1", 0))
+        // Total 100 (subtotal 89 + pajak 11), dibayar tunai 50 + QRIS 50.
+        orderLunas(d, "P", 89, 11, MetodeBayar.CASH to 50L, MetodeBayar.QRIS to 50L)
+
+        assertEquals(HasilVoidRetur.BerhasilRetur(100, 50), repo.kasir.checkout.retur("P", "own-1", null, mapOf("it-P" to 1), "rusak"))
+
+        // Dua baris kas (50 + 50); per baris 5 + 5 = 10, sekali per retur = 11.
+        assertEquals(11L, d.laporanDao().pajakRetur(o, 0L, Long.MAX_VALUE))
+        assertEquals(0L, d.laporanDao().serviceRetur(o, 0L, Long.MAX_VALUE))
+    }
 }
