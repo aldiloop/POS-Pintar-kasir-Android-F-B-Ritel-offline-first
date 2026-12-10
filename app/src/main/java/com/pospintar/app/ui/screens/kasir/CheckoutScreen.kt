@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -82,11 +84,23 @@ fun CheckoutScreen(
         vm.lanjutNonTunaiDitangani()
         if (m == MetodeBayar.QRIS) order?.let { onQris(it.id) } else tampilManual = true
     }
-    LaunchedEffect(s.selesaiOrderId) {
+    // A1 (review #2): kembalian berbeda dari pratinjau → kasir konfirmasi dulu, baru ke struk.
+    LaunchedEffect(s.selesaiOrderId, s.kembalianBerubah) {
+        if (s.kembalianBerubah != null) return@LaunchedEffect
         s.selesaiOrderId?.let {
             vm.selesaiDitangani()
             onSelesai(it)
         }
+    }
+    s.kembalianBerubah?.let { k ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.checkout_kembalian_berubah_judul)) },
+            text = { Text(stringResource(R.string.checkout_kembalian_berubah, RupiahFormatter.format(k))) },
+            confirmButton = {
+                TextButton(onClick = vm::kembalianBerubahDitangani) { Text(stringResource(R.string.ok)) }
+            },
+        )
     }
     val total = order?.total ?: 0L
     val sisa = if (s.sisa > 0) s.sisa else total

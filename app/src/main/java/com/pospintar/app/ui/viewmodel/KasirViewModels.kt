@@ -375,7 +375,19 @@ data class CheckoutState(
     val totalManual: Long = 0,
     /** Pembayaran yang sudah tercatat pada Order ini (untuk tampilan split tender). */
     val pembayaran: List<Payment> = emptyList(),
+    /**
+     * A1 (review #2): kembalian sebenarnya bila berbeda dari pratinjau layar (total dihitung
+     * ulang saat lunas). Layar menampilkan dialog dulu sebelum pindah ke struk; null = sama.
+     */
+    val kembalianBerubah: Long? = null,
 )
+
+/**
+ * A1 (review #2): kembalian yang benar-benar harus diserahkan bila berbeda dari pratinjau
+ * layar checkout (`diterima − sisa` sebelum bayar); null bila sama.
+ */
+internal fun kembalianBerbedaDariPratinjau(diterima: Long, sisaPratinjau: Long, kembalianAktual: Long): Long? =
+    kembalianAktual.takeIf { it != maxOf(0L, diterima - sisaPratinjau) }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckoutViewModel(
@@ -578,7 +590,10 @@ class CheckoutViewModel(
                             if (h.lunas) {
                                 container.jadwalkanSyncSekali()
                                 repo.billMeja.kosongkanMejaUntukOrder(order.id)
-                                it.copy(sedangProses = false, selesaiOrderId = order.id, sisa = 0)
+                                it.copy(
+                                    sedangProses = false, selesaiOrderId = order.id, sisa = 0,
+                                    kembalianBerubah = kembalianBerbedaDariPratinjau(diterima, sisa, h.kembalian),
+                                )
                             } else {
                                 it.copy(
                                     sedangProses = false,
@@ -609,7 +624,10 @@ class CheckoutViewModel(
                         container.jadwalkanSyncSekali()
                         // Bill meja lunas → meja kembali Kosong (T11.7, R11-AC3).
                         repo.billMeja.kosongkanMejaUntukOrder(h.orderId)
-                        it.copy(sedangProses = false, selesaiOrderId = h.orderId)
+                        it.copy(
+                            sedangProses = false, selesaiOrderId = h.orderId,
+                            kembalianBerubah = kembalianBerbedaDariPratinjau(diterima, sisa, h.kembalian),
+                        )
                     }
                     is HasilCheckout.UangKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_uang_kurang, RupiahFormatter.format(h.total)))
                     is HasilCheckout.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
@@ -625,6 +643,9 @@ class CheckoutViewModel(
     }
 
     fun selesaiDitangani() = _state.update { it.copy(selesaiOrderId = null) }
+
+    /** Kasir sudah melihat dialog kembalian yang berubah; layar boleh pindah ke struk. */
+    fun kembalianBerubahDitangani() = _state.update { it.copy(kembalianBerubah = null) }
 
     /**
      * A1: pembayaran tercatat tetapi total dihitung ulang naik; Order tetap OPEN. Sisa dan daftar

@@ -260,28 +260,18 @@ class PaymentUseCase(
         port.tambahPayment(bayar)
         port.antrekanSync(PayloadSync.payment(bayar, t))
         if (efektif < sisa) return@transaksi HasilBayarSebagian.Berhasil(lunas = false, kembalian, null)
-        val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)
-        if (lunas !is HasilCheckout.TotalBerubah || kembalian == 0L) {
-            return@transaksi petakanLunasTunai(lunas, kembalian)
-        }
-        // A1 (review): kembalian di atas dihitung dari sisa lama. Total naik → kelebihan uang tunai
-        // ini dipakai dulu untuk menutup kenaikan, supaya kasir tidak menyerahkan kembalian yang
-        // ternyata dibutuhkan untuk sisa tagihan. Masih dalam transaksi yang sama.
-        val dipakai = minOf(kembalian, lunas.sisa)
-        val disesuaikan = bayar.copy(kembalian = kembalian - dipakai, updatedAt = t)
-        port.simpanPayment(disesuaikan)
-        port.antrekanSync(PayloadSync.payment(disesuaikan, t))
-        if (dipakai < lunas.sisa) {
-            return@transaksi HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa - dipakai, dipakai)
-        }
-        // Kenaikan tertutup penuh oleh kelebihan uang: coba lunas lagi dengan Payment yang disesuaikan.
-        petakanLunasTunai(checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus), disesuaikan.kembalian)
+        // A1 (review): kembalian di atas dihitung dari sisa lama. Bila total naik, tandaiLunas
+        // memakai kembalian Payment ini dulu untuk menutup kenaikan (transaksi yang sama), supaya
+        // kasir tidak menyerahkan kembalian yang ternyata dibutuhkan untuk sisa tagihan.
+        val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus, tunaiPenutupId = bayar.id)
+        val kembalianAkhir = port.ambilPayment(orderId).firstOrNull { it.id == bayar.id }?.kembalian ?: kembalian
+        petakanLunasTunai(lunas, kembalianAkhir)
     }
 
     private fun petakanLunasTunai(lunas: HasilCheckout, kembalian: Long): HasilBayarSebagian = when (lunas) {
         is HasilCheckout.Berhasil -> HasilBayarSebagian.Berhasil(true, kembalian, lunas.nomorStruk)
         // A1: Payment ini tetap tercatat; Order OPEN dengan total baru.
-        is HasilCheckout.TotalBerubah -> HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa)
+        is HasilCheckout.TotalBerubah -> HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa, lunas.kembalianDipakai)
         is HasilCheckout.StokKurang -> HasilBayarSebagian.StokKurang(lunas.namaProduk, lunas.sisa)
         is HasilCheckout.BahanKurang -> HasilBayarSebagian.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
         HasilCheckout.TanpaShift -> HasilBayarSebagian.TanpaShift

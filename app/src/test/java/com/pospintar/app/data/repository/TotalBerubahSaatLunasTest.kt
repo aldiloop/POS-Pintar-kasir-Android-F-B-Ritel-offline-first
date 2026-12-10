@@ -243,6 +243,25 @@ class TotalBerubahSaatLunasTest {
     /** Payment tunai pelunasan (bukan DP) dari skenario DP + pelunasan. */
     private fun pelunasan() = port.payment.values.single { it.jumlah != 40_000L }
 
+    /**
+     * Review A1 v2 #1/#3: Payment pelunas yang kembaliannya dipakai antre dua kali dengan
+     * `updatedAt` naik (last-write-wins tidak seri), satu AuditLog TOTAL_BERUBAH yang benar,
+     * dan tidak ada snapshot Order OPEN sementara di antrean sync.
+     */
+    private fun pastikanJejakKembalianDipakai(detail: String) {
+        val p = pelunasan()
+        val antre = port.sync.filter { it.entityType == PayloadSync.PAYMENT && it.entityId == p.id }
+        assertEquals(2, antre.size)
+        assertTrue("updatedAt antre: ${antre.map { it.updatedAt }}", antre[1].updatedAt > antre[0].updatedAt)
+        assertTrue(antre[1].payload, antre[1].payload.contains("\"updatedAt\":${p.updatedAt}"))
+        assertTrue(p.updatedAt > p.createdAt)
+        assertEquals(detail, auditAksi(AksiAudit.TOTAL_BERUBAH).single().detail)
+    }
+
+    private fun adaSnapshotOrderOpen() = port.sync.any {
+        it.entityType == PayloadSync.ORDER && it.entityId == orderId && it.payload.contains("\"status\":\"OPEN\"")
+    }
+
     @Test
     fun h_kelebihanTunaiMenutupKenaikanTotalPenuh() = runBlocking {
         // Review A1 #1: DP 40.000, pajak naik → total 110.000; tunai 70.000 untuk sisa lama 60.000.
@@ -262,6 +281,8 @@ class TotalBerubahSaatLunasTest {
         assertTrue(syncTerakhir.payload, syncTerakhir.payload.contains("\"kembalian\":0,"))
         pastikanLunas()
         assertTrue(auditAksi(AksiAudit.LEBIH_BAYAR).isEmpty())
+        pastikanJejakKembalianDipakai("totalLama=100000; totalBaru=110000; dibayar=100000; kembalianDipakai=10000")
+        assertFalse("tidak boleh ada snapshot Order OPEN sebelum PAID", adaSnapshotOrderOpen())
     }
 
     @Test
@@ -279,6 +300,7 @@ class TotalBerubahSaatLunasTest {
         assertEquals(120_000L, order().total)
         assertEquals(10_000L, sisa())
         assertTrue(mutasiJual().isEmpty())
+        pastikanJejakKembalianDipakai("totalLama=100000; totalBaru=120000; dibayar=100000; kembalianDipakai=10000")
     }
 
     @Test
@@ -294,6 +316,8 @@ class TotalBerubahSaatLunasTest {
         assertEquals(10_000L, pelunasan().kembalian)
         pastikanLunas()
         assertTrue(auditAksi(AksiAudit.LEBIH_BAYAR).isEmpty())
+        pastikanJejakKembalianDipakai("totalLama=100000; totalBaru=110000; dibayar=100000; kembalianDipakai=10000")
+        assertFalse("tidak boleh ada snapshot Order OPEN sebelum PAID", adaSnapshotOrderOpen())
     }
 
     @Test

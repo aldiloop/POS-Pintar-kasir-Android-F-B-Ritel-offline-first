@@ -577,6 +577,8 @@
     <string name="checkout_uang_kurang">Uang diterima kurang dari total %1$s.</string>
     <string name="checkout_total_berubah">Total berubah menjadi %1$s (promo/voucher/pajak diperbarui). Pembayaran tadi sudah tercatat. Sisa yang harus ditagih: %2$s.</string>
     <string name="checkout_total_berubah_kembalian_dipakai">Total berubah menjadi %1$s (promo/voucher/pajak diperbarui). Kelebihan uang %2$s dipakai untuk menutup kenaikan total, jadi tidak ada kembalian. Sisa yang harus ditagih: %3$s.</string>
+    <string name="checkout_kembalian_berubah_judul">Kembalian berubah</string>
+    <string name="checkout_kembalian_berubah">Total dihitung ulang saat pembayaran (promo/voucher/pajak diperbarui). Kembalian yang harus diberikan: %1$s.</string>
     <string name="qris_total_berubah">Pembayaran QRIS diterima, tetapi total berubah. Sisa yang harus ditagih: %1$s. Buat QR baru untuk sisa ini atau kembali ke checkout.</string>
     <string name="checkout_butuh_shift">Buka shift dulu sebelum checkout (atau nyalakan \"Buka shift otomatis\" di layar Shift).</string>
     <string name="checkout_gagal_data_utuh">Checkout gagal. Data transaksi tetap utuh, silakan coba lagi.</string>
