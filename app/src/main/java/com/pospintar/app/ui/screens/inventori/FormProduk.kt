@@ -88,12 +88,14 @@ internal fun FormProduk(
     modalResep: Long?,
     onSimpan: (IsianProduk, Boolean) -> Unit,
     onBatal: () -> Unit,
+    /** F5: true selama simpan sebelumnya masih berjalan; tombol simpan dinonaktifkan. */
+    sedangMenyimpan: Boolean = false,
 ) {
     Dialog(
         onDismissRequest = onBatal,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onBatal)
+        IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onBatal, sedangMenyimpan)
     }
 }
 
@@ -107,6 +109,8 @@ internal fun IsiFormProduk(
     modalResep: Long?,
     onSimpan: (IsianProduk, Boolean) -> Unit,
     onBatal: () -> Unit,
+    /** F5: true selama simpan sebelumnya masih berjalan; tombol simpan dinonaktifkan. */
+    sedangMenyimpan: Boolean = false,
 ) {
     var tipe by remember { mutableStateOf(ada?.tipe ?: TipeProduk.RETAIL) }
     var nama by remember { mutableStateOf(ada?.nama ?: "") }
@@ -156,7 +160,7 @@ internal fun IsiFormProduk(
                     Surface(tonalElevation = 3.dp) {
                         Button(
                             onClick = { onSimpan(isian(), false) },
-                            enabled = nama.isNotBlank(),
+                            enabled = nama.isNotBlank() && !sedangMenyimpan,
                             modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp),
                         ) { Text(stringResource(R.string.simpan)) }
                     }
@@ -230,7 +234,7 @@ internal fun IsiFormProduk(
                                 Text(stringResource(R.string.produk_resep_info), style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(
                                     onClick = { onSimpan(isian(), true) },
-                                    enabled = nama.isNotBlank(),
+                                    enabled = nama.isNotBlank() && !sedangMenyimpan,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 ) {
                                     Text(stringResource(if (ada == null) R.string.produk_simpan_atur_resep else R.string.produk_atur_resep))

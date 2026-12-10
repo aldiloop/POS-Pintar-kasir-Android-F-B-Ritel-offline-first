@@ -636,6 +636,7 @@ private fun FormProdukTerhubung(
     modifier: Modifier = Modifier,
 ) {
     val hppResep by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+    val sedangMenyimpan by vm.sedangMenyimpan.collectAsStateWithLifecycle()
     LaunchedEffect(ada?.id) { ada?.let { vmBahan.muatResep(it.id) } }
     // Modal menu ber-resep = HPP bahan dari resep + tenaga kerja + overhead per porsi.
     val modalResep = if (ada != null && ada.tipe == TipeProduk.MENU) {
@@ -652,9 +653,9 @@ private fun FormProdukTerhubung(
     if (tertanam) {
         // key: isian form direset saat produk lain dipilih.
         androidx.compose.runtime.key(ada?.id ?: "baru") {
-            Box(modifier) { IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onSelesai) }
+            Box(modifier) { IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onSelesai, sedangMenyimpan) }
         }
     } else {
-        FormProduk(ada = ada, kategori = kategori, barcodeAwal = barcodeAwal, modalResep = modalResep, onSimpan = onSimpan, onBatal = onSelesai)
+        FormProduk(ada = ada, kategori = kategori, barcodeAwal = barcodeAwal, modalResep = modalResep, onSimpan = onSimpan, onBatal = onSelesai, sedangMenyimpan = sedangMenyimpan)
     }
 }

@@ -126,6 +126,7 @@ fun HitungHppScreen(
     val menuTerpilihId by vm.menuTerpilihId.collectAsStateWithLifecycle()
     val produkTerpilih by vm.produkTerpilih.collectAsStateWithLifecycle()
     val draftBaris by vm.draftBaris.collectAsStateWithLifecycle()
+    val sedangMenyimpan by vm.sedangMenyimpan.collectAsStateWithLifecycle()
     val draftHasilBatch by vm.draftHasilBatch.collectAsStateWithLifecycle()
     val biayaTenaga by vm.biayaTenaga.collectAsStateWithLifecycle()
     val biayaOverhead by vm.biayaOverhead.collectAsStateWithLifecycle()
@@ -218,7 +219,7 @@ fun HitungHppScreen(
                         }
                         Button(
                             onClick = { vm.simpanKeProduk(namaMenuBaru, tenagaPorsi, overheadPorsi, hargaFinal) },
-                            enabled = bisaSimpan,
+                            enabled = bisaSimpan && !sedangMenyimpan,
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text(stringResource(R.string.hpp_simpan)) }
                     }
