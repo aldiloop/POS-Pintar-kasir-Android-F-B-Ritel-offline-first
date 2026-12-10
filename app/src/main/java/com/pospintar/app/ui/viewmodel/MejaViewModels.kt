@@ -190,17 +190,24 @@ class MejaViewModel(
         }
     }
 
-    /** Batalkan (void) bill meja; meja dikosongkan bila void berhasil (R11-AC3). */
+    /**
+     * Batalkan bill meja yang belum dibayar; meja dikosongkan bila berhasil (R11-AC3).
+     * M-05: bill meja aktif selalu OPEN, jadi memakai batalkanBillTerbuka (bukan void transaksi lunas).
+     */
     fun batalkanBill(alasan: String, penyetujuId: String?) {
         val orderId = order.value?.id ?: return
         val pelaku = sesi.sesi.value?.userId ?: return
         viewModelScope.launch {
-            val h = runCatching { repo.kasir.checkout.void(orderId, pelaku, penyetujuId, alasan) }.getOrNull()
+            val h = runCatching { repo.kasir.checkout.batalkanBillTerbuka(orderId, pelaku, penyetujuId, alasan) }.getOrNull()
             if (h is HasilVoidRetur.Berhasil) {
                 repo.billMeja.kosongkanMejaUntukOrder(orderId)
-                _pesan.value = Pesan(R.string.void_berhasil, galat = false)
-            } else {
-                _pesan.value = Pesan(R.string.void_butuh_manager)
+            }
+            _pesan.value = when (h) {
+                HasilVoidRetur.Berhasil -> Pesan(R.string.meja_bill_dibatalkan, galat = false)
+                HasilVoidRetur.ButuhPersetujuanManager -> Pesan(R.string.void_butuh_manager)
+                HasilVoidRetur.AlasanWajib -> Pesan(R.string.alasan_wajib)
+                HasilVoidRetur.SudahAdaPembayaran -> Pesan(R.string.meja_batal_sudah_dibayar)
+                else -> Pesan(R.string.kasir_tidak_ditemukan)
             }
         }
     }
@@ -224,6 +231,7 @@ class MejaViewModel(
             val h = runCatching { repo.mergeSplit.gabung(tujuanId, asalIds, pelaku) }.getOrNull()
             _pesan.value = when (h) {
                 is HasilGabung.Berhasil -> Pesan(R.string.gabung_berhasil, galat = false)
+                HasilGabung.SudahAdaPembayaran -> Pesan(R.string.gabung_sudah_dibayar)
                 else -> Pesan(R.string.gabung_gagal)
             }
         }
@@ -237,6 +245,7 @@ class MejaViewModel(
             val h = runCatching { repo.mergeSplit.splitPerItem(orderId, pemindahan, pelaku) }.getOrNull()
             _pesan.value = when (h) {
                 is HasilSplit.Berhasil -> Pesan(R.string.split_berhasil, galat = false)
+                HasilSplit.SudahAdaPembayaran -> Pesan(R.string.split_sudah_dibayar)
                 else -> Pesan(R.string.split_gagal)
             }
         }

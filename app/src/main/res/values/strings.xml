@@ -163,6 +163,10 @@
     <string name="split_judul">Split Bill</string>
     <string name="split_berhasil">Sub-bill berhasil dibuat.</string>
     <string name="split_gagal">Split bill gagal. Periksa jumlah item.</string>
+    <string name="gabung_sudah_dibayar">Bill yang mau digabung sudah ada pembayarannya (atau QRIS masih menunggu). Selesaikan pembayarannya dulu supaya pelanggan tidak ditagih dua kali.</string>
+    <string name="split_sudah_dibayar">Bill ini sudah ada pembayarannya (atau QRIS masih menunggu). Split per item hanya bisa sebelum ada pembayaran. Pakai bagi rata untuk sisa tagihan.</string>
+    <string name="meja_bill_dibatalkan">Bill dibatalkan. Meja dikosongkan.</string>
+    <string name="meja_batal_sudah_dibayar">Bill ini sudah ada pembayarannya (atau QRIS masih menunggu), jadi tidak bisa dibatalkan. Selesaikan pembayarannya dulu, lalu pakai Void di struk.</string>
     <string name="bagi_rata_judul">Bagi Rata</string>
     <string name="bagi_rata_orang">%1$d orang</string>
     <string name="bagi_rata_bagian">Bagian %1$d: %2$s</string>

@@ -126,8 +126,18 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
                 tipe = tipe, lacakStok = lacakStok,
                 updatedAt = System.currentTimeMillis(),
             )
-            val hasil = runCatching { repo.produk.simpanProdukLengkap(produk) }
+            var hasil = runCatching { repo.produk.simpanProdukLengkap(produk) }
                 .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+            // H-05: stok produk lama tidak ditimpa oleh simpan. Bila pengguna mengubah angka stok
+            // di form, catat sebagai penyesuaian stok (mutasi ADJUSTMENT + audit).
+            if (hasil == HasilSimpan.Berhasil && ada != null && lacakStok && stok != ada.stok) {
+                hasil = runCatching {
+                    repo.inventory.sesuaikanStok(
+                        ada.id, stok, com.pospintar.app.data.repository.InventoryRepository.ALASAN_EDIT_FORM_PRODUK,
+                        container.sessionManager.sesi.value?.userId,
+                    )
+                }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            }
             // Menu ber-resep: HPP dari resep menang atas isian manual di form.
             if (hasil == HasilSimpan.Berhasil && tipe == TipeProduk.MENU) {
                 runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
