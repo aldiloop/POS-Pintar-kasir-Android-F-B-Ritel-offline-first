@@ -48,7 +48,7 @@ object CetakRingkasanShift {
         add(ElemenStruk.KiriKanan("Penjualan tunai", "+" + rp(d.penjualanTunai)))
         add(ElemenStruk.KiriKanan("Kas masuk", "+" + rp(d.kasMasuk)))
         add(ElemenStruk.KiriKanan("Kas keluar", "-" + rp(d.kasKeluar)))
-        if (d.retur > 0) add(ElemenStruk.KiriKanan("Retur tunai", "-" + rp(d.retur)))
+        if (d.retur > 0) add(ElemenStruk.KiriKanan("Retur/void tunai", "-" + rp(d.retur)))
         add(ElemenStruk.KiriKanan("Seharusnya", rp(d.seharusnya), tebal = true))
         d.kasAkhir?.let { akhir ->
             add(ElemenStruk.KiriKanan("Uang di laci", rp(akhir), tebal = true))

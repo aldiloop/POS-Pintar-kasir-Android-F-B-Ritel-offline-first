@@ -80,6 +80,11 @@ sealed interface HasilVoidRetur {
     data object ButuhPinPemilik : HasilVoidRetur
     /** Bill terbuka sudah punya pembayaran (masuk / QRIS menunggu): tidak boleh dibatalkan (M-05). */
     data object SudahAdaPembayaran : HasilVoidRetur
+    /**
+     * C1: uang tunai pengembalian harus tercatat keluar dari laci, tetapi pelaku tidak punya
+     * shift terbuka. Buka shift dulu, lalu ulangi void. Tidak ada data yang berubah.
+     */
+    data object TanpaShift : HasilVoidRetur
 }
 
 /**
@@ -364,7 +369,10 @@ class CheckoutUseCase(
     /**
      * Void transaksi PAID (R9-AC6): hanya Owner/Manager, atau kasir dengan persetujuan PIN
      * Manager/Owner ([penyetujuId] dari dialog T5.7). Stok dikembalikan (RETURN), alasan dicatat
-     * di Order dan AuditLog.
+     * di Order dan AuditLog. C1: uang tunai bersih yang sudah diterima dicatat keluar dari laci
+     * shift pelaku (CashMovement OUT, refId = Order); bagian non-tunai dicatat di detail AuditLog
+     * untuk dikembalikan di luar aplikasi. Ditolak [HasilVoidRetur.TanpaShift] bila ada uang tunai
+     * yang harus keluar tetapi pelaku belum membuka shift.
      */
     /**
      * M-05 — batalkan bill yang BELUM dibayar (status OPEN, mis. bill meja salah input).
@@ -407,6 +415,21 @@ class CheckoutUseCase(
             val piutang = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null }
             if (piutang != null && port.jumlahCicilan(piutang.id) > 0) return@transaksi HasilVoidRetur.PiutangSudahDicicil
 
+            // C1: uang yang sudah diterima (Payment efektif) dikembalikan ke pelanggan. Bagian
+            // tunai keluar dari laci shift pelaku sebagai CashMovement OUT (refId = Order), sama
+            // seperti retur, sehingga ShiftDao.returShift menguranginya dari kas seharusnya.
+            // Payment TIDAK ditandai dikembalikanPada (penanda itu milik alur refund gateway) agar
+            // uang tidak dikurangkan dua kali dan riwayat shift penerima uang tetap utuh.
+            val efektif = port.ambilPayment(order.id)
+                .filter { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null }
+            val tunaiKembali = efektif.filter { it.metode == MetodeBayar.CASH }
+                .sumOf { it.jumlah - it.kembalian }.coerceAtLeast(0)
+            val nonTunaiKembali = efektif.filter { it.metode != MetodeBayar.CASH }
+                .sumOf { it.jumlah - it.kembalian }.coerceAtLeast(0)
+            // Shift tidak dibuka otomatis: R26-AC7 hanya berlaku saat pembayaran dilunasi.
+            val shiftPelaku = if (tunaiKembali > 0) port.shiftTerbuka(order.outletId, pelakuId) else null
+            if (tunaiKembali > 0 && wajibShiftTerbuka && shiftPelaku == null) return@transaksi HasilVoidRetur.TanpaShift
+
             val t = jam.sekarang()
             piutang?.let { port.simpanPiutang(it.copy(sisaHutang = 0, dibatalkanPada = t, updatedAt = t)) }
             for (item in items) {
@@ -430,7 +453,21 @@ class CheckoutUseCase(
             port.antrekanSync(PayloadSync.order(baru, t))
             // Pembalikan poin dan kuota voucher (R28-AC5, R31-AC4) dalam transaksi yang sama.
             kalkulatorTransaksi?.batalkanEfekLunas(port, order, t)
-            catatAudit(order, pelakuId, penyetuju, AksiAudit.VOID_TRANSAKSI, bersih, null, t)
+            if (tunaiKembali > 0) {
+                // Alasan berawalan "Void " (bukan "Retur "): laporan retur/omzet tidak ikut
+                // menghitungnya karena Order VOID sudah tidak masuk omzet.
+                val kas = CashMovement(
+                    id = idBaru(), outletId = order.outletId, shiftId = shiftPelaku?.id, jenis = JenisKas.OUT,
+                    jumlah = tunaiKembali, alasan = "Void ${order.nomorStruk.orEmpty()}: $bersih".take(160),
+                    refId = order.id, userId = pelakuId, createdAt = t, updatedAt = t,
+                )
+                port.tambahKas(kas)
+                port.antrekanSync(PayloadSync.kas(kas, t))
+            }
+            catatAudit(
+                order, pelakuId, penyetuju, AksiAudit.VOID_TRANSAKSI, bersih,
+                "uangKembaliTunai=$tunaiKembali; uangKembaliNonTunai=$nonTunaiKembali", t,
+            )
             HasilVoidRetur.Berhasil
         }
 

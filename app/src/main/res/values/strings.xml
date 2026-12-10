@@ -613,6 +613,7 @@
     <string name="void_berhasil">Transaksi berhasil di-void.</string>
     <string name="void_butuh_manager">Void butuh persetujuan Manager atau Owner.</string>
     <string name="void_sudah_ada_retur">Transaksi ini sudah ada retur, jadi tidak bisa di-void. Pakai retur untuk sisanya.</string>
+    <string name="void_retur_butuh_shift">Buka shift dulu: uang tunai pengembalian harus tercatat keluar dari laci shift Anda.</string>
     <string name="retur_judul">Retur</string>
     <string name="retur_berhasil">Retur berhasil dicatat.</string>
     <string name="retur_berhasil_nominal">Retur berhasil. Uang kembali %1$s.</string>
@@ -1222,7 +1223,7 @@
     <string name="shift_modal_awal_singkat">Modal awal</string>
     <string name="shift_penjualan_tunai">Penjualan tunai</string>
     <string name="shift_kas_masuk_termasuk">Kas masuk (termasuk cicilan kasbon tunai)</string>
-    <string name="shift_retur_tunai">Retur tunai</string>
+    <string name="shift_retur_tunai">Retur/void tunai</string>
     <string name="shift_non_tunai">Non-tunai (tidak masuk laci):</string>
     <string name="shift_jumlah_transaksi">%1$d transaksi di shift ini</string>
     <string name="shift_hitung_pecahan">Hitung per pecahan uang</string>

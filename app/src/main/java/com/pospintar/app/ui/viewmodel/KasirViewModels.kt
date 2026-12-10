@@ -908,6 +908,7 @@ class StrukViewModel(
             HasilVoidRetur.ButuhPinPemilik -> Pesan(R.string.retur_butuh_pemilik)
             HasilVoidRetur.TidakDitemukan -> Pesan(R.string.kasir_tidak_ditemukan)
             HasilVoidRetur.SudahAdaPembayaran -> Pesan(R.string.meja_batal_sudah_dibayar)
+            HasilVoidRetur.TanpaShift -> Pesan(R.string.void_retur_butuh_shift)
             null -> Pesan(R.string.galat_umum)
         }
     }

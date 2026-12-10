@@ -243,7 +243,11 @@ interface ShiftDao {
     suspend fun ambilKas(id: String): CashMovement?
 
     // --- Agregasi tutup shift (T17.4, R26-AC3) ---
-    /** Penjualan tunai bersih shift = Σ (jumlah − kembalian) Payment CASH SUCCESS. */
+    /**
+     * Uang tunai yang diterima di laci selama shift = Σ (jumlah − kembalian) Payment CASH SUCCESS,
+     * termasuk transaksi yang kemudian di-void: uangnya memang masuk di shift ini. Uang yang
+     * dikembalikan karena void/retur dikurangkan lewat [returShift] di shift pelaku void/retur (C1).
+     */
     @Query(
         "SELECT COALESCE(SUM(p.jumlah - p.kembalian), 0) FROM payments p JOIN orders o ON o.id = p.orderId " +
             "WHERE o.shiftId = :shiftId AND p.metode = 'CASH' AND p.status = 'SUCCESS' " +
@@ -264,18 +268,22 @@ interface ShiftDao {
     )
     suspend fun kasKeluarShift(shiftId: String): Long
 
-    /** Uang retur tunai yang keluar dari laci selama shift (CashMovement OUT ber-refId Order). */
+    /**
+     * Uang retur dan void tunai yang keluar dari laci selama shift (CashMovement OUT ber-refId
+     * Order; alasan berawalan "Retur " atau "Void "), C1.
+     */
     @Query(
         "SELECT COALESCE(SUM(jumlah), 0) FROM cash_movements WHERE shiftId = :shiftId AND jenis = 'OUT' " +
             "AND refId IS NOT NULL AND deletedAt IS NULL"
     )
     suspend fun returShift(shiftId: String): Long
 
-    /** Penjualan bersih per metode selama shift (T17.5). */
+    /** Penjualan bersih per metode selama shift (T17.5); transaksi VOID tidak dihitung (C1). */
     @Query(
         "SELECT p.metode AS metode, COALESCE(SUM(p.jumlah - p.kembalian), 0) AS total FROM payments p " +
             "JOIN orders o ON o.id = p.orderId WHERE o.shiftId = :shiftId AND p.status = 'SUCCESS' " +
-            "AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL AND o.deletedAt IS NULL GROUP BY p.metode"
+            "AND p.dikembalikanPada IS NULL AND p.deletedAt IS NULL AND o.deletedAt IS NULL " +
+            "AND o.status != 'VOID' GROUP BY p.metode"
     )
     suspend fun penjualanPerMetodeShift(shiftId: String): List<KasPerMetode>
 

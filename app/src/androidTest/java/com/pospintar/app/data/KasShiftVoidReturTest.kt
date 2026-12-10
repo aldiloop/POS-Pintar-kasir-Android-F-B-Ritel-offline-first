@@ -1,0 +1,102 @@
+package com.pospintar.app.data
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pospintar.app.Repositori
+import com.pospintar.app.data.repository.HasilCheckout
+import com.pospintar.app.data.repository.HasilShift
+import com.pospintar.app.data.repository.HasilVoidRetur
+import com.pospintar.app.util.KredensialStore
+import com.pospintar.app.util.LayananKodePemulihan
+import com.pospintar.app.util.LayananPin
+import com.pospintar.app.util.Pbkdf2PinHasher
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Regresi C1 di Room: void transaksi tunai mengurangi kas seharusnya shift pelaku void
+ * (CashMovement OUT ber-refId lewat ShiftDao.returShift), dan penjualan per metode shift tidak
+ * lagi memuat transaksi VOID. Data sintetis, database uji terpisah dari aplikasi.
+ */
+@RunWith(AndroidJUnit4::class)
+class KasShiftVoidReturTest {
+    private val namaDb = "uji-kas-void.db"
+    private var db: AppDatabase? = null
+    private var fileSetelan: File? = null
+    private val o = "o-uji"
+
+    @After
+    fun tutup() {
+        db?.close()
+        UjiAkunSintetis.hapusDb(namaDb)
+        fileSetelan?.delete()
+    }
+
+    private suspend fun siapkan(): Pair<Repositori, AppDatabase> {
+        val d = UjiAkunSintetis.bukaDb(namaDb).also { db = it }
+        val f = File(UjiAkunSintetis.konteks().cacheDir, "uji-kas-${System.nanoTime()}.preferences_pb").also { fileSetelan = it }
+        val setelan = SettingsStore(PreferenceDataStoreFactory.create(produceFile = { f }))
+        val kred = KredensialStore(SecureStoreMemori())
+        val hasher = Pbkdf2PinHasher(iterasi = 100_000)
+        val repo = Repositori(
+            d, setelan, SecureStoreMemori(), hasher, kred, LayananPin(kred, hasher), LayananKodePemulihan(kred, hasher),
+            sesiPelaku = { null },
+        )
+        d.outletDao().insert(Outlet(id = o, nama = "Toko Uji", kodeStruk = "UJI", mode = ModeUsaha.RETAIL, createdAt = 1L, updatedAt = 1L))
+        d.userDao().upsert(UjiAkunSintetis.user("kasir-1", Peran.CASHIER, outletId = o))
+        d.userDao().upsert(UjiAkunSintetis.user("mgr-1", Peran.MANAGER, outletId = o))
+        d.produkDao().upsertKategori(Category(id = "k1", outletId = o, nama = "Umum", createdAt = 1L, updatedAt = 1L))
+        d.produkDao().upsert(Product(id = "p1", outletId = o, categoryId = "k1", nama = "Barang Uji", hargaJual = 50_000, stokAwal = 10, stok = 10, createdAt = 1L, updatedAt = 1L))
+        return repo to d
+    }
+
+    private suspend fun bill(d: AppDatabase, id: String) {
+        d.orderDao().upsertOrder(Order(id = id, outletId = o, kasirId = "kasir-1", status = StatusOrder.OPEN, subtotal = 50_000, total = 50_000, createdAt = 2L, updatedAt = 2L))
+        d.orderDao().upsertItem(OrderItem(id = "it-$id", outletId = o, orderId = id, productId = "p1", namaSnapshot = "Barang Uji", hargaSnapshot = 50_000, hppSnapshot = 0, qty = 1, createdAt = 2L, updatedAt = 2L))
+    }
+
+    @Test
+    fun c1VoidDiShiftYangSamaKasSeharusnyaKembaliKeModal() = runBlocking {
+        val (repo, d) = siapkan()
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "kasir-1", 100_000))
+        val shift = repo.shift.shiftTerbuka(o, "kasir-1")!!
+        bill(d, "A")
+        assertTrue(repo.kasir.checkout.bayarTunai("A", "kasir-1", 100_000, false) is HasilCheckout.Berhasil)
+        assertEquals(150_000L, repo.shift.hitungKasSeharusnya(shift.id))
+
+        assertEquals(HasilVoidRetur.Berhasil, repo.kasir.checkout.void("A", "kasir-1", "mgr-1", "salah input"))
+
+        assertEquals(100_000L, repo.shift.hitungKasSeharusnya(shift.id))
+        val ringkasan = repo.shift.ringkasanShift(shift.id)!!
+        assertEquals(50_000L, ringkasan.retur)
+        assertEquals(0, ringkasan.jumlahTransaksi)
+        assertTrue(ringkasan.penjualanPerMetode.none { it.total != 0L })
+        assertTrue(d.orderDao().ambilPayment("A").all { it.dikembalikanPada == null })
+    }
+
+    @Test
+    fun c1VoidDiShiftBerikutnyaMengurangiShiftPelaku() = runBlocking {
+        val (repo, d) = siapkan()
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "kasir-1", 0))
+        val lama = repo.shift.shiftTerbuka(o, "kasir-1")!!
+        bill(d, "A")
+        assertTrue(repo.kasir.checkout.bayarTunai("A", "kasir-1", 50_000, false) is HasilCheckout.Berhasil)
+        assertEquals(HasilShift.Berhasil, repo.shift.tutupShift(lama.id, 50_000))
+
+        assertEquals(HasilVoidRetur.TanpaShift, repo.kasir.checkout.void("A", "mgr-1", null, "dibatalkan"))
+        assertEquals(StatusOrder.PAID, d.orderDao().ambilOrder("A")!!.status)
+
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "mgr-1", 200_000))
+        val baru = repo.shift.shiftTerbuka(o, "mgr-1")!!
+        assertEquals(HasilVoidRetur.Berhasil, repo.kasir.checkout.void("A", "mgr-1", null, "dibatalkan"))
+
+        assertEquals(150_000L, repo.shift.hitungKasSeharusnya(baru.id))
+        // Shift penerima uang tetap 50.000 (uang memang masuk di shift itu).
+        assertEquals(50_000L, repo.shift.hitungKasSeharusnya(lama.id))
+    }
+}
