@@ -153,8 +153,16 @@ interface SyncDao {
     @Insert
     suspend fun antrekan(item: SyncQueue): Long
 
-    @Query("SELECT * FROM sync_queue ORDER BY id LIMIT :batas")
+    /**
+     * Batch kirim berikutnya (FIFO). Entri yang ditolak server ("diparkir", `terakhirError`
+     * berawalan `DITOLAK:`) dilewati agar tidak menahan antrean di belakangnya (R43-AC2).
+     */
+    @Query("SELECT * FROM sync_queue WHERE terakhirError IS NULL OR terakhirError NOT LIKE 'DITOLAK:%' ORDER BY id LIMIT :batas")
     suspend fun ambilBatch(batas: Int): List<SyncQueue>
+
+    /** Semua entri antrean, termasuk yang diparkir (untuk cek duplikasi pendaftaran awal). */
+    @Query("SELECT * FROM sync_queue ORDER BY id")
+    suspend fun ambilSemua(): List<SyncQueue>
 
     @Query("DELETE FROM sync_queue WHERE id IN (:ids)")
     suspend fun hapus(ids: List<Long>)
@@ -163,8 +171,24 @@ interface SyncDao {
     @Query("UPDATE sync_queue SET percobaan = percobaan + 1, terakhirError = :error WHERE id = :id")
     suspend fun tambahPercobaan(id: Long, error: String)
 
-    @Query("SELECT COUNT(*) FROM sync_queue")
+    /** Jumlah entri yang masih akan dikirim (tidak termasuk yang ditolak server). */
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE terakhirError IS NULL OR terakhirError NOT LIKE 'DITOLAK:%'")
     fun observeJumlahPending(): Flow<Int>
+
+    /** Jumlah entri yang ditolak server dan diparkir (R44-AC5). */
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE terakhirError LIKE 'DITOLAK:%'")
+    fun observeJumlahDitolak(): Flow<Int>
+
+    /** Alasan penolakan entri parkir terbaru (berawalan `DITOLAK: `), null bila tidak ada. */
+    @Query("SELECT terakhirError FROM sync_queue WHERE terakhirError LIKE 'DITOLAK:%' ORDER BY id DESC LIMIT 1")
+    fun observeAlasanDitolakTerakhir(): Flow<String?>
+
+    /**
+     * Kembalikan semua entri parkir ke antrean kirim (tombol "Kirim ulang yang ditolak"):
+     * error dihapus dan percobaan diulang dari 0. Mengembalikan jumlah entri yang diubah.
+     */
+    @Query("UPDATE sync_queue SET terakhirError = NULL, percobaan = 0 WHERE terakhirError LIKE 'DITOLAK:%'")
+    suspend fun kirimUlangDitolak(): Int
 
     @Query("SELECT * FROM sync_cursors WHERE outletId = :outletId")
     suspend fun ambilCursor(outletId: String): SyncCursor?

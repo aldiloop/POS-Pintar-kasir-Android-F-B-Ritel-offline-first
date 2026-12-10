@@ -342,6 +342,12 @@
     <string name="sync_menunggu_label">Menunggu dikirim</string>
     <string name="sync_terakhir_label">Terakhir berhasil</string>
     <string name="sync_ditolak_label">Ditolak server</string>
+    <string name="sync_ditolak_alasan">Alasan terakhir: %1$s</string>
+    <string name="sync_ditolak_petunjuk">Perubahan yang ditolak tidak dikirim ulang otomatis. Perbaiki datanya bila perlu, lalu kirim ulang.</string>
+    <string name="sync_kirim_ulang_ditolak">Kirim ulang yang ditolak</string>
+    <string name="sync_kirim_ulang_selesai">Perubahan yang ditolak dimasukkan lagi ke antrean kirim.</string>
+    <string name="sync_kirim_ulang_gagal">Gagal memasukkan ulang perubahan yang ditolak. Coba lagi.</string>
+    <string name="sync_kirim_ulang_tidak_boleh">Hanya Owner yang dapat mengirim ulang perubahan yang ditolak.</string>
     <string name="sync_belum_pernah_label">Belum pernah</string>
     <string name="sync_buat_backup">Buat Backup</string>
     <string name="sync_aktif_singkat">Sinkronisasi aktif.</string>

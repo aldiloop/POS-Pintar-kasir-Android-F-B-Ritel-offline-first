@@ -8,6 +8,7 @@ import com.pospintar.app.data.Peran
 import com.pospintar.app.data.Permission
 import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.sync.HasilTesKoneksi
+import com.pospintar.app.sync.PemrosesAntrean
 import com.pospintar.app.sync.PendaftaranAwal
 import com.pospintar.app.sync.RestSyncApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ data class SinkronisasiState(
     /** Jumlah entri yang didaftarkan push awal (T10A.10); null = belum pernah diaktifkan. */
     val jumlahDidaftarkan: Int? = null,
     val tampilHapus: Boolean = false,
+    val sedangKirimUlang: Boolean = false,
     val pesan: Int? = null,
 )
 
@@ -40,6 +42,8 @@ data class SinkronisasiStatus(
     val syncTerakhir: Long?,
     val jumlahPending: Int,
     val jumlahDitolak: Int,
+    /** Alasan penolakan terbaru dari server (tanpa awalan "DITOLAK: "), null bila tidak ada. */
+    val alasanDitolak: String? = null,
 )
 
 /**
@@ -63,13 +67,18 @@ class SinkronisasiViewModel(private val container: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(SinkronisasiState())
     val state: StateFlow<SinkronisasiState> = _state.asStateFlow()
 
+    // Jumlah ditolak + alasan dibaca langsung dari antrean (entri diparkir, R44-AC5).
     val status: StateFlow<SinkronisasiStatus> = kotlinx.coroutines.flow.combine(
         settings.syncStatusTerakhir,
         settings.syncTerakhir,
         container.repositori.db.syncDao().observeJumlahPending(),
-        settings.syncDitolakTerakhir,
-    ) { statusTerakhir, syncTerakhir, pending, ditolak ->
-        SinkronisasiStatus(statusTerakhir, syncTerakhir, pending, ditolak)
+        container.repositori.db.syncDao().observeJumlahDitolak(),
+        container.repositori.db.syncDao().observeAlasanDitolakTerakhir(),
+    ) { statusTerakhir, syncTerakhir, pending, ditolak, alasan ->
+        SinkronisasiStatus(
+            statusTerakhir, syncTerakhir, pending, ditolak,
+            alasan?.removePrefix(PemrosesAntrean.AWALAN_DITOLAK)?.trim()?.takeIf { it.isNotEmpty() },
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SinkronisasiStatus(null, null, 0, 0))
 
     init {
@@ -169,6 +178,28 @@ class SinkronisasiViewModel(private val container: AppContainer) : ViewModel() {
 
     fun sinkronkanSekarang() {
         container.jadwalkanSyncSekali()
+    }
+
+    /**
+     * Kembalikan entri yang ditolak server ke antrean kirim, lalu jalankan sync (R43-AC2).
+     * Hanya Owner (RoleGuard PENGATURAN_SINKRONISASI).
+     */
+    fun kirimUlangDitolak() {
+        if (!boleh(Permission.PENGATURAN_SINKRONISASI)) {
+            _state.update { it.copy(pesan = R.string.sync_kirim_ulang_tidak_boleh) }
+            return
+        }
+        if (_state.value.sedangKirimUlang) return
+        _state.update { it.copy(sedangKirimUlang = true) }
+        viewModelScope.launch {
+            try {
+                container.repositori.db.syncDao().kirimUlangDitolak()
+                container.jadwalkanSyncSekali()
+                _state.update { it.copy(sedangKirimUlang = false, pesan = R.string.sync_kirim_ulang_selesai) }
+            } catch (e: Exception) {
+                _state.update { it.copy(sedangKirimUlang = false, pesan = R.string.sync_kirim_ulang_gagal) }
+            }
+        }
     }
 
     /** Hapus konfigurasi → kembali ke NoOp tanpa menghapus data lokal (R44-AC3). */

@@ -61,7 +61,7 @@ sealed interface HasilTesKoneksi {
 class RestSyncApi(
     private val http: HttpClient,
     private val konfigurasi: KonfigurasiSync,
-) : SyncApi {
+) : SyncApi, SumberPull {
 
     private fun header(): Map<String, String> = mapOf(
         "Authorization" to "Bearer ${konfigurasi.token}",
@@ -171,7 +171,7 @@ class RestSyncApi(
     }
 
     /** GET /v1/sync/pull (R43-AC1, AC4). Cursor null = tarik dari awal. */
-    suspend fun pull(outletId: String, cursor: String?, limit: Int = 500): HasilPull {
+    override suspend fun pull(outletId: String, cursor: String?, limit: Int): HasilPull {
         val query = buildString {
             append("/v1/sync/pull?outletId=").append(urlEncode(outletId))
             append("&limit=").append(limit.coerceIn(1, 500))

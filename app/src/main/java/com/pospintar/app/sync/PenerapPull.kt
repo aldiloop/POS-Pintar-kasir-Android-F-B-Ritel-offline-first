@@ -80,17 +80,17 @@ data class HasilTerap(
  * - Produk dengan angka harga/biaya/stok di luar rentang aman ditolak utuh, tidak dipotong
  *   ([AturanPull.produkAngkaValid]).
  */
-class PenerapPull(private val db: AppDatabase) {
+class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
 
-    suspend fun daftarOutletIds(): List<String> = db.outletDao().daftarId()
+    override suspend fun daftarOutletIds(): List<String> = db.outletDao().daftarId()
 
-    suspend fun ambilCursor(outletId: String): SyncCursor? = db.syncDao().ambilCursor(outletId)
+    override suspend fun ambilCursor(outletId: String): SyncCursor? = db.syncDao().ambilCursor(outletId)
 
-    suspend fun simpanCursor(outletId: String, cursor: String?, waktu: Long) {
+    override suspend fun simpanCursor(outletId: String, cursor: String?, waktu: Long) {
         db.syncDao().simpanCursor(SyncCursor(outletId, cursor, waktu))
     }
 
-    suspend fun terapkan(outletId: String, batch: List<PerubahanSync>, jamSekarang: Long): HasilTerap {
+    override suspend fun terapkan(outletId: String, batch: List<PerubahanSync>, jamSekarang: Long): HasilTerap {
         var diterapkan = 0
         var dilewati = 0
         val produkTerpengaruh = mutableSetOf<String>()

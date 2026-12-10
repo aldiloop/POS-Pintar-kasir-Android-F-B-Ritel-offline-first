@@ -16,13 +16,20 @@ import org.junit.Test
  */
 class PemrosesAntreanTest {
 
-    private class AksesPalsu(awal: List<SyncQueue>) : AksesAntrean {
+    /**
+     * Meniru SyncDao: entri dengan error berawalan "DITOLAK:" diparkir (tidak diambil lagi).
+     * [hormatiParkir] = false meniru penyimpanan yang tidak maju (untuk test pengaman putaran).
+     */
+    private class AksesPalsu(awal: List<SyncQueue>, val hormatiParkir: Boolean = true) : AksesAntrean {
         val antrean = awal.toMutableList()
         val percobaan = mutableMapOf<Long, Int>()
         val errorTerakhir = mutableMapOf<Long, String>()
         val ditandai = mutableListOf<Triple<String, String, Long>>()
 
-        override suspend fun ambilBatch(batas: Int): List<SyncQueue> = antrean.take(batas)
+        override suspend fun ambilBatch(batas: Int): List<SyncQueue> = antrean
+            .filter { !hormatiParkir || errorTerakhir[it.id]?.startsWith("DITOLAK:") != true }
+            .take(batas)
+
         override suspend fun hapus(ids: List<Long>) {
             antrean.removeAll { it.id in ids }
         }
@@ -31,6 +38,20 @@ class PemrosesAntreanTest {
             percobaan[id] = (percobaan[id] ?: 0) + 1
             errorTerakhir[id] = error
         }
+
+        override suspend fun tandaiDitolak(id: Long, alasan: String) = tambahPercobaan(id, alasan)
+
+        /** Meniru SyncDao.kirimUlangDitolak. */
+        fun kirimUlangDitolak() {
+            for ((id, e) in errorTerakhir.toMap()) {
+                if (e.startsWith("DITOLAK:")) {
+                    errorTerakhir.remove(id)
+                    percobaan[id] = 0
+                }
+            }
+        }
+
+        fun diparkir() = antrean.filter { errorTerakhir[it.id]?.startsWith("DITOLAK:") == true }
 
         override suspend fun tandaiSynced(entityType: String, entityId: String, updatedAt: Long) {
             ditandai += Triple(entityType, entityId, updatedAt)
@@ -81,8 +102,113 @@ class PemrosesAntreanTest {
         val hasil = prosesDengan(akses, FakeSyncApi().apply { aturGagalPermanen("401 token kedaluwarsa") })
         assertEquals(0, hasil.terkirim)
         assertFalse(hasil.gagalSementara)
+        assertTrue(hasil.tokenDitolak)
         assertEquals(1, akses.antrean.size)
         assertTrue(akses.errorTerakhir[1]!!.startsWith("PERMANEN:"))
+    }
+
+    /** Server menolak sebagian: yang diterima per batch, yang berawalan "tolak-" ditolak. */
+    private fun apiTolakAwalan() = FakeSyncApi { batch ->
+        val (tolak, terima) = batch.partition { it.entityId.startsWith("tolak-") }
+        if (tolak.isEmpty()) HasilKirim.Berhasil
+        else HasilKirim.Sebagian(terima.map { it.entityId }, tolak.associate { it.entityId to "Validasi gagal." })
+    }
+
+    @Test fun ditolakDiKepalaAntreanTidakMenahanEntriLain() {
+        // Kode lama berhenti setelah batch pertama yang Sebagian dan mengambil ulang entri yang
+        // ditolak di kepala antrean selamanya: hanya 199 terkirim, 51 tertahan.
+        val semua = listOf(entri(1, "tolak-1")) + (2L..250L).map { entri(it) }
+        val akses = AksesPalsu(semua)
+        val api = apiTolakAwalan()
+        val hasil = prosesDengan(akses, api)
+        assertEquals(249, hasil.terkirim)
+        assertEquals(1, hasil.ditolak)
+        assertFalse(hasil.gagalSementara)
+        assertEquals(listOf(1L), akses.antrean.map { it.id })
+        assertEquals(1, akses.percobaan[1])
+        assertTrue(akses.errorTerakhir[1]!!.startsWith(PemrosesAntrean.AWALAN_DITOLAK))
+        assertTrue(akses.errorTerakhir[1]!!.contains("Validasi gagal."))
+
+        // Proses kedua: entri parkir tidak dikirim ulang, percobaan tidak naik.
+        val jumlahKirim = api.terkirim.size
+        val kedua = prosesDengan(akses, api)
+        assertEquals(0, kedua.terkirim)
+        assertEquals(0, kedua.ditolak)
+        assertEquals(jumlahKirim, api.terkirim.size)
+        assertEquals(1, akses.percobaan[1])
+    }
+
+    @Test fun kirimUlangDitolakMengembalikanEntriKeAntrean() {
+        val akses = AksesPalsu(listOf(entri(1, "tolak-1"), entri(2)))
+        val api = apiTolakAwalan()
+        prosesDengan(akses, api)
+        assertEquals(1, akses.diparkir().size)
+        akses.kirimUlangDitolak()
+        assertTrue(akses.diparkir().isEmpty())
+        val sebelum = api.terkirim.size
+        val hasil = prosesDengan(akses, api)
+        assertEquals(sebelum + 1, api.terkirim.size)
+        assertEquals("tolak-1", api.terkirim.last().single().entityId)
+        assertEquals(1, hasil.ditolak)
+    }
+
+    @Test fun seluruhBatchDitolakBerhentiDiBatchItu() {
+        // Penolakan menyeluruh (misal 4xx untuk seluruh request) tidak memarkir semua antrean
+        // dalam satu kali jalan; sisanya menunggu jalan berikutnya.
+        val akses = AksesPalsu((1L..250L).map { entri(it, "tolak-$it") })
+        val api = apiTolakAwalan()
+        val hasil = prosesDengan(akses, api)
+        assertEquals(1, api.terkirim.size)
+        assertEquals(PemrosesAntrean.BATAS_BATCH, hasil.ditolak)
+        assertEquals(250, akses.antrean.size)
+        assertEquals(PemrosesAntrean.BATAS_BATCH, akses.diparkir().size)
+        // Jalan berikutnya memproses sisanya, bukan mengulang yang sudah diparkir.
+        val kedua = prosesDengan(akses, api)
+        assertEquals(50, kedua.ditolak)
+        assertEquals(50, api.terkirim[1].size)
+    }
+
+    @Test fun entriTakDisebutServerDipertahankanSebagaiGagalSementara() {
+        val akses = AksesPalsu(listOf(entri(1, "e1"), entri(2, "e2")))
+        val api = FakeSyncApi { HasilKirim.Sebagian(listOf("e1"), emptyMap()) }
+        val hasil = prosesDengan(akses, api)
+        assertEquals(1, hasil.terkirim)
+        assertTrue(hasil.gagalSementara)
+        assertEquals(1, api.terkirim.size)
+        assertEquals(listOf(2L), akses.antrean.map { it.id })
+        assertEquals(1, akses.percobaan[2])
+        assertTrue(akses.diparkir().isEmpty())
+    }
+
+    @Test fun penyimpananTidakMajuTidakBerputarSelamanya() {
+        val akses = AksesPalsu(listOf(entri(1, "tolak-1"), entri(2)), hormatiParkir = false)
+        val api = apiTolakAwalan()
+        val hasil = prosesDengan(akses, api)
+        assertTrue(hasil.gagalSementara)
+        assertEquals(1, api.terkirim.size)
+    }
+
+    @Test fun tokenDitolakTidakMenghapusApaPun() {
+        val akses = AksesPalsu((1L..3L).map { entri(it) })
+        val api = FakeSyncApi().apply { aturGagalPermanen("Token ditolak server.") }
+        val hasil = prosesDengan(akses, api)
+        assertTrue(hasil.tokenDitolak)
+        assertFalse(hasil.gagalSementara)
+        assertEquals(3, akses.antrean.size)
+        assertTrue(akses.ditandai.isEmpty())
+        assertTrue(akses.diparkir().isEmpty())
+        assertEquals(1, api.terkirim.size)
+    }
+
+    @Test fun ujungKeUjungDenganFakeSyncServer() {
+        val server = FakeSyncServer()
+        val api = RestSyncApi(server, KonfigurasiSync("https://contoh.test", "token-oke", "dev-1", "A1"))
+        val akses = AksesPalsu(listOf(entri(1, "tolak-1")) + (2L..5L).map { entri(it) })
+        val hasil = prosesDengan(akses, api)
+        assertEquals(4, hasil.terkirim)
+        assertEquals(1, hasil.ditolak)
+        assertEquals(4, server.rekaman.size)
+        assertEquals(listOf(1L), akses.diparkir().map { it.id })
     }
 
     @Test fun dilewatiTidakMenghapusApaPun() {

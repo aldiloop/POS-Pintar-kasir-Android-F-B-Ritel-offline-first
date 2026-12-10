@@ -28,6 +28,13 @@ interface AksesAntrean {
     suspend fun tambahPercobaan(id: Long, error: String)
 
     /**
+     * Parkir entri yang ditolak server: percobaan +1 dan `terakhirError` = [alasan] (wajib
+     * berawalan [PemrosesAntrean.AWALAN_DITOLAK]). Entri parkir tidak diambil lagi oleh
+     * [ambilBatch] sampai Owner menekan "Kirim ulang yang ditolak" (R43-AC2).
+     */
+    suspend fun tandaiDitolak(id: Long, alasan: String)
+
+    /**
      * Tandai record sumber SYNCED setelah push sukses (T10.4). Guard `updatedAt`: bila record
      * diedit sesudah antrean dibuat, tandanya tidak berubah (tetap PENDING + antrean baru).
      */
@@ -39,6 +46,7 @@ class RoomAksesAntrean(private val db: AppDatabase) : AksesAntrean {
     override suspend fun ambilBatch(batas: Int) = dao.ambilBatch(batas)
     override suspend fun hapus(ids: List<Long>) = dao.hapus(ids)
     override suspend fun tambahPercobaan(id: Long, error: String) = dao.tambahPercobaan(id, error)
+    override suspend fun tandaiDitolak(id: Long, alasan: String) = dao.tambahPercobaan(id, alasan)
 
     override suspend fun tandaiSynced(entityType: String, entityId: String, updatedAt: Long) {
         when (entityType) {
@@ -62,23 +70,39 @@ class RoomAksesAntrean(private val db: AppDatabase) : AksesAntrean {
     }
 }
 
-/** Ringkasan satu kali proses antrean (untuk log + unit test). */
+/**
+ * Ringkasan satu kali proses antrean (untuk status di Pengaturan, log, dan unit test).
+ *
+ * - [ditolak]: jumlah entri yang ditolak server pada proses ini dan diparkir (R43-AC2).
+ * - [tokenDitolak]: server menjawab 401/403 ([HasilKirim.Permanen]); sync berhenti tanpa
+ *   retry otomatis sampai token diperbarui Owner.
+ */
 data class RingkasanProses(
     val terkirim: Int,
     val dilewati: Boolean,
     val gagalSementara: Boolean,
+    val ditolak: Int = 0,
+    val tokenDitolak: Boolean = false,
 )
 
 /**
  * Logika pengiriman antrean, tanpa ketergantungan Android (T10.2).
  *
  * - Batch diambil 200 entri sekali jalan (R43-AC2), diurutkan id (FIFO).
- * - Hanya dihapus dari antrean bila server menjawab [HasilKirim.Berhasil].
+ * - [HasilKirim.Berhasil]: semua entri ditandai SYNCED lalu dihapus, lanjut batch berikutnya.
+ * - [HasilKirim.Sebagian]: yang diterima ditandai SYNCED lalu dihapus; yang ditolak diparkir
+ *   ([AksesAntrean.tandaiDitolak], alasan berawalan [AWALAN_DITOLAK]) sehingga tidak menahan
+ *   entri di belakangnya. Entri yang tidak disebut server (tidak diterima, tidak ditolak)
+ *   dicatat percobaannya dan proses berhenti sebagai gagal sementara. Bila ada yang diterima,
+ *   proses lanjut ke batch berikutnya; bila seluruh batch ditolak, proses berhenti di sini
+ *   (penolakan menyeluruh biasanya sistematis, jadi tidak memarkir seluruh antrean sekaligus).
  * - Gagal sementara: `percobaan` +1 dan pesan error dicatat, entri dipertahankan untuk retry
  *   berikutnya (backoff ditangani WorkManager).
- * - Gagal permanen: entri dipertahankan apa adanya (tidak dihapus diam-diam) dan proses
- *   berhenti agar tidak membanjiri server dengan request yang pasti ditolak.
+ * - Gagal permanen (token ditolak): entri dipertahankan apa adanya (tidak dihapus diam-diam),
+ *   proses berhenti dan [RingkasanProses.tokenDitolak] = true.
  * - [HasilKirim.Dilewati] (NoOp, belum ada server): tidak ada yang dihapus, tidak ada retry.
+ * - Pengaman: bila batch berikutnya memuat entri yang sudah diproses pada putaran ini (artinya
+ *   penyimpanan tidak maju), proses berhenti sebagai gagal sementara, bukan berputar tanpa akhir.
  */
 class PemrosesAntrean(
     private val akses: AksesAntrean,
@@ -86,9 +110,15 @@ class PemrosesAntrean(
 ) {
     suspend fun proses(): RingkasanProses {
         var terkirim = 0
+        var ditolak = 0
+        val sudahDiproses = HashSet<Long>()
+        fun ringkas(dilewati: Boolean = false, gagalSementara: Boolean = false, tokenDitolak: Boolean = false) =
+            RingkasanProses(terkirim, dilewati, gagalSementara, ditolak, tokenDitolak)
         while (true) {
             val batch = akses.ambilBatch(BATAS_BATCH)
-            if (batch.isEmpty()) return RingkasanProses(terkirim, dilewati = false, gagalSementara = false)
+            if (batch.isEmpty()) return ringkas()
+            if (batch.any { it.id in sudahDiproses }) return ringkas(gagalSementara = true)
+            batch.forEach { sudahDiproses += it.id }
             when (val hasil = api.kirimBatch(batch)) {
                 is HasilKirim.Berhasil -> {
                     // Tandai dulu, hapus antrean sesudahnya: bila proses mati di tengah, kirim
@@ -99,27 +129,34 @@ class PemrosesAntrean(
                     terkirim += batch.size
                 }
                 is HasilKirim.Sebagian -> {
-                    // Yang diterima: SYNCED lalu hapus. Yang ditolak: catat alasan + percobaan.
                     val diterima = batch.filter { hasil.diterima.contains(it.entityId) }
                     for (item in diterima) akses.tandaiSynced(item.entityType, item.entityId, item.updatedAt)
                     akses.hapus(diterima.map { it.id })
                     terkirim += diterima.size
+                    val idDiterima = diterima.map { it.id }.toSet()
+                    var adaTakDijawab = false
                     for (item in batch) {
-                        val alasan = hasil.ditolak[item.entityId] ?: continue
-                        akses.tambahPercobaan(item.id, "DITOLAK: $alasan".take(200))
+                        if (item.id in idDiterima) continue
+                        val alasan = hasil.ditolak[item.entityId]
+                        if (alasan != null) {
+                            akses.tandaiDitolak(item.id, (AWALAN_DITOLAK + alasan).take(200))
+                            ditolak++
+                        } else {
+                            akses.tambahPercobaan(item.id, PESAN_TAK_DIJAWAB)
+                            adaTakDijawab = true
+                        }
                     }
-                    // Berhenti di batch ini: penolakan server biasanya sistematis (validasi),
-                    // mengulang batch berikutnya tanpa jeda hanya menambah beban.
-                    return RingkasanProses(terkirim, dilewati = false, gagalSementara = false)
+                    if (adaTakDijawab) return ringkas(gagalSementara = true)
+                    if (diterima.isEmpty()) return ringkas()
                 }
-                is HasilKirim.Dilewati -> return RingkasanProses(terkirim, dilewati = true, gagalSementara = false)
+                is HasilKirim.Dilewati -> return ringkas(dilewati = true)
                 is HasilKirim.Sementara -> {
                     for (item in batch) akses.tambahPercobaan(item.id, hasil.pesan.take(200))
-                    return RingkasanProses(terkirim, dilewati = false, gagalSementara = true)
+                    return ringkas(gagalSementara = true)
                 }
                 is HasilKirim.Permanen -> {
                     for (item in batch) akses.tambahPercobaan(item.id, "PERMANEN: ${hasil.pesan}".take(200))
-                    return RingkasanProses(terkirim, dilewati = false, gagalSementara = false)
+                    return ringkas(tokenDitolak = true)
                 }
             }
         }
@@ -128,6 +165,15 @@ class PemrosesAntrean(
     companion object {
         /** Ukuran batch push (R43-AC2). */
         const val BATAS_BATCH = 200
+
+        /**
+         * Awalan `terakhirError` untuk entri yang ditolak server (diparkir). Harus konsisten
+         * dengan literal `'DITOLAK:%'` di query `SyncDao`.
+         */
+        const val AWALAN_DITOLAK = "DITOLAK: "
+
+        /** Error untuk entri yang tidak disebut server di jawaban push (dikirim ulang nanti). */
+        const val PESAN_TAK_DIJAWAB = "Tidak dijawab server."
     }
 }
 
@@ -142,6 +188,9 @@ class PemrosesAntrean(
  * - Gagal sementara: Result.retry (backoff eksponensial WorkManager, min 30 detik).
  * - Gagal permanen / DB tidak dapat dibuka: Result.success agar tidak retry tanpa henti;
  *   pemilik memperbaiki lewat Pengaturan, dan kerja periodik berikutnya mencoba lagi.
+ * - Token ditolak saat push (401/403): pull dilewati, status "Token ditolak server.".
+ * - Pull macet (hasMore=true tanpa cursor baru, [SiklusPull]): status gagal, Result.success.
+ * - Ada entri yang ditolak server: entri diparkir, status menyebut jumlah ditolak.
  * - `waktuSyncTerakhir` dicatat hanya bila ada batch yang benar-benar terkirim.
  */
 class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
@@ -158,44 +207,22 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
             return Result.retry()
         }
         var gagalSementara = ringkasan.gagalSementara
-        var tokenDitolak = false
+        // Push 401/403 (R43-AC2): berhenti, tanpa pull dan tanpa retry otomatis sampai token
+        // diperbarui Owner.
+        var tokenDitolak = ringkasan.tokenDitolak
         var jamTidakTepat = false
+        var pullMacet = false
         var pullDiterapkan = 0
         // Pull (T10A.4): hanya bila ada server aktif; push dulu, lalu pull per outlet sampai
         // hasMore=false (R43-AC2). NoOp tidak pull.
-        if (api is RestSyncApi) {
-            val penerap = PenerapPull(db)
+        if (api is RestSyncApi && !tokenDitolak) {
             try {
-                for (outletId in penerap.daftarOutletIds()) {
-                    var cursor = penerap.ambilCursor(outletId)?.cursorPull
-                    var masihAda: Boolean
-                    do {
-                        when (val pull = api.pull(outletId, cursor)) {
-                            is HasilPull.Sukses -> {
-                                val hasil = penerap.terapkan(outletId, pull.perubahan, System.currentTimeMillis())
-                                pullDiterapkan += hasil.diterapkan
-                                // Cursor disimpan hanya setelah batch tersimpan (R43-AC4).
-                                penerap.simpanCursor(outletId, pull.cursorBerikutnya, System.currentTimeMillis())
-                                cursor = pull.cursorBerikutnya
-                                masihAda = pull.masihAda
-                                val serverTime = pull.serverTime
-                                if (serverTime != null &&
-                                    kotlin.math.abs(System.currentTimeMillis() - serverTime) > RestSyncApi.BATAS_SELISIH_JAM_MS
-                                ) {
-                                    jamTidakTepat = true
-                                }
-                            }
-                            HasilPull.TokenDitolak -> {
-                                tokenDitolak = true
-                                masihAda = false
-                            }
-                            is HasilPull.Sementara -> {
-                                gagalSementara = true
-                                masihAda = false
-                            }
-                        }
-                    } while (masihAda)
-                }
+                val pull = SiklusPull(api, PenerapPull(db)).jalankan()
+                pullDiterapkan = pull.diterapkan
+                tokenDitolak = pull.tokenDitolak
+                gagalSementara = gagalSementara || pull.gagalSementara
+                pullMacet = pull.pullMacet
+                jamTidakTepat = pull.jamTidakTepat
             } catch (e: Exception) {
                 gagalSementara = true
             }
@@ -208,12 +235,16 @@ class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorke
         val statusTeks = when {
             tokenDitolak -> "Token ditolak server."
             gagalSementara -> "Gagal: tidak ada internet atau server tidak merespons."
+            pullMacet -> "Gagal: server mengirim data sinkronisasi tidak wajar."
+            ringkasan.ditolak > 0 -> "Sebagian perubahan ditolak server. Lihat jumlah ditolak di layar Sinkronisasi."
+            jamTidakTepat -> "Berhasil — jam HP tidak tepat, cek pengaturan waktu."
             ringkasan.terkirim > 0 || pullDiterapkan > 0 -> "Berhasil"
             else -> null // Tidak ada perubahan: biarkan status sebelumnya.
         }
         if (statusTeks != null) container.settingsStore.setSyncStatus(statusTeks)
-        if (jamTidakTepat) container.settingsStore.setSyncStatus("Berhasil — jam HP tidak tepat, cek pengaturan waktu.")
-        return if (gagalSementara) Result.retry() else Result.success()
+        // Token ditolak dan data pull tidak wajar: Result.success agar tidak retry tanpa henti;
+        // kerja periodik berikutnya mencoba lagi.
+        return if (gagalSementara && !tokenDitolak) Result.retry() else Result.success()
     }
 
     companion object {
