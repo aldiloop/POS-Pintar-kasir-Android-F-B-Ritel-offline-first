@@ -72,9 +72,10 @@ sealed interface HasilPindah {
  * - "Tambah Pesanan" menambah item sebagai ronde baru; "Simpan Ronde" menandai ronde sudah
  *   dikirim ke dapur (R12-AC2, AC3). Stok berkurang saat checkout, bukan saat ronde disimpan
  *   (R12-AC6) — pengurangan stok tetap di [CheckoutUseCase].
- * - Item ronde terkirim hanya boleh dikurangi dengan persetujuan Manager/Owner (PIN dicek di
- *   UI lewat [AuthRepository.setujui]); use case memeriksa peran penyetuju dan mencatat
- *   AuditLog (R12-AC3).
+ * - Item ronde terkirim hanya boleh dikurangi dengan persetujuan Manager/Owner (R12-AC3):
+ *   Kasir memasukkan PIN Manager di UI lewat [AuthRepository.setujui]; Owner/Manager yang
+ *   login menjadi penyetuju sendiri. Use case memeriksa peran penyetuju dan mencatat AuditLog.
+ *   Item yang belum terkirim diubah lewat [KeranjangUseCase] (yang menolak item terkirim).
  * - Bill bertahan di Room (Order OPEN + DiningTable.billAktifId) sehingga selamat dari
  *   restart aplikasi/perangkat (R12-AC5).
  * - Total bill dihitung dengan [pembangunKalkulator] yang sama seperti keranjang dan checkout,
