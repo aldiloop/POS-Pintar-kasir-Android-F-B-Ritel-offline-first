@@ -50,7 +50,12 @@ class VerifikasiWorker(appContext: Context, params: WorkerParameters) : Coroutin
                 if (payment.kedaluwarsaPada != null && payment.kedaluwarsaPada < System.currentTimeMillis() - 24 * 60 * 60 * 1000L) {
                     continue // Lebih dari 24 jam: berhenti memeriksa (R39-AC5).
                 }
-                verifier.cekSekali(payment.id, gateway, payment.dibuatOleh ?: "sistem", izinkanStokMinus)
+                val hasil = verifier.cekSekali(payment.id, gateway, payment.dibuatOleh ?: "sistem", izinkanStokMinus)
+                if (hasil == StatusGateway.SUCCESS) {
+                    // F8: QRIS lunas di luar layar kasir; rapikan meja (idempoten, meja Kosong
+                    // hanya bila tidak ada bill OPEN). Gagal merapikan tidak memicu retry.
+                    runCatching { repo.billMeja.kosongkanMejaUntukOrder(payment.orderId) }
+                }
             }
             for (payment in port.daftarPaymentManualGateway()) {
                 paymentUseCase.rekonsiliasiManual(payment.id, gateway)

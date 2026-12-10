@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
@@ -92,6 +93,7 @@ fun PosNavHost(
     val sesiAktif by navVm.sesiAktif.collectAsStateWithLifecycle()
     var tampilLainnya by remember { mutableStateOf(false) }
     var tampilAkun by remember { mutableStateOf(false) }
+    var tampilKonfirmasiKeluar by remember { mutableStateOf(false) }
     val entriSekarang by navController.currentBackStackEntryAsState()
     val tabAktif = when (entriSekarang?.destination?.route) {
         Rute.KASIR.path -> Rute.KASIR
@@ -451,7 +453,23 @@ fun PosNavHost(
             onGantiPin = { tampilAkun = false; navController.navigate(Rute.GANTI_PIN.path) },
             onBantuan = { tampilAkun = false; navController.navigate(Rute.BANTUAN.path) },
             onKunciLayar = { tampilAkun = false; navVm.kunci() },
-            onKeluar = { tampilAkun = false; navVm.keluar() },
+            onKeluar = { tampilAkun = false; tampilKonfirmasiKeluar = true },
+        )
+    }
+    // F2: keluar akun wajib dikonfirmasi dulu.
+    if (tampilKonfirmasiKeluar) {
+        AlertDialog(
+            onDismissRequest = { tampilKonfirmasiKeluar = false },
+            title = { Text(stringResource(R.string.keluar_konfirmasi_judul)) },
+            text = { Text(stringResource(R.string.keluar_konfirmasi_teks)) },
+            confirmButton = {
+                TextButton(onClick = { tampilKonfirmasiKeluar = false; navVm.keluar() }) {
+                    Text(stringResource(R.string.keluar), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { tampilKonfirmasiKeluar = false }) { Text(stringResource(R.string.batal)) }
+            },
         )
     }
 

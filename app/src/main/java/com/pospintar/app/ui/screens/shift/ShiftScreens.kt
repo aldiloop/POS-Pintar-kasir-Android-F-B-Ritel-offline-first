@@ -73,6 +73,7 @@ import com.pospintar.app.data.PutusanAkun
 import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.User
 import com.pospintar.app.shift.EvaluasiTutupShift
+import com.pospintar.app.ui.screens.auth.namaPeran
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.KaryawanViewModel
 import com.pospintar.app.ui.viewmodel.ShiftViewModel
@@ -260,7 +261,7 @@ fun ShiftScreen(
                                 Card(modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(u.nama, style = MaterialTheme.typography.titleMedium)
-                                        Text(u.peran.name, style = MaterialTheme.typography.bodyMedium)
+                                        Text(namaPeran(u.peran), style = MaterialTheme.typography.bodyMedium)
                                         if (!u.aktif) {
                                             Text(stringResource(R.string.karyawan_nonaktif), color = MaterialTheme.colorScheme.error)
                                         }
@@ -431,9 +432,9 @@ fun ShiftScreen(
                     if (peranAktif == Peran.OWNER) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = peranKasir, onCheckedChange = { peranKasir = true })
-                            Text(Peran.CASHIER.name)
+                            Text(namaPeran(Peran.CASHIER))
                             Checkbox(checked = !peranKasir, onCheckedChange = { peranKasir = false })
-                            Text(Peran.MANAGER.name)
+                            Text(namaPeran(Peran.MANAGER))
                         }
                     }
                 }

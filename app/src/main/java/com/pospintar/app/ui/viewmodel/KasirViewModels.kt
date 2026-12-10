@@ -404,6 +404,27 @@ data class CheckoutState(
 internal fun kembalianBerbedaDariPratinjau(diterima: Long, sisaPratinjau: Long, kembalianAktual: Long): Long? =
     kembalianAktual.takeIf { it != maxOf(0L, diterima - sisaPratinjau) }
 
+/** Kelipatan pembulatan ke atas untuk saran nominal cepat (F4). */
+private val KELIPATAN_SARAN = listOf(5_000L, 10_000L, 50_000L, 100_000L)
+
+/**
+ * F4: saran tombol nominal cepat di checkout tunai. Gabungan pecahan tetap
+ * [CheckoutViewModel.NOMINAL_CEPAT] (tetap tampil walau di bawah sisa, untuk bayar sebagian)
+ * dengan pembulatan sisa ke atas ke kelipatan 5.000/10.000/50.000/100.000 berikutnya.
+ * Pembulatan hanya untuk sisa > 0. Nilai yang sama dengan sisa (sudah ada tombol "Uang pas") dan nilai <= 0 tidak dimasukkan.
+ * Hasil urut naik tanpa duplikat; aman dari overflow untuk sisa sangat besar.
+ */
+internal fun saranNominalCepat(sisa: Long): List<Long> {
+    val hasil = sortedSetOf<Long>()
+    hasil.addAll(CheckoutViewModel.NOMINAL_CEPAT)
+    if (sisa > 0) {
+        for (m in KELIPATAN_SARAN) {
+            if (sisa < Long.MAX_VALUE - m) hasil.add((sisa / m + 1) * m)
+        }
+    }
+    return hasil.filter { it > 0 && it != sisa }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckoutViewModel(
     private val container: AppContainer,
@@ -747,8 +768,8 @@ class CheckoutViewModel(
         /** Checkout satu Order tertentu (bill meja, T11.7). */
         fun factory(orderId: String?) = pabrikVm { CheckoutViewModel(it, orderId) }
 
-        /** Tombol nominal cepat selain "Uang pas" (R15-AC2). */
-        val NOMINAL_CEPAT = listOf(20_000L, 50_000L, 100_000L)
+        /** Pecahan tetap tombol nominal cepat selain "Uang pas" (R15-AC2); dipakai [saranNominalCepat]. */
+        val NOMINAL_CEPAT = listOf(10_000L, 20_000L, 50_000L, 100_000L)
     }
 }
 

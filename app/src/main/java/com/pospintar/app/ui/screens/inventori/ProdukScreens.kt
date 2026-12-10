@@ -64,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.Category
+import com.pospintar.app.data.JenisMutasiStok
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -80,6 +81,17 @@ import com.pospintar.app.util.marginBersihDariHarga
 import com.pospintar.app.util.marginKotorDariHarga
 import com.pospintar.app.util.markupDariHarga
 import com.pospintar.app.util.parseJumlahDesimal
+
+/** Label jenis mutasi stok untuk riwayat stok (F1): dari strings.xml, bukan nama enum. */
+@Composable
+private fun namaJenisMutasi(j: JenisMutasiStok): String = stringResource(
+    when (j) {
+        JenisMutasiStok.SALE -> R.string.mutasi_jenis_penjualan
+        JenisMutasiStok.RETURN -> R.string.mutasi_jenis_retur
+        JenisMutasiStok.PURCHASE -> R.string.mutasi_jenis_pembelian
+        JenisMutasiStok.ADJUSTMENT -> R.string.mutasi_jenis_penyesuaian
+    }
+)
 
 /**
  * Inventori (T14, R18–R20): produk (CRUD, arsip/hapus), kategori (CRUD, urutan),
@@ -116,6 +128,7 @@ fun ProdukScreen(
     var sesuaikanProduk by remember { mutableStateOf<Product?>(null) }
     var riwayatProduk by remember { mutableStateOf<Product?>(null) }
     var namaKategori by remember { mutableStateOf("") }
+    var kategoriDihapus by remember { mutableStateOf<Category?>(null) }
     var grosirProduk by remember { mutableStateOf<Product?>(null) }
     var konsinyasiProduk by remember { mutableStateOf<Product?>(null) }
     var modifierProduk by remember { mutableStateOf<Product?>(null) }
@@ -246,7 +259,7 @@ fun ProdukScreen(
                                         )
                                         Box {
                                             IconButton(onClick = { menuBuka = true }) {
-                                                Icon(Icons.Filled.MoreVert, contentDescription = null)
+                                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi_untuk, p.nama))
                                             }
                                             DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
                                                 DropdownMenuItem(
@@ -364,12 +377,12 @@ fun ProdukScreen(
                                             Text(k.nama, style = MaterialTheme.typography.titleMedium)
                                             Row {
                                                 IconButton(onClick = { vm.geserKategori(k, true) }) {
-                                                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
+                                                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.kategori_naikkan, k.nama))
                                                 }
                                                 IconButton(onClick = { vm.geserKategori(k, false) }) {
-                                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.kategori_turunkan, k.nama))
                                                 }
-                                                OutlinedButton(onClick = { vm.hapusKategori(k) }) { Text(stringResource(R.string.hapus)) }
+                                                OutlinedButton(onClick = { kategoriDihapus = k }) { Text(stringResource(R.string.hapus)) }
                                             }
                                         }
                                     }
@@ -454,6 +467,22 @@ fun ProdukScreen(
             },
         )
     }
+    // F2: hapus kategori wajib dikonfirmasi dulu.
+    kategoriDihapus?.let { k ->
+        AlertDialog(
+            onDismissRequest = { kategoriDihapus = null },
+            title = { Text(stringResource(R.string.kategori_hapus_judul)) },
+            text = { Text(stringResource(R.string.kategori_hapus_konfirmasi, k.nama)) },
+            confirmButton = {
+                TextButton(onClick = { vm.hapusKategori(k); kategoriDihapus = null }) {
+                    Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { kategoriDihapus = null }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
     grosirProduk?.let { p ->
         SheetGrosir(
             p = p,
@@ -529,7 +558,7 @@ fun ProdukScreen(
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(riwayatStok, key = { it.id }) { m ->
                                 Text(
-                                    TanggalFormatter.tanggalJam(m.createdAt) + " — " + m.jenis.name +
+                                    TanggalFormatter.tanggalJam(m.createdAt) + " — " + namaJenisMutasi(m.jenis) +
                                         " " + (if (m.qty >= 0) "+" else "") + m.qty +
                                         (m.catatan?.let { " (" + it + ")" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,
@@ -607,25 +636,27 @@ private fun FormProdukTerhubung(
     modifier: Modifier = Modifier,
 ) {
     val hppResep by vmBahan.hppTerhitung.collectAsStateWithLifecycle()
+    val sedangMenyimpan by vm.sedangMenyimpan.collectAsStateWithLifecycle()
     LaunchedEffect(ada?.id) { ada?.let { vmBahan.muatResep(it.id) } }
     // Modal menu ber-resep = HPP bahan dari resep + tenaga kerja + overhead per porsi.
     val modalResep = if (ada != null && ada.tipe == TipeProduk.MENU) {
         hppResep?.let { it + ada.biayaTenagaKerja.coerceAtLeast(0) + (ada.biayaOverhead.takeIf { o -> o > 0 } ?: ada.biayaLain.coerceAtLeast(0)) }
     } else null
     val onSimpan: (IsianProduk, Boolean) -> Unit = { i, bukaResep ->
-        vm.simpanProduk(
+        val diterima = vm.simpanProduk(
             ada, i.nama, i.hargaJual, i.hpp, i.stok, i.stokMinimum, i.barcode, i.sku,
             i.categoryId, i.tipe, i.lacakStok, i.biayaLain,
             setelahTersimpan = if (bukaResep) onAturResep else null,
         )
-        onSelesai()
+        // F5: form tetap terbuka bila simpan ditolak (simpan sebelumnya masih berjalan) agar isian tidak hilang.
+        if (diterima) onSelesai()
     }
     if (tertanam) {
         // key: isian form direset saat produk lain dipilih.
         androidx.compose.runtime.key(ada?.id ?: "baru") {
-            Box(modifier) { IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onSelesai) }
+            Box(modifier) { IsiFormProduk(ada, kategori, barcodeAwal, modalResep, onSimpan, onSelesai, sedangMenyimpan) }
         }
     } else {
-        FormProduk(ada = ada, kategori = kategori, barcodeAwal = barcodeAwal, modalResep = modalResep, onSimpan = onSimpan, onBatal = onSelesai)
+        FormProduk(ada = ada, kategori = kategori, barcodeAwal = barcodeAwal, modalResep = modalResep, onSimpan = onSimpan, onBatal = onSelesai, sedangMenyimpan = sedangMenyimpan)
     }
 }

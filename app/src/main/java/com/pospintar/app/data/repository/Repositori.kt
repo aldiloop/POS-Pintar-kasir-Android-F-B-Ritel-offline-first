@@ -468,7 +468,8 @@ class InventoryRepository(
     /** Hitung ulang stok dari stokAwal + Σ mutasi (R19-AC5, R43-AC6). Mengembalikan stok hasil. */
     suspend fun hitungUlangStok(productId: String): Int? = db.withTransaction {
         val p = db.produkDao().ambil(productId) ?: return@withTransaction null
-        val hasil = p.stokAwal + db.stokDao().totalMutasi(productId).toInt()
+        // F10: sama dengan pull sync; dibatasi ke rentang Int, tidak "berputar" seperti toInt().
+        val hasil = com.pospintar.app.sync.AturanPull.stokCache(p.stokAwal, db.stokDao().totalMutasi(productId))
         if (hasil != p.stok) db.produkDao().tambahStok(p.id, hasil - p.stok, jam.sekarang())
         hasil
     }

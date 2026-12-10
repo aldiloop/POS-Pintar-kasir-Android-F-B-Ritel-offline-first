@@ -20,6 +20,8 @@
     <string name="cetak">Cetak</string>
     <string name="memuat">Memuat…</string>
     <string name="keluar">Keluar</string>
+    <string name="keluar_konfirmasi_judul">Keluar dari akun?</string>
+    <string name="keluar_konfirmasi_teks">Anda akan keluar dan harus login lagi dengan PIN untuk memakai aplikasi.</string>
 
     <!-- Mode usaha (R4) -->
     <string name="mode_ritel">Ritel</string>
@@ -422,6 +424,7 @@
     <string name="item_cepat_tidak_valid">Isi nama dan harga item (harga lebih dari 0).</string>
     <string name="kasir_favorit">Favorit</string>
     <string name="produk_opsi">Opsi</string>
+    <string name="produk_opsi_untuk">Opsi untuk %1$s</string>
     <string name="produk_favorit_jadikan">Jadikan favorit</string>
     <string name="produk_favorit_lepas">Hapus dari favorit</string>
     <string name="produk_favorit_ditambah">Ditambahkan ke Favorit kasir.</string>
@@ -593,6 +596,15 @@
     <string name="metode_kartu">Kartu Debit/Kredit</string>
     <string name="metode_ewallet">E-Wallet</string>
     <string name="metode_qris">QRIS</string>
+    <string name="mutasi_jenis_penjualan">Penjualan</string>
+    <string name="mutasi_jenis_retur">Retur</string>
+    <string name="mutasi_jenis_pembelian">Pembelian</string>
+    <string name="mutasi_jenis_penyesuaian">Penyesuaian</string>
+    <string name="poin_jenis_dapat">Dapat poin</string>
+    <string name="poin_jenis_tukar">Tukar poin</string>
+    <string name="poin_jenis_batal">Pembatalan poin</string>
+    <string name="penyedia_midtrans">Midtrans</string>
+    <string name="penyedia_xendit">Xendit</string>
     <string name="potongan_b1g1">Promo B1G1</string>
     <string name="potongan_member">Diskon member</string>
     <string name="potongan_voucher">Voucher</string>
@@ -713,6 +725,7 @@
     <string name="produk_hapus_pesan">Produk yang sudah pernah terjual tidak bisa dihapus permanen — akan diarsipkan.</string>
     <string name="produk_tersimpan">Produk tersimpan.</string>
     <string name="produk_gagal">Produk gagal disimpan. Periksa nama dan harga.</string>
+    <string name="produk_sedang_menyimpan">Produk sebelumnya masih disimpan. Tunggu sebentar lalu ketuk Simpan lagi.</string>
     <string name="produk_nama_kosong">Nama produk wajib diisi.</string>
     <string name="produk_harga_tidak_valid">Harga harus angka dan tidak negatif.</string>
     <string name="produk_barcode_duplikat">Barcode sudah dipakai produk lain.</string>
@@ -763,6 +776,10 @@
     <string name="kategori_tambah">Tambah Kategori</string>
     <string name="kategori_nama">Nama kategori</string>
     <string name="kategori_kosong">Belum ada kategori.</string>
+    <string name="kategori_naikkan">Naikkan urutan %1$s</string>
+    <string name="kategori_turunkan">Turunkan urutan %1$s</string>
+    <string name="kategori_hapus_judul">Hapus kategori?</string>
+    <string name="kategori_hapus_konfirmasi">Kategori \"%1$s\" akan dihapus. Lanjutkan?</string>
     <string name="kategori_hapus_gagal">Kategori masih berisi produk, tidak bisa dihapus.</string>
     <string name="kategori_tersimpan">Kategori tersimpan.</string>
     <string name="inventori_tab_produk">Produk</string>
@@ -1367,6 +1384,9 @@
     <string name="bantuan_wa_privasi">Pesan awal hanya berisi versi aplikasi. Jangan kirim PIN, password backup, atau kode pemulihan ke siapa pun.</string>
     <string name="bantuan_gagal_buka">Tidak ada aplikasi untuk membuka link ini.</string>
     <string name="bantuan_versi">Versi aplikasi: %1$s</string>
+    <string name="bantuan_crash_bagikan">Bagikan laporan crash</string>
+    <string name="bantuan_crash_catatan">Aplikasi pernah tertutup paksa. Kirim laporan ini ke tim support agar penyebabnya bisa diperbaiki. Laporan hanya berisi catatan teknis error.</string>
+    <string name="bantuan_crash_gagal">Laporan crash tidak bisa dibagikan.</string>
     <string name="changelog_judul">Apa yang Baru</string>
     <!-- R50: adaptive layout HP/tablet -->
     <string name="riwayat_pilih">Pilih transaksi di kiri untuk melihat struk.</string>

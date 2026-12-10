@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CheckoutViewModel
+import com.pospintar.app.ui.viewmodel.saranNominalCepat
 import com.pospintar.app.util.RupiahFormatter
 
 /**
@@ -68,6 +70,8 @@ fun CheckoutScreen(
     val order by vm.keranjang.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
+    // F3: tombol Back sistem diblokir selama pembayaran diproses (sama dengan tombol kembali di toolbar).
+    BackHandler(enabled = s.sedangProses) {}
     val metode by vm.metode.collectAsStateWithLifecycle()
     val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
@@ -182,7 +186,8 @@ fun CheckoutScreen(
                         OutlinedButton(onClick = { vm.nominalCepat(sisa) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.checkout_uang_pas))
                         }
-                        for (n in CheckoutViewModel.NOMINAL_CEPAT) {
+                        val saranNominal = remember(sisa) { saranNominalCepat(sisa) }
+                        for (n in saranNominal) {
                             OutlinedButton(onClick = { vm.nominalCepat(n) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text(RupiahFormatter.format(n))
                             }

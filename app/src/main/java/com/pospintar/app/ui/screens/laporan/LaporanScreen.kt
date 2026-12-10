@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.VerticalDivider
 import com.pospintar.app.data.Expense
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.kasir.metodeLabel
 import com.pospintar.app.ui.viewmodel.LaporanViewModel
 import com.pospintar.app.ui.viewmodel.PeriodeLaporan
 import com.pospintar.app.util.RupiahFormatter
@@ -267,7 +268,7 @@ fun LaporanScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_arus_kas), style = MaterialTheme.typography.titleMedium)
                         a.perMetode.forEach { baris ->
-                            Text(baris.metode.name + ": " + RupiahFormatter.format(baris.total))
+                            Text(stringResource(metodeLabel(baris.metode)) + ": " + RupiahFormatter.format(baris.total))
                         }
                         Text(stringResource(R.string.laporan_kas_masuk) + ": " + RupiahFormatter.format(a.totalMasuk))
                         Text(stringResource(R.string.laporan_kas_keluar) + ": " + RupiahFormatter.format(a.totalKeluar))

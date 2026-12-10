@@ -73,13 +73,21 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
     val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
     fun pesanDitampilkan() { _pesan.value = null }
 
+    /** F5: true selama [simpanProduk] berjalan; tombol Simpan form produk dinonaktifkan. */
+    private val _sedangMenyimpan = MutableStateFlow(false)
+    val sedangMenyimpan: StateFlow<Boolean> = _sedangMenyimpan.asStateFlow()
+
     fun muatRiwayatStok(productId: String) {
         viewModelScope.launch {
             repo.inventory.observeRiwayat(productId).collect { _riwayatStok.value = it }
         }
     }
 
-    /** Simpan produk baru atau ubah yang sudah ada (T14.2, R18-AC2/AC3). */
+    /**
+     * Simpan produk baru atau ubah yang sudah ada (T14.2, R18-AC2/AC3).
+     * Mengembalikan false bila ditolak karena simpan sebelumnya masih berjalan (F5);
+     * pemanggil tidak boleh menutup form agar isian tidak hilang.
+     */
     fun simpanProduk(
         ada: Product?,
         nama: String,
@@ -95,56 +103,88 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
         biayaLain: Long,
         /** Dipanggil dengan id produk bila tersimpan (mis. lanjut ke layar resep & HPP). */
         setelahTersimpan: ((String) -> Unit)? = null,
-    ) {
-        viewModelScope.launch {
-            val outlet = settings.outletAktifId.first()
-                ?: container.repositori.db.outletDao().ambilPertama()?.id ?: return@launch
-            // Product.categoryId non-null: tanpa kategori dipilih, pakai kategori pertama,
-            // atau buat kategori "Umum" bila belum ada (T14.2).
-            val katId = categoryId ?: run {
-                val daftar = repo.produk.observeKategori(outlet).first()
-                daftar.firstOrNull { it.nama.equals("Umum", ignoreCase = true) }?.id
-                    ?: daftar.firstOrNull()?.id
-                    ?: run {
-                        val t = System.currentTimeMillis()
-                        val baru = Category(id = idBaru(), outletId = outlet, nama = "Umum", urutan = 1, createdAt = t, updatedAt = t)
-                        repo.produk.simpanKategori(baru)
-                        baru.id
-                    }
-            }
-            val produk = (ada ?: Product(
-                id = idBaru(), outletId = outlet, categoryId = katId,
-                nama = "", hargaJual = 0, hpp = 0, stokAwal = stok, stok = stok,
-                createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
-            )).copy(
-                nama = nama.trim(), hargaJual = hargaJual, hpp = hpp, biayaLain = biayaLain,
-                // Overhead kanonik (v5) dicerminkan dari biayaLain: satu arti, lihat Product.
-                biayaOverhead = biayaLain,
-                stok = stok,
-                stokMinimum = stokMinimum, barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
-                sku = sku?.trim()?.takeIf { it.isNotEmpty() }, categoryId = katId,
-                tipe = tipe, lacakStok = lacakStok,
-                updatedAt = System.currentTimeMillis(),
-            )
-            var hasil = runCatching { repo.produk.simpanProdukLengkap(produk) }
-                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
-            // H-05: stok produk lama tidak ditimpa oleh simpan. Bila pengguna mengubah angka stok
-            // di form, catat sebagai penyesuaian stok (mutasi ADJUSTMENT + audit).
-            if (hasil == HasilSimpan.Berhasil && ada != null && lacakStok && stok != ada.stok) {
-                hasil = runCatching {
-                    repo.inventory.sesuaikanStok(
-                        ada.id, stok, com.pospintar.app.data.repository.InventoryRepository.ALASAN_EDIT_FORM_PRODUK,
-                        container.sessionManager.sesi.value?.userId,
-                    )
-                }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
-            }
-            // Menu ber-resep: HPP dari resep menang atas isian manual di form.
-            if (hasil == HasilSimpan.Berhasil && tipe == TipeProduk.MENU) {
-                runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
-            }
-            _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
-            if (hasil == HasilSimpan.Berhasil) setelahTersimpan?.invoke(produk.id)
+    ): Boolean {
+        // F5: tolak panggilan kedua selama simpan pertama berjalan (cegah produk ganda dari ketukan ganda).
+        if (_sedangMenyimpan.value) {
+            _pesan.value = Pesan(R.string.produk_sedang_menyimpan)
+            return false
         }
+        _sedangMenyimpan.value = true
+        viewModelScope.launch {
+            try {
+                simpanProdukInti(
+                    ada, nama, hargaJual, hpp, stok, stokMinimum, barcode, sku,
+                    categoryId, tipe, lacakStok, biayaLain, setelahTersimpan,
+                )
+            } finally {
+                _sedangMenyimpan.value = false
+            }
+        }
+        return true
+    }
+
+    private suspend fun simpanProdukInti(
+        ada: Product?,
+        nama: String,
+        hargaJual: Long,
+        hpp: Long,
+        stok: Int,
+        stokMinimum: Int,
+        barcode: String?,
+        sku: String?,
+        categoryId: String?,
+        tipe: TipeProduk,
+        lacakStok: Boolean,
+        biayaLain: Long,
+        setelahTersimpan: ((String) -> Unit)?,
+    ) {
+        val outlet = settings.outletAktifId.first()
+            ?: container.repositori.db.outletDao().ambilPertama()?.id ?: return
+        // Product.categoryId non-null: tanpa kategori dipilih, pakai kategori pertama,
+        // atau buat kategori "Umum" bila belum ada (T14.2).
+        val katId = categoryId ?: run {
+            val daftar = repo.produk.observeKategori(outlet).first()
+            daftar.firstOrNull { it.nama.equals("Umum", ignoreCase = true) }?.id
+                ?: daftar.firstOrNull()?.id
+                ?: run {
+                    val t = System.currentTimeMillis()
+                    val baru = Category(id = idBaru(), outletId = outlet, nama = "Umum", urutan = 1, createdAt = t, updatedAt = t)
+                    repo.produk.simpanKategori(baru)
+                    baru.id
+                }
+        }
+        val produk = (ada ?: Product(
+            id = idBaru(), outletId = outlet, categoryId = katId,
+            nama = "", hargaJual = 0, hpp = 0, stokAwal = stok, stok = stok,
+            createdAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis(),
+        )).copy(
+            nama = nama.trim(), hargaJual = hargaJual, hpp = hpp, biayaLain = biayaLain,
+            // Overhead kanonik (v5) dicerminkan dari biayaLain: satu arti, lihat Product.
+            biayaOverhead = biayaLain,
+            stok = stok,
+            stokMinimum = stokMinimum, barcode = barcode?.trim()?.takeIf { it.isNotEmpty() },
+            sku = sku?.trim()?.takeIf { it.isNotEmpty() }, categoryId = katId,
+            tipe = tipe, lacakStok = lacakStok,
+            updatedAt = System.currentTimeMillis(),
+        )
+        var hasil = runCatching { repo.produk.simpanProdukLengkap(produk) }
+            .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID) }
+        // H-05: stok produk lama tidak ditimpa oleh simpan. Bila pengguna mengubah angka stok
+        // di form, catat sebagai penyesuaian stok (mutasi ADJUSTMENT + audit).
+        if (hasil == HasilSimpan.Berhasil && ada != null && lacakStok && stok != ada.stok) {
+            hasil = runCatching {
+                repo.inventory.sesuaikanStok(
+                    ada.id, stok, com.pospintar.app.data.repository.InventoryRepository.ALASAN_EDIT_FORM_PRODUK,
+                    container.sessionManager.sesi.value?.userId,
+                )
+            }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+        }
+        // Menu ber-resep: HPP dari resep menang atas isian manual di form.
+        if (hasil == HasilSimpan.Berhasil && tipe == TipeProduk.MENU) {
+            runCatching { repo.bahanBaku.perbaruiHppDariResep(produk.id) }
+        }
+        _pesan.value = pesanHasilSimpan(hasil) ?: Pesan(R.string.produk_tersimpan, galat = false)
+        if (hasil == HasilSimpan.Berhasil) setelahTersimpan?.invoke(produk.id)
     }
 
     /** Arsipkan produk (nonaktif) — riwayat tetap ada (T14.1, R18-AC1). */
