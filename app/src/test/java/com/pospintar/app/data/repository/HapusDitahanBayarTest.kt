@@ -85,6 +85,25 @@ class HapusDitahanBayarTest {
     }
 
     @Test
+    fun cekHapusMenolakSebelumSnackbarTanpaMenulis() = runBlocking {
+        bayar(MetodeBayar.CASH, StatusBayar.SUCCESS, 20_000)
+        assertEquals(HasilKeranjang.SudahAdaPembayaran, keranjang.cekHapusDitahan(heldId))
+        assertTidakBerubah()
+        port.payment.clear()
+        bayar(MetodeBayar.QRIS, StatusBayar.PENDING, 50_000)
+        assertEquals(HasilKeranjang.SudahAdaPembayaran, keranjang.cekHapusDitahan(heldId))
+        assertTidakBerubah()
+    }
+
+    @Test
+    fun cekHapusMengizinkanDitahanTanpaBayar() = runBlocking {
+        assertEquals(null, keranjang.cekHapusDitahan(heldId))
+        assertEquals(HasilKeranjang.TidakDitemukan, keranjang.cekHapusDitahan("tidak-ada"))
+        // Pemeriksaan baca-saja: status tetap HELD sampai hapusDitahan dijalankan.
+        assertTidakBerubah()
+    }
+
+    @Test
     fun ditahanTanpaBayarTetapBisaDihapus() = runBlocking {
         assertEquals(HasilKeranjang.Berhasil(heldId), keranjang.hapusDitahan(heldId, kasir))
         assertEquals(StatusOrder.VOID, port.order.getValue(heldId).status)

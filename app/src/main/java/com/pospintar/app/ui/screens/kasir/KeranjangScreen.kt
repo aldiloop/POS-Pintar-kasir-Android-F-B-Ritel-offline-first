@@ -510,9 +510,13 @@ fun DitahanScreen(
                                 }
                                 TextButton(
                                     onClick = {
-                                        // Pesanan lain yang masih menunggu langsung dibatalkan.
-                                        menungguBatal?.let(vm::hapusDitahan)
-                                        menungguBatal = d.id
+                                        // C3: pesanan yang sudah ada pembayarannya langsung ditolak
+                                        // dengan pesan galat, tanpa snackbar "dibatalkan".
+                                        vm.mintaHapusDitahan(d.id) {
+                                            // Pesanan lain yang masih menunggu langsung dibatalkan.
+                                            if (menungguBatal != d.id) menungguBatal?.let(vm::hapusDitahan)
+                                            menungguBatal = d.id
+                                        }
                                     },
                                     modifier = Modifier.heightIn(min = 48.dp),
                                 ) {

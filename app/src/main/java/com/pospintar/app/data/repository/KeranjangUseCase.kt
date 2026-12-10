@@ -263,11 +263,7 @@ class KeranjangUseCase(
     suspend fun hapusDitahan(heldId: String, userId: String): HasilKeranjang = port.transaksi {
         val held = port.ambilOrder(heldId)
         if (held == null || held.status != StatusOrder.HELD) return@transaksi HasilKeranjang.TidakDitemukan
-        val adaBayar = held.perluTinjauBayar || port.ambilPayment(held.id).any {
-            (it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null) ||
-                it.status == StatusBayar.PENDING
-        }
-        if (adaBayar) return@transaksi HasilKeranjang.SudahAdaPembayaran
+        if (sudahAdaPembayaran(held)) return@transaksi HasilKeranjang.SudahAdaPembayaran
         val t = jam.sekarang()
         val dibatalkan = held.copy(status = StatusOrder.VOID, updatedAt = t, syncStatus = SyncStatus.PENDING)
         port.simpanOrder(dibatalkan)
@@ -283,6 +279,22 @@ class KeranjangUseCase(
         port.antrekanSync(PayloadSync.audit(log, t))
         HasilKeranjang.Berhasil(held.id)
     }
+
+    /**
+     * Pemeriksaan baca-saja sebelum layar menawarkan "Urungkan" (C3): null bila transaksi ditahan
+     * boleh dihapus, selain itu alasan penolakannya. [hapusDitahan] tetap memeriksa ulang.
+     */
+    suspend fun cekHapusDitahan(heldId: String): HasilKeranjang? {
+        val held = port.ambilOrder(heldId)
+        if (held == null || held.status != StatusOrder.HELD) return HasilKeranjang.TidakDitemukan
+        return if (sudahAdaPembayaran(held)) HasilKeranjang.SudahAdaPembayaran else null
+    }
+
+    private suspend fun sudahAdaPembayaran(held: Order): Boolean =
+        held.perluTinjauBayar || port.ambilPayment(held.id).any {
+            (it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null) ||
+                it.status == StatusBayar.PENDING
+        }
 
     /** Hitung ulang subtotal/diskon/total Order dari barisnya (R7-AC5). */
     suspend fun hitungUlang(orderId: String): Order? {

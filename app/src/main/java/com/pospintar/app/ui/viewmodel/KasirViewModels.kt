@@ -311,6 +311,19 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
         _dilanjutkan.value = false
     }
 
+    /**
+     * C3: periksa dulu apakah transaksi ditahan boleh dihapus sebelum layar menampilkan
+     * "Pesanan dibatalkan" + Urungkan. Bila ditolak (mis. sudah ada pembayaran) pesan galat
+     * langsung tampil dan [onBoleh] tidak dipanggil.
+     */
+    fun mintaHapusDitahan(heldId: String, onBoleh: () -> Unit) = jalankan {
+        if (!RoleGuard.boleh(sesi.peranAktif.value, Permission.TRANSAKSI)) return@jalankan
+        when (val h = repo.kasir.keranjang.cekHapusDitahan(heldId)) {
+            null -> onBoleh()
+            else -> { _pesan.value = pesanKeranjang(h) }
+        }
+    }
+
     /** Hapus transaksi ditahan (status VOID) + AuditLog dengan nama pengguna (R8-AC4). */
     fun hapusDitahan(heldId: String) {
         val u = sesi.sesi.value?.userId ?: return
