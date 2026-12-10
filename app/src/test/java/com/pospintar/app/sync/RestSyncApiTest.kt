@@ -76,6 +76,30 @@ class RestSyncApiTest {
         server.gagal500 = false
     }
 
+    /**
+     * Review D2 #1: kode yang menolak seluruh permintaan tanpa alasan per perubahan (408/429
+     * sementara, 404/413/400 salah konfigurasi) dicoba lagi nanti, bukan "semua ditolak" yang
+     * akan diparkir.
+     */
+    @Test fun pushKodeTolakSeluruhPermintaanJadiSementara() = runBlocking {
+        for (kode in listOf(400, 404, 408, 413, 429, 302)) {
+            val http = HttpClientPalsu().apply { antre(ok(kode, "{}")) }
+            val hasil = RestSyncApi(http, konfigurasi).kirimBatch(listOf(entri(1, "e1")))
+            assertTrue("kode $kode: $hasil", hasil is HasilKirim.Sementara)
+            assertEquals("Server menjawab kode $kode.", (hasil as HasilKirim.Sementara).pesan)
+        }
+    }
+
+    /** Review D2 #1 + D4 #6: jawaban 2xx rusak/bukan objek/terlalu dalam dicoba lagi, tanpa exception. */
+    @Test fun pushJawaban2xxTakTerbacaJadiSementara() = runBlocking {
+        for (isi in listOf("<html>portal wifi</html>", "[1,2]", "[".repeat(10_000))) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).kirimBatch(listOf(entri(1, "e1")))
+            assertTrue("isi ${isi.take(10)}: $hasil", hasil is HasilKirim.Sementara)
+            assertEquals("Jawaban server tidak dapat dibaca.", (hasil as HasilKirim.Sementara).pesan)
+        }
+    }
+
     @Test fun pullMengembalikanPerubahanDenganCursor() = runBlocking {
         api.kirimBatch(listOf(entri(1, "e1"), entri(2, "e2"), entri(3, "e3")))
         val pertama = api.pull("o1", null, limit = 2)

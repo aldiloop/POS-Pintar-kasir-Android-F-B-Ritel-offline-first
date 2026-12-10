@@ -120,28 +120,20 @@ class RestSyncApi(
             is HasilHttp.Ok -> when (hasil.respon.kode) {
                 401, 403 -> HasilPushMentah.TokenDitolak
                 in 200..299 -> {
-                    val isi = JsonSederhana.parseObjek(hasil.respon.isi)
-                        ?: return HasilPushMentah.Sukses(
-                            HasilPush(
-                                emptyList(),
-                                perubahan.map { TolakanSync(it.entityId, "Jawaban server tidak dapat dibaca.") },
-                                null,
-                            )
-                        )
+                    // Jawaban rusak/terlalu dalam: server mungkin sudah menerima batch, dan kirim
+                    // ulang idempoten, jadi dicoba lagi nanti (bukan diparkir sebagai ditolak).
+                    val isi = JsonSederhana.parseObjekAman(hasil.respon.isi)
+                        ?: return HasilPushMentah.Sementara("Jawaban server tidak dapat dibaca.")
                     val diterima = (isi["accepted"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
                     val ditolak = JsonSederhana.daftarObjek(isi, "rejected").map {
                         TolakanSync(JsonSederhana.str(it, "entityId") ?: "", JsonSederhana.str(it, "alasan") ?: "Ditolak server.")
                     }
                     HasilPushMentah.Sukses(HasilPush(diterima, ditolak, JsonSederhana.num(isi, "serverTime")))
                 }
-                in 500..599 -> HasilPushMentah.Sementara("Server menjawab kode ${hasil.respon.kode}.")
-                else -> HasilPushMentah.Sukses(
-                    HasilPush(
-                        emptyList(),
-                        perubahan.map { TolakanSync(it.entityId, "Server menjawab kode ${hasil.respon.kode}.") },
-                        null,
-                    )
-                )
+                // Kode lain (5xx, 408/429, 404/413 karena salah konfigurasi, dst.) menolak seluruh
+                // permintaan tanpa alasan per perubahan: dicoba lagi nanti dengan backoff, tidak
+                // diparkir. Hanya penolakan per entityId di jawaban 2xx yang diparkir.
+                else -> HasilPushMentah.Sementara("Server menjawab kode ${hasil.respon.kode}.")
             }
             HasilHttp.WaktuHabis -> HasilPushMentah.Sementara("Server tidak merespons.")
             is HasilHttp.GalatJaringan -> HasilPushMentah.Sementara("Tidak ada internet.")
@@ -151,11 +143,10 @@ class RestSyncApi(
     /**
      * Implementasi [SyncApi] untuk [PemrosesAntrean] (T10.2): batch antrean → push.
      * - Semua diterima → [HasilKirim.Berhasil].
-     * - Sebagian ditolak → [HasilKirim.Sebagian] (yang diterima tetap SYNCED, yang ditolak
-     *   dicatat percobaannya — R43-AC2).
-     * - 401/403 atau 5xx/timeout → null dari [push] dibedakan lewat pemeriksaan kesehatan
-     *   ringan: di sini 401 dipetakan ke Permanen "Token ditolak server", sisanya Sementara.
-     *   Pemeriksaan dilakukan dengan satu GET /v1/health agar pesan tidak salah.
+     * - Sebagian ditolak per entityId → [HasilKirim.Sebagian] (yang diterima SYNCED, yang
+     *   ditolak diparkir oleh [PemrosesAntrean] — R43-AC2).
+     * - 401/403 → [HasilKirim.Permanen] "Token ditolak server.".
+     * - Kode lain, jawaban 2xx tidak terbaca, timeout, tanpa internet → [HasilKirim.Sementara].
      */
     override suspend fun kirimBatch(batch: List<SyncQueue>): HasilKirim {
         val perubahan = batch.map {

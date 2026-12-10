@@ -131,8 +131,10 @@ Perubahan yang ditolak (mis. payload tidak valid) dicatat beserta alasannya lalu
 **diparkir**: tidak dikirim ulang otomatis dan tidak menahan perubahan lain di antrean.
 Layar Sinkronisasi menampilkan jumlah yang ditolak dan alasan terakhir; Owner dapat
 menekan **Kirim ulang yang ditolak** untuk memasukkannya lagi ke antrean kirim.
-Jawaban 401/403 (token ditolak) menghentikan sync sampai token diperbaiki; 5xx, timeout,
-atau tanpa internet dicoba lagi nanti.
+Hanya penolakan per perubahan (daftar `rejected` di jawaban 2xx) yang diparkir.
+Jawaban 401/403 (token ditolak) menghentikan sync sampai token diperbaiki. Kode lain yang
+menolak seluruh permintaan (5xx, 408, 429, 404, 413, dan sebagainya), jawaban 2xx yang tidak
+dapat dibaca, timeout, atau tanpa internet tidak diparkir, tetapi dicoba lagi nanti.
 
 ### `GET /v1/sync/pull?outletId=<id>&cursor=<c>&limit=500`
 

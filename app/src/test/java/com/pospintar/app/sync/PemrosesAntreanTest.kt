@@ -4,6 +4,7 @@ import com.pospintar.app.data.OperasiSync
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.SyncQueue
 import com.pospintar.app.data.repository.PayloadSync
+import com.pospintar.app.net.HttpClientPalsu
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -243,6 +244,32 @@ class PemrosesAntreanTest {
         assertEquals(1, akses.percobaan[2])
         assertTrue(akses.errorTerakhir[2]!!.contains("Validasi gagal."))
         assertEquals(listOf(Triple("orders", "e1", 1000L)), akses.ditandai)
+    }
+
+    /**
+     * Review D2 #1: HTTP 429/408/404 atau jawaban 2xx tak terbaca dari [RestSyncApi] tidak
+     * memarkir antrean; entri tetap bisa dikirim ulang otomatis pada proses berikutnya.
+     */
+    @Test fun penolakanSeluruhPermintaanTidakMemarkirAntrean() {
+        val jawaban = listOf(
+            HttpClientPalsu().ok(429, "{}"),
+            HttpClientPalsu().ok(408, "{}"),
+            HttpClientPalsu().ok(404, "{}"),
+            HttpClientPalsu().ok(200, "<html>portal wifi</html>"),
+        )
+        for (j in jawaban) {
+            val akses = AksesPalsu(listOf(entri(1), entri(2)))
+            val http = HttpClientPalsu().apply { antre(j) }
+            val api = RestSyncApi(http, KonfigurasiSync("https://contoh.test", "token", "dev-1", "A1"))
+            val hasil = prosesDengan(akses, api)
+            assertTrue("$j", hasil.gagalSementara)
+            assertEquals("$j", 0, hasil.ditolak)
+            assertTrue("$j", akses.diparkir().isEmpty())
+            assertEquals("$j", 2, akses.antrean.size)
+            assertEquals("$j", 1, akses.percobaan[1])
+            // Proses berikutnya mengambil entri yang sama lagi (tidak diparkir).
+            assertEquals("$j", 2, runBlocking { akses.ambilBatch(200) }.size)
+        }
     }
 
     @Test fun payloadProdukTidakMembawaStokCache() {
