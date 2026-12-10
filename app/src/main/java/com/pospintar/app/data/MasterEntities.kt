@@ -26,6 +26,18 @@ data class Outlet(
     /** Kode untuk nomor struk, contoh TPD (R9-AC3, R27-AC1). */
     val kodeStruk: String,
     val mode: ModeUsaha,
+    /** Service charge dalam persen (0 = tidak ada). Ditambah di v7 (R45). */
+    @ColumnInfo(defaultValue = "0")
+    val servicePersen: Int = 0,
+    /** Pajak dalam persen (0 = tidak ada), dihitung dari tagihan + service. Ditambah di v7 (R45). */
+    @ColumnInfo(defaultValue = "0")
+    val pajakPersen: Int = 0,
+    /** Label pajak di struk dan laporan. Ditambah di v7 (R45). */
+    @ColumnInfo(defaultValue = "'PB1'")
+    val jenisPajak: JenisPajak = JenisPajak.PB1,
+    /** Pembulatan total ke Rp terdekat (R48-AC3): 0 = nonaktif, 100, 500. Ditambah di v10. */
+    @ColumnInfo(defaultValue = "0")
+    val pembulatan: Int = 0,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,
@@ -130,6 +142,27 @@ data class Product(
      */
     @ColumnInfo(defaultValue = "0")
     val hasilBatchPorsi: Int = 0,
+    /** Tampil di baris "Favorit" kasir (R46-AC3). Ditambah di v8. */
+    @ColumnInfo(defaultValue = "0")
+    val isFavorit: Boolean = false,
+    /** Satuan jual untuk tampilan, contoh pcs, bungkus, dus (R46-AC1). null = tidak diisi. Ditambah di v8. */
+    val satuan: String? = null,
+    /**
+     * Satuan jual besar (R47-AC2), pola sama dengan [BahanBaku.satuanBeli]/[BahanBaku.faktorKonversi]:
+     * 1 [satuanBesar] = [isiSatuanBesar] satuan dasar ([satuan]). [isiSatuanBesar] ≤ 1 = tidak ada.
+     * [hargaSatuanBesar] 0 = isi × harga jual. Stok selalu dalam satuan dasar. Ditambah di v9.
+     */
+    val satuanBesar: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val isiSatuanBesar: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val hargaSatuanBesar: Long = 0,
+    /** Barang titipan (konsinyasi, R47-AC3): [hpp] dipakai sebagai harga setor ke penitip. Ditambah di v9. */
+    @ColumnInfo(defaultValue = "0")
+    val isKonsinyasi: Boolean = false,
+    val namaPenitip: String? = null,
+    /** Nama file foto di `filesDir/foto_produk/` (R48-AC1). Lokal per HP; tidak ikut sync. v10. */
+    val fotoPath: String? = null,
     /** Stok awal saat produk dibuat; invarian stok = stokAwal + Σ qty StockMovement (R19-AC5). */
     val stokAwal: Int = 0,
     /** Nilai turunan (cache) dari stokAwal + Σ mutasi; dihitung ulang setelah pull sync (R43-AC6). */

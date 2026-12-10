@@ -113,3 +113,65 @@ object RoleGuard {
     /** Peran yang PIN-nya sah untuk "Persetujuan PIN Manager" (T5.7, R39-AC8: PIN kasir ditolak). */
     fun bolehMenyetujui(peran: Peran?): Boolean = peran == Peran.OWNER || peran == Peran.MANAGER
 }
+
+/** Aksi kelola akun karyawan (R25-AC2/AC3). */
+enum class AksiAkun { TAMBAH, NONAKTIFKAN, RESET_PIN, UBAH_PERAN }
+
+enum class PutusanAkun {
+    BOLEH,
+    /** Pelaku tanpa sesi sah, Kasir, atau Manager terhadap akun selain Kasir outletnya. */
+    TIDAK_BERWENANG,
+    /** Akun sendiri: PIN sendiri lewat Ganti PIN (wajib PIN lama); tidak boleh menonaktifkan/ubah peran sendiri. */
+    AKUN_SENDIRI,
+    /** Owner aktif terakhir tidak boleh dinonaktifkan atau diturunkan perannya (R25-AC3). */
+    OWNER_TERAKHIR,
+}
+
+/**
+ * Aturan kelola akun karyawan (perbaikan C-01). Murni JVM; dipakai repository (penegak utama)
+ * dan UI (hanya untuk menyembunyikan tombol).
+ *
+ * - Owner: semua akun lain.
+ * - Manager: hanya akun Kasir di outletnya sendiri (tambah, reset PIN, nonaktifkan), tidak boleh
+ *   mengubah peran, dan tidak pernah menyentuh akun Manager/Owner.
+ * - Kasir dan pelaku tanpa sesi sah: ditolak.
+ * - Akun sendiri: ditolak untuk reset PIN, nonaktifkan, ubah peran.
+ * - Owner aktif terakhir tidak boleh dinonaktifkan atau diturunkan perannya.
+ */
+object KebijakanAkun {
+    /**
+     * @param peranPelaku peran pelaku dari database (bukan dari pemanggil); null bila tidak ada
+     *   sesi sah atau akun pelaku tidak aktif.
+     * @param peranTarget peran akun target; untuk [AksiAkun.TAMBAH] = peran akun yang dibuat.
+     * @param targetAdalahPelaku target = akun pelaku sendiri.
+     * @param outletCocok target berada di outlet pelaku (selalu true bila pelaku tanpa outlet).
+     * @param peranBaru peran baru untuk [AksiAkun.UBAH_PERAN].
+     * @param targetOwnerAktif target adalah Owner yang aktif.
+     * @param jumlahOwnerAktif jumlah Owner aktif saat ini (termasuk target).
+     */
+    fun putuskan(
+        peranPelaku: Peran?,
+        aksi: AksiAkun,
+        peranTarget: Peran,
+        targetAdalahPelaku: Boolean = false,
+        outletCocok: Boolean = true,
+        peranBaru: Peran? = null,
+        targetOwnerAktif: Boolean = false,
+        jumlahOwnerAktif: Int = 0,
+    ): PutusanAkun {
+        if (peranPelaku == null || peranPelaku == Peran.CASHIER) return PutusanAkun.TIDAK_BERWENANG
+        if (targetAdalahPelaku && aksi != AksiAkun.TAMBAH) return PutusanAkun.AKUN_SENDIRI
+        if (peranPelaku == Peran.MANAGER) {
+            val bolehManager = aksi != AksiAkun.UBAH_PERAN && peranTarget == Peran.CASHIER && outletCocok
+            return if (bolehManager) PutusanAkun.BOLEH else PutusanAkun.TIDAK_BERWENANG
+        }
+        // Owner.
+        val melepasOwner = targetOwnerAktif && when (aksi) {
+            AksiAkun.NONAKTIFKAN -> true
+            AksiAkun.UBAH_PERAN -> peranBaru != null && peranBaru != Peran.OWNER
+            else -> false
+        }
+        if (melepasOwner && jumlahOwnerAktif <= 1) return PutusanAkun.OWNER_TERAKHIR
+        return PutusanAkun.BOLEH
+    }
+}

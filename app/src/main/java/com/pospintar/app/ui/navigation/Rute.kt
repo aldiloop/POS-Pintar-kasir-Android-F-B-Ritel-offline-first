@@ -54,6 +54,12 @@ enum class Rute(val path: String, val izin: Permission?) {
     // --- Inventori (T14–T15) ---
     /** Daftar produk + kategori + stok menipis (T14). */
     PRODUK("produk", Permission.KELOLA_INVENTORI),
+    /** Produk & Stok → ⋮ → Impor Produk (R46-AC1). */
+    IMPOR_PRODUK("produk/impor", Permission.KELOLA_INVENTORI),
+    /** Produk & Stok → ⋮ → Stock Opname (R47-AC3). */
+    STOCK_OPNAME("produk/opname", Permission.KELOLA_INVENTORI),
+    /** Kelola → Piutang (R47-AC1); kasir boleh mencatat cicilan. */
+    PIUTANG("kelola/piutang", Permission.TRANSAKSI),
     /** Hitung HPP ala Kalkuliner: bahan baku, HPP, harga saran, target jual, belanja, simulasi promo. */
     HITUNG_HPP("hitung-hpp", Permission.KELOLA_INVENTORI),
     /** Layar HPP yang langsung memuat satu menu (dari form produk "Atur resep & HPP"). */
@@ -72,6 +78,14 @@ enum class Rute(val path: String, val izin: Permission?) {
     // --- CRM & promo (T19–T20) ---
     /** Pelanggan, promo B1G1 & voucher (T19–T20). */
     CRM("pelanggan", Permission.KELOLA_PROMO_PELANGGAN),
+    // --- Kepatuhan & dukungan (R49) ---
+    /** Simulasi PPh Final UMKM 0,5% (R49-AC1): data semua outlet → hak Owner. */
+    LAPORAN_PAJAK("kelola/laporan-pajak", Permission.LAPORAN_SEMUA_OUTLET),
+    /** Paket migrasi .posbackup (DB + foto + printer) dan pulihkan di HP baru (R49-AC3). */
+    PAKET_BACKUP("kelola/paket-backup", Permission.BACKUP_RESTORE),
+    /** Bantuan: tutorial, WhatsApp support, changelog (R49-AC4). Semua peran. */
+    BANTUAN("pengaturan/bantuan", Permission.GANTI_PIN_SENDIRI),
+    CHANGELOG("pengaturan/bantuan/apa-yang-baru", Permission.GANTI_PIN_SENDIRI),
     ;
 
     /** Boleh dibuka oleh [peran]? Rute terlindungi tanpa sesi selalu ditolak. */

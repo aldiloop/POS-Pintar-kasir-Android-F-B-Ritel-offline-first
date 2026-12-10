@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.RequestQuote
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Calculate
@@ -27,12 +31,16 @@ import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TableRestaurant
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.foundation.layout.Spacer
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -96,6 +104,54 @@ fun BarNavigasiUtama(
     }
 }
 
+/**
+ * NavigationRail kiri untuk lebar ≥ 600 dp (R50-AC2): item dan aksi sama dengan
+ * [BarNavigasiUtama]; Kelola + Akun di bawah agar tab utama mudah dijangkau ibu jari kiri.
+ */
+@Composable
+fun RailNavigasiUtama(
+    ruteAktif: Rute,
+    onKasir: () -> Unit,
+    onProduk: () -> Unit,
+    onHpp: () -> Unit,
+    onLainnya: () -> Unit,
+    onAkun: () -> Unit,
+) {
+    NavigationRail {
+        NavigationRailItem(
+            selected = ruteAktif == Rute.KASIR,
+            onClick = onKasir,
+            icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_kasir)) },
+        )
+        NavigationRailItem(
+            selected = ruteAktif == Rute.PRODUK,
+            onClick = onProduk,
+            icon = { Icon(Icons.Filled.Inventory, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_produk)) },
+        )
+        NavigationRailItem(
+            selected = ruteAktif == Rute.HITUNG_HPP,
+            onClick = onHpp,
+            icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
+            label = { Text(stringResource(R.string.hpp_tab_nav)) },
+        )
+        Spacer(Modifier.weight(1f))
+        NavigationRailItem(
+            selected = false,
+            onClick = onLainnya,
+            icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_lainnya)) },
+        )
+        NavigationRailItem(
+            selected = false,
+            onClick = onAkun,
+            icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
+            label = { Text(stringResource(R.string.nav_akun)) },
+        )
+    }
+}
+
 /** Satu baris menu di lembar bawah: ikon + teks, target tap min 48 dp. */
 @Composable
 private fun BarisLembar(
@@ -140,45 +196,56 @@ fun LembarLainnya(
     onLaporan: () -> Unit,
     onPembelian: () -> Unit,
     onShift: () -> Unit,
+    onPiutang: () -> Unit,
     onOutlet: () -> Unit,
     onSinkronisasi: () -> Unit,
     onCrm: () -> Unit,
     onMeja: () -> Unit,
     onKelolaMeja: () -> Unit,
     onPengaturan: () -> Unit,
+    onLaporanPajak: () -> Unit,
+    onPaketBackup: () -> Unit,
+    /** Cek mutasi + tinjauan pembayaran QRIS (H-03, M-08); Owner/Manager. */
+    onCekMutasi: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onTutup) {
-        Column(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(stringResource(R.string.nav_lainnya), style = MaterialTheme.typography.titleMedium)
-            if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
-                BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
-            }
-            if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
-                BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
-            }
-            BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
-            if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
-                BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)
-            }
-            BarisLembar(Icons.Filled.Sync, stringResource(R.string.sync_judul), onSinkronisasi)
-            if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
-                BarisLembar(Icons.Filled.Group, stringResource(R.string.menu_pelanggan), onCrm)
-                BarisLembar(Icons.Filled.LocalOffer, stringResource(R.string.menu_promo), onCrm)
-            }
-            // Daftar meja hanya relevan di mode F&B.
-            if (mode == ModeUsaha.FNB) {
-                BarisLembar(Icons.Filled.TableRestaurant, stringResource(R.string.meja_judul), onMeja)
-                if (RoleGuard.boleh(peran, Permission.KELOLA_MEJA)) {
-                    BarisLembar(Icons.Filled.Edit, stringResource(R.string.meja_kelola_judul), onKelolaMeja)
-                }
-            }
-            if (RoleGuard.boleh(peran, Permission.BUKA_PENGATURAN)) {
-                BarisLembar(Icons.Filled.Settings, stringResource(R.string.pengaturan_judul), onPengaturan)
+    // HP: bottom sheet; tablet: dialog (R50-AC4). Isi sudah dapat digulir.
+    AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.nav_lainnya)) {
+        if (RoleGuard.boleh(peran, Permission.LAPORAN_OUTLET_SENDIRI)) {
+            BarisLembar(Icons.Filled.Assessment, stringResource(R.string.menu_laporan), onLaporan)
+        }
+        if (RoleGuard.boleh(peran, Permission.TANDAI_CEK_MUTASI)) {
+            BarisLembar(Icons.Filled.Verified, stringResource(R.string.menu_cek_mutasi_tinjau), onCekMutasi)
+        }
+        // Simulasi PPh Final 0,5% memakai omzet semua outlet (R49-AC1) → Owner.
+        if (RoleGuard.boleh(peran, Permission.LAPORAN_SEMUA_OUTLET)) {
+            BarisLembar(Icons.Filled.RequestQuote, stringResource(R.string.pajak_judul), onLaporanPajak)
+        }
+        if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
+            BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
+        }
+        BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
+        BarisLembar(Icons.Filled.AccountBalanceWallet, stringResource(R.string.piutang_judul), onPiutang)
+        if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
+            BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)
+        }
+        BarisLembar(Icons.Filled.Sync, stringResource(R.string.sync_judul), onSinkronisasi)
+        if (RoleGuard.boleh(peran, Permission.KELOLA_PROMO_PELANGGAN)) {
+            BarisLembar(Icons.Filled.Group, stringResource(R.string.menu_pelanggan), onCrm)
+            BarisLembar(Icons.Filled.LocalOffer, stringResource(R.string.menu_promo), onCrm)
+        }
+        // Daftar meja hanya relevan di mode F&B.
+        if (mode == ModeUsaha.FNB) {
+            BarisLembar(Icons.Filled.TableRestaurant, stringResource(R.string.meja_judul), onMeja)
+            if (RoleGuard.boleh(peran, Permission.KELOLA_MEJA)) {
+                BarisLembar(Icons.Filled.Edit, stringResource(R.string.meja_kelola_judul), onKelolaMeja)
             }
         }
+        if (RoleGuard.boleh(peran, Permission.BACKUP_RESTORE)) {
+            BarisLembar(Icons.Filled.Backup, stringResource(R.string.paket_judul), onPaketBackup)
+        }
+        if (RoleGuard.boleh(peran, Permission.BUKA_PENGATURAN)) {
+        BarisLembar(Icons.Filled.Settings, stringResource(R.string.pengaturan_judul), onPengaturan)
+    }
     }
 }
 
@@ -192,48 +259,45 @@ fun LembarAkun(
     peran: Peran?,
     onTutup: () -> Unit,
     onGantiPin: () -> Unit,
+    onBantuan: () -> Unit,
     onKunciLayar: () -> Unit,
     onKeluar: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onTutup) {
-        Column(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.nav_akun)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.nav_akun), style = MaterialTheme.typography.titleMedium)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    Icons.Filled.AccountCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Column {
-                    Text(sesi?.nama ?: "", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(
-                            when (peran) {
-                                Peran.OWNER -> R.string.peran_owner
-                                Peran.MANAGER -> R.string.peran_manager
-                                Peran.CASHIER -> R.string.peran_kasir
-                                null -> R.string.peran_kasir
-                            }
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-            BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
-            BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
-            BarisLembar(
-                Icons.Filled.Logout,
-                stringResource(R.string.keluar),
-                onKeluar,
-                warnaTeks = MaterialTheme.colorScheme.error,
+            Icon(
+                Icons.Filled.AccountCircle,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.primary,
             )
+            Column {
+                Text(sesi?.nama ?: "", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(
+                        when (peran) {
+                            Peran.OWNER -> R.string.peran_owner
+                            Peran.MANAGER -> R.string.peran_manager
+                            Peran.CASHIER -> R.string.peran_kasir
+                            null -> R.string.peran_kasir
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
+        BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
+        // Bantuan untuk semua peran (kasir tidak bisa membuka Pengaturan).
+        BarisLembar(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.bantuan_judul), onBantuan)
+        BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
+        BarisLembar(
+            Icons.Filled.Logout,
+            stringResource(R.string.keluar),
+            onKeluar,
+            warnaTeks = MaterialTheme.colorScheme.error,
+        )
     }
 }

@@ -32,6 +32,9 @@ object EksporCsv {
         appendLine("Laba kotor;${ringkasan.labaKotor}")
         appendLine("Laba bersih;${ringkasan.labaBersih}")
         appendLine("Jumlah transaksi;${ringkasan.jumlahTransaksi}")
+        // R45: hanya ditulis bila ada, agar CSV toko tanpa pajak tidak berubah.
+        if (ringkasan.service != 0L) appendLine("Service charge (termasuk omzet);${ringkasan.service}")
+        if (ringkasan.pajak != 0L) appendLine("Pajak terkumpul (di luar omzet);${ringkasan.pajak}")
         appendLine()
         appendLine("Arus kas")
         appendLine("Metode;Kas masuk")
@@ -55,9 +58,25 @@ object EksporCsv {
         }
     }
 
-    /** Satu sel CSV: dibungkus tanda petik bila mengandung pemisah/petik/baris baru. */
+    /** Angka/nomor telepon biasa, contoh "+6281234", "-5000", "0812 3456-789". */
+    private val polaAngka = Regex("^[+-]?[0-9][0-9 .\\-]*$")
+
+    /**
+     * Satu sel CSV: dibungkus tanda petik bila mengandung pemisah/petik/baris baru.
+     *
+     * Cegah injeksi formula (CSV injection): teks dari pengguna (nama produk/pelanggan, dll.)
+     * yang diawali `=`, `+`, `-`, `@`, tab, atau CR bisa dijalankan sebagai formula oleh
+     * spreadsheet. Sel seperti itu diberi awalan petik tunggal `'` (dibaca sebagai teks) dan
+     * dibungkus tanda petik. Pengecualian: angka atau nomor telepon biasa ([polaAngka]) seperti
+     * "+6281234" dan "-5000" tidak diubah, karena hanya berisi digit, spasi, titik, dan tanda
+     * minus sehingga tidak bisa memanggil fungsi spreadsheet.
+     */
     fun csv(nilai: String): String {
-        val perluPetik = nilai.contains(';') || nilai.contains('"') || nilai.contains('\n') || nilai.contains('\r')
-        return if (perluPetik) "\"" + nilai.replace("\"", "\"\"") + "\"" else nilai
+        val formula = nilai.isNotEmpty() && nilai[0] in AWALAN_FORMULA && !polaAngka.matches(nilai)
+        val isi = if (formula) "'$nilai" else nilai
+        val perluPetik = formula || isi.contains(';') || isi.contains('"') || isi.contains('\n') || isi.contains('\r')
+        return if (perluPetik) "\"" + isi.replace("\"", "\"\"") + "\"" else isi
     }
+
+    private const val AWALAN_FORMULA = "=+-@\t\r"
 }

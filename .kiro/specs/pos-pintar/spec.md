@@ -232,7 +232,7 @@ Pengguna baru dapat mulai berjualan setelah tepat 3 langkah onboarding.
 2. Saat pembayaran sukses, dalam satu transaksi database: Order menjadi `PAID`, Payment tersimpan, stok berkurang (R19), poin pelanggan bertambah (R28), kuota voucher berkurang (R31), dan entri `SyncQueue` dibuat.
 3. Nomor struk unik per outlet, format `OUTLETKODE-YYYYMMDD-NNNN`, berurutan per hari. Jika sinkronisasi antar perangkat aktif (R43), kode perangkat 2 karakter disisipkan (`OUTLETKODE-KP-YYYYMMDD-NNNN`) agar nomor tetap unik lintas perangkat.
 4. Struk tampil di layar dan dapat dibagikan sebagai teks/gambar lewat share sheet Android (WhatsApp, dll.) tanpa izin penyimpanan. Jika printer Bluetooth dikonfigurasi, struk juga dapat dicetak (R42).
-5. Checkout ditolak bila tidak ada shift terbuka untuk kasir tersebut (R26), dengan tombol pintas "Buka Shift".
+5. Checkout ditolak bila tidak ada shift terbuka untuk kasir tersebut (R26), dengan tombol pintas "Buka Shift", kecuali buka shift otomatis aktif (R26-AC7).
 6. Transaksi `PAID` dapat di-void hanya oleh Owner/Manager (atau kasir dengan persetujuan PIN Manager); void mengembalikan stok dan mencatat alasan.
 7. Retur item dari transaksi `PAID` menambah stok (R19) dan tercatat sebagai arus kas keluar.
 
@@ -285,7 +285,7 @@ Pengguna baru dapat mulai berjualan setelah tepat 3 langkah onboarding.
 #### R15 — Metode pembayaran
 **AC:**
 1. Metode tersedia: **Tunai**, **Kartu Debit/Kredit**, **E-Wallet** (GoPay, OVO, DANA, ShopeePay, LinkAja sebagai pilihan label), dan **QRIS**.
-2. Tunai: input uang diterima dengan tombol nominal cepat (uang pas, Rp20.000, Rp50.000, Rp100.000) dan kembalian otomatis; pembayaran ditolak jika uang diterima < total.
+2. Tunai: input uang diterima dengan tombol nominal cepat (uang pas, Rp10.000, Rp20.000, Rp50.000, Rp100.000, ditambah saran pembulatan sisa tagihan ke atas ke kelipatan Rp5.000, Rp10.000, Rp50.000, dan Rp100.000 berikutnya; nominal tetap tetap tampil walau di bawah sisa untuk bayar sebagian, nominal yang sama dengan sisa tidak ditampilkan karena sudah ada tombol uang pas, dan tidak ada nominal ganda) dan kembalian otomatis; pembayaran ditolak jika uang diterima < total.
 3. Kartu dan E-Wallet: jika gateway terkonfigurasi dan perangkat online, pembayaran E-Wallet diarahkan ke QRIS gateway yang diverifikasi otomatis (R39). Konfirmasi manual ("Konfirmasi Diterima") untuk E-Wallet hanya tersedia sebagai jalur cadangan, dan untuk Kartu via EDC bank (yang tidak dapat diverifikasi aplikasi) selalu memakai aturan konfirmasi manual R39-AC6–AC10: nomor referensi dan 4 digit terakhir wajib, PIN Manager di atas batas nominal, tercatat di AuditLog, dan bertanda "belum terverifikasi gateway".
 4. Pembayaran campuran (split tender, contoh sebagian tunai sebagian QRIS) didukung; transaksi `PAID` hanya jika jumlah pembayaran berstatus `SUCCESS` ≥ total, dengan status `SUCCESS` hanya berasal dari tunai terkonfirmasi, status gateway `SUCCESS`, atau konfirmasi manual yang memenuhi R39.
 5. Owner dapat mengaktifkan/menonaktifkan tiap metode di Pengaturan.
@@ -407,6 +407,8 @@ Pengguna baru dapat mulai berjualan setelah tepat 3 langkah onboarding.
 4. Ringkasan tutup shift menampilkan penjualan per metode pembayaran, jumlah transaksi, dan selisih; dapat dibagikan.
 5. Satu kasir hanya boleh punya satu shift terbuka per outlet; shift tidak dapat ditutup jika masih ada transaksi `OPEN` miliknya di luar bill meja (aplikasi menawarkan Tahan atau Void).
 6. Riwayat shift dapat dilihat Owner/Manager.
+7. Buka shift otomatis (default aktif, diatur Owner/Manager di layar Shift): bila kasir belum membuka shift, shift dibuka di transaksi pembayaran yang sama saat transaksi pertama lunas, dengan modal awal = kas akhir tercatat shift terakhir outlet (0 bila belum ada). AuditLog `BUKA_SHIFT` mencatat "otomatis". Modal awal shift terbuka dapat diubah dengan AuditLog `UBAH_MODAL_SHIFT` (nilai lama → baru). Hanya untuk pengguna aktif; bila dimatikan, berlaku AC5 di R9 (checkout ditolak).
+8. Pengingat tutup shift (opsional, diatur Owner/Manager): pada jam yang dipilih, pengguna yang shift-nya masih terbuka melihat pop-up "Tutup shift sekarang?" dengan pilihan Tutup shift (membuka dialog tutup shift, kas akhir tetap diisi) atau Nanti (tunda 30 menit). Saat aplikasi tertutup, WorkManager menampilkan notifikasi tanpa data sensitif. Shift tidak pernah ditutup otomatis.
 
 #### R27 — Multi-outlet, dashboard, dan outlet switcher
 *Diubah pada Revisi 1: AC4 dan AC6 (multi-outlet lintas perangkat bila backend sync aktif).*
@@ -552,10 +554,10 @@ Saat pengguna memilih "Mulai dengan data demo" (R2), aplikasi mengisi database d
 ### L. Backup dan Pemulihan Data (Revisi 1)
 
 #### R38 — Backup terenkripsi lokal `.posbak` dan restore
-Owner dapat mengekspor seluruh database ke satu file backup terenkripsi ber-password, menyimpannya di folder pilihan sendiri (termasuk Google Drive yang diunggah sendiri oleh pengguna lewat pemilih file), dan memulihkannya di HP yang sama atau HP baru. Di v1.0 backup adalah **file manual**; aplikasi tidak mengunggah apa pun ke cloud secara otomatis. Sinkronisasi antar perangkat adalah fitur terpisah yang membutuhkan server milik owner (R43).
+Owner dapat mengekspor seluruh database ke satu file backup terenkripsi ber-password, menyimpannya di folder pilihan sendiri (termasuk Google Drive yang diunggah sendiri oleh pengguna lewat pemilih file), dan memulihkannya di HP yang sama atau HP baru. Di v1.0 backup adalah **file** (manual, atau otomatis saat tutup shift ke folder lokal pilihan Owner, AC15); aplikasi tidak mengunggah apa pun ke cloud secara otomatis. Sinkronisasi antar perangkat adalah fitur terpisah yang membutuhkan server milik owner (R43).
 
 **AC:**
-1. Menu Pengaturan → Backup & Pulihkan hanya untuk Owner (R25). "Buat Backup" meminta password dua kali: minimal 8 karakter, maksimal 128 karakter, kedua isian harus sama. Layar menampilkan peringatan "Password tidak disimpan dan tidak bisa dipulihkan. Tanpa password ini file backup tidak bisa dibuka."
+1. Menu Pengaturan → Backup & Pulihkan hanya untuk Owner (R25). "Buat Backup" meminta password dua kali: minimal 8 karakter, maksimal 128 karakter, kedua isian harus sama. Layar menampilkan peringatan "Password tidak disimpan dan tidak bisa dipulihkan. Tanpa password ini file backup tidak bisa dibuka." Pengecualian: password backup otomatis (AC15) disimpan terenkripsi di perangkat atas pilihan Owner.
 2. Enkripsi memakai **AES-256-GCM** (tag 128 bit). Kunci diturunkan dari password dengan PBKDF2WithHmacSHA256, salt acak 16 byte per file, minimal 600.000 iterasi (jumlah iterasi dicatat di header). Isi dibagi segmen 1 MiB; setiap segmen memakai nonce 12 byte unik (prefiks acak 8 byte + penghitung segmen 4 byte) dan AAD berisi header + nomor segmen + penanda segmen terakhir, sehingga penukaran urutan atau pemotongan file terdeteksi.
 3. Format `.posbak` versi 1: header tanpa enkripsi hanya berisi magic `POSBAK`, versi format, parameter KDF, salt, dan prefiks nonce. Nama outlet, jumlah transaksi, dan data lain tidak ada di header. Bagian terenkripsi berisi manifest (versi aplikasi, versi skema DB, waktu dibuat, daftar outlet, jumlah record dan SHA-256 per tabel, SHA-256 seluruh payload), data semua tabel Room, hash PIN pengguna, dan hash kode pemulihan. Data dialirkan langsung dari database ke cipher; tidak ada salinan tanpa enkripsi yang ditulis ke disk.
 4. Backup **tidak** memuat API key gateway, token sync, maupun kunci database SQLCipher. Setelah restore, layar ringkasan menyebutkan bahwa key gateway dan token sync harus diisi ulang.
@@ -569,6 +571,7 @@ Owner dapat mengekspor seluruh database ke satu file backup terenkripsi ber-pass
 12. Ekspor CSV laporan (R23-AC4) tetap ada dan terpisah dari backup. CSV tidak terenkripsi (peringatan "File CSV tidak terenkripsi" tampil saat dibagikan) dan tidak dapat dipakai untuk restore.
 13. Uji volume: dataset 10.000 transaksi `PAID` (±30.000 OrderItem, ±10.000 Payment, 500 produk, 1.000 pelanggan, 2 outlet) di-backup lalu di-restore ke instalasi bersih. Hasilnya: jumlah record per tabel sama, SHA-256 per tabel sama, omzet/laba kotor/laba bersih bulan uji sama persis, dan 100 transaksi acak cocok field demi field. Backup dan restore dataset ini masing-masing selesai ≤ 60 detik di perangkat kelas menengah, dengan indikator progres.
 14. Uji negatif: password salah, satu byte diubah di tengah file, file dipotong, dua segmen ditukar, dan file bukan `.posbak` semuanya ditolak tanpa perubahan data.
+15. Backup otomatis saat tutup shift (opsional, default mati). Owner mengaktifkannya di layar Backup: password dua kali (aturan AC1) lalu folder via `ACTION_OPEN_DOCUMENT_TREE` dengan izin URI persisten. Password disimpan di SecureStore (Android Keystore) dengan kunci di luar daftar kredensial backup, jadi tidak pernah ikut file `.posbak` (AC4); layar memperingatkan bahwa password disimpan di HP dan menyarankan kartu SD/flashdisk. Setiap shift berhasil ditutup oleh peran apa pun, `BackupOtomatisWorker` (WorkManager, antrean berurutan) mengekspor `.posbak` (format AC2/AC3) bernama `pospintar-<KODE>-<YYYYMMDD-HHmm>-otomatis.posbak` setelah transaksi tutup shift tersimpan, mencatat waktu backup terakhir, lalu menyimpan 7 file otomatis terbaru dan menghapus file otomatis yang lebih lama; backup manual tidak pernah dihapus. Gagal (folder tidak bisa diakses, password hilang, gagal menulis) → file setengah jadi dihapus, status gagal tampil di layar Backup, dan notifikasi tanpa data sensitif. Mematikan memerlukan konfirmasi, menghapus password tersimpan, dan melepas izin folder.
 
 ### M. Verifikasi Pembayaran (Revisi 1)
 
@@ -685,6 +688,80 @@ Sinkronisasi nyata menggantikan stub. Aplikasi menjadi klien REST ke backend sin
 
 ---
 
+### Q. Pajak dan Service Charge (Revisi 2)
+
+#### R45 — Service charge dan pajak (PB1/PPN) per outlet
+Owner mengatur service charge dan pajak per outlet. Keduanya dihitung otomatis di keranjang, bill meja, dan checkout, tampil di struk, dan dipisahkan di laporan.
+
+**AC:**
+1. Pengaturan → Outlet → Edit (Owner, `PENGATURAN_OUTLET`): service charge 0–50%, pajak 0–50%, jenis pajak PB1 atau PPN. Default 0% (tanpa biaya). Perubahan dicatat di AuditLog (nilai lama → baru) dan ikut sync outlet (R43).
+2. Urutan hitung melanjutkan R31-AC5: setelah potongan (B1G1 → member → voucher → poin), service = sisa × service% lalu pajak = (sisa + service) × pajak%; keduanya dibulatkan ke bawah ke Rupiah. Total = sisa + service + pajak.
+3. Order menyimpan nilai dan persen service/pajak serta jenis pajak (snapshot), dibekukan saat lunas; perubahan pengaturan outlet tidak mengubah struk lama. Berlaku sama untuk keranjang, bill meja, gabung/split bill, dan semua metode bayar.
+4. Keranjang, checkout, dan struk menampilkan baris "Service x%" dan "PB1/PPN x%" setelah potongan, hanya bila nilainya > 0.
+5. Poin loyalty diperoleh dari tagihan sebelum service dan pajak.
+6. Retur memakai proporsi total (termasuk service/pajak) seperti sebelumnya. Laporan: omzet = Σ total PAID − retur − pajak bersih; service termasuk omzet; "Pajak terkumpul" dan "Service charge" ditampilkan terpisah (bersih setelah bagian retur) dan ikut ekspor CSV bila ada.
+7. Migrasi Room v6 → v7 menambah kolom dengan default 0/PB1 sehingga data dan backup lama tetap valid.
+
+### R. Kasir Tahap 1 (Revisi 2)
+
+#### R46 — Impor produk, item cepat, favorit, pesanan ditahan, struk WhatsApp, panduan printer
+Semua fitur berjalan offline; WhatsApp hanya dibuka lewat intent dan mengirim saat sinyal ada.
+
+**AC:**
+1. Impor produk (Produk & Stok → ⋮ → Impor Produk, `KELOLA_INVENTORI`): "Download Template CSV" (`;` + BOM) dengan kolom `nama, kategori, harga_jual, harga_modal, stok, barcode, satuan, produk_favorit`; pilih file CSV (pemisah `;`/`,`/tab) atau XLSX (sheet pertama, tanpa pustaka tambahan, DTD ditolak). Batas 5 MB dan 5.000 baris. Pratinjau menampilkan jumlah baris valid dan bermasalah beserta nomor baris dan alasannya sebelum disimpan. Nama/barcode yang sudah ada atau ganda di file dilewati. Kategori dibuat bila belum ada (kosong = "Umum"). Stok kosong = stok tidak dilacak. Semua baris valid disimpan dalam satu transaksi + antrean sync + AuditLog `IMPOR_PRODUK`.
+2. Item cepat (non-SKU): chip "+ Item Cepat" di kasir dan keranjang; isi nama, harga (> 0), qty. Baris disimpan sebagai OrderItem dengan productId berawalan `cepat-` tanpa baris `products`; stok tidak dihitung, HPP 0, tidak masuk daftar produk terlaris.
+3. Produk favorit: kolom `isFavorit` (v8), diatur dari menu ⋮ produk atau impor; baris "Favorit" horizontal di atas grid kasir saat tidak mencari dan kategori "Semua".
+4. Pesanan ditahan memakai status `HELD` yang sudah ada (R8) dengan label nama pembeli/meja. Ikon Ditahan di kasir menampilkan jumlah pesanan. "Lanjutkan" dan "Batalkan" masing-masing 1 ketukan; "Batalkan" dapat diurungkan selama snackbar tampil, setelah itu VOID + AuditLog `HAPUS_HOLD`.
+5. Struk → "Kirim via WhatsApp": nomor HP opsional, `08…`/`8…`/`+62…` dinormalisasi ke `628…`; membuka chat WhatsApp/WhatsApp Business berisi teks struk monospace atau gambar struk. Nomor tidak disimpan ke database maupun kontak.
+6. Printer: "Tes Cetak" (penggaris kolom, garis `- = * #`, teks tebal/besar), "Tes Cetak Struk" (struk contoh dengan pengaturan aktif), profil kertas 58 mm (32 karakter) dan 80 mm (48 karakter) dengan keterangan, dan "Panduan Koneksi Bluetooth" (izin Perangkat di sekitar Android 12+, pairing, masalah umum).
+7. Migrasi Room v7 → v8 menambah `products.isFavorit` (default 0) dan `products.satuan` (NULL); tanpa migrasi destruktif.
+
+### S. Kontrol Toko Tahap 2 (Revisi 2)
+
+#### R47 — Kasbon/piutang, grosir & satuan besar, stock opname & konsinyasi, tutup kasir
+Semua alur lokal di Room (offline). Tabel baru (`piutang`, `cicilan_piutang`, `product_price_tiers`) belum ikut sync REST (R43) tetapi ikut backup `.posbak`.
+
+**AC:**
+1. Kasbon/Piutang: opsi "Kasbon/Piutang" di checkout (bukan nilai `MetodeBayar`, agar data/sync lama aman) wajib pelanggan (pilih atau tambah lewat bottom sheet) dan jatuh tempo 7/14/30 hari/tanpa. Sisa tagihan (setelah pembayaran sebagian) dicatat sebagai `Piutang` lalu Order PAID (pengecualian R39-AC4: tidak ada Payment untuk sisa itu) + AuditLog `KASBON`. Kelola → Piutang menampilkan total "Uang di Luar", daftar urut jatuh tempo (lewat tempo ditandai), cicilan lewat bottom sheet (1..sisa; tunai = CashMovement IN shift terbuka, ikut rekonsiliasi) + AuditLog `CICILAN_PIUTANG`, riwayat cicilan, dan "Tagih via WA" (`wa.me`, nomor pelanggan dinormalisasi) berisi rincian semua kasbon aktif pelanggan. Void transaksi kasbon membatalkan piutang; ditolak bila sudah dicicil. Retur memotong sisa piutang dulu, kelebihannya baru uang kembali tunai.
+2. Grosir & satuan (mode Ritel saja): produk punya satuan dasar, satuan besar opsional (1 satuan besar = N satuan dasar, pola `BahanBaku.faktorKonversi`) dengan harga khusus atau N × harga jual, dan sampai 5 tier `ProductPriceTier(minQty, hargaGrosir)` per satuan dasar. Keranjang memilih harga tier tertinggi yang terpenuhi setiap qty berubah (tidak pernah di atas harga jual). OrderItem menyimpan `faktorSatuan`; stok (cek, SALE, void, retur) dihitung dalam satuan dasar = qty × faktor. Kasir menambah satuan besar lewat "+1 dus" di kartu produk.
+3. Stock opname: Produk & Stok → ⋮ → Stock Opname. Ketik stok fisik; selisih otomatis; alasan wajib (Hilang/Rusak/Salah catat); simpan = mutasi ADJUSTMENT per produk + AuditLog `PENYESUAIAN_STOK` dan ringkasan `STOCK_OPNAME`. Selisih besar (≥ 10 unit atau ≥ Rp100.000 × HPP) oleh selain Pemilik wajib PIN Pemilik (Manager ditolak). Konsinyasi: produk dapat ditandai titipan dengan nama penitip; harga setor disimpan sebagai HPP; Laporan menampilkan setoran per penitip = Σ (terjual − retur) × harga setor (snapshot).
+4. Tutup Kasir: bottom sheet menampilkan Modal awal + Penjualan tunai + Kas masuk (termasuk cicilan kasbon tunai) − Kas keluar − Retur tunai = Saldo seharusnya, input uang di laci langsung atau lewat hitung pecahan (Rp100.000 … Rp100), selisih (+/−) tampil sebelum konfirmasi. Setelah ditutup, ringkasan dapat dicetak ke printer thermal atau dibagikan (teks sama dengan cetakan).
+5. Migrasi Room v8 → v9: kolom `products.satuanBesar/isiSatuanBesar/hargaSatuanBesar/isKonsinyasi/namaPenitip`, `order_items.faktorSatuan (default 1)/satuanSnapshot`, tabel baru; tanpa migrasi destruktif.
+
+### T. Operasional Cepat Tahap 3 (Revisi 2)
+
+#### R48 — Modifier, foto, tiket dapur, QRIS offline, split bayar, pembulatan, retur/tukar, barcode gun
+**AC:**
+1. Modifier/topping (mode F&B saja): tabel `modifier_groups` (nama, wajib, maks pilih) dan `modifier_options` (nama, tambahan harga), diatur dari Produk ⋮. Produk bermodifier yang diketuk di kasir membuka bottom sheet; harga baris = harga + Σ tambahan; baris dengan modifier berbeda tidak digabung; teks modifier tampil di keranjang, struk, dan tiket dapur. Foto produk lokal (galeri → maks 480 px JPEG 80 di `filesDir/foto_produk/`, tidak ikut sync maupun `.posbak`; ikut paket `.posbackup` R49-AC3) tampil di kartu kasir. "Cetak Tiket Dapur" (mode F&B) di keranjang dan struk mencetak item, qty, modifier, catatan, meja/label tanpa harga.
+2. QRIS statis → dinamis offline: Pengaturan → Pembayaran menerima tempel payload atau unggah gambar QRIS statis (dibaca lokal dengan ZXing); disimpan hanya bila diawali `000201` dan CRC16 valid. Di layar QRIS, bila gateway tidak ada atau HP offline, tag 01 menjadi `12`, tag 54 = sisa bayar disisipkan setelah tag 53, CRC16-CCITT dihitung ulang, lalu dirender jadi QR. Banner wajib: "Mode QRIS Offline: pastikan cek notifikasi mutasi bank sebelum klik Lunas"; Lunas tetap lewat konfirmasi manual (R39).
+3. Split bayar: bottom sheet di checkout membagi sisa menjadi bagian non-tunai (QRIS/Kartu/E-Wallet) + bagian tunai; uang tunai diterima ≥ bagian tunai, kembalian = diterima − bagian tunai; bagian tunai dicatat lalu langsung lanjut ke QRIS/konfirmasi manual untuk sisa. Pembulatan total per outlet: nonaktif / Rp100 / Rp500 terdekat (setengah ke atas), dihitung setelah service & pajak (R45), tercatat di Order dan tercetak di struk.
+4. Retur/tukar dari struk (dibuka dari Riwayat): bottom sheet pilih qty per item (sebagian/semua), alasan cepat atau bebas, mode "Uang kembali" (stok kembali, kas keluar/potong kasbon, perkiraan nominal ditampilkan) atau "Tukar barang sejenis" (tanpa uang, barang pengganti ADJUSTMENT −qty, AuditLog `TUKAR_BARANG`). Selain Pemilik wajib PIN Pemilik (dicek ulang di repository; Manager tidak cukup). Barcode gun HID: ketikan sangat cepat (≤ 80 ms antar karakter, ≥ 4 karakter) diakhiri Enter di layar kasir langsung menambah produk ke keranjang tanpa kamera.
+5. Migrasi Room v9 → v10 menambah kolom (`products.fotoPath`, `outlets/orders.pembulatan`, `order_items.modifierTeks/modifierKunci`) dan 2 tabel baru; tanpa migrasi destruktif.
+
+### U. Kepatuhan, Migrasi & Dukungan Tahap 4 (Revisi 2)
+
+#### R49 — PPh Final UMKM 0,5%, data pelanggan (UU PDP), paket `.posbackup`, Bantuan
+Tidak ada data sensitif yang keluar ke server eksternal tanpa tindakan eksplisit pengguna: ekspor, paket backup, dan chat WhatsApp hanya terjadi setelah pengguna menekan tombol dan memilih tujuan sendiri.
+
+**AC:**
+1. Kelola → Laporan Pajak (Owner, `LAPORAN_SEMUA_OUTLET`): omzet kumulatif Januari s.d. bulan berjalan dari transaksi lunas semua outlet (`LaporanRepository.ringkasanSemua`, tanpa PB1/PPN, dikurangi retur) + isian opsional "Omzet dari Usaha Lain (di luar aplikasi)" per tahun. Pilihan jenis wajib pajak Orang Pribadi / Badan (tersimpan di pengaturan). Orang Pribadi: progress bar menuju batas bebas Rp500 juta; pajak per bulan = 0,5% × bagian omzet bulan itu yang berada di atas batas kumulatif (omzet usaha lain memakai batas lebih dulu); Badan: 0,5% × seluruh omzet. Dibulatkan ke bawah. Disclaimer wajib tepat di bawah angka: "Angka ini hanya simulasi/perkiraan pencatatan internal, bukan nasihat pajak resmi."
+2. Data pelanggan: nomor HP opsional. Menyimpan pelanggan baru (menu Pelanggan dan sheet pelanggan kasir) wajib centang persetujuan dengan info tujuan (struk WA, piutang, poin); waktu persetujuan disimpan di `customers.persetujuanPada`. Detail pelanggan (bottom sheet) menampilkan tanggal persetujuan, "Ekspor JSON"/"Ekspor CSV" (profil + transaksi + poin + piutang, dibagikan lewat share sheet), dan "Hapus / Anonimkan Pelanggan": konfirmasi → nama menjadi "Pelanggan Terhapus", HP dihapus, member/persetujuan dicabut, `dianonimkanPada` diisi, AuditLog `ANONIMKAN_PELANGGAN`; `customerId` di Order tetap sehingga omzet/laporan tidak berubah. Ditolak bila masih ada kasbon aktif. Pelanggan teranonim tidak muncul di pencarian; sync membawa status anonim (penerima menghapus HP).
+3. Kelola → Backup & Pulihkan (Owner, `BACKUP_RESTORE`): "Buat Paket Backup" menulis satu file `.posbackup` (ZIP) berisi `data.posbak` (backup database R38), `foto.posbak` (ZIP foto produk terenkripsi), `printer.posbak` (pengaturan printer terenkripsi), dan `manifest.json` (format, versi, versi aplikasi, waktu, SHA-256 tiap entri). Password memakai aturan R38; enkripsi AES-256-GCM/PBKDF2 yang sama. "Pulihkan di HP Baru" memakai alur pulihkan R38: file dikenali dari tanda ZIP, entri ganda/manifest hilang/checksum tidak cocok ditolak, lalu `data.posbak` divalidasi restorer (tag GCM, versi skema) sebelum database aktif ditimpa; foto (nama file aman, tanpa path traversal) dan pengaturan printer dipasang setelah restore database berhasil. `.posbak` lama tetap diterima.
+4. Pengaturan → Bantuan (juga di lembar Akun agar Kasir bisa membuka): daftar video tutorial YouTube (link `https://` dari `res/values/dukungan.xml`; kosong = disembunyikan), tombol WhatsApp Support dengan jam layanan yang jelas (pesan awal hanya berisi versi aplikasi), dan layar "Apa yang Baru" (changelog per versi dari resource).
+5. Migrasi Room v10 → v11 menambah kolom `customers.persetujuanPada` dan `customers.dianonimkanPada` (INTEGER, nullable); tanpa migrasi destruktif.
+
+### V. Adaptive Layout HP & Tablet (Revisi 2)
+
+#### R50 — Tata letak adaptif (WindowSizeClass)
+Hanya tata letak yang berbeda; ViewModel, state, dan logika bisnis sama untuk semua ukuran.
+
+**AC:**
+1. `MainActivity` menghitung `calculateWindowSizeClass` dan menyediakan `LocalUkuranLayar` (lebar Compact < 600 dp / Medium 600–839 / Expanded ≥ 840; tinggi Compact < 480 dp) untuk seluruh UI. Rotasi/split-screen tidak membuat ulang Activity (`configChanges` termasuk `screenSize|smallestScreenSize|screenLayout`); Manifest tidak memaksa orientasi.
+2. Compact: bottom `NavigationBar`. Medium/Expanded: `NavigationRail` kiri dengan item dan aksi yang sama (Kasir, Produk, HPP; Kelola + Akun di bawah).
+3. Kasir split-pane bila lebar Expanded dan tinggi bukan Compact: katalog (weight 0,62, `GridCells.Adaptive(140.dp)`) + panel keranjang permanen (weight 0,38) memakai `CartViewModel` yang sama; bilah keranjang bawah disembunyikan; "Lanjutkan" pesanan ditahan kembali ke Kasir.
+4. Expanded: daftar-detail di Riwayat transaksi (struk di panel kanan), Produk (form produk di panel kanan), Piutang (cicilan + tagih WA di panel kanan), dan Laporan (dua kolom). `AdaptiveSheetOrDialog`: bottom sheet di Compact, Dialog lebar maks 480 dp di Medium/Expanded, untuk Modifier, Item Cepat, Split Bayar, PIN (semua dialog PIN), menu Kelola dan Akun, serta cicilan. Layar form/pengaturan dibatasi lebar 720 dp di tengah.
+5. Verifikasi visual: workflow manual `tangkapan-adaptif.yml` (emulator) menangkap layar asli dengan data demo di 360×640 dp (layar HP sungguhan) dan 1024×768 dp.
+
 ## 4. Ketertelusuran (Requirement → Area Paket → Tugas)
 
 | Requirement | Paket utama | Tugas (`tasks.md`) |
@@ -707,6 +784,8 @@ Sinkronisasi nyata menggantikan stub. Aplikasi menjadi klien REST ke backend sin
 | R42 | `printer`, `ui/screens/settings/printer` | T9A |
 | R43 | `sync` (`RestSyncApi`, `ConflictResolver`), `net`, `data/dao` | T3, T10A, T18 |
 | R44 | `ui/screens/settings/sync`, `ui/screens/dashboard`, `res/xml` | T10A, T18 |
+| R49 | `util` (`SimulasiPph`, `EksporPelanggan`), `backup` (`PaketBackup`), `ui/screens/laporan`, `ui/screens/crm`, `ui/screens/backup`, `ui/screens/bantuan`, `res/values/dukungan.xml` | T29 |
+| R50 | `ui/adaptif`, `ui/navigation`, `ui/screens/kasir`, `ui/screens/inventori`, `ui/screens/toko`, `ui/screens/laporan`, `MainActivity`, `AndroidManifest.xml` | T30 |
 
 ---
 
@@ -727,7 +806,7 @@ Sinkronisasi nyata menggantikan stub. Aplikasi menjadi klien REST ke backend sin
 - **Webhook/callback otomatis dari gateway.** Webhook butuh server publik penerima notifikasi, yang tidak disediakan aplikasi. Sebagai gantinya aplikasi melakukan polling `PaymentGateway.cekStatus` selama QR aktif dan memeriksa ulang pembayaran tertunda lewat WorkManager (R39-AC2, AC5).
 - **Printer struk USB thermal**, printer jaringan/Wi-Fi, dan cetak tiket dapur ke printer terpisah.
 - **Pembuatan, hosting, atau pengoperasian server backend sinkronisasi.** Aplikasi hanya klien sesuai kontrak R43; server disediakan owner sendiri atau layanan pilihannya. Layanan sync terkelola dari pengembang aplikasi dan Firebase tidak termasuk.
-- **Backup cloud otomatis**: unggah otomatis ke Google Drive/cloud tanpa tindakan pengguna, Google Drive API, dan backup terjadwal tanpa interaksi (memerlukan penyimpanan password backup di perangkat). v1.0 hanya file manual + pengingat (R38).
+- **Backup cloud otomatis**: unggah otomatis ke Google Drive/cloud tanpa tindakan pengguna dan Google Drive API. v1.0 menyediakan file manual, pengingat, dan backup otomatis saat tutup shift ke folder lokal/kartu SD (R38-AC15); backup terjadwal berbasis waktu tetap di luar cakupan.
 - Sinkronisasi real-time bill meja terbuka dan status meja antar perangkat (bill `OPEN`/`HELD` tetap lokal, R43-AC7).
 - Validasi kuota voucher terpusat; kuota dapat terlampaui bila beberapa perangkat memakai voucher yang sama saat offline.
 - Verifikasi otomatis pembayaran kartu lewat EDC bank (tetap konfirmasi manual dengan syarat R39).

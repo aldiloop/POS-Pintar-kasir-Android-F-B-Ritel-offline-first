@@ -1,5 +1,6 @@
 package com.pospintar.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -40,11 +41,38 @@ data class Order(
     /** Total semua diskon (jumlah empat kolom di atas). */
     val diskon: Long = 0,
     val total: Long = 0,
+    /**
+     * Service charge dan pajak (R45), sudah termasuk di [total]. Persen dan jenis pajak disalin
+     * dari outlet saat dihitung agar struk lama tidak berubah bila pengaturan outlet diubah.
+     * Ditambah di v7.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val service: Long = 0,
+    @ColumnInfo(defaultValue = "0")
+    val servicePersen: Int = 0,
+    @ColumnInfo(defaultValue = "0")
+    val pajak: Long = 0,
+    @ColumnInfo(defaultValue = "0")
+    val pajakPersen: Int = 0,
+    @ColumnInfo(defaultValue = "'PB1'")
+    val jenisPajak: JenisPajak = JenisPajak.PB1,
+    /** Selisih pembulatan total (boleh negatif), sudah termasuk di [total] (R48-AC3). v10. */
+    @ColumnInfo(defaultValue = "0")
+    val pembulatan: Long = 0,
     val voucherId: String? = null,
     val poinDitukar: Long = 0,
     val catatan: String? = null,
     /** true jika ada pembayaran konfirmasi manual yang belum dicek mutasinya (R39-AC9). */
     val perluCekMutasi: Boolean = false,
+    /**
+     * true bila uang gateway sudah diterima tetapi penjualan belum bisa diselesaikan (stok kurang /
+     * tanpa shift), atau ada pembayaran ganda. Owner/Manager meninjau: lanjutkan penjualan atau
+     * kembalikan uang (H-03, M-08). Order bertanda ini tidak dipakai sebagai keranjang aktif. v12.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val perluTinjauBayar: Boolean = false,
+    /** Kode alasan tinjauan: STOK_KURANG, BAHAN_KURANG, TANPA_SHIFT, PEMBAYARAN_GANDA, LAINNYA. v12. */
+    val alasanTinjauBayar: String? = null,
     /** Bill tujuan bila status MERGED (R13-AC2). */
     val digabungKeId: String? = null,
     /** Bill induk untuk sub-bill split per item (R14-AC1). */
@@ -78,6 +106,18 @@ data class OrderItem(
     val catatan: String? = null,
     /** Jumlah unit yang sudah diretur dari baris ini (T9.6, R9-AC7). Tidak pernah > qty. */
     val qtyRetur: Int = 0,
+    /**
+     * Isi satu unit jual dalam satuan dasar (R47-AC2): 1 = satuan dasar, 24 = 1 dus isi 24.
+     * [qty], [hargaSnapshot], dan [hppSnapshot] per unit jual; stok dipotong [qty] × faktor. v9.
+     */
+    @ColumnInfo(defaultValue = "1")
+    val faktorSatuan: Int = 1,
+    /** Nama unit jual saat dijual, contoh "dus"; null = satuan dasar. v9. */
+    val satuanSnapshot: String? = null,
+    /** Modifier terpilih untuk struk/tiket dapur, contoh "Gula: Less • Extra keju" (R48-AC1). v10. */
+    val modifierTeks: String? = null,
+    /** Id opsi modifier terurut (kunci gabung baris): baris dengan modifier beda tidak digabung. v10. */
+    val modifierKunci: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,
@@ -122,6 +162,13 @@ data class Payment(
     val dicekMutasiOleh: String? = null,
     val dicekMutasiPada: Long? = null,
     val hasilCekMutasi: HasilCekMutasi? = null,
+    /**
+     * Uang pembayaran ini sudah dikembalikan ke pelanggan di luar aplikasi (refund lewat dashboard
+     * gateway/transfer), dicatat saat tinjauan pembayaran (H-03, M-08). Tidak dihitung lagi sebagai
+     * uang masuk. v12.
+     */
+    val dikembalikanPada: Long? = null,
+    val dikembalikanOleh: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,

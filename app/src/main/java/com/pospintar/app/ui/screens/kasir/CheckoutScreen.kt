@@ -1,5 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,9 +43,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CheckoutViewModel
+import com.pospintar.app.ui.viewmodel.saranNominalCepat
 import com.pospintar.app.util.RupiahFormatter
 
 /**
@@ -63,15 +70,41 @@ fun CheckoutScreen(
     val order by vm.keranjang.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
+    // F3: tombol Back sistem diblokir selama pembayaran diproses (sama dengan tombol kembali di toolbar).
+    BackHandler(enabled = s.sedangProses) {}
     val metode by vm.metode.collectAsStateWithLifecycle()
     val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
     var tampilManual by remember { mutableStateOf(false) }
-    LaunchedEffect(s.selesaiOrderId) {
+    val kasbon by vm.kasbon.collectAsStateWithLifecycle()
+    val pelanggan by vm.pelanggan.collectAsStateWithLifecycle()
+    var sheetPelanggan by remember { mutableStateOf(false) }
+    var hariTempo by remember { mutableStateOf<Int?>(7) }
+    var sheetSplit by remember { mutableStateOf(false) }
+    val lanjutNonTunai by vm.lanjutNonTunai.collectAsStateWithLifecycle()
+    // Split bayar (R48-AC3): setelah bagian tunai tercatat, lanjut ke QRIS / konfirmasi manual untuk sisa.
+    LaunchedEffect(lanjutNonTunai) {
+        val m = lanjutNonTunai ?: return@LaunchedEffect
+        vm.lanjutNonTunaiDitangani()
+        if (m == MetodeBayar.QRIS) order?.let { onQris(it.id) } else tampilManual = true
+    }
+    // A1 (review #2): kembalian berbeda dari pratinjau → kasir konfirmasi dulu, baru ke struk.
+    LaunchedEffect(s.selesaiOrderId, s.kembalianBerubah) {
+        if (s.kembalianBerubah != null) return@LaunchedEffect
         s.selesaiOrderId?.let {
             vm.selesaiDitangani()
             onSelesai(it)
         }
+    }
+    s.kembalianBerubah?.let { k ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(stringResource(R.string.checkout_kembalian_berubah_judul)) },
+            text = { Text(stringResource(R.string.checkout_kembalian_berubah, RupiahFormatter.format(k))) },
+            confirmButton = {
+                TextButton(onClick = vm::kembalianBerubahDitangani) { Text(stringResource(R.string.ok)) }
+            },
+        )
     }
     val total = order?.total ?: 0L
     val sisa = if (s.sisa > 0) s.sisa else total
@@ -90,12 +123,13 @@ fun CheckoutScreen(
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             BarisRingkas(stringResource(R.string.kasir_jumlah_item, item.sumOf { it.qty }), "")
             BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(order?.subtotal ?: 0))
             BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(order?.diskon ?: 0))
+            order?.let { BarisBiaya(it) }
             BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(total), tebal = true)
             HorizontalDivider()
 
@@ -104,10 +138,21 @@ fun CheckoutScreen(
                 for (m in MetodeBayar.entries) {
                     if (m !in metodeAktif) continue
                     FilterChip(
-                        selected = metode == m,
+                        selected = !kasbon && metode == m,
                         onClick = { vm.pilihMetode(m) },
                         label = { Text(stringResource(metodeLabel(m))) },
                     )
+                }
+                // Kasbon/Piutang (R47-AC1): opsi terpisah dari MetodeBayar.
+                FilterChip(
+                    selected = kasbon,
+                    onClick = vm::pilihKasbon,
+                    label = { Text(stringResource(R.string.kasbon_opsi)) },
+                )
+            }
+            if (!kasbon && item.isNotEmpty() && sisa > 1 && metodeAktif.any { it != MetodeBayar.CASH } && MetodeBayar.CASH in metodeAktif) {
+                OutlinedButton(onClick = { sheetSplit = true }, enabled = !s.sedangProses, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.split_bayar))
                 }
             }
             if (s.pembayaran.isNotEmpty()) {
@@ -118,7 +163,15 @@ fun CheckoutScreen(
                 BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
             }
 
-            when (metode) {
+            if (kasbon) {
+                PanelKasbon(
+                    namaPelanggan = pelanggan?.nama,
+                    teleponPelanggan = pelanggan?.telepon,
+                    hariTempo = hariTempo,
+                    onHariTempo = { hariTempo = it },
+                    onPilihPelanggan = { sheetPelanggan = true },
+                )
+            } else when (metode) {
                 MetodeBayar.CASH -> {
                     OutlinedTextField(
                         value = diterima?.let { RupiahFormatter.angka(it) } ?: "",
@@ -133,7 +186,8 @@ fun CheckoutScreen(
                         OutlinedButton(onClick = { vm.nominalCepat(sisa) }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.checkout_uang_pas))
                         }
-                        for (n in CheckoutViewModel.NOMINAL_CEPAT) {
+                        val saranNominal = remember(sisa) { saranNominalCepat(sisa) }
+                        for (n in saranNominal) {
                             OutlinedButton(onClick = { vm.nominalCepat(n) }, modifier = Modifier.heightIn(min = 48.dp)) {
                                 Text(RupiahFormatter.format(n))
                             }
@@ -167,7 +221,16 @@ fun CheckoutScreen(
             }
             s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
             // T9.7: pintasan "Buka Shift" ditambahkan di T17 bersama layar shift.
-            when (metode) {
+            if (kasbon) {
+                Button(
+                    onClick = { vm.catatKasbon(hariTempo) },
+                    enabled = pelanggan != null && !s.sedangProses && item.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    if (s.sedangProses) CircularProgressIndicator(Modifier.padding(4.dp))
+                    else Text(stringResource(R.string.kasbon_catat, RupiahFormatter.format(sisa)))
+                }
+            } else when (metode) {
                 MetodeBayar.CASH -> Button(
                     onClick = vm::bayar,
                     enabled = diterima != null && diterima > 0 && !s.sedangProses && item.isNotEmpty(),
@@ -193,6 +256,24 @@ fun CheckoutScreen(
         }
     }
 
+    if (sheetSplit) {
+        SheetSplitBayar(
+            sisa = sisa,
+            metodeNonTunai = metodeAktif.filter { it != MetodeBayar.CASH },
+            onBayar = { nonTunai, m, diterima -> sheetSplit = false; vm.splitBayar(nonTunai, m, diterima) },
+            onTutup = { sheetSplit = false },
+        )
+    }
+
+    if (sheetPelanggan) {
+        SheetPelanggan(
+            cari = vm::cariPelanggan,
+            onPilih = { vm.pilihPelanggan(it); sheetPelanggan = false },
+            onTambah = { nama, telp -> vm.tambahPelanggan(nama, telp); sheetPelanggan = false },
+            onTutup = { sheetPelanggan = false },
+        )
+    }
+
     if (tampilManual && order != null) {
         DialogKonfirmasiManual(
             metode = metode,
@@ -205,5 +286,100 @@ fun CheckoutScreen(
             },
             onBatal = { tampilManual = false },
         )
+    }
+}
+
+/** Panel kasbon: pelanggan wajib + jatuh tempo (R47-AC1). */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun PanelKasbon(
+    namaPelanggan: String?,
+    teleponPelanggan: String?,
+    hariTempo: Int?,
+    onHariTempo: (Int?) -> Unit,
+    onPilihPelanggan: () -> Unit,
+) {
+    Text(stringResource(R.string.kasbon_penjelasan), style = MaterialTheme.typography.bodyMedium)
+    if (namaPelanggan == null) {
+        Text(stringResource(R.string.kasbon_wajib_pelanggan), color = MaterialTheme.colorScheme.error)
+    } else {
+        Text(
+            stringResource(R.string.kasbon_pelanggan, namaPelanggan + (teleponPelanggan?.let { " • $it" } ?: "")),
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
+    OutlinedButton(onClick = onPilihPelanggan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(if (namaPelanggan == null) R.string.kasbon_pilih_pelanggan else R.string.kasbon_ganti_pelanggan))
+    }
+    Text(stringResource(R.string.kasbon_jatuh_tempo), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(7, 14, 30).forEach { h ->
+            FilterChip(selected = hariTempo == h, onClick = { onHariTempo(h) }, label = { Text(stringResource(R.string.kasbon_hari, h)) })
+        }
+        FilterChip(selected = hariTempo == null, onClick = { onHariTempo(null) }, label = { Text(stringResource(R.string.kasbon_tanpa_tempo)) })
+    }
+}
+
+/**
+ * Bottom sheet "Split Bayar" (R48-AC3): bagian non-tunai (QRIS/Kartu/E-Wallet-Transfer) +
+ * sisanya tunai. Kembalian dihitung dari uang tunai yang diterima terhadap bagian tunai saja.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun SheetSplitBayar(
+    sisa: Long,
+    metodeNonTunai: List<MetodeBayar>,
+    onBayar: (nonTunai: Long, metode: MetodeBayar, diterimaTunai: Long) -> Unit,
+    onTutup: () -> Unit,
+) {
+    var metode by remember { mutableStateOf(metodeNonTunai.firstOrNull { it == MetodeBayar.QRIS } ?: metodeNonTunai.first()) }
+    var nonTunaiTeks by remember { mutableStateOf("") }
+    var diterimaTeks by remember { mutableStateOf("") }
+    val nonTunai = nonTunaiTeks.toLongOrNull() ?: 0L
+    val porsiTunai = sisa - nonTunai
+    val diterima = diterimaTeks.toLongOrNull() ?: 0L
+    val valid = nonTunai in 1 until sisa && diterima >= porsiTunai
+    // HP: bottom sheet; tablet: dialog maks 480 dp (R50-AC4).
+    AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.split_bayar)) {
+        BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            metodeNonTunai.forEach { m ->
+                FilterChip(selected = metode == m, onClick = { metode = m }, label = { Text(stringResource(metodeLabel(m))) })
+            }
+        }
+        OutlinedTextField(
+            value = nonTunaiTeks,
+            onValueChange = { v -> nonTunaiTeks = v.filter { it.isDigit() }.take(12) },
+            label = { Text(stringResource(R.string.split_non_tunai, stringResource(metodeLabel(metode)))) },
+            prefix = { Text(stringResource(R.string.rp)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        BarisRingkas(stringResource(R.string.split_bagian_tunai), RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), tebal = true)
+        OutlinedTextField(
+            value = diterimaTeks,
+            onValueChange = { v -> diterimaTeks = v.filter { it.isDigit() }.take(12) },
+            label = { Text(stringResource(R.string.checkout_uang_diterima)) },
+            prefix = { Text(stringResource(R.string.rp)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (nonTunai in 1 until sisa) {
+            OutlinedButton(onClick = { diterimaTeks = porsiTunai.toString() }) { Text(stringResource(R.string.checkout_uang_pas)) }
+        }
+        when {
+            nonTunai >= sisa -> Text(stringResource(R.string.split_non_tunai_terlalu_besar), color = MaterialTheme.colorScheme.error)
+            nonTunai > 0 && diterimaTeks.isNotEmpty() && diterima < porsiTunai ->
+                Text(stringResource(R.string.checkout_kurang, RupiahFormatter.format(porsiTunai - diterima)), color = MaterialTheme.colorScheme.error)
+            valid -> BarisRingkas(stringResource(R.string.checkout_kembalian), RupiahFormatter.format(diterima - porsiTunai), tebal = true)
+        }
+        Text(stringResource(R.string.split_keterangan), style = MaterialTheme.typography.bodySmall)
+        Button(
+            onClick = { onBayar(nonTunai, metode, diterima) },
+            enabled = valid,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text(stringResource(R.string.split_lanjut, RupiahFormatter.format(porsiTunai.coerceAtLeast(0)), stringResource(metodeLabel(metode)))) }
     }
 }

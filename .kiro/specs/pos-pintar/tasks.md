@@ -100,6 +100,7 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T4A.10 Sambungkan tautan "Pulihkan" di onboarding (T2.9) dan tombol di layar kunci hilang (T3.10).
 - [x] T4A.11 Batasi menu Backup & Pulihkan ke Owner dengan `RoleGuard` (aktif setelah T5.6) (R25).
 - [x] T4A.12 Test: round-trip dataset kecil; uji negatif (password salah, 1 byte diubah, file dipotong, segmen ditukar, file bukan `.posbak`) tanpa perubahan data; skema lebih baru ditolak (R38-AC14).
+- [x] T4A.13 Backup otomatis saat tutup shift: konfigurasi Owner (password di SecureStore + folder SAF persisten), `BackupOtomatisWorker` dijadwalkan setelah tutup shift, rotasi 7 file otomatis, status + notifikasi gagal, matikan dengan konfirmasi (R38-AC15). Uji di perangkat: tutup shift sebagai kasir → file muncul di folder dan bisa di-restore.
 
 **Kriteria selesai:** semua test T4A.12 lulus; instrumented test volume 10.000 transaksi (dijalankan penuh di T22.8) lulus dengan jumlah record + SHA-256 per tabel + laporan bulan uji identik; tidak ada file tanpa enkripsi di `cacheDir`/`filesDir` selama dan sesudah backup/restore (diperiksa di test); restore tanpa mengetik `PULIHKAN` tidak mengubah data.
 
@@ -351,6 +352,8 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 - [x] T17.4 Tutup shift: input kas akhir, hitung kas seharusnya dan selisih sesuai rumus R26-AC3; tolak jika ada transaksi `OPEN` di luar bill meja.
 - [x] T17.5 Ringkasan shift per metode pembayaran yang dapat dibagikan; riwayat shift untuk Owner/Manager.
 - [x] T17.6 Aktifkan guard "harus ada shift terbuka" di checkout (dari T9.7).
+- [x] T17.7 Buka shift otomatis saat transaksi pertama lunas (modal dari kas akhir shift terakhir) + ubah modal awal dengan audit (R26-AC7).
+- [x] T17.8 Pengingat tutup shift pada jam pilihan: pop-up konfirmasi (Tutup / Nanti 30 menit) + notifikasi WorkManager; tanpa tutup otomatis (R26-AC8). Uji di perangkat.
 
 **Kriteria selesai:** unit test rumus selisih (lebih, kurang, pas) termasuk retur tunai dan kas keluar; checkout ditolak tanpa shift terbuka.
 
@@ -493,3 +496,80 @@ Urutan mengikuti ketergantungan: setup (termasuk SQLCipher) → data → backup 
 | T22 | Pengujian | Semua |
 | T23 | GitHub Actions | R34, R35 |
 | T24 | Verifikasi akhir | R1, R2, R35, R36, R38, R41, R43 |
+
+---
+
+## T25 — Service charge dan pajak per outlet *(Rev. 2)*
+**Requirements:** R45, R31, R22, R42, R43
+
+- [x] T25.1 Kolom service/pajak di `outlets` dan `orders` + `MIGRASI_6_7` (R45-AC3, AC7).
+- [x] T25.2 `PriceCalculator`: tahap service lalu pajak setelah potongan; diterapkan di keranjang, bill meja, gabung/split, checkout (R45-AC2, AC3).
+- [x] T25.3 Edit outlet: service %, pajak %, PB1/PPN dengan audit (R45-AC1).
+- [x] T25.4 Baris service/pajak di keranjang, checkout, struk (R45-AC4); poin dari tagihan sebelum biaya (R45-AC5).
+- [x] T25.5 Laporan + CSV: omzet tanpa pajak, pajak & service bersih retur (R45-AC6); sync outlet/order (R43).
+- [ ] T25.6 Uji di perangkat: outlet service 5% + PB1 10%, transaksi Rp100.000 → total Rp115.500; retur sebagian; laporan pajak.
+
+---
+
+## T26 — Kasir Tahap 1 *(Rev. 2)*
+**Requirements:** R46, R8, R42, R18
+
+- [x] T26.1 `MIGRASI_7_8`: `isFavorit` + `satuan` di `products`; sync produk (R46-AC7).
+- [x] T26.2 Parser CSV/XLSX + validasi + layar Impor Produk dengan pratinjau; simpan satu transaksi (R46-AC1). Unit test: CSV 50 item, XLSX, format angka, baris bermasalah.
+- [x] T26.3 Item cepat non-SKU di kasir & keranjang (R46-AC2).
+- [x] T26.4 Favorit: menu produk + baris Favorit kasir (R46-AC3).
+- [x] T26.5 Pesanan ditahan: lencana jumlah, Batalkan 1 ketukan dengan Urungkan (R46-AC4).
+- [x] T26.6 Kirim struk via WhatsApp tanpa simpan nomor (R46-AC5). Unit test normalisasi nomor.
+- [x] T26.7 Printer: Tes Cetak Struk, profil kertas, panduan Bluetooth (R46-AC6).
+- [ ] T26.8 Uji di perangkat: transaksi normal; tahan → lanjutkan → bayar; impor CSV 50 item; semua alur dalam mode pesawat.
+
+---
+
+## T27 — Kontrol Toko Tahap 2 *(Rev. 2)*
+**Requirements:** R47, R26, R19, R39
+
+- [x] T27.1 `MIGRASI_8_9` + entitas `ProductPriceTier`, `Piutang`, `CicilanPiutang` + `TokoDao`/`TokoRepository` (R47-AC5).
+- [x] T27.2 Kasbon di checkout + sheet pelanggan; Kelola → Piutang (total, jatuh tempo, cicilan, Tagih WA); void/retur kasbon (R47-AC1).
+- [x] T27.3 Grosir bertingkat + satuan besar (mode Ritel), harga otomatis di keranjang, stok satuan dasar (R47-AC2).
+- [x] T27.4 Stock Opname dengan PIN Pemilik + konsinyasi + laporan setoran (R47-AC3).
+- [x] T27.5 Sheet Tutup Kasir: rincian rumus, pecahan, selisih, cetak/bagikan ringkasan (R47-AC4).
+- [x] T27.6 Unit test aturan murni (`KontrolTokoTest`).
+- [ ] T27.7 Uji di perangkat (mode pesawat): beli grosir + dus → stok terpotong konversi; kasbon → cicil → lunas; opname (selisih besar dengan PIN Pemilik); tutup kasir + cetak.
+
+---
+
+## T28 — Operasional Cepat Tahap 3 *(Rev. 2)*
+**Requirements:** R48, R16, R39, R45, R9
+
+- [x] T28.1 `MIGRASI_9_10` + `ModifierGroup`/`ModifierOption`; editor modifier, sheet modifier kasir, foto produk, tiket dapur (R48-AC1).
+- [x] T28.2 Unggah gambar QRIS statis + validasi CRC; QRIS dinamis offline + banner + nominal = sisa (R48-AC2).
+- [x] T28.3 Split bayar + pembulatan outlet (R48-AC3).
+- [x] T28.4 Sheet retur/tukar dengan PIN Pemilik; barcode gun HID di kasir (R48-AC4).
+- [x] T28.5 Unit test `OperasionalTest` (QR dinamis dirender lalu dibaca balik dengan nominal pas, modifier, pembulatan, HID, tiket dapur).
+- [ ] T28.6 Uji di perangkat: QRIS offline dipindai aplikasi bank (nominal pas), split Tunai+QRIS, retur sebagian, modifier mode resto, barcode gun USB/Bluetooth.
+
+---
+
+## T29 — Kepatuhan, Migrasi & Dukungan Tahap 4 *(Rev. 2)*
+**Requirements:** R49, R38, R28, R22
+
+- [x] T29.1 `SimulasiPph` + Kelola → Laporan Pajak (Orang Pribadi/Badan, omzet usaha lain, progress Rp500 juta, rincian per bulan, disclaimer) (R49-AC1).
+- [x] T29.2 `MIGRASI_10_11` (`persetujuanPada`, `dianonimkanPada`); centang persetujuan di form pelanggan + sheet kasir; detail pelanggan dengan ekspor JSON/CSV dan anonimkan (+ sync, audit, tolak bila kasbon aktif) (R49-AC2).
+- [x] T29.3 `PaketBackup` `.posbackup` (data + foto + printer + manifest SHA-256), layar Kelola → Backup & Pulihkan, integrasi alur pulihkan (R49-AC3).
+- [x] T29.4 Bantuan (tutorial, WhatsApp Support + jam layanan, Apa yang Baru) di Pengaturan dan lembar Akun (R49-AC4).
+- [x] T29.5 Unit test `KepatuhanTest` (batas Rp500 juta, Badan, omzet lain, escaping JSON/CSV) dan `PaketBackupTest` (round-trip, byte diubah, manifest hilang, entri ganda, password salah, path traversal).
+- [ ] T29.6 Isi nomor WhatsApp Support, jam layanan, dan link video YouTube di `res/values/dukungan.xml` sebelum rilis.
+- [ ] T29.7 Uji di perangkat: buat `.posbackup` → reset data/instal ulang → pulihkan → cek transaksi, stok, foto, printer; anonimkan pelanggan lalu cek total Laporan tidak berubah; simulasi pajak di sekitar Rp500 juta.
+
+---
+
+## T30 — Adaptive Layout HP & Tablet *(Rev. 2)*
+**Requirements:** R50, R5, R7
+
+- [x] T30.1 `material3-window-size-class`, `UkuranLayar` + `LocalUkuranLayar` di `MainActivity`; Manifest tanpa paksaan orientasi (R50-AC1).
+- [x] T30.2 `RailNavigasiUtama` ≥ 600 dp, bottom nav di Compact (R50-AC2).
+- [x] T30.3 Split-pane kasir: `PanelKeranjang` + `KatalogKasir(tampilBilahKeranjang = false)` (R50-AC3).
+- [x] T30.4 `DaftarDetail` untuk Riwayat, Produk, Piutang; Laporan dua kolom; `AdaptiveSheetOrDialog` untuk Modifier, Item Cepat, Split Bayar, PIN, menu Kelola/Akun, cicilan; batas lebar 720 dp (R50-AC4).
+- [x] T30.5 Unit test `UkuranLayarTest`; tangkapan emulator `TangkapLayarAdaptifTest` (360×640 dp & 1024×768 dp) diperiksa manual (R50-AC5).
+- [ ] T30.6 Uji di tablet fisik: rotasi saat transaksi berjalan, split-screen, keyboard fisik/barcode gun di split-pane.
+

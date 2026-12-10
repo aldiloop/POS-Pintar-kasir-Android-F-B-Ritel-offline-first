@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.pospintar.app.backup.AlasanGagalOtomatis
 import com.pospintar.app.backup.AturanPengingat
+import com.pospintar.app.backup.StatusBackupOtomatis
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -160,6 +162,78 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[PENGINGAT_TUNDA] = waktu }
     }
 
+    /** Jenis wajib pajak untuk simulasi PPh Final (R49-AC1). Default Orang Pribadi. */
+    val jenisWp: Flow<com.pospintar.app.util.SimulasiPph.JenisWp> = dataStore.data.map { p ->
+        p[JENIS_WP]?.let { n -> com.pospintar.app.util.SimulasiPph.JenisWp.entries.firstOrNull { it.name == n } }
+            ?: com.pospintar.app.util.SimulasiPph.JenisWp.ORANG_PRIBADI
+    }
+
+    suspend fun setJenisWp(j: com.pospintar.app.util.SimulasiPph.JenisWp) {
+        dataStore.edit { it[JENIS_WP] = j.name }
+    }
+
+    /** Omzet usaha lain di luar aplikasi untuk [tahun] (R49-AC1); 0 bila belum diisi. */
+    fun omzetLain(tahun: Int): Flow<Long> = dataStore.data.map { it[longPreferencesKey("pph_omzet_lain_$tahun")] ?: 0L }
+
+    suspend fun setOmzetLain(tahun: Int, jumlah: Long) {
+        dataStore.edit { it[longPreferencesKey("pph_omzet_lain_$tahun")] = jumlah.coerceIn(0, 1_000_000_000_000L) }
+    }
+
+    /** URI folder SAF backup otomatis saat tutup shift (R38-AC15). null = nonaktif. */
+    val backupOtomatisFolder: Flow<String?> = dataStore.data.map { it[BACKUP_OTOMATIS_FOLDER] }
+
+    /** Hasil backup otomatis terakhir; null = belum pernah berjalan. */
+    val statusBackupOtomatis: Flow<StatusBackupOtomatis?> = dataStore.data.map { p ->
+        p[BACKUP_OTOMATIS_WAKTU]?.let { waktu ->
+            val alasan = p[BACKUP_OTOMATIS_GAGAL]?.let { n -> AlasanGagalOtomatis.entries.firstOrNull { it.name == n } }
+            StatusBackupOtomatis(waktu, alasan)
+        }
+    }
+
+    /** null mematikan backup otomatis dan menghapus status terakhirnya. */
+    suspend fun setBackupOtomatisFolder(uri: String?) {
+        dataStore.edit {
+            if (uri == null) {
+                it.remove(BACKUP_OTOMATIS_FOLDER)
+                it.remove(BACKUP_OTOMATIS_WAKTU)
+                it.remove(BACKUP_OTOMATIS_GAGAL)
+            } else {
+                it[BACKUP_OTOMATIS_FOLDER] = uri
+            }
+        }
+    }
+
+    suspend fun setStatusBackupOtomatis(waktu: Long, alasan: AlasanGagalOtomatis?) {
+        dataStore.edit {
+            it[BACKUP_OTOMATIS_WAKTU] = waktu
+            if (alasan == null) it.remove(BACKUP_OTOMATIS_GAGAL) else it[BACKUP_OTOMATIS_GAGAL] = alasan.name
+        }
+    }
+
+    /** Buka shift otomatis saat transaksi pertama bila kasir lupa (R26-AC7). Default aktif. */
+    val bukaShiftOtomatis: Flow<Boolean> = dataStore.data.map { it[BUKA_SHIFT_OTOMATIS] ?: true }
+
+    suspend fun setBukaShiftOtomatis(aktif: Boolean) {
+        dataStore.edit { it[BUKA_SHIFT_OTOMATIS] = aktif }
+    }
+
+    /** Jam pengingat tutup shift dalam menit sejak 00:00 (R26-AC8). null = tanpa pengingat. */
+    val jamTutupShift: Flow<Int?> = dataStore.data.map { p -> p[JAM_TUTUP_SHIFT]?.takeIf { it in 0 until 24 * 60 } }
+
+    suspend fun setJamTutupShift(menit: Int?) {
+        dataStore.edit {
+            if (menit == null) it.remove(JAM_TUTUP_SHIFT) else it[JAM_TUTUP_SHIFT] = menit.coerceIn(0, 24 * 60 - 1)
+            it.remove(TUTUP_SHIFT_TUNDA)
+        }
+    }
+
+    /** Pengingat tutup shift ditunda sampai waktu ini (epoch ms). */
+    val tutupShiftDitundaSampai: Flow<Long> = dataStore.data.map { it[TUTUP_SHIFT_TUNDA] ?: 0L }
+
+    suspend fun setTutupShiftDitundaSampai(waktu: Long) {
+        dataStore.edit { it[TUTUP_SHIFT_TUNDA] = waktu }
+    }
+
     suspend fun setOnboardingSelesai(selesai: Boolean) {
         dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
     }
@@ -291,6 +365,13 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val PENGINGAT_HARI = intPreferencesKey("pengingat_backup_hari")
         private val PENGINGAT_TRANSAKSI = intPreferencesKey("pengingat_backup_transaksi")
         private val PENGINGAT_TUNDA = longPreferencesKey("pengingat_backup_tunda_sampai")
+        private val JENIS_WP = stringPreferencesKey("pph_jenis_wp")
+        private val BACKUP_OTOMATIS_FOLDER = stringPreferencesKey("backup_otomatis_folder")
+        private val BACKUP_OTOMATIS_WAKTU = longPreferencesKey("backup_otomatis_waktu")
+        private val BACKUP_OTOMATIS_GAGAL = stringPreferencesKey("backup_otomatis_gagal")
+        private val BUKA_SHIFT_OTOMATIS = booleanPreferencesKey("buka_shift_otomatis")
+        private val JAM_TUTUP_SHIFT = intPreferencesKey("jam_tutup_shift_menit")
+        private val TUTUP_SHIFT_TUNDA = longPreferencesKey("tutup_shift_tunda_sampai")
         private val SYNC_URL = stringPreferencesKey("sync_url")
         private val SYNC_KODE = stringPreferencesKey("sync_kode_perangkat")
         private val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")

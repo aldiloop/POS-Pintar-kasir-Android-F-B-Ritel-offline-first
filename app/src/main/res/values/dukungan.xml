@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kontak dukungan & tutorial (R49-AC4). ISI SEBELUM RILIS:
+     - dukungan_wa_nomor: nomor WhatsApp Support (format 08xx / 62xx). Kosong = tombol WA disembunyikan.
+     - dukungan_jam_layanan: jam layanan yang ditampilkan di atas tombol WA.
+     - dukungan_tutorial_judul / dukungan_tutorial_url: pasangan judul + link YouTube (https://),
+       urutan harus sama. Entri tanpa link https:// disembunyikan.
+     Changelog: tambahkan entri versi terbaru di urutan PALING ATAS kedua array. -->
+<resources>
+    <string name="dukungan_wa_nomor" translatable="false"></string>
+    <string name="dukungan_jam_layanan">Senin–Sabtu, 08.00–17.00 WIB (di luar jam ini pesan dibalas hari kerja berikutnya)</string>
+
+    <string-array name="dukungan_tutorial_judul">
+        <item>Mulai pakai: aktivasi, PIN, dan produk pertama</item>
+        <item>Transaksi kasir, kasbon, dan struk WhatsApp</item>
+        <item>Sambungkan printer Bluetooth</item>
+        <item>Backup dan pindah ke HP baru</item>
+    </string-array>
+    <string-array name="dukungan_tutorial_url" translatable="false">
+        <item></item>
+        <item></item>
+        <item></item>
+        <item></item>
+    </string-array>
+
+    <string-array name="changelog_versi" translatable="false">
+        <item>Versi 1.0.0</item>
+    </string-array>
+    <string-array name="changelog_isi">
+        <item>• Laporan Pajak: perkiraan PPh Final UMKM 0,5% dengan batas bebas Rp500 juta (Orang Pribadi) atau Badan.\n• Data pelanggan: persetujuan saat menyimpan, ekspor data (JSON/CSV), dan hapus/anonimkan.\n• Backup &amp; Pulihkan: paket .posbackup berisi database, foto produk, dan pengaturan printer untuk pindah HP.\n• Menu Bantuan: video tutorial, WhatsApp Support, dan halaman ini.\n• Operasional: topping/modifier, foto produk, tiket dapur, QRIS statis, split bayar, pembulatan, retur/tukar dengan PIN Pemilik, scanner barcode USB/Bluetooth.\n• Kontrol toko: kasbon dan tagih lewat WhatsApp, harga grosir bertingkat, satuan besar, stock opname, barang titipan (konsinyasi), Tutup Kasir dengan hitung pecahan.\n• Kasir: impor produk CSV/Excel, item cepat, produk favorit, simpan transaksi (hold), struk ke WhatsApp, panduan printer.\n• Pajak &amp; biaya layanan: service charge serta PB1/PPN di struk dan laporan.</item>
+    </string-array>
+</resources>

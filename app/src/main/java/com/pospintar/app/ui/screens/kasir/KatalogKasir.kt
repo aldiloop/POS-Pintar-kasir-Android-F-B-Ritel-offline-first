@@ -1,5 +1,27 @@
 package com.pospintar.app.ui.screens.kasir
 
+import com.pospintar.app.util.PenyanggaHid
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import com.pospintar.app.data.ModeUsaha
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.BadgedBox
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,12 +83,15 @@ import com.pospintar.app.util.RupiahFormatter
  * Kasir adalah layar utama aplikasi: ikon Ditahan + Riwayat ada di baris atas
  * (pengganti tombol di Beranda yang dihapus).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KatalogKasir(
     onKeranjang: () -> Unit,
     onScan: () -> Unit,
     onDitahan: () -> Unit,
     onRiwayat: () -> Unit,
+    /** false di split-pane tablet: keranjang sudah selalu terlihat di panel kanan (R50-AC3). */
+    tampilBilahKeranjang: Boolean = true,
     modifier: Modifier = Modifier,
     katalog: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
     cart: CartViewModel = viewModel(factory = CartViewModel.Factory),
@@ -79,8 +104,41 @@ fun KatalogKasir(
     val keranjang by cart.keranjang.collectAsStateWithLifecycle()
     val item by cart.item.collectAsStateWithLifecycle()
     val pesan by cart.pesan.collectAsStateWithLifecycle()
+    val favorit by katalog.favorit.collectAsStateWithLifecycle()
+    val ditahan by cart.ditahan.collectAsStateWithLifecycle()
+    val mode by katalog.mode.collectAsStateWithLifecycle()
+    val bermodifier by cart.produkBermodifier.collectAsStateWithLifecycle()
+    var sheetModifier by remember { mutableStateOf<Product?>(null) }
+    // Barcode gun HID (R48-AC4): root fokus agar ketikan pemindai tertangkap walau kolom cari tidak aktif.
+    val fokusRoot = remember { FocusRequester() }
+    val hid = remember { PenyanggaHid() }
+    LaunchedEffect(Unit) { runCatching { fokusRoot.requestFocus() } }
+    // Mode F&B: produk bermodifier membuka bottom sheet; mode lain langsung tambah (R48-AC1).
+    val ketukProduk: (Product) -> Unit = { p ->
+        if (mode == ModeUsaha.FNB && p.id in bermodifier) sheetModifier = p else cart.tambah(p)
+    }
+    var dialogItemCepat by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier.fillMaxSize()) {
+    Column(
+        modifier.fillMaxSize()
+            .focusRequester(fokusRoot)
+            .focusable()
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val waktu = e.nativeKeyEvent.eventTime
+                if (e.key == Key.Enter || e.key == Key.NumPadEnter) {
+                    val kode = hid.enter(waktu) ?: return@onPreviewKeyEvent false
+                    // Pemindai mungkin mengetik ke kolom cari: buang kodenya dari kolom itu.
+                    if (kata.endsWith(kode)) katalog.ubahKata(kata.removeSuffix(kode))
+                    cart.tambahBarcodeHid(kode)
+                    true
+                } else {
+                    val c = e.nativeKeyEvent.unicodeChar
+                    if (c > 0) hid.karakter(c.toChar(), waktu)
+                    false
+                }
+            },
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -111,7 +169,10 @@ fun KatalogKasir(
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.scan_judul))
             }
             IconButton(onClick = onDitahan, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.ditahan_judul))
+                // Lencana jumlah pesanan ditahan (R46-AC4) agar tidak terlupa.
+                BadgedBox(badge = { if (ditahan.isNotEmpty()) Badge { Text(ditahan.size.toString()) } }) {
+                    Icon(Icons.Filled.Pause, contentDescription = stringResource(R.string.ditahan_judul))
+                }
             }
             IconButton(onClick = onRiwayat, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Filled.History, contentDescription = stringResource(R.string.riwayat_judul))
@@ -122,6 +183,7 @@ fun KatalogKasir(
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item(key = "item_cepat") { ChipItemCepat(onClick = { dialogItemCepat = true }) }
             item(key = "semua") {
                 FilterChip(
                     selected = terpilih == null,
@@ -147,6 +209,23 @@ fun KatalogKasir(
             )
         }
 
+        // Baris Favorit (R46-AC3): hanya saat tidak mencari dan kategori "Semua" agar tidak menumpuk.
+        if (favorit.isNotEmpty() && kata.isBlank() && terpilih == null) {
+            Text(
+                stringResource(R.string.kasir_favorit),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(start = 12.dp, top = 6.dp),
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(favorit, key = { "fav-" + it.id }) { p ->
+                    KartuFavorit(p, onTambah = { ketukProduk(p) })
+                }
+            }
+        }
+
         Box(Modifier.weight(1f)) {
             if (produk.isEmpty()) {
                 Text(
@@ -154,30 +233,51 @@ fun KatalogKasir(
                     modifier = Modifier.padding(24.dp),
                 )
             } else {
-                // Adaptif: ≥ 3 kolom di ponsel potret 360 dp (R5-AC1, T6.1).
+                // Adaptif: ≥ 3 kolom di ponsel potret 360 dp (R5-AC1, T6.1); tablet memakai
+                // kartu min. 140 dp agar nama produk tidak terpotong (R50-AC3).
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 104.dp),
+                    columns = GridCells.Adaptive(minSize = if (LocalUkuranLayar.current.ringkas) 104.dp else 140.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(produk, key = { it.id }) { p ->
-                        KartuProduk(p, b1g1 = p.id in b1g1, onTambah = { cart.tambah(p) })
+                        KartuProduk(
+                            p, b1g1 = p.id in b1g1, onTambah = { ketukProduk(p) },
+                            // Satuan besar (dus) hanya mode Ritel (R47-AC2).
+                            onTambahBesar = if (mode == ModeUsaha.RETAIL && p.isiSatuanBesar > 1) ({ cart.tambah(p, satuanBesar = true) }) else null,
+                        )
                     }
                 }
             }
         }
 
         val jumlah = item.sumOf { it.qty }
-        if (jumlah > 0) {
+        if (jumlah > 0 && tampilBilahKeranjang) {
             BilahKeranjang(jumlah, keranjang?.total ?: 0, onKeranjang)
         }
+    }
+
+    sheetModifier?.let { p ->
+        SheetModifier(
+            p = p,
+            muat = { cart.modifierProduk(p.id) },
+            onTambah = { hasil, qty -> cart.tambahDenganModifier(p, hasil, qty); sheetModifier = null },
+            onTutup = { sheetModifier = null },
+        )
+    }
+
+    if (dialogItemCepat) {
+        DialogItemCepat(
+            onSimpan = { nama, harga, qty -> cart.tambahItemCepat(nama, harga, qty); dialogItemCepat = false },
+            onBatal = { dialogItemCepat = false },
+        )
     }
 }
 
 @Composable
-private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit) {
+private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit, onTambahBesar: (() -> Unit)? = null) {
     // R5-AC4: stok 0 (lacakStok) tampil redup dengan label "Habis"; tetap dapat diketuk agar
     // pesan sisa stok (R7-AC4) atau "Izinkan stok minus" berlaku.
     val habis = p.lacakStok && p.stok <= 0
@@ -191,6 +291,8 @@ private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit) {
             .semantics { contentDescription = deskripsi },
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Foto produk lokal (R48-AC1); tanpa foto kartu tetap ringkas.
+            FotoProduk(p.fotoPath, Modifier.fillMaxWidth().height(64.dp).clip(MaterialTheme.shapes.small))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     p.nama,
@@ -203,6 +305,14 @@ private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit) {
                 if (b1g1) Badge { Text(stringResource(R.string.kasir_badge_b1g1)) }
             }
             Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.bodyMedium)
+            if (onTambahBesar != null) {
+                Text(
+                    stringResource(R.string.kasir_tambah_besar, p.satuanBesar ?: "", p.isiSatuanBesar),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = onTambahBesar).padding(vertical = 4.dp),
+                )
+            }
             when {
                 !p.lacakStok -> Unit
                 habis -> Text(
@@ -251,5 +361,17 @@ internal fun KartuInfo(teks: String, galat: Boolean = false, modifier: Modifier 
         modifier = modifier.fillMaxWidth(),
     ) {
         Text(teks, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Kartu kecil baris Favorit: nama + harga, ketuk = tambah 1 (R46-AC3). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KartuFavorit(p: Product, onTambah: () -> Unit) {
+    OutlinedCard(onClick = onTambah, modifier = Modifier.width(120.dp).heightIn(min = 56.dp)) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(p.nama, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }

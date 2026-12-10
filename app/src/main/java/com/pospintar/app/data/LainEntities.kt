@@ -79,6 +79,10 @@ data class Customer(
     val member: Boolean = false,
     /** Cache saldo poin = Σ PointLedger.jumlah (R28-AC7); bukan sumber kebenaran. */
     val poin: Long = 0,
+    /** Waktu pelanggan menyetujui pemakaian datanya (R49-AC2, UU PDP); null = data lama. v11. */
+    val persetujuanPada: Long? = null,
+    /** Waktu data pribadi dianonimkan (R49-AC2); nama diganti, HP dihapus. v11. */
+    val dianonimkanPada: Long? = null,
     val createdAt: Long,
     val updatedAt: Long,
     val syncStatus: SyncStatus = SyncStatus.PENDING,
@@ -129,7 +133,13 @@ data class Voucher(
     val deletedAt: Long? = null,
 )
 
-/** Antrean sinkronisasi (R10-AC2). Lokal per perangkat, tidak ikut disinkronkan. */
+/**
+ * Antrean sinkronisasi (R10-AC2). Lokal per perangkat, tidak ikut disinkronkan.
+ *
+ * `terakhirError` berawalan `DITOLAK:` berarti entri ditolak server dan "diparkir": tidak
+ * diambil lagi oleh `SyncDao.ambilBatch` sampai Owner menekan "Kirim ulang yang ditolak"
+ * (R43-AC2). Error lain (jaringan, `PERMANEN:` token) tetap ikut dikirim ulang.
+ */
 @Entity(
     tableName = "sync_queue",
     indices = [Index(value = ["entityType", "entityId"]), Index(value = ["outletId"])],

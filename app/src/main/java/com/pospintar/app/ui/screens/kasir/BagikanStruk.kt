@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.pospintar.app.backup.BackupExporter
+import com.pospintar.app.util.NomorWhatsApp
 import com.pospintar.app.ui.viewmodel.BackupViewModel
 import java.io.File
 import java.io.FileOutputStream
@@ -38,6 +41,57 @@ object BagikanStruk {
             putExtra(Intent.EXTRA_TEXT, teks)
         }
         context.startActivity(Intent.createChooser(kirim, judul).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Paket WhatsApp biasa lalu WhatsApp Business (R46-AC4). */
+    private val PAKET_WA = listOf("com.whatsapp", "com.whatsapp.w4b")
+
+    /**
+     * Buka chat WhatsApp berisi [teks] (R46-AC4). [nomor] format 62… atau null (pilih chat
+     * sendiri). Nomor tidak disimpan ke kontak maupun database. Dicoba langsung ke aplikasi
+     * WhatsApp (bekerja offline; pesan terkirim saat sinyal ada), lalu ke penangan link apa pun.
+     * Mengembalikan false bila tidak ada aplikasi yang bisa membukanya.
+     */
+    fun whatsappTeks(context: Context, nomor: String?, teks: String): Boolean {
+        val uri = Uri.parse(NomorWhatsApp.linkChat(nomor, teks))
+        for (paket in PAKET_WA + listOf<String?>(null)) {
+            val i = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (paket != null) i.setPackage(paket)
+            try {
+                context.startActivity(i)
+                return true
+            } catch (e: ActivityNotFoundException) {
+                // coba paket berikutnya
+            }
+        }
+        return false
+    }
+
+    /**
+     * Kirim gambar struk ke WhatsApp (R46-AC4). Bila [nomor] ada, chat tujuan diisi lewat extra
+     * `jid` (didukung WhatsApp; versi yang tidak mendukung menampilkan pemilih kontak).
+     */
+    suspend fun whatsappGambar(context: Context, nomor: String?, baris: List<String>, nomorStruk: String): Boolean {
+        val berkas = withContext(Dispatchers.IO) {
+            runCatching { tulisPng(context, baris, nomorStruk) }.getOrNull()
+        } ?: return false
+        val uri = FileProvider.getUriForFile(context, context.packageName + BackupViewModel.OTORITAS_BERKAS, berkas)
+        for (paket in PAKET_WA) {
+            val kirim = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                setPackage(paket)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                nomor?.let { putExtra("jid", "$it@s.whatsapp.net") }
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(kirim)
+                return true
+            } catch (e: ActivityNotFoundException) {
+                // coba paket berikutnya
+            }
+        }
+        return false
     }
 
     /** Render baris monospace ke PNG lalu buka share sheet. Mengembalikan false bila gagal. */

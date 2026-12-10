@@ -21,7 +21,7 @@ import com.pospintar.app.data.repository.CheckoutUseCase
 import com.pospintar.app.data.repository.PaymentUseCase
 import com.pospintar.app.data.repository.RoomPortKasir
 import kotlinx.coroutines.runBlocking
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +48,7 @@ class PaymentVerifierTest {
     private fun bukaDb(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         return Room.databaseBuilder(context, AppDatabase::class.java, "uji-verifier.db")
-            .openHelperFactory(SupportFactory("uji-ver".toByteArray()))
+            .openHelperFactory(SupportOpenHelperFactory("uji-ver".toByteArray()))
             .build()
     }
 
@@ -132,7 +132,8 @@ class PaymentVerifierTest {
         val hasil = verifier.verifikasi(paymentId, gateway, "kasir-1", false)
         assertEquals(StatusGateway.EXPIRED, hasil.statusAkhir)
         assertFalse(hasil.lunas)
-        assertEquals(StatusBayar.EXPIRED, db.orderDao().ambilPaymentById(paymentId)!!.status)
+        // M-07: gateway belum menyatakan kedaluwarsa → Payment tetap PENDING (worker masih mengecek).
+        assertEquals(StatusBayar.PENDING, db.orderDao().ambilPaymentById(paymentId)!!.status)
         assertEquals(StatusOrder.OPEN, db.orderDao().ambilOrder("ord-1")!!.status)
     }
 

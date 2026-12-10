@@ -1,5 +1,8 @@
 package com.pospintar.app.ui.screens.outlet
 
+import com.pospintar.app.util.BiayaTambahan
+import com.pospintar.app.data.JenisPajak
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -237,6 +240,13 @@ fun OutletScreen(
         var alamat by remember(lama.id) { mutableStateOf(lama.alamat ?: "") }
         var kodeStruk by remember(lama.id) { mutableStateOf(lama.kodeStruk) }
         var modeFnb by remember(lama.id) { mutableStateOf(lama.mode == ModeUsaha.FNB) }
+        var service by remember(lama.id) { mutableStateOf(lama.servicePersen.toString()) }
+        var pajak by remember(lama.id) { mutableStateOf(lama.pajakPersen.toString()) }
+        var jenisPajak by remember(lama.id) { mutableStateOf(lama.jenisPajak) }
+        var pembulatan by remember(lama.id) { mutableStateOf(lama.pembulatan) }
+        val serviceAngka = service.toIntOrNull() ?: 0
+        val pajakAngka = pajak.toIntOrNull() ?: 0
+        val biayaValid = serviceAngka in 0..BiayaTambahan.PERSEN_MAKS && pajakAngka in 0..BiayaTambahan.PERSEN_MAKS
         AlertDialog(
             onDismissRequest = { editOutlet = null },
             title = { Text(stringResource(R.string.outlet_edit)) },
@@ -251,15 +261,55 @@ fun OutletScreen(
                         Checkbox(checked = modeFnb, onCheckedChange = { modeFnb = true })
                         Text(stringResource(R.string.produk_tipe_menu))
                     }
+                    // Service charge + pajak (R45).
+                    Text(stringResource(R.string.outlet_biaya_judul), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = service,
+                        onValueChange = { service = it.filter(Char::isDigit).take(2) },
+                        label = { Text(stringResource(R.string.outlet_service_persen)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = jenisPajak == JenisPajak.PB1, onCheckedChange = { jenisPajak = JenisPajak.PB1 })
+                        Text(stringResource(R.string.pajak_pb1))
+                        Checkbox(checked = jenisPajak == JenisPajak.PPN, onCheckedChange = { jenisPajak = JenisPajak.PPN })
+                        Text(stringResource(R.string.pajak_ppn))
+                    }
+                    OutlinedTextField(
+                        value = pajak,
+                        onValueChange = { pajak = it.filter(Char::isDigit).take(2) },
+                        label = { Text(stringResource(R.string.outlet_pajak_persen)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    // Pembulatan total struk (R48-AC3).
+                    Text(stringResource(R.string.outlet_pembulatan), style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.pospintar.app.util.Pembulatan.PILIHAN.forEach { n ->
+                            Checkbox(checked = pembulatan == n, onCheckedChange = { pembulatan = n })
+                            Text(if (n == 0) stringResource(R.string.outlet_pembulatan_mati) else com.pospintar.app.util.RupiahFormatter.format(n.toLong()))
+                        }
+                    }
+                    Text(
+                        stringResource(if (biayaValid) R.string.outlet_biaya_keterangan else R.string.outlet_biaya_tidak_valid),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (biayaValid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        vm.ubahOutlet(lama.id, nama, alamat, kodeStruk, if (modeFnb) ModeUsaha.FNB else ModeUsaha.RETAIL)
+                        vm.ubahOutlet(
+                            lama.id, nama, alamat, kodeStruk, if (modeFnb) ModeUsaha.FNB else ModeUsaha.RETAIL,
+                            servicePersen = serviceAngka, pajakPersen = pajakAngka, jenisPajak = jenisPajak, pembulatan = pembulatan,
+                        )
                         editOutlet = null
                     },
-                    enabled = nama.isNotBlank() && kodeStruk.isNotBlank(),
+                    enabled = nama.isNotBlank() && kodeStruk.isNotBlank() && biayaValid,
                 ) { Text(stringResource(R.string.simpan)) }
             },
             dismissButton = {

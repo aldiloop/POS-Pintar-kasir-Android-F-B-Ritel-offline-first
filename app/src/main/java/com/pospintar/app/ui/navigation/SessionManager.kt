@@ -64,6 +64,12 @@ class SessionManager(
         mulaiPemantau()
     }
 
+    /**
+     * Identitas pelaku untuk otorisasi di repository (perbaikan C-01): id pengguna yang login
+     * lewat verifikasi PIN dan sesinya tidak terkunci; null bila tanpa sesi atau terkunci.
+     */
+    fun userIdTerautentikasi(): String? = _sesi.value?.userId?.takeIf { !_terkunci.value }
+
     /** Buka kunci setelah PIN pengguna yang sama cocok. */
     fun bukaKunci() {
         _terkunci.value = false

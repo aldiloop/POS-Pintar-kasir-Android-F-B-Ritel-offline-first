@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.viewmodel
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -9,8 +10,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.R
+import com.pospintar.app.backup.AlasanGagalOtomatis
 import com.pospintar.app.backup.AturanPengingat
+import com.pospintar.app.backup.BackupOtomatis
 import com.pospintar.app.backup.BackupRestorer
+import com.pospintar.app.backup.StatusBackupOtomatis
 import com.pospintar.app.backup.PengingatBackupAndroid
 import com.pospintar.app.backup.PosbakFormat
 import com.pospintar.app.backup.RingkasanData
@@ -27,6 +31,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,11 +44,15 @@ enum class TujuanBackup { SIMPAN, BAGIKAN }
 sealed interface PermintaanBackup {
     data class PilihLokasi(val namaDefault: String) : PermintaanBackup
     data class Bagikan(val uri: Uri) : PermintaanBackup
+    /** `ACTION_OPEN_DOCUMENT_TREE` untuk folder backup otomatis (R38-AC15). */
+    data object PilihFolder : PermintaanBackup
 }
 
 data class BackupState(
     val dialogPassword: Boolean = false,
     val pesanDialog: Pesan? = null,
+    val dialogOtomatis: Boolean = false,
+    val pesanDialogOtomatis: Pesan? = null,
     val sedangProses: Boolean = false,
     val progres: Float = 0f,
     val pesan: Pesan? = null,
@@ -92,17 +102,7 @@ class BackupViewModel(private val container: AppContainer, private val app: Appl
         ulangi.fill('\u0000')
         if (galat != null) {
             pw.fill('\u0000')
-            _state.update {
-                it.copy(
-                    pesanDialog = Pesan(
-                        when (galat) {
-                            PosbakFormat.GalatPassword.TERLALU_PENDEK -> R.string.backup_password_pendek
-                            PosbakFormat.GalatPassword.TERLALU_PANJANG -> R.string.backup_password_panjang
-                            PosbakFormat.GalatPassword.TIDAK_SAMA -> R.string.backup_password_tidak_sama
-                        }
-                    )
-                )
-            }
+            _state.update { it.copy(pesanDialog = pesanGalatPassword(galat)) }
             return
         }
         if (!bolehBackup()) {
@@ -222,11 +222,125 @@ class BackupViewModel(private val container: AppContainer, private val app: Appl
 
     fun notifikasiDiizinkan(): Boolean = PengingatBackupAndroid.notifikasiDiizinkan(app)
 
+    // --- Backup otomatis saat tutup shift (R38-AC15) ---
+
+    private val otomatis = container.backupOtomatis
+    private var passwordOtomatis: CharArray? = null
+
+    val folderOtomatis: StateFlow<String?> = otomatis.folder
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Nama folder untuk ditampilkan; "" bila aktif tapi nama tidak terbaca. */
+    val namaFolderOtomatis: StateFlow<String?> = otomatis.folder
+        .map { f -> f?.let { BackupOtomatis.namaFolder(app.contentResolver, Uri.parse(it)) ?: "" } }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val statusOtomatis: StateFlow<StatusBackupOtomatis?> = otomatis.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun teksAlasanOtomatis(a: AlasanGagalOtomatis): String = BackupOtomatis.teksAlasan(app, a)
+
+    fun mulaiAturOtomatis() {
+        if (!bolehBackup()) {
+            _state.update { it.copy(pesan = Pesan(R.string.akses_ditolak_pesan)) }
+            return
+        }
+        _state.update { it.copy(dialogOtomatis = true, pesanDialogOtomatis = null) }
+    }
+
+    fun tutupDialogOtomatis() = _state.update { it.copy(dialogOtomatis = false, pesanDialogOtomatis = null) }
+
+    /** Password dua kali (aturan sama dengan R38-AC1), lalu pilih folder tujuan. */
+    fun konfirmasiPasswordOtomatis(pw: CharArray, ulangi: CharArray) {
+        val galat = PosbakFormat.validasiPassword(pw, ulangi)
+        ulangi.fill('\u0000')
+        if (galat != null) {
+            pw.fill('\u0000')
+            _state.update { it.copy(pesanDialogOtomatis = pesanGalatPassword(galat)) }
+            return
+        }
+        if (!bolehBackup()) {
+            pw.fill('\u0000')
+            return
+        }
+        passwordOtomatis?.fill('\u0000')
+        passwordOtomatis = pw
+        _state.update { it.copy(dialogOtomatis = false, pesanDialogOtomatis = null, permintaan = PermintaanBackup.PilihFolder) }
+    }
+
+    /** Hasil `ACTION_OPEN_DOCUMENT_TREE`. null = dibatalkan. */
+    fun folderDipilih(uri: Uri?) {
+        val pw = passwordOtomatis
+        passwordOtomatis = null
+        if (uri == null || pw == null || !bolehBackup()) {
+            pw?.fill('\u0000')
+            return
+        }
+        viewModelScope.launch {
+            val ok = try {
+                withContext(Dispatchers.IO) {
+                    val bendera = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    app.contentResolver.takePersistableUriPermission(uri, bendera)
+                    lepasIzinFolderLama(kecuali = uri)
+                }
+                otomatis.simpan(uri, pw)
+                true
+            } catch (e: Exception) {
+                false
+            } finally {
+                pw.fill('\u0000')
+            }
+            if (ok) BackupOtomatis.jadwalkan(app)
+            _state.update {
+                it.copy(pesan = Pesan(if (ok) R.string.backup_otomatis_aktif_pesan else R.string.backup_otomatis_folder_gagal, galat = !ok))
+            }
+        }
+    }
+
+    fun backupOtomatisSekarang() {
+        if (!bolehBackup()) return
+        viewModelScope.launch {
+            if (container.jadwalkanBackupOtomatisBilaAktif()) {
+                _state.update { it.copy(pesan = Pesan(R.string.backup_otomatis_dijadwalkan, galat = false)) }
+            }
+        }
+    }
+
+    fun matikanOtomatisDikonfirmasi() {
+        if (!bolehBackup()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { lepasIzinFolderLama(kecuali = null) }
+            otomatis.matikan()
+        }
+    }
+
+    /** Lepas izin SAF folder otomatis lama agar aplikasi tidak memegang akses yang tidak dipakai. */
+    private suspend fun lepasIzinFolderLama(kecuali: Uri?) {
+        val lama = otomatis.folder.first()?.let(Uri::parse) ?: return
+        if (lama == kecuali) return
+        runCatching {
+            app.contentResolver.releasePersistableUriPermission(
+                lama, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+    }
+
+    private fun pesanGalatPassword(galat: PosbakFormat.GalatPassword) = Pesan(
+        when (galat) {
+            PosbakFormat.GalatPassword.TERLALU_PENDEK -> R.string.backup_password_pendek
+            PosbakFormat.GalatPassword.TERLALU_PANJANG -> R.string.backup_password_panjang
+            PosbakFormat.GalatPassword.TIDAK_SAMA -> R.string.backup_password_tidak_sama
+        }
+    )
+
     fun pesanDitampilkan() = _state.update { it.copy(pesan = null) }
 
     override fun onCleared() {
         password?.fill('\u0000')
         password = null
+        passwordOtomatis?.fill('\u0000')
+        passwordOtomatis = null
     }
 
     companion object {
@@ -264,6 +378,8 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
     private var uri: Uri? = null
     private var ukuran: Long? = null
     private var pratinjau: BackupRestorer.Pratinjau? = null
+    /** Paket pindah HP `.posbackup` (R49-AC3): foto + printer dipasang setelah DB dipulihkan. */
+    private var tambahanPaket: com.pospintar.app.backup.PaketBackup.Tambahan? = null
 
     private val _state = MutableStateFlow(PulihkanState())
     val state: StateFlow<PulihkanState> = _state.asStateFlow()
@@ -324,9 +440,32 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
             // NonCancellable: bila layar ditutup di tengah pemeriksaan, DB sementara tetap dihapus.
             val hasil = withContext(NonCancellable) {
                 val h = try {
-                    restorer.siapkan(
-                        bukaInput = { app.contentResolver.openInputStream(u) ?: error("stream") },
-                        ukuran = ukuran,
+                    // R49-AC3: wadah .posbackup (ZIP) → cek SHA-256 tiap entri + dekripsi foto/printer
+                    // dulu; gagal di sini = data lama tidak disentuh sama sekali.
+                    // null = file .posbak biasa; Result.failure = paket rusak / password salah.
+                    val paket: Result<java.io.File?> = withContext(Dispatchers.IO) {
+                        val awal = ByteArray(2)
+                        runCatching { app.contentResolver.openInputStream(u)?.use { it.read(awal) } }
+                        if (!com.pospintar.app.backup.PaketBackup.apakahPaket(awal)) {
+                            Result.success(null)
+                        } else {
+                            runCatching {
+                                val f = com.pospintar.app.backup.PaketBackupAndroid.salinKeSementara(app, u)
+                                com.pospintar.app.backup.PaketBackup.validasi(f)
+                                tambahanPaket = com.pospintar.app.backup.PaketBackup.bacaTambahan(f, pw)
+                                f
+                            }
+                        }
+                    }
+                    val filePaket = paket.getOrNull()
+                    if (paket.isFailure) {
+                        BackupRestorer.HasilSiapkan.PasswordSalahAtauRusak
+                    } else restorer.siapkan(
+                        bukaInput = {
+                            filePaket?.let { com.pospintar.app.backup.PaketBackup.bukaData(it) }
+                                ?: app.contentResolver.openInputStream(u) ?: error("stream")
+                        },
+                        ukuran = if (filePaket != null) null else ukuran,
                         password = pw,
                         namaFile = _state.value.namaFile,
                         progres = { p -> _state.update { it.copy(progres = p) } },
@@ -381,6 +520,9 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
             when (hasil) {
                 BackupRestorer.HasilTerapkan.Berhasil -> {
                     pratinjau = null
+                    tambahanPaket?.let { t -> runCatching { com.pospintar.app.backup.PaketBackupAndroid.pasangTambahan(app, container, t) } }
+                    tambahanPaket = null
+                    com.pospintar.app.backup.PaketBackupAndroid.hapusSementara(app)
                     // Semua sesi keluar; login memakai PIN dari backup (R38-AC9).
                     container.sessionManager.keluar()
                     _state.update { it.copy(tahap = TahapPulihkan.BERHASIL, pesan = null) }
@@ -399,6 +541,8 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
     fun batal() {
         val p = pratinjau
         pratinjau = null
+        tambahanPaket = null
+        com.pospintar.app.backup.PaketBackupAndroid.hapusSementara(app)
         viewModelScope.launch { restorer.batalkan(p) }
         _state.update { PulihkanState(diizinkan = it.diizinkan) }
     }

@@ -3,6 +3,8 @@ package com.pospintar.app
 import android.content.Context
 import android.os.SystemClock
 import com.pospintar.app.backup.BackupExporter
+import com.pospintar.app.backup.BackupOtomatis
+import com.pospintar.app.backup.KonfigurasiBackupOtomatis
 import com.pospintar.app.backup.BackupRestorer
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.DemoSeeder
@@ -55,6 +57,7 @@ import com.pospintar.app.util.SecureStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -67,7 +70,7 @@ import kotlinx.coroutines.launch
  * diganti (contoh setelah restore backup).
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     /** Scope proses untuk kerja yang tidak boleh ikut batal saat layar ditutup. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -133,11 +136,24 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** Pop-up pengingat → layar Shift langsung membuka dialog tutup shift (R26-AC8). */
+    val mintaTutupShift = MutableStateFlow(false)
+
     /** Jadwalkan satu kali jalan SyncWorker setelah transaksi berhasil (T10.3). */
     fun jadwalkanSyncSekali() = SyncWorker.jadwalkanSekali(appContext)
 
     val backupExporter = BackupExporter(appContext, databaseManager, kredensial, settingsStore)
     val backupRestorer = BackupRestorer(appContext, databaseManager, databaseKeyProvider, kredensial, settingsStore)
+
+    /** Backup otomatis saat tutup shift (R38-AC15): folder + password diatur Owner. */
+    val backupOtomatis = KonfigurasiBackupOtomatis(settingsStore, secureStore)
+
+    /** Antrekan backup otomatis bila aktif. true = dijadwalkan. */
+    suspend fun jadwalkanBackupOtomatisBilaAktif(): Boolean {
+        if (!backupOtomatis.aktif()) return false
+        BackupOtomatis.jadwalkan(appContext)
+        return true
+    }
 
     @Volatile
     private var cache: Repositori? = null
@@ -149,7 +165,14 @@ class AppContainer(context: Context) {
             cache?.takeIf { it.db === db }?.let { return it }
             synchronized(this) {
                 cache?.takeIf { it.db === db }?.let { return it }
-                return Repositori(db, settingsStore, secureStore, pinHasher, kredensial, layananPin, layananKode, kodePerangkat = { kodePerangkatAktif })
+                return Repositori(
+                    db, settingsStore, secureStore, pinHasher, kredensial, layananPin, layananKode,
+                    kodePerangkat = { kodePerangkatAktif },
+                    // C-01: pelaku kelola akun = pengguna yang login lewat PIN dan tidak terkunci.
+                    sesiPelaku = sessionManager::userIdTerautentikasi,
+                    // A2: dievaluasi saat konfirmasi manual (bukan saat Repositori dibuat).
+                    gatewayTerkonfigurasi = { gatewayTersedia() },
+                )
                     .also { cache = it }
             }
         }
@@ -166,6 +189,10 @@ class Repositori(
     layananKode: LayananKodePemulihan,
     /** Kode perangkat 2 karakter bila sync aktif (T10A.9, R43-AC10). */
     kodePerangkat: () -> String? = { null },
+    /** Id pengguna sesi login sah (lolos PIN, tidak terkunci) untuk otorisasi kelola akun (C-01). */
+    sesiPelaku: () -> String?,
+    /** A2: true bila gateway nyata terkonfigurasi; Mode Demo hanya sah bila false (R16-AC2c). */
+    gatewayTerkonfigurasi: suspend () -> Boolean = { false },
 ) {
     val audit = AuditRepository(db)
     val outlet = OutletRepository(db, settingsStore, audit)
@@ -177,13 +204,14 @@ class Repositori(
     val order = OrderRepository(db)
     val kasir = KasirRepository(db, kodePerangkat = kodePerangkat, settingsStore = settingsStore)
     val meja = MejaRepository(db)
-    val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db))
-    val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db))
-    val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout)
+    val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
+    val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
+    val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout, gatewayTerkonfigurasi = gatewayTerkonfigurasi)
     val laporan = LaporanRepository(db)
     val crm = CrmRepository(db)
     val pembelian = PembelianRepository(db, audit)
     val shift = ShiftRepository(db, audit)
-    val karyawan = KaryawanRepository(db, layananPin, audit)
+    val toko = com.pospintar.app.data.repository.TokoRepository(db)
+    val karyawan = KaryawanRepository(db, layananPin, audit, sesiPelaku)
     val demoSeeder = DemoSeeder(db, user, pinHasher)
 }

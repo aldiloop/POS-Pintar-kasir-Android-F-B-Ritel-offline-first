@@ -6,6 +6,7 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.R
 import com.pospintar.app.data.Customer
 import com.pospintar.app.data.JenisVoucher
+import com.pospintar.app.data.JenisPajak
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Outlet
 import com.pospintar.app.data.PointLedger
@@ -88,10 +89,16 @@ class OutletViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** Ubah outlet (T18.1, R27-AC1): nama, alamat, kode struk, mode. */
-    fun ubahOutlet(outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha) {
+    fun ubahOutlet(
+        outletId: String, nama: String, alamat: String?, kodeStruk: String, mode: ModeUsaha,
+        servicePersen: Int? = null, pajakPersen: Int? = null, jenisPajak: JenisPajak? = null,
+        pembulatan: Int? = null,
+    ) {
         viewModelScope.launch {
             val userId = container.sessionManager.sesi.value?.userId ?: return@launch
-            val hasil = runCatching { repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId) }
+            val hasil = runCatching {
+                repo.outlet.ubahOutlet(outletId, nama, alamat, kodeStruk, mode, userId, servicePersen, pajakPersen, jenisPajak, pembulatan)
+            }
                 .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
             _pesan.value = when (hasil) {
                 HasilSimpan.Berhasil -> Pesan(R.string.outlet_tersimpan, galat = false)
@@ -171,11 +178,19 @@ class CrmViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun simpanPelanggan(nama: String, telepon: String?, member: Boolean) {
+    /**
+     * Simpan pelanggan baru. [setuju] = persetujuan pemrosesan data (R49-AC1, UU PDP); tanpa
+     * persetujuan data tidak disimpan. Waktu persetujuan dicatat di `persetujuanPada`.
+     */
+    fun simpanPelanggan(nama: String, telepon: String?, member: Boolean, setuju: Boolean) {
         viewModelScope.launch {
             val outletId = settings.outletAktifId.first() ?: return@launch
             if (nama.isBlank()) {
                 _pesan.value = Pesan(R.string.produk_nama_kosong)
+                return@launch
+            }
+            if (!setuju) {
+                _pesan.value = Pesan(R.string.pelanggan_persetujuan_wajib)
                 return@launch
             }
             val t = System.currentTimeMillis()
@@ -184,7 +199,7 @@ class CrmViewModel(private val container: AppContainer) : ViewModel() {
                     Customer(
                         id = idBaru(), outletId = outletId, nama = nama.trim(),
                         telepon = telepon?.trim()?.takeIf { it.isNotEmpty() }, member = member,
-                        createdAt = t, updatedAt = t,
+                        persetujuanPada = t, createdAt = t, updatedAt = t,
                     )
                 )
             }.getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TELEPON_DUPLIKAT) }
@@ -201,6 +216,47 @@ class CrmViewModel(private val container: AppContainer) : ViewModel() {
     fun nonaktifkanPelanggan(customer: Customer) {
         viewModelScope.launch {
             repo.crm.nonaktifkanPelanggan(customer)
+        }
+    }
+
+    /** Isi file ekspor data satu pelanggan (R49-AC2). Ditulis & dibagikan oleh layar atas tindakan pengguna. */
+    class BerkasEkspor(val namaFile: String, val mime: String, val isi: String)
+
+    private val _ekspor = MutableStateFlow<BerkasEkspor?>(null)
+    val ekspor: StateFlow<BerkasEkspor?> = _ekspor.asStateFlow()
+    fun eksporSelesai() { _ekspor.value = null }
+
+    fun eksporPelanggan(customerId: String, csv: Boolean) {
+        viewModelScope.launch {
+            val d = runCatching { repo.crm.dataEkspor(customerId) }.getOrNull()
+            if (d == null) {
+                _pesan.value = Pesan(R.string.pelanggan_ekspor_gagal)
+                return@launch
+            }
+            val dasar = "pelanggan-" + customerId.filter { it.isLetterOrDigit() }.take(8)
+            _ekspor.value = if (csv) {
+                BerkasEkspor("$dasar.csv", "text/csv", com.pospintar.app.util.EksporPelanggan.csv(d))
+            } else {
+                BerkasEkspor("$dasar.json", "application/json", com.pospintar.app.util.EksporPelanggan.json(d))
+            }
+        }
+    }
+
+    /** Anonimkan pelanggan (R49-AC2): laporan omzet tidak berubah. */
+    fun anonimkanPelanggan(customerId: String, onSelesai: () -> Unit) {
+        viewModelScope.launch {
+            val hasil = runCatching { repo.crm.anonimkanPelanggan(customerId, container.sessionManager.sesi.value?.userId) }
+                .getOrElse { HasilSimpan.Ditolak(HasilSimpan.Alasan.TIDAK_DITEMUKAN) }
+            _pesan.value = when (hasil) {
+                HasilSimpan.Berhasil -> {
+                    onSelesai()
+                    Pesan(R.string.pelanggan_dianonimkan, galat = false)
+                }
+                is HasilSimpan.Ditolak -> Pesan(
+                    if (hasil.alasan == HasilSimpan.Alasan.PIUTANG_AKTIF) R.string.pelanggan_anonim_piutang
+                    else R.string.produk_gagal
+                )
+            }
         }
     }
 

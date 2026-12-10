@@ -22,6 +22,22 @@ object JsonSederhana {
 
     fun parseObjek(teks: String): Map<String, Any?>? = parse(teks) as? Map<String, Any?>
 
+    /**
+     * Seperti [parseObjek], tetapi JSON rusak atau terlalu dalam menghasilkan null, bukan
+     * exception (D4). Dipakai pada jalur yang tidak punya penangkap exception (tes koneksi di
+     * ViewModel) atau yang tidak boleh gagal satu batch penuh (payload pull per baris).
+     */
+    fun parseObjekAman(teks: String): Map<String, Any?>? = try {
+        parseObjek(teks)
+    } catch (e: IllegalArgumentException) {
+        null
+    } catch (e: IllegalStateException) {
+        null
+    }
+
+    /** Batas kedalaman objek/array bersarang (D4): mencegah StackOverflowError pada parser rekursif. */
+    const val KEDALAMAN_MAKS = 64
+
     @Suppress("UNCHECKED_CAST")
     fun parseArray(teks: String): List<Any?>? = parse(teks) as? List<Any?>
 
@@ -34,6 +50,24 @@ object JsonSederhana {
         is Double -> if (v % 1.0 == 0.0) v.toLong() else null
         is Int -> v.toLong()
         else -> null
+    }
+
+    /**
+     * Ambil nominal rupiah utuh (A3). Gateway bisa mengirim angka (10000, 10000.0) atau teks
+     * desimal (Midtrans `gross_amount` "10000.00"). Hasil null bila tidak ada, kosong, bukan
+     * angka, negatif, punya pecahan sen (contoh "10000.50"), atau melebihi batas Long, supaya
+     * pemanggil tidak pernah menganggap nominal yang tidak terbaca sebagai cocok.
+     */
+    fun rupiah(m: Map<String, Any?>, kunci: String): Long? {
+        val desimal = when (val v = m[kunci]) {
+            is Long -> java.math.BigDecimal.valueOf(v)
+            is Int -> java.math.BigDecimal.valueOf(v.toLong())
+            is Double -> if (v.isFinite()) java.math.BigDecimal.valueOf(v) else null
+            is String -> v.trim().takeIf { it.isNotEmpty() }?.let { runCatching { java.math.BigDecimal(it) }.getOrNull() }
+            else -> null
+        } ?: return null
+        if (desimal.signum() < 0) return null
+        return runCatching { desimal.stripTrailingZeros().longValueExact() }.getOrNull()
     }
 
     fun bool(m: Map<String, Any?>, kunci: String): Boolean? = m[kunci] as? Boolean
@@ -59,6 +93,13 @@ object JsonSederhana {
 
     private class Parser(private val teks: String) {
         private var pos = 0
+        private var kedalaman = 0
+
+        /** Masuk satu tingkat objek/array; JSON lebih dalam dari [KEDALAMAN_MAKS] dianggap tidak valid. */
+        private fun masuk() {
+            kedalaman++
+            require(kedalaman <= KEDALAMAN_MAKS) { "JSON tidak valid: terlalu dalam" }
+        }
 
         fun selesai(): Boolean = pos >= teks.length
 
@@ -70,8 +111,14 @@ object JsonSederhana {
             lewatiSpasi()
             require(pos < teks.length) { "JSON tidak valid: berakhir tiba-tiba" }
             return when (val c = teks[pos]) {
-                '{' -> objek()
-                '[' -> array()
+                '{' -> {
+                    masuk()
+                    objek().also { kedalaman-- }
+                }
+                '[' -> {
+                    masuk()
+                    array().also { kedalaman-- }
+                }
                 '"' -> string()
                 't', 'f' -> boolean()
                 'n' -> nullLiteral()

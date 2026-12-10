@@ -6,7 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import net.sqlcipher.database.SupportFactory
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,7 +27,7 @@ class IsolasiOutletTest {
     private fun bukaDb(): AppDatabase {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         return Room.databaseBuilder(context, AppDatabase::class.java, "uji-isolasi.db")
-            .openHelperFactory(SupportFactory("uji-isolasi".toByteArray()))
+            .openHelperFactory(SupportOpenHelperFactory("uji-isolasi".toByteArray()))
             .build()
     }
 

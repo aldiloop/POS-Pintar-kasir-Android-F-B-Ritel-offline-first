@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.DemoSeeder
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Peran
@@ -52,9 +53,9 @@ import com.pospintar.app.ui.viewmodel.PengaturanViewModel
 
 /**
  * Pengaturan: mode usaha (T2.8, R4; Owner/Manager), Backup & Pulihkan (T4A.8, Owner), Keamanan
- * (T5A.6, Owner), Ganti PIN, dan Reset Data Demo (T4.6, Owner). Menu ditampilkan sesuai
- * [RoleGuard]; rute dan ViewModel tetap memeriksa ulang (R25-AC3). Menu lain (pembayaran,
- * printer, sinkronisasi) ditambahkan di tugas masing-masing.
+ * (T5A.6, Owner), Sinkronisasi, Pembayaran, Printer (T9A.4, Owner/Manager), Ganti PIN, dan Reset
+ * Data Demo (T4.6, Owner). Menu ditampilkan sesuai [RoleGuard]; rute dan ViewModel tetap
+ * memeriksa ulang (R25-AC3).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +66,8 @@ fun PengaturanScreen(
     onGantiPin: () -> Unit,
     onSinkronisasi: () -> Unit,
     onPembayaran: () -> Unit,
+    onBantuan: () -> Unit,
+    onPrinter: () -> Unit,
     onResetDemoSelesai: () -> Unit,
     vm: PengaturanViewModel = viewModel(factory = PengaturanViewModel.Factory),
 ) {
@@ -103,6 +106,7 @@ fun PengaturanScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .batasLebarKonten()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -119,7 +123,11 @@ fun PengaturanScreen(
             if (RoleGuard.boleh(peran, Permission.PENGATURAN_PEMBAYARAN)) {
                 MenuPengaturan(stringResource(R.string.pembayaran_judul), onPembayaran)
             }
+            if (RoleGuard.boleh(peran, Permission.ATUR_PRINTER)) {
+                MenuPengaturan(stringResource(R.string.printer_judul), onPrinter)
+            }
             MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
+            MenuPengaturan(stringResource(R.string.bantuan_judul), onBantuan)
             HorizontalDivider()
 
             // Tampilan (semua peran): tema gelap pilihan, default putih/terang.

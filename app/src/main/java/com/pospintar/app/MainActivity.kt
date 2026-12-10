@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
+import com.pospintar.app.ui.adaptif.UkuranLayar
 import com.pospintar.app.ui.navigation.PosNavHost
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.LayarPesan
@@ -30,6 +35,9 @@ import com.pospintar.app.ui.viewmodel.StatusAwal
  * Satu-satunya Activity (T2.3). Seluruh UI Compose (R1-AC2).
  * Urutan: buka database terenkripsi (di luar main thread) → layar sesuai status → NavHost.
  *
+ * Ukuran layar (R50): [LocalUkuranLayar] dari WindowSizeClass dipakai seluruh UI untuk memilih
+ * tata letak HP/tablet tanpa menduplikasi ViewModel.
+ *
  * Sesi (T5.5): setiap sentuhan dicatat sebagai aktivitas; saat sesi terkunci, layar PIN tampil
  * DI ATAS NavHost (NavHost tetap dalam komposisi) sehingga keranjang dan isian tidak hilang.
  */
@@ -39,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     private val container: AppContainer get() = (application as PosPintarApp).container
 
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val sessionManager = container.sessionManager
@@ -52,6 +61,10 @@ class MainActivity : ComponentActivity() {
             // 12:44 WIB, dibuktikan lewat ADB). collectAsState() biasa
             // tidak butuh LifecycleOwner, jadi aman di debug maupun rilis.
             val temaGelap by container.settingsStore.temaGelap.collectAsState(initial = false)
+            // Adaptive layout (R50): kelas ukuran jendela dihitung ulang saat rotasi/split-screen
+            // (configChanges mencegah Activity dibuat ulang; Compose cukup recompose).
+            val ukuranLayar = UkuranLayar.dari(calculateWindowSizeClass(this))
+            CompositionLocalProvider(LocalUkuranLayar provides ukuranLayar) {
             PosPintarTheme(gelap = temaGelap) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val status by startupViewModel.status.collectAsState()
@@ -100,6 +113,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

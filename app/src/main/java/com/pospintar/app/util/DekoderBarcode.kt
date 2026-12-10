@@ -5,7 +5,9 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.ReaderException
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 
 /**
@@ -47,6 +49,25 @@ class DekoderBarcode {
             BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
             BarcodeFormat.CODE_128, BarcodeFormat.QR_CODE,
         )
+
+        /**
+         * Baca QR dari gambar ARGB (contoh screenshot/foto QRIS statis, R48-AC2). Satu kali
+         * pakai; null bila tidak ada QR terbaca.
+         */
+        fun dekodeGambarQr(argb: IntArray, lebar: Int, tinggi: Int): String? {
+            val reader = MultiFormatReader().apply {
+                setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true))
+            }
+            val sumber = RGBLuminanceSource(lebar, tinggi, argb)
+            for (bin in listOf(HybridBinarizer(sumber), GlobalHistogramBinarizer(sumber))) {
+                try {
+                    return reader.decodeWithState(BinaryBitmap(bin)).text?.trim()?.takeIf { it.isNotEmpty() }
+                } catch (e: ReaderException) {
+                    reader.reset()
+                }
+            }
+            return null
+        }
 
         /** Putar 90° searah jarum jam. */
         fun putar90(src: ByteArray, w: Int, h: Int): ByteArray {

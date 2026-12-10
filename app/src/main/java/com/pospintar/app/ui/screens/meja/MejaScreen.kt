@@ -58,7 +58,8 @@ import kotlinx.coroutines.delay
 
 /**
  * Bill satu meja F&B (T11, R11–R12): status, total berjalan, durasi, item per ronde,
- * Tambah Pesanan (ronde baru), Simpan Ronde, kurangi item terkirim (PIN Manager),
+ * Tambah Pesanan (ronde baru), Simpan Ronde, kurangi item belum terkirim (langsung) dan
+ * terkirim (PIN Manager untuk Kasir; Owner/Manager langsung, tetap tercatat di audit),
  * Pindah Meja, Bayar (checkout bill ini), Batalkan Bill (void).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,7 +186,8 @@ fun MejaScreen(
                         items(daftar, key = { it.id }) { baris ->
                             BarisItemMeja(
                                 baris = baris,
-                                onKurangi = { vm.mintaKurangi(baris.id, (baris.qty - 1).coerceAtLeast(0)) },
+                                // Belum terkirim: langsung; terkirim: PIN Manager untuk Kasir (R12-AC3).
+                                onKurangi = { vm.kurangiItem(baris) },
                                 onTambah = { vm.ubahQtyItemBelumTerkirim(baris.id, baris.qty + 1) },
                             )
                         }

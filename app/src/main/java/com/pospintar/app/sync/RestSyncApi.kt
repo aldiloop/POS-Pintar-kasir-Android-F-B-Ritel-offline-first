@@ -61,7 +61,7 @@ sealed interface HasilTesKoneksi {
 class RestSyncApi(
     private val http: HttpClient,
     private val konfigurasi: KonfigurasiSync,
-) : SyncApi {
+) : SyncApi, SumberPull {
 
     private fun header(): Map<String, String> = mapOf(
         "Authorization" to "Bearer ${konfigurasi.token}",
@@ -76,7 +76,9 @@ class RestSyncApi(
             is HasilHttp.Ok -> when (hasil.respon.kode) {
                 401, 403 -> HasilTesKoneksi.TokenDitolak
                 in 200..299 -> {
-                    val isi = JsonSederhana.parseObjek(hasil.respon.isi)
+                    // Dipanggil dari ViewModel tanpa penangkap exception: JSON rusak/terlalu
+                    // dalam harus menjadi "Gagal", bukan crash (D4).
+                    val isi = JsonSederhana.parseObjekAman(hasil.respon.isi)
                     val serverTime = isi?.let { JsonSederhana.num(it, "serverTime") }
                     if (isi?.let { JsonSederhana.bool(it, "ok") } == true && serverTime != null) {
                         HasilTesKoneksi.Ok(serverTime, jamSekarangMs - serverTime)
@@ -118,28 +120,20 @@ class RestSyncApi(
             is HasilHttp.Ok -> when (hasil.respon.kode) {
                 401, 403 -> HasilPushMentah.TokenDitolak
                 in 200..299 -> {
-                    val isi = JsonSederhana.parseObjek(hasil.respon.isi)
-                        ?: return HasilPushMentah.Sukses(
-                            HasilPush(
-                                emptyList(),
-                                perubahan.map { TolakanSync(it.entityId, "Jawaban server tidak dapat dibaca.") },
-                                null,
-                            )
-                        )
+                    // Jawaban rusak/terlalu dalam: server mungkin sudah menerima batch, dan kirim
+                    // ulang idempoten, jadi dicoba lagi nanti (bukan diparkir sebagai ditolak).
+                    val isi = JsonSederhana.parseObjekAman(hasil.respon.isi)
+                        ?: return HasilPushMentah.Sementara("Jawaban server tidak dapat dibaca.")
                     val diterima = (isi["accepted"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
                     val ditolak = JsonSederhana.daftarObjek(isi, "rejected").map {
                         TolakanSync(JsonSederhana.str(it, "entityId") ?: "", JsonSederhana.str(it, "alasan") ?: "Ditolak server.")
                     }
                     HasilPushMentah.Sukses(HasilPush(diterima, ditolak, JsonSederhana.num(isi, "serverTime")))
                 }
-                in 500..599 -> HasilPushMentah.Sementara("Server menjawab kode ${hasil.respon.kode}.")
-                else -> HasilPushMentah.Sukses(
-                    HasilPush(
-                        emptyList(),
-                        perubahan.map { TolakanSync(it.entityId, "Server menjawab kode ${hasil.respon.kode}.") },
-                        null,
-                    )
-                )
+                // Kode lain (5xx, 408/429, 404/413 karena salah konfigurasi, dst.) menolak seluruh
+                // permintaan tanpa alasan per perubahan: dicoba lagi nanti dengan backoff, tidak
+                // diparkir. Hanya penolakan per entityId di jawaban 2xx yang diparkir.
+                else -> HasilPushMentah.Sementara("Server menjawab kode ${hasil.respon.kode}.")
             }
             HasilHttp.WaktuHabis -> HasilPushMentah.Sementara("Server tidak merespons.")
             is HasilHttp.GalatJaringan -> HasilPushMentah.Sementara("Tidak ada internet.")
@@ -148,12 +142,11 @@ class RestSyncApi(
 
     /**
      * Implementasi [SyncApi] untuk [PemrosesAntrean] (T10.2): batch antrean → push.
-     * - Semua diterima → [HasilKirim.Berhasil].
-     * - Sebagian ditolak → [HasilKirim.Sebagian] (yang diterima tetap SYNCED, yang ditolak
-     *   dicatat percobaannya — R43-AC2).
-     * - 401/403 atau 5xx/timeout → null dari [push] dibedakan lewat pemeriksaan kesehatan
-     *   ringan: di sini 401 dipetakan ke Permanen "Token ditolak server", sisanya Sementara.
-     *   Pemeriksaan dilakukan dengan satu GET /v1/health agar pesan tidak salah.
+     * - Setiap entityId disebut di `accepted` dan tidak ada yang ditolak → [HasilKirim.Berhasil].
+     * - Selain itu → [HasilKirim.Sebagian] (yang diterima SYNCED, yang ditolak diparkir, yang
+     *   tidak disebut server dicoba lagi oleh [PemrosesAntrean] — R43-AC2).
+     * - 401/403 → [HasilKirim.Permanen] "Token ditolak server.".
+     * - Kode lain, jawaban 2xx tidak terbaca, timeout, tanpa internet → [HasilKirim.Sementara].
      */
     override suspend fun kirimBatch(batch: List<SyncQueue>): HasilKirim {
         val perubahan = batch.map {
@@ -161,8 +154,12 @@ class RestSyncApi(
         }
         return when (val hasil = push(perubahan)) {
             is HasilPushMentah.Sukses -> {
+                // Berhasil hanya bila server menyebut setiap entityId di `accepted`. Jawaban 2xx
+                // yang tidak menyebut sebagian entri (mis. `{}` dari proxy) bukan konfirmasi:
+                // entri itu tetap di antrean dan dicoba lagi oleh PemrosesAntrean.
                 val h = hasil.hasil
-                if (h.ditolak.isEmpty()) HasilKirim.Berhasil
+                val diterima = h.diterima.toSet()
+                if (h.ditolak.isEmpty() && batch.all { it.entityId in diterima }) HasilKirim.Berhasil
                 else HasilKirim.Sebagian(h.diterima, h.ditolak.associate { it.entityId to it.alasan })
             }
             HasilPushMentah.TokenDitolak -> HasilKirim.Permanen("Token ditolak server.")
@@ -171,7 +168,7 @@ class RestSyncApi(
     }
 
     /** GET /v1/sync/pull (R43-AC1, AC4). Cursor null = tarik dari awal. */
-    suspend fun pull(outletId: String, cursor: String?, limit: Int = 500): HasilPull {
+    override suspend fun pull(outletId: String, cursor: String?, limit: Int): HasilPull {
         val query = buildString {
             append("/v1/sync/pull?outletId=").append(urlEncode(outletId))
             append("&limit=").append(limit.coerceIn(1, 500))
@@ -181,7 +178,7 @@ class RestSyncApi(
             is HasilHttp.Ok -> when (hasil.respon.kode) {
                 401, 403 -> HasilPull.TokenDitolak
                 in 200..299 -> {
-                    val isi = JsonSederhana.parseObjek(hasil.respon.isi)
+                    val isi = JsonSederhana.parseObjekAman(hasil.respon.isi)
                         ?: return HasilPull.Sementara("Jawaban server tidak dapat dibaca.")
                     val perubahan = JsonSederhana.daftarObjek(isi, "changes").mapNotNull { m ->
                         val entityType = JsonSederhana.str(m, "entityType") ?: return@mapNotNull null

@@ -39,6 +39,7 @@ import com.pospintar.app.R
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.payment.StatusGateway
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.settings.namaPenyedia
 import com.pospintar.app.ui.viewmodel.QrisViewModel
 import com.pospintar.app.ui.viewmodel.SumberQris
 import com.pospintar.app.util.RupiahFormatter
@@ -101,20 +102,26 @@ fun QrisScreen(
                 return@Column
             }
             s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
-            val total = order?.total ?: 0L
+            // Nominal di QR = sisa bayar (split bayar), bukan selalu total.
+            val total = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L
             Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineMedium)
+            if (s.sumber == SumberQris.STATIS) {
+                // R48-AC2: pengingat wajib untuk QRIS statis→dinamis tanpa verifikasi gateway.
+                KartuInfo(stringResource(R.string.qris_banner_offline), galat = true)
+            }
             namaOutlet?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             s.qrBitmap?.let { bitmap ->
                 Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
             }
             when (s.sumber) {
-                SumberQris.GATEWAY -> Text(stringResource(R.string.qris_sumber_gateway, s.namaPenyedia ?: ""))
+                SumberQris.GATEWAY -> Text(stringResource(R.string.qris_sumber_gateway, s.penyedia?.let { namaPenyedia(it) } ?: ""))
                 SumberQris.STATIS -> Text(stringResource(R.string.qris_sumber_statis))
                 SumberQris.DEMO -> Text(
                     stringResource(R.string.qris_sumber_demo),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.titleMedium,
                 )
+                null -> Unit
             }
             s.kedaluwarsaPada?.let { kedaluwarsa ->
                 val sisaMs = (kedaluwarsa - sekarang).coerceAtLeast(0)
@@ -126,11 +133,17 @@ fun QrisScreen(
             when (s.status) {
                 StatusGateway.PENDING -> {
                     Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
-                    if (s.sumber != SumberQris.GATEWAY) {
+                    // A2: hanya QR statis / Mode Demo yang tampil; gagal buat QR tidak membuka manual.
+                    if (s.bolehKonfirmasiManual) {
                         Button(
                             onClick = { tampilManual = true },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        ) { Text(stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(total))) }
+                        ) {
+                            Text(
+                                if (s.sumber == SumberQris.STATIS) stringResource(R.string.qris_lunas_cek, RupiahFormatter.format(total))
+                                else stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(total)),
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = vm::batalkan,
@@ -140,6 +153,13 @@ fun QrisScreen(
                 }
                 StatusGateway.SUCCESS -> {
                     Text(stringResource(R.string.qris_lunas), style = MaterialTheme.typography.titleMedium)
+                    if (s.perluTinjau) {
+                        Text(
+                            stringResource(R.string.qris_perlu_tinjau),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
                 else -> {
                     Button(
@@ -151,10 +171,10 @@ fun QrisScreen(
         }
     }
 
-    if (tampilManual) {
+    if (tampilManual && s.bolehKonfirmasiManual) {
         DialogKonfirmasiManual(
             metode = MetodeBayar.QRIS,
-            jumlah = order?.total ?: 0L,
+            jumlah = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L,
             batasManual = batasManual,
             totalManualSudahAda = totalManual,
             onKonfirmasi = { input, label, penyetujuId ->

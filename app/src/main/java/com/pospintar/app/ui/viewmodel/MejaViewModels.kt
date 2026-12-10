@@ -26,6 +26,7 @@ import com.pospintar.app.data.repository.HasilVoidRetur
 import com.pospintar.app.data.repository.ItemRonde
 import com.pospintar.app.ui.screens.auth.Pesan
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -143,17 +144,56 @@ class MejaViewModel(
         }
     }
 
-    /** Ubah qty item ronde yang BELUM terkirim (langsung, tanpa PIN — R12-AC3 hanya untuk ronde terkirim). */
+    /** Pengurangan qty yang sedang diproses; ketukan "-" berikutnya diabaikan sampai selesai. */
+    private var jobKurangi: Job? = null
+
+    /**
+     * Ubah qty item ronde yang BELUM terkirim (langsung, tanpa PIN — R12-AC3 hanya untuk ronde
+     * terkirim). Qty 0 menghapus baris, sama seperti keranjang ritel.
+     */
     fun ubahQtyItemBelumTerkirim(itemId: String, qtyBaru: Int) {
         val orderId = order.value?.id ?: return
-        viewModelScope.launch {
-            val izinkanMinus = settings.izinkanStokMinus.first()
-            repo.kasir.keranjang.ubahQty(itemId, orderId, qtyBaru, izinkanMinus)
-        }
+        viewModelScope.launch { ubahQtyBelumTerkirim(orderId, itemId, qtyBaru) }
     }
 
-    /** Minta kurangi item terkirim: tampilkan dialog PIN Manager (R12-AC3). */
+    private suspend fun ubahQtyBelumTerkirim(orderId: String, itemId: String, qtyBaru: Int) {
+        val h = if (qtyBaru <= 0) {
+            repo.kasir.keranjang.hapusItem(itemId, orderId)
+        } else {
+            repo.kasir.keranjang.ubahQty(itemId, orderId, qtyBaru, settings.izinkanStokMinus.first())
+        }
+        CartViewModel.pesanKeranjang(h)?.let { _pesan.value = it }
+    }
+
+    /**
+     * Tombol "-" pada item meja. Item belum terkirim dikurangi langsung; item terkirim lewat
+     * [mintaKurangi] (R12-AC3).
+     */
+    fun kurangiItem(baris: OrderItem) {
+        val qtyBaru = (baris.qty - 1).coerceAtLeast(0)
+        if (baris.rondeTerkirim) {
+            mintaKurangi(baris.id, qtyBaru)
+            return
+        }
+        val orderId = order.value?.id ?: return
+        if (jobKurangi?.isActive == true) return
+        jobKurangi = viewModelScope.launch { ubahQtyBelumTerkirim(orderId, baris.id, qtyBaru) }
+    }
+
+    /**
+     * Minta kurangi item terkirim (R12-AC3, HakAkses KURANGI_ITEM_RONDE). Owner/Manager boleh
+     * langsung (penyetuju = dirinya sendiri, AuditLog tetap dicatat use case); Kasir harus
+     * lewat dialog PIN Manager.
+     */
     fun mintaKurangi(itemId: String, qtyBaru: Int) {
+        val peranSaatIni = sesi.peranAktif.value
+        val pelaku = sesi.sesi.value?.userId
+        if (pelaku != null && RoleGuard.boleh(peranSaatIni, Permission.KURANGI_ITEM_RONDE) &&
+            RoleGuard.bolehMenyetujui(peranSaatIni)
+        ) {
+            jalankanKurangiTerkirim(itemId, qtyBaru, pelaku, pelaku)
+            return
+        }
         _kurangiTertunda.value = KurangiTertunda(itemId, qtyBaru)
     }
 
@@ -164,11 +204,17 @@ class MejaViewModel(
     /** Dipanggil setelah DialogPersetujuanManager menyetujui (penyetuju = Manager/Owner). */
     fun konfirmasiKurangi(penyetujuId: String) {
         val tertunda = _kurangiTertunda.value ?: return
-        val orderId = order.value?.id ?: return
         val pelaku = sesi.sesi.value?.userId ?: return
         _kurangiTertunda.value = null
-        viewModelScope.launch {
-            when (repo.billMeja.ubahQtyItemTerkirim(orderId, tertunda.itemId, tertunda.qtyBaru, pelaku, penyetujuId)) {
+        jalankanKurangiTerkirim(tertunda.itemId, tertunda.qtyBaru, pelaku, penyetujuId)
+    }
+
+    /** Use case memeriksa ulang peran penyetuju dari database dan mencatat AuditLog. */
+    private fun jalankanKurangiTerkirim(itemId: String, qtyBaru: Int, pelaku: String, penyetujuId: String) {
+        val orderId = order.value?.id ?: return
+        if (jobKurangi?.isActive == true) return
+        jobKurangi = viewModelScope.launch {
+            when (repo.billMeja.ubahQtyItemTerkirim(orderId, itemId, qtyBaru, pelaku, penyetujuId)) {
                 HasilKurangiRonde.Berhasil -> _pesan.value = Pesan(R.string.meja_kurangi_berhasil, galat = false)
                 HasilKurangiRonde.BukanManager -> _pesan.value = Pesan(R.string.meja_kurangi_butuh_manager)
                 HasilKurangiRonde.BukanItemTerkirim -> _pesan.value = Pesan(R.string.meja_kurangi_bukan_terkirim)
@@ -190,17 +236,24 @@ class MejaViewModel(
         }
     }
 
-    /** Batalkan (void) bill meja; meja dikosongkan bila void berhasil (R11-AC3). */
+    /**
+     * Batalkan bill meja yang belum dibayar; meja dikosongkan bila berhasil (R11-AC3).
+     * M-05: bill meja aktif selalu OPEN, jadi memakai batalkanBillTerbuka (bukan void transaksi lunas).
+     */
     fun batalkanBill(alasan: String, penyetujuId: String?) {
         val orderId = order.value?.id ?: return
         val pelaku = sesi.sesi.value?.userId ?: return
         viewModelScope.launch {
-            val h = runCatching { repo.kasir.checkout.void(orderId, pelaku, penyetujuId, alasan) }.getOrNull()
+            val h = runCatching { repo.kasir.checkout.batalkanBillTerbuka(orderId, pelaku, penyetujuId, alasan) }.getOrNull()
             if (h is HasilVoidRetur.Berhasil) {
                 repo.billMeja.kosongkanMejaUntukOrder(orderId)
-                _pesan.value = Pesan(R.string.void_berhasil, galat = false)
-            } else {
-                _pesan.value = Pesan(R.string.void_butuh_manager)
+            }
+            _pesan.value = when (h) {
+                HasilVoidRetur.Berhasil -> Pesan(R.string.meja_bill_dibatalkan, galat = false)
+                HasilVoidRetur.ButuhPersetujuanManager -> Pesan(R.string.void_butuh_manager)
+                HasilVoidRetur.AlasanWajib -> Pesan(R.string.alasan_wajib)
+                HasilVoidRetur.SudahAdaPembayaran -> Pesan(R.string.meja_batal_sudah_dibayar)
+                else -> Pesan(R.string.kasir_tidak_ditemukan)
             }
         }
     }
@@ -224,6 +277,7 @@ class MejaViewModel(
             val h = runCatching { repo.mergeSplit.gabung(tujuanId, asalIds, pelaku) }.getOrNull()
             _pesan.value = when (h) {
                 is HasilGabung.Berhasil -> Pesan(R.string.gabung_berhasil, galat = false)
+                HasilGabung.SudahAdaPembayaran -> Pesan(R.string.gabung_sudah_dibayar)
                 else -> Pesan(R.string.gabung_gagal)
             }
         }
@@ -237,6 +291,7 @@ class MejaViewModel(
             val h = runCatching { repo.mergeSplit.splitPerItem(orderId, pemindahan, pelaku) }.getOrNull()
             _pesan.value = when (h) {
                 is HasilSplit.Berhasil -> Pesan(R.string.split_berhasil, galat = false)
+                HasilSplit.SudahAdaPembayaran -> Pesan(R.string.split_sudah_dibayar)
                 else -> Pesan(R.string.split_gagal)
             }
         }

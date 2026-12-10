@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.settings
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,11 +46,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.PenyediaGateway
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.screens.kasir.metodeLabel
 import com.pospintar.app.ui.viewmodel.PembayaranViewModel
+
+/** Nama penyedia gateway untuk ditampilkan (F1): dari strings.xml, bukan nama enum. */
+@Composable
+fun namaPenyedia(p: PenyediaGateway): String = stringResource(
+    when (p) {
+        PenyediaGateway.MIDTRANS -> R.string.penyedia_midtrans
+        PenyediaGateway.XENDIT -> R.string.penyedia_xendit
+    }
+)
 
 /**
  * Pengaturan → Pembayaran (T13.6, T13A.2; R16-AC6, R17-AC2, AC7). Owner only.
@@ -85,6 +96,24 @@ fun PembayaranScreen(
         }
     }
     LaunchedEffect(qrisStatis) { qrisTeks = qrisStatis ?: "" }
+    // Unggah gambar QRIS statis sekali (R48-AC2): payload dibaca lokal lalu divalidasi CRC.
+    val konteksQr = androidx.compose.ui.platform.LocalContext.current
+    val scopeQr = androidx.compose.runtime.rememberCoroutineScope()
+    var qrGagal by remember { mutableStateOf(false) }
+    val pilihGambarQr = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            scopeQr.launch {
+                val payload = BacaGambarQr.baca(konteksQr, uri)
+                qrGagal = payload == null
+                if (payload != null) {
+                    qrisTeks = payload
+                    vm.simpanQrisStatis(payload)
+                }
+            }
+        }
+    }
     LaunchedEffect(batasManual) { batasTeks = batasManual.toString() }
 
     val penyediaAktif = penyedia ?: PenyediaGateway.MIDTRANS
@@ -103,7 +132,7 @@ fun PembayaranScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.pembayaran_penyedia), style = MaterialTheme.typography.titleMedium)
@@ -112,7 +141,7 @@ fun PembayaranScreen(
                     FilterChip(
                         selected = penyedia == p,
                         onClick = { vm.pilihPenyedia(p) },
-                        label = { Text(p.name) },
+                        label = { Text(namaPenyedia(p)) },
                     )
                 }
             }
@@ -175,6 +204,11 @@ fun PembayaranScreen(
                 onClick = { vm.simpanQrisStatis(qrisTeks) },
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.simpan)) }
+            androidx.compose.material3.OutlinedButton(
+                onClick = { pilihGambarQr.launch("image/*") },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.qris_unggah_gambar)) }
+            if (qrGagal) Text(stringResource(R.string.qris_gambar_gagal), color = MaterialTheme.colorScheme.error)
 
             Text(stringResource(R.string.pembayaran_batas_manual), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.pembayaran_batas_manual_jelasan), style = MaterialTheme.typography.bodyMedium)

@@ -47,8 +47,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
+import com.pospintar.app.ui.adaptif.batasLebarKonten
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.VerticalDivider
 import com.pospintar.app.data.Expense
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.kasir.metodeLabel
 import com.pospintar.app.ui.viewmodel.LaporanViewModel
 import com.pospintar.app.ui.viewmodel.PeriodeLaporan
 import com.pospintar.app.util.RupiahFormatter
@@ -62,7 +70,7 @@ import com.pospintar.app.util.statusFoodCost
  * arus kas per metode, 10 produk terlaris, grafik omzet harian, pengeluaran,
  * ekspor CSV (dengan peringatan "File CSV tidak terenkripsi").
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LaporanScreen(
     onKembali: () -> Unit,
@@ -120,15 +128,11 @@ fun LaporanScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Bagian kiri: periode + angka ringkasan; kanan: grafik, terlaris, pengeluaran, ekspor.
+        // HP/tablet potret: satu kolom berurutan. Tablet landscape: dua kolom (R50-AC4).
+        val bagianKiri: @Composable ColumnScope.() -> Unit = {
+            // FlowRow: 4 tombol periode turun baris di HP 360 dp, tidak terpotong.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedButton(
                     onClick = { vm.ubahPeriode(PeriodeLaporan.HARI_INI) },
                     enabled = state.periode != PeriodeLaporan.HARI_INI,
@@ -148,7 +152,7 @@ fun LaporanScreen(
             }
             // Rentang kustom (T16.4): tanggal yyyy-MM-dd; tombol tampil hanya saat periode KUSTOM.
             if (state.periode == PeriodeLaporan.KUSTOM) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = kustomDari,
                         onValueChange = { kustomDari = it },
@@ -163,9 +167,10 @@ fun LaporanScreen(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    Button(onClick = { vm.ubahKustom(kustomDari, kustomSampai) }) {
-                        Text(stringResource(R.string.laporan_periode_kustom))
-                    }
+                }
+                // Tombol di baris sendiri agar dua kolom tanggal cukup lebar di HP.
+                Button(onClick = { vm.ubahKustom(kustomDari, kustomSampai) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.laporan_periode_kustom))
                 }
             }
 
@@ -190,6 +195,13 @@ fun LaporanScreen(
                         Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
                         Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
                         Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
+                        if (r.service != 0L) {
+                            Text(stringResource(R.string.laporan_service) + ": " + RupiahFormatter.format(r.service))
+                        }
+                        if (r.pajak != 0L) {
+                            Text(stringResource(R.string.laporan_pajak) + ": " + RupiahFormatter.format(r.pajak))
+                            Text(stringResource(R.string.laporan_pajak_keterangan), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -233,12 +245,30 @@ fun LaporanScreen(
                 }
             }
 
+            // Setoran konsinyasi per penitip (R47-AC3): hanya tampil bila ada barang titipan terjual.
+            if (state.konsinyasi.isNotEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.konsinyasi_laporan_judul), style = MaterialTheme.typography.titleMedium)
+                        state.konsinyasi.forEach { k ->
+                            Text(
+                                stringResource(R.string.konsinyasi_laporan_baris, k.namaPenitip, k.qtyTerjual, RupiahFormatter.format(k.totalSetor)),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.konsinyasi_laporan_total, RupiahFormatter.format(state.konsinyasi.sumOf { it.totalSetor })),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                }
+            }
             state.arusKas?.let { a ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_arus_kas), style = MaterialTheme.typography.titleMedium)
                         a.perMetode.forEach { baris ->
-                            Text(baris.metode.name + ": " + RupiahFormatter.format(baris.total))
+                            Text(stringResource(metodeLabel(baris.metode)) + ": " + RupiahFormatter.format(baris.total))
                         }
                         Text(stringResource(R.string.laporan_kas_masuk) + ": " + RupiahFormatter.format(a.totalMasuk))
                         Text(stringResource(R.string.laporan_kas_keluar) + ": " + RupiahFormatter.format(a.totalKeluar))
@@ -246,7 +276,8 @@ fun LaporanScreen(
                     }
                 }
             }
-
+        }
+        val bagianKanan: @Composable ColumnScope.() -> Unit = {
             Text(stringResource(R.string.laporan_grafik), style = MaterialTheme.typography.titleMedium)
             GrafikBatangOmzet(data = state.omzetHarian, modifier = Modifier.fillMaxWidth())
             // Grafik per jam (T16.6): hanya periode hari ini.
@@ -262,7 +293,7 @@ fun LaporanScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.laporan_top_produk), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.laporan_top_produk), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         OutlinedButton(onClick = { vm.ubahUrutQty(!state.urutQty) }) {
                             Text(
                                 stringResource(
@@ -331,6 +362,34 @@ fun LaporanScreen(
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.laporan_bagikan)) }
+            }
+        }
+        if (LocalUkuranLayar.current.duaPanel) {
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = bagianKiri,
+                )
+                VerticalDivider()
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = bagianKanan,
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .batasLebarKonten()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                bagianKiri()
+                bagianKanan()
             }
         }
     }

@@ -11,6 +11,9 @@ enum class TipeProduk { RETAIL, MENU }
 /** Cara hitung HPP satu menu: per porsi, atau per batch (1x masak dibagi jumlah porsi). */
 enum class CaraHitungHpp { PER_PORSI, PER_BATCH }
 
+/** Jenis pajak outlet untuk label struk dan laporan (R45): PB1 restoran atau PPN. */
+enum class JenisPajak { PB1, PPN }
+
 enum class JenisMutasiStok { SALE, RETURN, PURCHASE, ADJUSTMENT }
 
 enum class StatusMeja { EMPTY, OCCUPIED }
@@ -52,10 +55,28 @@ object AksiAudit {
     const val VOID_TRANSAKSI = "VOID_TRANSAKSI"
     const val RETUR = "RETUR"
     const val HAPUS_HOLD = "HAPUS_HOLD"
+    const val IMPOR_PRODUK = "IMPOR_PRODUK"
+    const val KASBON = "KASBON"
+    const val CICILAN_PIUTANG = "CICILAN_PIUTANG"
+    const val STOCK_OPNAME = "STOCK_OPNAME"
+    const val TUKAR_BARANG = "TUKAR_BARANG"
+    const val ANONIMKAN_PELANGGAN = "ANONIMKAN_PELANGGAN"
     const val KURANGI_ITEM_RONDE = "KURANGI_ITEM_RONDE"
     const val KONFIRMASI_MANUAL = "KONFIRMASI_MANUAL"
     const val NOMINAL_TIDAK_COCOK = "NOMINAL_TIDAK_COCOK"
     const val CEK_MUTASI = "CEK_MUTASI"
+    /** Uang gateway diterima tetapi penjualan belum bisa diselesaikan (H-03). */
+    const val BAYAR_PERLU_TINJAU = "BAYAR_PERLU_TINJAU"
+    /** Gateway SUCCESS untuk transaksi yang sudah lunas/batal atau sudah tertutup penuh (M-08). */
+    const val PEMBAYARAN_GANDA = "PEMBAYARAN_GANDA"
+    /** Tinjauan: penjualan dilanjutkan oleh Owner/Manager (H-03). */
+    const val TINJAU_BAYAR_LANJUT = "TINJAU_BAYAR_LANJUT"
+    /** Tinjauan: uang dicatat sudah dikembalikan ke pelanggan (H-03, M-08). */
+    const val TINJAU_BAYAR_KEMBALI = "TINJAU_BAYAR_KEMBALI"
+    /** Total dihitung ulang saat lunas naik dan pembayaran kurang; Order tetap OPEN (A1). */
+    const val TOTAL_BERUBAH = "TOTAL_BERUBAH"
+    /** Total dihitung ulang saat lunas turun; pembayaran berlebih perlu dikembalikan manual (A1). */
+    const val LEBIH_BAYAR = "LEBIH_BAYAR"
     const val RESET_PIN_KODE_PEMULIHAN = "RESET_PIN_KODE_PEMULIHAN"
     const val BUAT_ULANG_KODE_PEMULIHAN = "BUAT_ULANG_KODE_PEMULIHAN"
     const val RESTORE_BACKUP = "RESTORE_BACKUP"
@@ -63,6 +84,7 @@ object AksiAudit {
     const val TAMBAH_OUTLET = "TAMBAH_OUTLET"
     const val BUKA_SHIFT = "BUKA_SHIFT"
     const val TUTUP_SHIFT = "TUTUP_SHIFT"
+    const val UBAH_MODAL_SHIFT = "UBAH_MODAL_SHIFT"
     const val TAMBAH_KARYAWAN = "TAMBAH_KARYAWAN"
     const val NONAKTIFKAN_KARYAWAN = "NONAKTIFKAN_KARYAWAN"
     const val RESET_PIN_KARYAWAN = "RESET_PIN_KARYAWAN"

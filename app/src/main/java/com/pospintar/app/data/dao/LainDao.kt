@@ -50,7 +50,8 @@ interface PembelianDao {
 @Dao
 interface PelangganDao {
     @Query(
-        "SELECT * FROM customers WHERE outletId = :outletId AND deletedAt IS NULL AND (nama LIKE :pola ESCAPE '\\' OR telepon LIKE :pola ESCAPE '\\') " +
+        "SELECT * FROM customers WHERE outletId = :outletId AND deletedAt IS NULL AND dianonimkanPada IS NULL " +
+            "AND (nama LIKE :pola ESCAPE '\\' OR telepon LIKE :pola ESCAPE '\\') " +
             "ORDER BY nama LIMIT 50"
     )
     fun cari(outletId: String, pola: String): Flow<List<Customer>>
@@ -69,6 +70,12 @@ interface PelangganDao {
 
     @Upsert
     suspend fun upsert(customer: Customer)
+
+    /** Riwayat transaksi pelanggan untuk ekspor data (R49-AC2). */
+    @Query(
+        "SELECT * FROM orders WHERE customerId = :customerId AND deletedAt IS NULL AND status IN ('PAID','VOID') ORDER BY dibayarPada"
+    )
+    suspend fun transaksiPelanggan(customerId: String): List<com.pospintar.app.data.Order>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertLedger(ledger: PointLedger)
@@ -146,8 +153,16 @@ interface SyncDao {
     @Insert
     suspend fun antrekan(item: SyncQueue): Long
 
-    @Query("SELECT * FROM sync_queue ORDER BY id LIMIT :batas")
+    /**
+     * Batch kirim berikutnya (FIFO). Entri yang ditolak server ("diparkir", `terakhirError`
+     * berawalan `DITOLAK:`) dilewati agar tidak menahan antrean di belakangnya (R43-AC2).
+     */
+    @Query("SELECT * FROM sync_queue WHERE terakhirError IS NULL OR terakhirError NOT LIKE 'DITOLAK:%' ORDER BY id LIMIT :batas")
     suspend fun ambilBatch(batas: Int): List<SyncQueue>
+
+    /** Semua entri antrean, termasuk yang diparkir (untuk cek duplikasi pendaftaran awal). */
+    @Query("SELECT * FROM sync_queue ORDER BY id")
+    suspend fun ambilSemua(): List<SyncQueue>
 
     @Query("DELETE FROM sync_queue WHERE id IN (:ids)")
     suspend fun hapus(ids: List<Long>)
@@ -156,8 +171,24 @@ interface SyncDao {
     @Query("UPDATE sync_queue SET percobaan = percobaan + 1, terakhirError = :error WHERE id = :id")
     suspend fun tambahPercobaan(id: Long, error: String)
 
-    @Query("SELECT COUNT(*) FROM sync_queue")
+    /** Jumlah entri yang masih akan dikirim (tidak termasuk yang ditolak server). */
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE terakhirError IS NULL OR terakhirError NOT LIKE 'DITOLAK:%'")
     fun observeJumlahPending(): Flow<Int>
+
+    /** Jumlah entri yang ditolak server dan diparkir (R44-AC5). */
+    @Query("SELECT COUNT(*) FROM sync_queue WHERE terakhirError LIKE 'DITOLAK:%'")
+    fun observeJumlahDitolak(): Flow<Int>
+
+    /** Alasan penolakan entri parkir terbaru (berawalan `DITOLAK: `), null bila tidak ada. */
+    @Query("SELECT terakhirError FROM sync_queue WHERE terakhirError LIKE 'DITOLAK:%' ORDER BY id DESC LIMIT 1")
+    fun observeAlasanDitolakTerakhir(): Flow<String?>
+
+    /**
+     * Kembalikan semua entri parkir ke antrean kirim (tombol "Kirim ulang yang ditolak"):
+     * error dihapus dan percobaan diulang dari 0. Mengembalikan jumlah entri yang diubah.
+     */
+    @Query("UPDATE sync_queue SET terakhirError = NULL, percobaan = 0 WHERE terakhirError LIKE 'DITOLAK:%'")
+    suspend fun kirimUlangDitolak(): Int
 
     @Query("SELECT * FROM sync_cursors WHERE outletId = :outletId")
     suspend fun ambilCursor(outletId: String): SyncCursor?
@@ -216,6 +247,11 @@ abstract class ResetDao {
     @Query("DELETE FROM bahan_baku") abstract suspend fun hapusBahanBaku()
     @Query("DELETE FROM resep_item") abstract suspend fun hapusResep()
     @Query("DELETE FROM pembelian_bahan") abstract suspend fun hapusPembelianBahan()
+    @Query("DELETE FROM product_price_tiers") abstract suspend fun hapusTierHarga()
+    @Query("DELETE FROM piutang") abstract suspend fun hapusPiutang()
+    @Query("DELETE FROM cicilan_piutang") abstract suspend fun hapusCicilan()
+    @Query("DELETE FROM modifier_groups") abstract suspend fun hapusGrupModifier()
+    @Query("DELETE FROM modifier_options") abstract suspend fun hapusOpsiModifier()
 
     /** Hapus semua tabel. Harus dipanggil di dalam transaksi. */
     open suspend fun hapusSemua() {
@@ -224,5 +260,6 @@ abstract class ResetDao {
         hapusSupplier(); hapusPo(); hapusItemPo(); hapusPelanggan(); hapusPromo(); hapusVoucher()
         hapusAntreanSync(); hapusCursorSync(); hapusLedgerPoin(); hapusAudit(); hapusMeta()
         hapusBahanBaku(); hapusResep(); hapusPembelianBahan()
+        hapusTierHarga(); hapusPiutang(); hapusCicilan(); hapusGrupModifier(); hapusOpsiModifier()
     }
 }

@@ -1,5 +1,11 @@
 package com.pospintar.app.ui.screens.kasir
 
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import com.pospintar.app.util.NomorWhatsApp
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +29,9 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,9 +61,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.adaptif.DaftarDetail
+import com.pospintar.app.ui.adaptif.DetailKosong
+import com.pospintar.app.ui.adaptif.LocalUkuranLayar
+import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.Keputusan
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.printer.AlasanGagalCetak
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.auth.DialogPersetujuanManager
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -65,7 +79,7 @@ import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 import kotlinx.coroutines.launch
 
-private enum class AksiTerbatas { VOID, RETUR }
+private enum class AksiTerbatas { VOID, RETUR, TUKAR }
 
 /**
  * Struk dan detail transaksi (T9.4–T9.6, T9A.6, T9A.7): tampil di layar, bagikan teks/gambar,
@@ -80,6 +94,9 @@ fun StrukScreen(
     baru: Boolean,
     onKembali: () -> Unit,
     onTransaksiBaru: () -> Unit,
+    /** true = panel detail di Riwayat tablet (R50-AC4): tanpa tombol kembali, lebar mengikuti panel. */
+    tertanam: Boolean = false,
+    onAturPrinter: () -> Unit,
     vm: StrukViewModel = viewModel(key = "struk-$orderId-$salinan", factory = StrukViewModel.factory(orderId, salinan, baru)),
 ) {
     val data by vm.data.collectAsStateWithLifecycle()
@@ -94,6 +111,9 @@ fun StrukScreen(
     var alasanTertunda by remember { mutableStateOf<String?>(null) }
     var qtyTertunda by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var minta by remember { mutableStateOf<AksiTerbatas?>(null) }
+    var dialogWa by rememberSaveable { mutableStateOf(false) }
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    var waGagal by remember { mutableStateOf(false) }
 
     val mintaCetak = rememberIzinCetak { ok -> if (ok) vm.cetak() else vm.izinCetakDitolak() }
     val judulBagikan = stringResource(R.string.struk_bagikan)
@@ -111,8 +131,10 @@ fun StrukScreen(
             TopAppBar(
                 title = { Text(stringResource(if (salinan) R.string.struk_detail_judul else R.string.struk_judul)) },
                 navigationIcon = {
-                    IconButton(onClick = onKembali) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    if (!tertanam) {
+                        IconButton(onClick = onKembali) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                        }
                     }
                 },
             )
@@ -124,22 +146,36 @@ fun StrukScreen(
             return@Scaffold
         }
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
             Card(Modifier.fillMaxWidth()) {
-                Text(
-                    vm.teks(d),
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),
-                )
+                // Struk di tengah kartu: di panel/tablet lebar kartu jauh di atas 32 kolom struk.
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Text(
+                        vm.teks(d),
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp).horizontalScroll(rememberScrollState()),
+                    )
+                }
             }
             // Tombol utama selalu tampil (baru maupun salinan): kembali ke kasir untuk
             // transaksi berikutnya tanpa harus menekan panah kembali di atas.
             Button(onClick = onTransaksiBaru, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.struk_transaksi_baru))
+            }
+            // Kirim struk ke WhatsApp tanpa menyimpan nomor (R46-AC4).
+            FilledTonalButton(onClick = { dialogWa = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.struk_kirim_wa))
+            }
+            if (waGagal) Text(stringResource(R.string.wa_tidak_terpasang), color = MaterialTheme.colorScheme.error)
+            // Tiket dapur tanpa harga (R48-AC1): hanya mode Kafe/Resto.
+            if (mode == com.pospintar.app.data.ModeUsaha.FNB) {
+                OutlinedButton(onClick = vm::cetakTiketDapur, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.tiket_dapur_cetak))
+                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = ::bagikanTeks, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -182,12 +218,36 @@ fun StrukScreen(
             title = { Text(stringResource(R.string.cetak_gagal_judul)) },
             text = { Text(teksPesan(g.pesan)) },
             confirmButton = {
-                TextButton(onClick = { vm.tutupStatusCetak(); mintaCetak() }) { Text(stringResource(R.string.coba_lagi)) }
+                // Belum ada printer: "Coba Lagi" pasti gagal lagi, jadi tawarkan Pilih Printer
+                // (Owner/Manager). Kasir tetap melihat "Coba Lagi" + pesan agar minta atasan.
+                if (g.alasan == AlasanGagalCetak.BELUM_DIPILIH && vm.bolehAturPrinter()) {
+                    TextButton(onClick = { vm.tutupStatusCetak(); onAturPrinter() }) {
+                        Text(stringResource(R.string.printer_pilih))
+                    }
+                } else {
+                    TextButton(onClick = { vm.tutupStatusCetak(); mintaCetak() }) { Text(stringResource(R.string.coba_lagi)) }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { vm.tutupStatusCetak(); bagikanTeks() }) { Text(stringResource(R.string.struk_bagikan)) }
             },
         )
+    }
+
+    if (dialogWa) {
+        data?.let { d ->
+            DialogKirimWa(
+                onTeks = { nomor ->
+                    dialogWa = false
+                    waGagal = !BagikanStruk.whatsappTeks(context, nomor, NomorWhatsApp.teksStruk(vm.teks(d)))
+                },
+                onGambar = { nomor ->
+                    dialogWa = false
+                    scope.launch { waGagal = !BagikanStruk.whatsappGambar(context, nomor, vm.baris(d), d.nomorStruk) }
+                },
+                onBatal = { dialogWa = false },
+            )
+        }
     }
 
     if (dialogVoid) {
@@ -204,24 +264,33 @@ fun StrukScreen(
     }
 
     if (dialogRetur) {
-        DialogRetur(
+        SheetRetur(
             item = item,
-            onKonfirmasi = { qty, alasan ->
+            perkiraan = vm::perkiraanRetur,
+            onKonfirmasi = { qty, alasan, tukar ->
                 dialogRetur = false
-                if (vm.keputusanVoidRetur() == Keputusan.DIIZINKAN) vm.retur(qty, alasan, null)
-                else { qtyTertunda = qty; alasanTertunda = alasan; minta = AksiTerbatas.RETUR }
+                // Retur/tukar wajib PIN Pemilik bila pelaku bukan Pemilik (R48-AC4).
+                when {
+                    !vm.pemilik() -> { qtyTertunda = qty; alasanTertunda = alasan; minta = if (tukar) AksiTerbatas.TUKAR else AksiTerbatas.RETUR }
+                    tukar -> vm.tukar(qty, alasan, null)
+                    else -> vm.retur(qty, alasan, null)
+                }
             },
             onBatal = { dialogRetur = false },
         )
     }
 
     minta?.let { aksi ->
-        // Kasir: persetujuan PIN Manager/Owner (T5.7, R9-AC6, R25-AC2).
+        // Void: PIN Manager/Owner (T5.7, R25-AC2). Retur/tukar: PIN Pemilik (R48-AC4), dicek ulang di repository.
         DialogPersetujuanManager(
-            alasan = stringResource(if (aksi == AksiTerbatas.VOID) R.string.void_butuh_manager else R.string.retur_butuh_manager),
+            alasan = stringResource(if (aksi == AksiTerbatas.VOID) R.string.void_butuh_manager else R.string.retur_butuh_pemilik),
             onDisetujui = { penyetuju ->
                 val alasan = alasanTertunda.orEmpty()
-                if (aksi == AksiTerbatas.VOID) vm.void(alasan, penyetuju.id) else vm.retur(qtyTertunda, alasan, penyetuju.id)
+                when (aksi) {
+                    AksiTerbatas.VOID -> vm.void(alasan, penyetuju.id)
+                    AksiTerbatas.RETUR -> vm.retur(qtyTertunda, alasan, penyetuju.id)
+                    AksiTerbatas.TUKAR -> vm.tukar(qtyTertunda, alasan, penyetuju.id)
+                }
                 minta = null
             },
             onBatal = { minta = null },
@@ -256,94 +325,229 @@ private fun DialogAlasan(judul: String, pesan: String, onKonfirmasi: (String) ->
 }
 
 /** Pilih qty retur per item (≤ qty − qtyRetur) dan alasan (T9.6). */
+/** Alasan retur cepat (R48-AC4); "Lainnya" membuka isian bebas. */
+private val ALASAN_RETUR = listOf(
+    R.string.retur_alasan_rusak, R.string.retur_alasan_salah, R.string.retur_alasan_kedaluwarsa, R.string.retur_alasan_batal,
+)
+
+/**
+ * Bottom sheet retur / tukar barang (R48-AC4): pilih qty per item (sebagian atau "Semua"),
+ * alasan, dan jenis: uang kembali (stok kembali, kas keluar) atau tukar barang sejenis.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun DialogRetur(item: List<OrderItem>, onKonfirmasi: (Map<String, Int>, String) -> Unit, onBatal: () -> Unit) {
+private fun SheetRetur(
+    item: List<OrderItem>,
+    perkiraan: (Map<String, Int>) -> Long,
+    onKonfirmasi: (Map<String, Int>, String, tukar: Boolean) -> Unit,
+    onBatal: () -> Unit,
+) {
     val qty = remember { mutableStateMapOf<String, Int>() }
-    var alasan by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(R.string.retur_judul)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in item) {
-                    val sisa = i.qty - i.qtyRetur
-                    val q = qty[i.id] ?: 0
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(i.namaSnapshot, style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.retur_sisa, sisa), style = MaterialTheme.typography.bodySmall)
-                        }
-                        IconButton(onClick = { qty[i.id] = (q - 1).coerceAtLeast(0) }, enabled = q > 0) {
-                            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.keranjang_kurangi))
-                        }
-                        Text(q.toString())
-                        IconButton(onClick = { qty[i.id] = (q + 1).coerceAtMost(sisa) }, enabled = q < sisa) {
-                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.keranjang_tambah))
-                        }
+    var alasanPilih by rememberSaveable { mutableStateOf<Int?>(null) }
+    var alasanLain by rememberSaveable { mutableStateOf("") }
+    var tukar by rememberSaveable { mutableStateOf(false) }
+    val alasanTeks = alasanPilih?.let { stringResource(it) } ?: alasanLain.trim()
+    val terpilih = qty.filterValues { it > 0 }
+    ModalBottomSheet(onDismissRequest = onBatal) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.retur_judul), style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !tukar, onClick = { tukar = false }, label = { Text(stringResource(R.string.retur_mode_uang)) })
+                FilterChip(selected = tukar, onClick = { tukar = true }, label = { Text(stringResource(R.string.retur_mode_tukar)) })
+            }
+            Text(
+                stringResource(if (tukar) R.string.retur_mode_tukar_ket else R.string.retur_mode_uang_ket),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = { item.forEach { i -> qty[i.id] = i.qty - i.qtyRetur } }) { Text(stringResource(R.string.retur_semua)) }
+            for (i in item) {
+                val sisa = i.qty - i.qtyRetur
+                if (sisa <= 0) continue
+                val q = qty[i.id] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(i.namaSnapshot, style = MaterialTheme.typography.bodyMedium)
+                        i.modifierTeks?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        Text(stringResource(R.string.retur_sisa, sisa), style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton(onClick = { qty[i.id] = (q - 1).coerceAtLeast(0) }, enabled = q > 0) {
+                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.keranjang_kurangi))
+                    }
+                    Text(q.toString())
+                    IconButton(onClick = { qty[i.id] = (q + 1).coerceAtMost(sisa) }, enabled = q < sisa) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.keranjang_tambah))
                     }
                 }
+            }
+            Text(stringResource(R.string.alasan), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ALASAN_RETUR.forEach { a ->
+                    FilterChip(selected = alasanPilih == a, onClick = { alasanPilih = a }, label = { Text(stringResource(a)) })
+                }
+                FilterChip(selected = alasanPilih == null, onClick = { alasanPilih = null }, label = { Text(stringResource(R.string.retur_alasan_lain)) })
+            }
+            if (alasanPilih == null) {
                 OutlinedTextField(
-                    value = alasan,
-                    onValueChange = { alasan = it.take(120) },
+                    value = alasanLain,
+                    onValueChange = { alasanLain = it.take(120) },
                     label = { Text(stringResource(R.string.alasan)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onKonfirmasi(qty.filterValues { it > 0 }, alasan.trim()) },
-                enabled = alasan.isNotBlank() && qty.values.any { it > 0 },
-            ) { Text(stringResource(R.string.retur_judul)) }
-        },
-        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
-    )
+            if (!tukar && terpilih.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.retur_perkiraan, RupiahFormatter.format(perkiraan(terpilih))),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            Text(stringResource(R.string.retur_butuh_pemilik_ket), style = MaterialTheme.typography.bodySmall)
+            Button(
+                onClick = { onKonfirmasi(terpilih, alasanTeks, tukar) },
+                enabled = alasanTeks.isNotBlank() && terpilih.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) { Text(stringResource(if (tukar) R.string.retur_simpan_tukar else R.string.retur_simpan_uang)) }
+        }
+    }
 }
 
-/** Riwayat transaksi (T9A.7): buka struk untuk cetak ulang (SALINAN), void, atau retur. */
+/**
+ * Riwayat transaksi (T9A.7): buka struk untuk cetak ulang (SALINAN), void, atau retur.
+ * Tablet landscape (R50-AC4): daftar di kiri, struk terpilih di kanan (layar & ViewModel struk
+ * yang sama, [StrukScreen] dengan `tertanam = true`).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RiwayatScreen(
     onKembali: () -> Unit,
     onBuka: (orderId: String) -> Unit,
+    onTransaksiBaru: () -> Unit = onKembali,
+    /** Dialog gagal cetak di struk panel kanan (tablet) → Pengaturan → Printer. */
+    onAturPrinter: () -> Unit = {},
     vm: RiwayatViewModel = viewModel(factory = RiwayatViewModel.Factory),
 ) {
     val daftar by vm.riwayat.collectAsStateWithLifecycle()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.riwayat_judul)) },
-                navigationIcon = {
-                    IconButton(onClick = onKembali) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        if (daftar.isEmpty()) {
-            Text(stringResource(R.string.riwayat_kosong), modifier = Modifier.padding(padding).padding(24.dp))
-            return@Scaffold
-        }
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(daftar, key = { it.id }) { o ->
-                Card(Modifier.fillMaxWidth().clickable { onBuka(o.id) }) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(o.nomorStruk.orEmpty(), style = MaterialTheme.typography.titleSmall)
-                            Text(TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt), style = MaterialTheme.typography.bodySmall)
-                            if (o.status == StatusOrder.VOID) {
-                                Text(stringResource(R.string.riwayat_void), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+    val duaPanel = LocalUkuranLayar.current.duaPanel
+    var terpilih by rememberSaveable { mutableStateOf<String?>(null) }
+    val isiDaftar: @Composable (Modifier) -> Unit = { m ->
+        Scaffold(
+            modifier = m,
+            topBar = {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.riwayat_judul)) },
+                    navigationIcon = {
+                        IconButton(onClick = onKembali) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                        }
+                    },
+                )
+            },
+        ) { padding ->
+            if (daftar.isEmpty()) {
+                Text(stringResource(R.string.riwayat_kosong), modifier = Modifier.padding(padding).padding(24.dp))
+            } else {
+                LazyColumn(
+                    modifier = Modifier.padding(padding).fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(daftar, key = { it.id }) { o ->
+                        val dipilih = duaPanel && o.id == terpilih
+                        Card(
+                            Modifier.fillMaxWidth().clickable { if (duaPanel) terpilih = o.id else onBuka(o.id) },
+                            colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                            else CardDefaults.cardColors(),
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(o.nomorStruk.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt), style = MaterialTheme.typography.bodySmall)
+                                    if (o.status == StatusOrder.VOID) {
+                                        Text(stringResource(R.string.riwayat_void), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                Text(RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
                             }
                         }
-                        Text(RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
         }
     }
+    if (!duaPanel) {
+        isiDaftar(Modifier.fillMaxSize())
+        return
+    }
+    DaftarDetail(
+        daftar = isiDaftar,
+        detail = { m ->
+            val id = terpilih?.takeIf { t -> daftar.any { it.id == t } }
+            if (id == null) {
+                DetailKosong(stringResource(R.string.riwayat_pilih), m)
+            } else {
+                // key: tiap struk punya state layar sendiri (dialog retur/void, status cetak).
+                androidx.compose.runtime.key(id) {
+                    Box(m) {
+                        StrukScreen(
+                            orderId = id,
+                            salinan = true,
+                            baru = false,
+                            onKembali = { terpilih = null },
+                            onTransaksiBaru = onTransaksiBaru,
+                            onAturPrinter = onAturPrinter,
+                            tertanam = true,
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Nomor HP opsional untuk kirim struk via WhatsApp (R46-AC4). "08…" otomatis jadi "628…".
+ * Nomor hanya dipakai membuka chat; tidak disimpan ke kontak maupun database.
+ */
+@Composable
+private fun DialogKirimWa(onTeks: (String?) -> Unit, onGambar: (String?) -> Unit, onBatal: () -> Unit) {
+    var nomor by remember { mutableStateOf("") }
+    val hasil = NomorWhatsApp.normalisasi(nomor)
+    val tujuan = (hasil as? NomorWhatsApp.Hasil.Valid)?.nomor
+    val bolehKirim = hasil !is NomorWhatsApp.Hasil.TidakValid
+    AlertDialog(
+        onDismissRequest = onBatal,
+        title = { Text(stringResource(R.string.struk_kirim_wa)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = nomor,
+                    onValueChange = { v -> nomor = v.filter { it.isDigit() || it in " -+" }.take(20) },
+                    label = { Text(stringResource(R.string.wa_nomor_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    when (hasil) {
+                        NomorWhatsApp.Hasil.Kosong -> stringResource(R.string.wa_tanpa_nomor)
+                        is NomorWhatsApp.Hasil.Valid -> stringResource(R.string.wa_tujuan, "+" + hasil.nomor)
+                        NomorWhatsApp.Hasil.TidakValid -> stringResource(R.string.wa_nomor_tidak_valid)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (bolehKirim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
+                Text(stringResource(R.string.wa_tidak_disimpan), style = MaterialTheme.typography.bodySmall)
+                Button(onClick = { onTeks(tujuan) }, enabled = bolehKirim, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.wa_kirim_teks))
+                }
+                OutlinedButton(onClick = { onGambar(tujuan) }, enabled = bolehKirim, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.wa_kirim_gambar))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
+    )
 }

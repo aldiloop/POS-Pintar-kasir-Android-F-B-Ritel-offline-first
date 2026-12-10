@@ -108,7 +108,9 @@ class PembayaranViewModel(private val container: AppContainer) : ViewModel() {
     fun simpanQrisStatis(qris: String) {
         viewModelScope.launch {
             val bersih = qris.trim()
-            if (bersih.isNotEmpty() && !bersih.startsWith("000201")) {
+            // R48-AC2: payload EMVCo harus diawali 000201 dan CRC16 (tag 63) cocok.
+            val validCrc = runCatching { com.pospintar.app.payment.QrisPayloadBuilder.crcValid(bersih) }.getOrDefault(false)
+            if (bersih.isNotEmpty() && (!bersih.startsWith("000201") || !validCrc)) {
                 _pesan.value = Pesan(R.string.gateway_qris_statis_salah)
                 return@launch
             }

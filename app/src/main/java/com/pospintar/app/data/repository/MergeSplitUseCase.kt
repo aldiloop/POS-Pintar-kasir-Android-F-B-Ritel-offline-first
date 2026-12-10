@@ -3,7 +3,7 @@ package com.pospintar.app.data.repository
 import com.pospintar.app.data.AksiAudit
 import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.Order
-import com.pospintar.app.data.StatusMeja
+import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
 import com.pospintar.app.util.Jam
@@ -17,6 +17,8 @@ sealed interface HasilGabung {
     data object BillTidakDitemukan : HasilGabung
     data object BukanBillTerbuka : HasilGabung
     data object BillSama : HasilGabung
+    /** Bill asal sudah punya pembayaran (masuk / QRIS menunggu) — H-04: tagihan bisa ganda. */
+    data object SudahAdaPembayaran : HasilGabung
 }
 
 /** Satu item yang dipindah saat split per item (T12.2). */
@@ -29,34 +31,57 @@ sealed interface HasilSplit {
     data object BillTidakDitemukan : HasilSplit
     data object BukanBillTerbuka : HasilSplit
     data object ItemTidakValid : HasilSplit
+    /** Bill sudah punya pembayaran (masuk / QRIS menunggu) — H-04: tagihan bisa ganda. */
+    data object SudahAdaPembayaran : HasilSplit
 }
 
 /**
  * Gabung & split bill meja F&B (T12, R13–R14).
  *
  * - Gabung: atomik; item bill asal pindah ke bill tujuan (nomor ronde dipertahankan),
- *   bill asal jadi MERGED + digabungKeId, meja asal jadi Kosong. Total tujuan dihitung ulang.
+ *   bill asal jadi MERGED + digabungKeId, meja asal jadi Kosong bila tidak ada bill OPEN lain
+ *   di sana (B3). Total tujuan dihitung ulang.
  * - Split per item: item (atau sebagian qty) pindah ke sub-bill baru di meja yang sama;
  *   sub-bill bisa dibayar terpisah. Meja kosong hanya setelah semua bagian lunas (T12.4,
  *   ditegakkan BillMejaUseCase.kosongkanMejaUntukOrder).
  * - Bagi rata: matematika murni — total dibagi N orang (2–20), sisa pembulatan rupiah di
  *   bagian pertama; jumlah semua bagian persis sama dengan total. Bagian dibayar sebagai
  *   pembayaran terpisah pada bill yang sama (mixed tender, T13.2/T13A.5).
+ * - H-04: gabung ditolak bila bill ASAL sudah punya pembayaran SUCCESS/PENDING; split ditolak
+ *   bila bill sudah punya pembayaran. Pembayaran menempel pada bill asal, jadi memindah item
+ *   akan membuat pelanggan ditagih dua kali dan uang di laci tidak masuk shift. Bill juga harus
+ *   satu outlet, tidak terhapus, dan tidak sedang ditinjau (perluTinjauBayar).
+ * - Total bill hasil gabung/split dihitung dengan [pembangunKalkulator] yang sama seperti
+ *   keranjang dan checkout, sehingga total tersimpan sama dengan total saat dilunasi.
  */
 class MergeSplitUseCase(
     private val port: PortKasir,
     private val meja: PortMeja,
     private val jam: Jam = Jam.SISTEM,
     private val kalkulator: PriceCalculator = PriceCalculator.DASAR,
+    /**
+     * Pembangun kalkulator dengan promo/member/voucher/poin aktif (T19–T20), sama dengan yang
+     * dipakai keranjang dan [CheckoutUseCase]; null = subtotal saja.
+     */
+    private val pembangunKalkulator: (suspend (Order) -> KonteksPromo)? = null,
 ) {
+    /** true bila order punya pembayaran yang sudah masuk atau QRIS yang masih menunggu. */
+    private suspend fun adaPembayaran(orderId: String): Boolean =
+        port.ambilPayment(orderId).any {
+            (it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null) || it.status == StatusBayar.PENDING
+        }
+
+    private fun billTerbuka(o: Order) = o.status == StatusOrder.OPEN && o.deletedAt == null && !o.perluTinjauBayar
+
     /** T12.1 — gabung [asalIds] ke [tujuanId]. */
     suspend fun gabung(tujuanId: String, asalIds: List<String>, pelakuId: String): HasilGabung {
         if (asalIds.contains(tujuanId)) return HasilGabung.BillSama
         return port.transaksi {
             val tujuan = port.ambilOrder(tujuanId) ?: return@transaksi HasilGabung.BillTidakDitemukan
-            if (tujuan.status != StatusOrder.OPEN) return@transaksi HasilGabung.BukanBillTerbuka
-            val asalList = asalIds.map { port.ambilOrder(it) ?: return@transaksi HasilGabung.BillTidakDitemukan }
-            if (asalList.any { it.status != StatusOrder.OPEN }) return@transaksi HasilGabung.BukanBillTerbuka
+            if (!billTerbuka(tujuan)) return@transaksi HasilGabung.BukanBillTerbuka
+            val asalList = asalIds.distinct().map { port.ambilOrder(it) ?: return@transaksi HasilGabung.BillTidakDitemukan }
+            if (asalList.any { !billTerbuka(it) || it.outletId != tujuan.outletId }) return@transaksi HasilGabung.BukanBillTerbuka
+            if (asalList.any { adaPembayaran(it.id) }) return@transaksi HasilGabung.SudahAdaPembayaran
             val sekarang = jam.sekarang()
             for (asal in asalList) {
                 for (item in port.ambilItem(asal.id)) {
@@ -72,12 +97,9 @@ class MergeSplitUseCase(
                 )
                 port.simpanOrder(asalMerged)
                 port.antrekanSync(PayloadSync.order(asalMerged, sekarang))
-                asal.tableId?.let { tableId ->
-                    val m = meja.ambilMeja(tableId)
-                    if (m != null && m.billAktifId == asal.id) {
-                        meja.ubahStatusMeja(tableId, StatusMeja.EMPTY, null, sekarang)
-                    }
-                }
+                // B3: meja asal Kosong hanya bila tidak ada bill OPEN lain di sana; gabung
+                // sub-bill ke induk di meja yang sama membuat meja tetap Terisi.
+                asal.tableId?.let { tableId -> rapikanStatusMeja(port, meja, tableId, sekarang) }
             }
             val tujuanBaru = hitungUlang(tujuan.copy(updatedAt = sekarang))
             port.simpanOrder(tujuanBaru)
@@ -101,10 +123,12 @@ class MergeSplitUseCase(
 
     /** T12.2 — split per item: [pemindahan] pindah dari [orderId] ke sub-bill baru. */
     suspend fun splitPerItem(orderId: String, pemindahan: List<PindahItem>, pelakuId: String): HasilSplit {
-        if (pemindahan.isEmpty()) return HasilSplit.ItemTidakValid
+        // Item yang sama dua kali bisa memindah qty melebihi isi item.
+        if (pemindahan.isEmpty() || pemindahan.map { it.itemId }.distinct().size != pemindahan.size) return HasilSplit.ItemTidakValid
         return port.transaksi {
             val asal = port.ambilOrder(orderId) ?: return@transaksi HasilSplit.BillTidakDitemukan
-            if (asal.status != StatusOrder.OPEN) return@transaksi HasilSplit.BukanBillTerbuka
+            if (!billTerbuka(asal)) return@transaksi HasilSplit.BukanBillTerbuka
+            if (adaPembayaran(orderId)) return@transaksi HasilSplit.SudahAdaPembayaran
             val items = port.ambilItem(orderId).associateBy { it.id }
             val pindahValid = pemindahan.mapNotNull { p ->
                 val item = items[p.itemId] ?: return@mapNotNull null
@@ -184,17 +208,10 @@ class MergeSplitUseCase(
     }
 
     private suspend fun hitungUlang(order: Order): Order {
-        val r = kalkulator.hitung(port.ambilItem(order.id).map { it.keBarisHarga() })
-        return order.copy(
-            subtotal = r.subtotal,
-            diskonPromo = r.potonganPromo,
-            diskonMember = r.diskonMember,
-            diskonVoucher = r.diskonVoucher,
-            potonganPoin = r.potonganPoin,
-            diskon = r.totalDiskon,
-            total = r.total,
-            updatedAt = jam.sekarang(),
-            syncStatus = SyncStatus.PENDING,
-        )
+        // Setiap bill hasil gabung/split dikenai service/pajak outlet sendiri (R45).
+        // Promo/member/voucher/poin memakai pembangun yang sama dengan checkout (B1).
+        val (kalk, biaya) = port.kalkulatorOutlet(pembangunKalkulator?.invoke(order)?.kalkulator ?: kalkulator, order.outletId)
+        val r = kalk.hitung(port.ambilItem(order.id).map { it.keBarisHarga() })
+        return order.denganRincian(r, biaya, jam.sekarang())
     }
 }
