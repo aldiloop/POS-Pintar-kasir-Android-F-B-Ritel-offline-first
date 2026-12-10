@@ -20,6 +20,8 @@
     <string name="cetak">Cetak</string>
     <string name="memuat">Memuat…</string>
     <string name="keluar">Keluar</string>
+    <string name="keluar_konfirmasi_judul">Keluar dari akun?</string>
+    <string name="keluar_konfirmasi_teks">Anda akan keluar dan harus login lagi dengan PIN untuk memakai aplikasi.</string>
 
     <!-- Mode usaha (R4) -->
     <string name="mode_ritel">Ritel</string>
@@ -772,6 +774,8 @@
     <string name="kategori_tambah">Tambah Kategori</string>
     <string name="kategori_nama">Nama kategori</string>
     <string name="kategori_kosong">Belum ada kategori.</string>
+    <string name="kategori_hapus_judul">Hapus kategori?</string>
+    <string name="kategori_hapus_konfirmasi">Kategori \"%1$s\" akan dihapus. Lanjutkan?</string>
     <string name="kategori_hapus_gagal">Kategori masih berisi produk, tidak bisa dihapus.</string>
     <string name="kategori_tersimpan">Kategori tersimpan.</string>
     <string name="inventori_tab_produk">Produk</string>

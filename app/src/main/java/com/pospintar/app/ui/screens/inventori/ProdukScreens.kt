@@ -128,6 +128,7 @@ fun ProdukScreen(
     var sesuaikanProduk by remember { mutableStateOf<Product?>(null) }
     var riwayatProduk by remember { mutableStateOf<Product?>(null) }
     var namaKategori by remember { mutableStateOf("") }
+    var kategoriDihapus by remember { mutableStateOf<Category?>(null) }
     var grosirProduk by remember { mutableStateOf<Product?>(null) }
     var konsinyasiProduk by remember { mutableStateOf<Product?>(null) }
     var modifierProduk by remember { mutableStateOf<Product?>(null) }
@@ -381,7 +382,7 @@ fun ProdukScreen(
                                                 IconButton(onClick = { vm.geserKategori(k, false) }) {
                                                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
                                                 }
-                                                OutlinedButton(onClick = { vm.hapusKategori(k) }) { Text(stringResource(R.string.hapus)) }
+                                                OutlinedButton(onClick = { kategoriDihapus = k }) { Text(stringResource(R.string.hapus)) }
                                             }
                                         }
                                     }
@@ -463,6 +464,22 @@ fun ProdukScreen(
             },
             dismissButton = {
                 TextButton(onClick = { hapusProduk = null }) { Text(stringResource(R.string.batal)) }
+            },
+        )
+    }
+    // F2: hapus kategori wajib dikonfirmasi dulu.
+    kategoriDihapus?.let { k ->
+        AlertDialog(
+            onDismissRequest = { kategoriDihapus = null },
+            title = { Text(stringResource(R.string.kategori_hapus_judul)) },
+            text = { Text(stringResource(R.string.kategori_hapus_konfirmasi, k.nama)) },
+            confirmButton = {
+                TextButton(onClick = { vm.hapusKategori(k); kategoriDihapus = null }) {
+                    Text(stringResource(R.string.hapus), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { kategoriDihapus = null }) { Text(stringResource(R.string.batal)) }
             },
         )
     }
