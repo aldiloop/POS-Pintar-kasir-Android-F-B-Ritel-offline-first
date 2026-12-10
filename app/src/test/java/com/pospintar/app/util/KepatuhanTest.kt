@@ -99,4 +99,10 @@ class KepatuhanTest {
         assertFalse(c.contains("Nama;Bu \"Sri\""))
         assertTrue(c.contains("A-0001"))
     }
+
+    @Test fun csvPelangganMenetralkanFormulaTanpaMengubahTelepon() {
+        val c = EksporPelanggan.csv(dataContoh().copy(nama = "=HYPERLINK(1)", telepon = "+6281234567890"))
+        assertTrue(c.contains("Nama;\"'=HYPERLINK(1)\""))
+        assertTrue(c.contains("Telepon;+6281234567890"))
+    }
 }
