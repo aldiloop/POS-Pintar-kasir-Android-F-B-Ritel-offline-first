@@ -93,6 +93,9 @@ interface TokoDao {
     @Query("SELECT * FROM cicilan_piutang WHERE piutangId = :piutangId ORDER BY createdAt")
     fun observeCicilan(piutangId: String): Flow<List<CicilanPiutang>>
 
+    @Query("SELECT * FROM cicilan_piutang WHERE piutangId = :piutangId ORDER BY createdAt")
+    suspend fun ambilCicilan(piutangId: String): List<CicilanPiutang>
+
     @Query("SELECT COUNT(*) FROM cicilan_piutang WHERE piutangId = :piutangId")
     suspend fun jumlahCicilan(piutangId: String): Int
 

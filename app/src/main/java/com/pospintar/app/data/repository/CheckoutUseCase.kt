@@ -514,11 +514,14 @@ class CheckoutUseCase(
         val nilaiKembali = PriceCalculator.proporsi(nilaiRetur, order.total, order.subtotal)
         // Kasbon (R47-AC1): nilai retur memotong sisa piutang dulu; hanya kelebihannya yang
         // dikembalikan (barang yang belum dibayar tidak boleh menghasilkan uang kembali).
-        val piutang = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null && it.sisaHutang > 0 }
+        val piutangOrder = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null }
+        val piutang = piutangOrder?.takeIf { it.sisaHutang > 0 }
         val (potongPiutang, uangKembali) = if (piutang == null) 0L to nilaiKembali else HitungPiutang.potongRetur(piutang.sisaHutang, nilaiKembali)
         // C2: uang kembali dibagi sesuai metode bayar asal. Hanya bagian tunai yang keluar dari
-        // laci shift pelaku; bagian non-tunai dikembalikan lewat QRIS/kartu/e-wallet.
-        val (tunai, nonTunai) = bagiUangKembali(uangKembali, port.ambilPayment(order.id))
+        // laci shift pelaku; bagian non-tunai dikembalikan lewat QRIS/kartu/e-wallet. Cicilan
+        // kasbon (juga yang sudah lunas) ikut dihitung karena uangnya masuk lewat CicilanPiutang.
+        val cicilan = piutangOrder?.let { port.ambilCicilan(it.id) }.orEmpty()
+        val (tunai, nonTunai) = bagiUangKembali(uangKembali, port.ambilPayment(order.id), cicilan)
         // Shift tidak dibuka otomatis: R26-AC7 hanya berlaku saat pembayaran dilunasi.
         val shiftPelaku = if (tunai > 0) port.shiftTerbuka(order.outletId, pelakuId) else null
         if (tunai > 0 && wajibShiftTerbuka && shiftPelaku == null) return@transaksi HasilVoidRetur.TanpaShift
@@ -550,7 +553,7 @@ class CheckoutUseCase(
             port.tambahCicilan(
                 CicilanPiutang(
                     id = idBaru(), outletId = order.outletId, piutangId = piutang.id, jumlah = potongPiutang,
-                    tunai = false, catatan = "Retur: $bersih".take(80), userId = pelakuId, createdAt = t,
+                    tunai = false, catatan = "$CATATAN_POTONG_RETUR$bersih".take(80), userId = pelakuId, createdAt = t,
                 )
             )
         }
@@ -678,18 +681,31 @@ class CheckoutUseCase(
 
     companion object {
         /**
-         * C2: bagi [uangKembali] retur menjadi (tunai, nonTunai) sebanding dengan pembayaran
-         * efektif Order (SUCCESS, belum dikembalikan, tidak dihapus). Bagian tunai dibulatkan ke
-         * bawah, sehingga tunai + nonTunai selalu = uangKembali. Tanpa pembayaran efektif
-         * (mis. kasbon penuh yang dicicil) seluruhnya dianggap tunai, sama seperti sebelumnya.
+         * Awalan catatan [CicilanPiutang] yang ditulis [retur] saat nilai retur memotong sisa
+         * piutang. Baris itu bukan uang yang diterima, jadi [bagiUangKembali] mengabaikannya.
          */
-        internal fun bagiUangKembali(uangKembali: Long, payments: List<Payment>): Pair<Long, Long> {
+        internal const val CATATAN_POTONG_RETUR = "Retur: "
+
+        /**
+         * C2: bagi [uangKembali] retur menjadi (tunai, nonTunai) sebanding dengan uang yang
+         * benar-benar diterima untuk Order: pembayaran efektif (SUCCESS, belum dikembalikan,
+         * tidak dihapus) ditambah cicilan kasbon ([cicilan], menurut penanda `tunai`), tanpa
+         * baris potongan retur ([CATATAN_POTONG_RETUR]). Bagian tunai dibulatkan ke bawah,
+         * sehingga tunai + nonTunai selalu = uangKembali. Tanpa uang diterima sama sekali
+         * seluruhnya dianggap tunai, sama seperti sebelumnya.
+         */
+        internal fun bagiUangKembali(
+            uangKembali: Long,
+            payments: List<Payment>,
+            cicilan: List<CicilanPiutang> = emptyList(),
+        ): Pair<Long, Long> {
             if (uangKembali <= 0) return 0L to 0L
             val efektif = payments.filter { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null }
-            val semua = efektif.sumOf { (it.jumlah - it.kembalian).coerceAtLeast(0) }
+            val diterima = cicilan.filter { it.jumlah > 0 && !(!it.tunai && it.catatan.orEmpty().startsWith(CATATAN_POTONG_RETUR)) }
+            val semua = efektif.sumOf { (it.jumlah - it.kembalian).coerceAtLeast(0) } + diterima.sumOf { it.jumlah }
             if (semua <= 0) return uangKembali to 0L
             val tunaiBersih = efektif.filter { it.metode == MetodeBayar.CASH }
-                .sumOf { (it.jumlah - it.kembalian).coerceAtLeast(0) }
+                .sumOf { (it.jumlah - it.kembalian).coerceAtLeast(0) } + diterima.filter { it.tunai }.sumOf { it.jumlah }
             val tunai = (java.math.BigInteger.valueOf(uangKembali) * java.math.BigInteger.valueOf(tunaiBersih) /
                 java.math.BigInteger.valueOf(semua)).toLong().coerceIn(0, uangKembali)
             return tunai to (uangKembali - tunai)

@@ -1,6 +1,7 @@
 package com.pospintar.app.data.repository
 
 import com.pospintar.app.data.AksiAudit
+import com.pospintar.app.data.CicilanPiutang
 import com.pospintar.app.data.JenisKas
 import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.ModeUsaha
@@ -198,7 +199,87 @@ class ReturKasShiftTest {
         assertEquals(10, port.produk.getValue("p1").stok)
     }
 
+    // --- Kasbon yang dicicil (review v1, isu 1) ---
+
+    private fun kasbon(sisa: Long) {
+        port.piutang["pt-1"] = Piutang(
+            id = "pt-1", outletId = "o1", customerId = "c1", orderId = orderId, nomorStruk = "TST-0001",
+            totalTagihan = 30_000, sisaHutang = sisa, jatuhTempo = null, dibuatOleh = pemilik,
+            lunasPada = if (sisa == 0L) waktu else null, createdAt = 1L, updatedAt = 1L,
+        )
+    }
+
+    private fun cicilan(id: String, jumlah: Long, tunai: Boolean, catatan: String? = null) {
+        port.cicilan += CicilanPiutang(
+            id = id, outletId = "o1", piutangId = "pt-1", jumlah = jumlah, tunai = tunai,
+            catatan = catatan, userId = pemilik, createdAt = waktu++,
+        )
+    }
+
+    @Test
+    fun returKasbonLunasDenganCicilanTunaiMengambilTunaiDariLaci() = runBlocking {
+        // Order 50.000 = QRIS 20.000 + kasbon 30.000 yang lalu dilunasi tunai.
+        buatOrderLunas(Triple(MetodeBayar.QRIS, 20_000L, 0L))
+        kasbon(sisa = 0)
+        cicilan("ci-1", 30_000, tunai = true)
+
+        val h = checkout.retur(orderId, pemilik, null, mapOf("it-1" to 2), "rusak")
+
+        assertEquals(HasilVoidRetur.BerhasilRetur(50_000, 30_000), h)
+        assertEquals(30_000L, returShift("s-own"))
+        assertEquals(20_000L, port.kas.single { it.shiftId == null }.jumlah)
+        assertEquals(50_000L, totalReturLaporan())
+    }
+
+    @Test
+    fun returDpTunaiDanCicilanTransferHanyaDpDariLaci() = runBlocking {
+        // DP tunai 20.000, sisa 30.000 dilunasi lewat transfer (cicilan non-tunai).
+        buatOrderLunas(Triple(MetodeBayar.CASH, 20_000L, 0L))
+        kasbon(sisa = 0)
+        cicilan("ci-1", 30_000, tunai = false, catatan = "Transfer BCA")
+
+        val h = checkout.retur(orderId, pemilik, null, mapOf("it-1" to 2), "rusak")
+
+        assertEquals(HasilVoidRetur.BerhasilRetur(50_000, 20_000), h)
+        assertEquals(20_000L, returShift("s-own"))
+        assertEquals(50_000L, totalReturLaporan())
+    }
+
+    @Test
+    fun potonganReturSebelumnyaBukanUangDiterima() = runBlocking {
+        // DP QRIS 20.000, kasbon 30.000. Retur pertama 25.000 seluruhnya memotong piutang.
+        buatOrderLunas(Triple(MetodeBayar.QRIS, 20_000L, 0L))
+        kasbon(sisa = 30_000)
+        assertEquals(HasilVoidRetur.BerhasilRetur(0, 0), checkout.retur(orderId, pemilik, null, mapOf("it-1" to 1), "rusak"))
+        assertEquals(5_000L, port.piutang.getValue("pt-1").sisaHutang)
+        // Sisa 5.000 dilunasi tunai, lalu item kedua diretur: uang diterima = QRIS 20.000 +
+        // tunai 5.000 (potongan retur 25.000 bukan uang), jadi 5.000 dari laci.
+        port.piutang["pt-1"] = port.piutang.getValue("pt-1").copy(sisaHutang = 0, lunasPada = waktu)
+        cicilan("ci-2", 5_000, tunai = true)
+
+        val h = checkout.retur(orderId, pemilik, null, mapOf("it-1" to 1), "rusak")
+
+        assertEquals(HasilVoidRetur.BerhasilRetur(25_000, 5_000), h)
+        assertEquals(5_000L, returShift("s-own"))
+    }
+
     // --- Pembagian murni ---
+
+    @Test
+    fun bagiMenghitungCicilanTanpaPotonganRetur() {
+        val c = listOf(
+            CicilanPiutang(id = "a", outletId = "o1", piutangId = "pt-1", jumlah = 30_000, tunai = true, catatan = null, userId = null, createdAt = 1L),
+            CicilanPiutang(id = "b", outletId = "o1", piutangId = "pt-1", jumlah = 10_000, tunai = false, catatan = "Transfer", userId = null, createdAt = 2L),
+            CicilanPiutang(
+                id = "c", outletId = "o1", piutangId = "pt-1", jumlah = 50_000, tunai = false,
+                catatan = CheckoutUseCase.CATATAN_POTONG_RETUR + "rusak", userId = null, createdAt = 3L,
+            ),
+        )
+        // Diterima: QRIS 20.000 + cicilan tunai 30.000 + transfer 10.000 = 60.000; tunai 50%.
+        assertEquals(30_000L to 30_000L, CheckoutUseCase.bagiUangKembali(60_000, listOf(bayar(MetodeBayar.QRIS, 20_000)), c))
+        // Hanya cicilan (tanpa Payment): sesuai penanda tunai cicilan.
+        assertEquals(30_000L to 10_000L, CheckoutUseCase.bagiUangKembali(40_000, emptyList(), c))
+    }
 
     private fun bayar(metode: MetodeBayar, jumlah: Long, kembalian: Long = 0, status: StatusBayar = StatusBayar.SUCCESS, dikembalikan: Long? = null) =
         Payment(

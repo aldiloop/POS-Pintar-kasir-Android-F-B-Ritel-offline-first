@@ -89,6 +89,7 @@ interface PortKasir {
     suspend fun simpanPiutang(piutang: Piutang)
     suspend fun tambahCicilan(cicilan: CicilanPiutang)
     suspend fun jumlahCicilan(piutangId: String): Int
+    suspend fun ambilCicilan(piutangId: String): List<CicilanPiutang>
 
     /** Shift terakhir yang sudah ditutup di outlet (modal awal shift otomatis). */
     suspend fun shiftTerakhirSelesai(outletId: String): Shift?
@@ -150,6 +151,7 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     override suspend fun simpanPiutang(piutang: Piutang) = db.tokoDao().upsertPiutang(piutang)
     override suspend fun tambahCicilan(cicilan: CicilanPiutang) = db.tokoDao().insertCicilan(cicilan)
     override suspend fun jumlahCicilan(piutangId: String) = db.tokoDao().jumlahCicilan(piutangId)
+    override suspend fun ambilCicilan(piutangId: String) = db.tokoDao().ambilCicilan(piutangId)
     override suspend fun shiftTerakhirSelesai(outletId: String) = db.shiftDao().ambilShiftTerakhirSelesai(outletId)
     override suspend fun tambahShift(shift: Shift) = db.shiftDao().insert(shift)
 
