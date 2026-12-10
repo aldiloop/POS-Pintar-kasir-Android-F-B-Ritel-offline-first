@@ -6,6 +6,8 @@ import com.pospintar.app.Repositori
 import com.pospintar.app.data.repository.HasilCheckout
 import com.pospintar.app.data.repository.HasilShift
 import com.pospintar.app.data.repository.HasilVoidRetur
+import com.pospintar.app.data.repository.TokoRepository
+import com.pospintar.app.util.HitungPiutang
 import com.pospintar.app.util.KredensialStore
 import com.pospintar.app.util.LayananKodePemulihan
 import com.pospintar.app.util.LayananPin
@@ -132,5 +134,47 @@ class KasShiftVoidReturTest {
         // Laporan retur (R22) dan arus kas (R23) tetap memuat seluruh uang kembali.
         assertEquals(50_000L, d.laporanDao().totalRetur(o, 0L, Long.MAX_VALUE))
         assertEquals(50_000L, repo.laporan.arusKas(o, 0L, Long.MAX_VALUE).totalKeluar)
+    }
+
+    private suspend fun piutang(d: AppDatabase): Piutang {
+        val p = Piutang(
+            id = "pt-1", outletId = o, customerId = "c-1", orderId = "K", nomorStruk = "UJI-K",
+            totalTagihan = 50_000, sisaHutang = 50_000, jatuhTempo = null, dibuatOleh = "kasir-1", createdAt = 2L, updatedAt = 2L,
+        )
+        d.tokoDao().upsertPiutang(p)
+        return p
+    }
+
+    private fun jumlahKas(d: AppDatabase): Int =
+        d.query("SELECT COUNT(*) FROM cash_movements", null).use { it.moveToFirst(); it.getInt(0) }
+
+    @Test
+    fun c4CicilanTunaiTanpaShiftDitolakTanpaPerubahanData() = runBlocking {
+        val (_, d) = siapkan()
+        val toko = TokoRepository(d)
+        piutang(d)
+
+        val h = toko.cicil("pt-1", 20_000, tunai = true, catatan = null, userId = "kasir-1")
+
+        assertEquals(HitungPiutang.HasilCicilan.TanpaShift, h)
+        assertEquals(50_000L, d.tokoDao().ambilPiutang("pt-1")!!.sisaHutang)
+        assertEquals(0, d.tokoDao().jumlahCicilan("pt-1"))
+        assertEquals(0, jumlahKas(d))
+    }
+
+    @Test
+    fun c4CicilanTunaiDenganShiftMasukKasLaciDanNonTunaiTanpaShiftTetapBisa() = runBlocking {
+        val (repo, d) = siapkan()
+        val toko = TokoRepository(d)
+        piutang(d)
+        // Non-tunai tanpa shift: tetap diterima, tidak menyentuh kas laci.
+        assertEquals(HitungPiutang.HasilCicilan.Berhasil(40_000, false), toko.cicil("pt-1", 10_000, false, "Transfer", "kasir-1"))
+        assertEquals(0, jumlahKas(d))
+
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "kasir-1", 100_000))
+        val shift = repo.shift.shiftTerbuka(o, "kasir-1")!!
+        assertEquals(HitungPiutang.HasilCicilan.Berhasil(20_000, false), toko.cicil("pt-1", 20_000, true, null, "kasir-1"))
+        assertEquals(120_000L, repo.shift.hitungKasSeharusnya(shift.id))
+        assertEquals(2, d.tokoDao().jumlahCicilan("pt-1"))
     }
 }

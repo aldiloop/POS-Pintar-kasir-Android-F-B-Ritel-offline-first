@@ -45,6 +45,17 @@ class KontrolTokoTest {
     }
 
     @Test
+    fun `cicilan tunai wajib shift terbuka, non-tunai tidak`() {
+        assertEquals(HitungPiutang.HasilCicilan.TanpaShift, HitungPiutang.cicil(100_000, 30_000, tunai = true, adaShiftTerbuka = false))
+        assertEquals(HitungPiutang.HasilCicilan.Berhasil(70_000, false), HitungPiutang.cicil(100_000, 30_000, tunai = true, adaShiftTerbuka = true))
+        assertEquals(HitungPiutang.HasilCicilan.Berhasil(0, true), HitungPiutang.cicil(100_000, 100_000, tunai = false, adaShiftTerbuka = false))
+        // Validasi jumlah/lunas tetap didahulukan.
+        assertEquals(HitungPiutang.HasilCicilan.JumlahTidakValid, HitungPiutang.cicil(100_000, 0, tunai = true, adaShiftTerbuka = false))
+        assertEquals(HitungPiutang.HasilCicilan.JumlahTidakValid, HitungPiutang.cicil(100_000, 150_000, tunai = true, adaShiftTerbuka = false))
+        assertEquals(HitungPiutang.HasilCicilan.SudahLunas, HitungPiutang.cicil(0, 1_000, tunai = true, adaShiftTerbuka = false))
+    }
+
+    @Test
     fun `retur kasbon memotong piutang dulu`() {
         assertEquals(20_000L to 0L, HitungPiutang.potongRetur(50_000, 20_000))
         assertEquals(10_000L to 15_000L, HitungPiutang.potongRetur(10_000, 25_000))

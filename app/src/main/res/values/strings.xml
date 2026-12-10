@@ -1174,6 +1174,7 @@
     <string name="piutang_lunas_pesan">Kasbon lunas.</string>
     <string name="piutang_sudah_lunas">Kasbon ini sudah lunas.</string>
     <string name="piutang_jumlah_tidak_valid">Jumlah harus antara Rp1 dan sisa hutang.</string>
+    <string name="piutang_cicil_butuh_shift">Buka shift dulu untuk menerima cicilan tunai, atau pilih non-tunai.</string>
     <string name="grosir_menu">Grosir &amp; satuan</string>
     <string name="grosir_judul">Grosir &amp; satuan: %1$s</string>
     <string name="grosir_harga_dasar">Harga jual %1$s per %2$s</string>
