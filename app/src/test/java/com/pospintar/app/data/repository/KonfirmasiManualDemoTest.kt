@@ -13,6 +13,8 @@ import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.data.User
 import com.pospintar.app.data.Verifikasi
+import com.pospintar.app.ui.viewmodel.SumberQris
+import com.pospintar.app.ui.viewmodel.gatewayTersediaKonfirmasiManualQris
 import com.pospintar.app.util.Jam
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -102,6 +104,32 @@ class KonfirmasiManualDemoTest {
 
         assertEquals(HasilManual.Berhasil(lunas = true), h)
         assertEquals(Verifikasi.MANUAL, port.payment.values.single().verifikasi)
+    }
+
+    @Test
+    fun f_qrisStatisOfflineTetapDicatatWalauInternetKembaliSebelumKonfirmasi() = runBlocking {
+        // Review A2 #2: QR statis tampil saat offline (gateway terkonfigurasi), pelanggan membayar,
+        // lalu internet kembali sebelum kasir menekan konfirmasi. V11 dari layar QRIS mengikuti
+        // sumber QR yang ditampilkan, bukan status online terbaru.
+        val gatewayTersedia = gatewayTersediaKonfirmasiManualQris(SumberQris.STATIS)
+        val h = useCase(gatewayTerkonfigurasi = true).manual(
+            MetodeBayar.QRIS, gatewayTersedia = gatewayTersedia, demo = false,
+        )
+
+        assertEquals(HasilManual.Berhasil(lunas = true), h)
+        assertEquals(Verifikasi.MANUAL, port.payment.values.single().verifikasi)
+        assertEquals(StatusOrder.PAID, port.order.getValue(orderId).status)
+    }
+
+    @Test
+    fun g_qrDemoDariLayarTetapDitolakBilaGatewayDikonfigurasiBelakangan() = runBlocking {
+        // V11 layar = false untuk DEMO, tetapi domain tetap menolak lewat demoSah (A2).
+        val h = useCase(gatewayTerkonfigurasi = true).manual(
+            MetodeBayar.QRIS, gatewayTersedia = gatewayTersediaKonfirmasiManualQris(SumberQris.DEMO), demo = true,
+        )
+
+        assertEquals(HasilManual.ManualDitolakGatewayTersedia, h)
+        assertTrue(port.payment.isEmpty())
     }
 
     @Test

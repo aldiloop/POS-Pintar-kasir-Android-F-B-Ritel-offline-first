@@ -32,8 +32,12 @@ sealed interface HasilBayarSebagian {
     /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilBayarSebagian
     data object TanpaShift : HasilBayarSebagian
-    /** Payment tercatat, tetapi total dihitung ulang naik (A1): Order tetap OPEN, [sisa] harus ditagih. */
-    data class TotalBerubah(val totalBaru: Long, val sisa: Long) : HasilBayarSebagian
+    /**
+     * Payment tercatat, tetapi total dihitung ulang naik (A1): Order tetap OPEN, [sisa] harus ditagih.
+     * [kembalianDipakai] = kelebihan uang tunai yang semula akan jadi kembalian, tetapi dipakai untuk
+     * menutup kenaikan total (kembalian Payment sudah dikurangi sebesar ini).
+     */
+    data class TotalBerubah(val totalBaru: Long, val sisa: Long, val kembalianDipakai: Long = 0) : HasilBayarSebagian
 }
 
 sealed interface HasilManual {
@@ -256,15 +260,32 @@ class PaymentUseCase(
         port.tambahPayment(bayar)
         port.antrekanSync(PayloadSync.payment(bayar, t))
         if (efektif < sisa) return@transaksi HasilBayarSebagian.Berhasil(lunas = false, kembalian, null)
-        when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
-            is HasilCheckout.Berhasil -> HasilBayarSebagian.Berhasil(true, kembalian, lunas.nomorStruk)
-            // A1: Payment ini tetap tercatat; Order OPEN dengan total baru.
-            is HasilCheckout.TotalBerubah -> HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa)
-            is HasilCheckout.StokKurang -> HasilBayarSebagian.StokKurang(lunas.namaProduk, lunas.sisa)
-            is HasilCheckout.BahanKurang -> HasilBayarSebagian.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
-            HasilCheckout.TanpaShift -> HasilBayarSebagian.TanpaShift
-            else -> HasilBayarSebagian.TidakDitemukan
+        val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)
+        if (lunas !is HasilCheckout.TotalBerubah || kembalian == 0L) {
+            return@transaksi petakanLunasTunai(lunas, kembalian)
         }
+        // A1 (review): kembalian di atas dihitung dari sisa lama. Total naik → kelebihan uang tunai
+        // ini dipakai dulu untuk menutup kenaikan, supaya kasir tidak menyerahkan kembalian yang
+        // ternyata dibutuhkan untuk sisa tagihan. Masih dalam transaksi yang sama.
+        val dipakai = minOf(kembalian, lunas.sisa)
+        val disesuaikan = bayar.copy(kembalian = kembalian - dipakai, updatedAt = t)
+        port.simpanPayment(disesuaikan)
+        port.antrekanSync(PayloadSync.payment(disesuaikan, t))
+        if (dipakai < lunas.sisa) {
+            return@transaksi HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa - dipakai, dipakai)
+        }
+        // Kenaikan tertutup penuh oleh kelebihan uang: coba lunas lagi dengan Payment yang disesuaikan.
+        petakanLunasTunai(checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus), disesuaikan.kembalian)
+    }
+
+    private fun petakanLunasTunai(lunas: HasilCheckout, kembalian: Long): HasilBayarSebagian = when (lunas) {
+        is HasilCheckout.Berhasil -> HasilBayarSebagian.Berhasil(true, kembalian, lunas.nomorStruk)
+        // A1: Payment ini tetap tercatat; Order OPEN dengan total baru.
+        is HasilCheckout.TotalBerubah -> HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa)
+        is HasilCheckout.StokKurang -> HasilBayarSebagian.StokKurang(lunas.namaProduk, lunas.sisa)
+        is HasilCheckout.BahanKurang -> HasilBayarSebagian.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
+        HasilCheckout.TanpaShift -> HasilBayarSebagian.TanpaShift
+        else -> HasilBayarSebagian.TidakDitemukan
     }
 
     /**

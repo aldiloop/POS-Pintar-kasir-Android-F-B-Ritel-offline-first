@@ -50,6 +50,39 @@ fun bolehKonfirmasiManualQris(sumber: SumberQris?, gagalBuat: Boolean, adaQr: Bo
     !gagalBuat && adaQr && status == StatusGateway.PENDING &&
         (sumber == SumberQris.STATIS || sumber == SumberQris.DEMO)
 
+/**
+ * Nilai `gatewayTersedia` (aturan V11) untuk konfirmasi manual di layar QRIS, ditentukan dari
+ * sumber QR yang DITAMPILKAN, bukan status online saat tombol ditekan (review A2).
+ * - STATIS hanya tampil bila tidak ada gateway atau HP offline saat QR dibuat (R48-AC2,
+ *   R39-AC6): pelanggan sudah membayar QR itu, jadi internet yang kembali sebelum kasir
+ *   mengonfirmasi tidak boleh membuat pembayarannya ditolak.
+ * - DEMO hanya tampil bila tidak ada gateway; bila gateway dikonfigurasi belakangan, domain
+ *   menolak lewat `demoSah` di [com.pospintar.app.data.repository.PaymentUseCase.konfirmasiManual].
+ * - GATEWAY tidak pernah boleh dikonfirmasi manual ([bolehKonfirmasiManualQris]).
+ */
+fun gatewayTersediaKonfirmasiManualQris(sumber: SumberQris?): Boolean = sumber == SumberQris.GATEWAY
+
+/**
+ * A1: gateway SUCCESS dan `terapkanHasilGateway` mengembalikan true juga untuk pembayaran
+ * sebagian sah (total dihitung ulang naik). Kembalikan sisa yang harus ditagih bila Order masih
+ * OPEN tanpa tinjauan dan sisa > 0; null = buka struk / tampilkan hasil biasa.
+ */
+fun sisaTagihSetelahSukses(h: PaymentVerifier.HasilVerifikasi, order: Order?, sisa: Long?): Long? {
+    if (h.statusAkhir != StatusGateway.SUCCESS || !h.lunas || h.perluTinjau) return null
+    if (order == null || order.status != StatusOrder.OPEN || order.perluTinjauBayar) return null
+    return sisa?.takeIf { it > 0 }
+}
+
+/**
+ * Uang sudah diterima tetapi total naik (A1): QR lama disembunyikan (sudah terbayar), nominal
+ * = sisa baru, dan tombol "Buat QR Baru" tampil (status non-PENDING/SUCCESS di layar).
+ */
+internal fun QrisState.denganTotalBerubah(sisa: Long) = copy(
+    status = StatusGateway.EXPIRED, qrBitmap = null, kedaluwarsaPada = null, paymentId = null,
+    jumlah = sisa, lunasOrderId = null, perluTinjau = false,
+    pesan = Pesan(R.string.qris_total_berubah, RupiahFormatter.format(sisa)),
+)
+
 data class QrisState(
     val sedangMemuat: Boolean = true,
     /** null = belum ada QR. DEMO hanya setelah QR stub Mode Demo berhasil dibuat (A2). */
@@ -259,8 +292,9 @@ class QrisViewModel(
 
     /**
      * Konfirmasi manual untuk sumber statis/demo (T13A.6). A2: ditolak bila QR gagal dibuat atau
-     * sumbernya gateway; ketersediaan gateway (V11) dibaca dari konfigurasi nyata + status online,
-     * bukan dari sumber QR di layar.
+     * sumbernya gateway. V11 memakai sumber QR yang ditampilkan
+     * ([gatewayTersediaKonfirmasiManualQris]), bukan status online saat ini, agar QR statis yang
+     * sudah dibayar saat offline tetap bisa dicatat walau internet kembali.
      */
     fun konfirmasiManual(input: ManualInput, penyetujuId: String?, labelMetode: String?) {
         val kasir = sesi.sesi.value?.userId ?: return
@@ -268,7 +302,7 @@ class QrisViewModel(
         if (!awal.bolehKonfirmasiManual) return
         viewModelScope.launch {
             val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull() ?: return@launch
-            val gatewayTersedia = container.gatewayTersedia() && container.statusKoneksi.online.value
+            val gatewayTersedia = gatewayTersediaKonfirmasiManualQris(awal.sumber)
             val h = repo.payment.konfirmasiManual(
                 orderId, kasir, MetodeBayar.QRIS, labelMetode, sisa, input, penyetujuId,
                 gatewayTersedia = gatewayTersedia,
@@ -296,16 +330,12 @@ class QrisViewModel(
 
     fun lunasDitangani() = _state.update { it.copy(lunasOrderId = null) }
 
-    /**
-     * A1: gateway SUCCESS dan `terapkanHasilGateway` mengembalikan true juga untuk pembayaran
-     * sebagian sah (total dihitung ulang naik). Struk hanya dibuka bila Order benar-benar PAID;
-     * bila masih OPEN tanpa tinjauan, kembalikan sisa yang harus ditagih (null = tidak berlaku).
-     */
+    /** Struk hanya dibuka bila Order benar-benar PAID; lihat [sisaTagihSetelahSukses]. */
     private suspend fun sisaSetelahSukses(h: PaymentVerifier.HasilVerifikasi): Long? {
         if (h.statusAkhir != StatusGateway.SUCCESS || !h.lunas || h.perluTinjau) return null
-        val o = runCatching { repo.kasir.observeOrder(orderId).first() }.getOrNull() ?: return null
-        if (o.status != StatusOrder.OPEN || o.perluTinjauBayar) return null
-        return runCatching { repo.payment.sisaBayar(orderId) }.getOrNull()?.takeIf { it > 0 }
+        val o = runCatching { repo.kasir.observeOrder(orderId).first() }.getOrNull()
+        val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull()
+        return sisaTagihSetelahSukses(h, o, sisa)
     }
 
     /**
@@ -316,16 +346,6 @@ class QrisViewModel(
         sedangMemuat = false, gagalBuat = true, status = StatusGateway.FAILED,
         sumber = dicoba.takeIf { it != SumberQris.DEMO }, qrBitmap = null, kedaluwarsaPada = null,
         paymentId = null, pesan = pesan,
-    )
-
-    /**
-     * Uang sudah diterima tetapi total naik (A1): QR lama disembunyikan (sudah terbayar), nominal
-     * = sisa baru, dan tombol "Buat QR Baru" tampil (status non-PENDING/SUCCESS di layar).
-     */
-    private fun QrisState.denganTotalBerubah(sisa: Long) = copy(
-        status = StatusGateway.EXPIRED, qrBitmap = null, kedaluwarsaPada = null, paymentId = null,
-        jumlah = sisa, lunasOrderId = null, perluTinjau = false,
-        pesan = Pesan(R.string.qris_total_berubah, RupiahFormatter.format(sisa)),
     )
 
     companion object {

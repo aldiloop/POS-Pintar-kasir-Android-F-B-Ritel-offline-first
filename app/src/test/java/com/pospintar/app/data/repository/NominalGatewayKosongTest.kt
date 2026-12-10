@@ -20,6 +20,7 @@ import com.pospintar.app.payment.HasilBatal
 import com.pospintar.app.payment.HasilBuatQris
 import com.pospintar.app.payment.HasilCekStatus
 import com.pospintar.app.payment.PaymentGateway
+import com.pospintar.app.payment.PaymentVerifier
 import com.pospintar.app.payment.StatusGateway
 import com.pospintar.app.util.Jam
 import kotlinx.coroutines.runBlocking
@@ -103,6 +104,34 @@ class NominalGatewayKosongTest {
         assertEquals(Verifikasi.MANUAL, port.payment.getValue("pay-m").verifikasi)
         assertTrue(payment.rekonsiliasiManual("pay-m", GatewayTetap(10_000)))
         assertEquals(Verifikasi.GATEWAY, port.payment.getValue("pay-m").verifikasi)
+    }
+
+    @Test
+    fun suksesTanpaNominalTetapPendingDanDicekUlangWorker() = runBlocking {
+        // Review A3 #5: SUCCESS tanpa nominal → Payment tetap PENDING, masuk daftar cek worker
+        // (VerifikasiWorker memanggil cekSekali tiap putaran 15 menit, hingga 24 jam), dan tiap
+        // putaran mencatat satu AuditLog NOMINAL_TIDAK_COCOK.
+        val qr = qris()
+        val verifier = PaymentVerifier(port, payment, jam = Jam { waktu }, penunda = {})
+
+        val layar = verifier.verifikasi(qr.id, GatewayTetap(null), kasir, izinkanStokMinus = false)
+        assertEquals(StatusGateway.SUCCESS, layar.statusAkhir)
+        assertFalse(layar.lunas)
+        assertTrue(layar.nominalTidakCocok)
+
+        repeat(2) {
+            assertEquals(StatusGateway.SUCCESS, verifier.cekSekali(qr.id, GatewayTetap(null), kasir, izinkanStokMinus = false))
+            assertEquals(StatusBayar.PENDING, port.payment.getValue(qr.id).status)
+            assertTrue(port.daftarPaymentPendingGateway().any { it.id == qr.id })
+        }
+        assertEquals(3, port.audit.count { it.aksi == AksiAudit.NOMINAL_TIDAK_COCOK && it.refId == orderId })
+        assertEquals(StatusOrder.OPEN, port.order.getValue(orderId).status)
+
+        // Putaran berikut gateway melaporkan nominal yang benar → lunas.
+        assertEquals(StatusGateway.SUCCESS, verifier.cekSekali(qr.id, GatewayTetap(10_000), kasir, izinkanStokMinus = false))
+        assertEquals(StatusBayar.SUCCESS, port.payment.getValue(qr.id).status)
+        assertEquals(StatusOrder.PAID, port.order.getValue(orderId).status)
+        assertFalse(port.daftarPaymentPendingGateway().any { it.id == qr.id })
     }
 
     /** Gateway uji yang selalu menjawab SUCCESS dengan nominal [jumlah]. */

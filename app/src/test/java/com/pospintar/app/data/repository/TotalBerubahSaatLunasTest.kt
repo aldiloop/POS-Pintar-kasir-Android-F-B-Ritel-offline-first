@@ -240,6 +240,62 @@ class TotalBerubahSaatLunasTest {
         assertTrue(auditAksi(AksiAudit.LEBIH_BAYAR).isEmpty())
     }
 
+    /** Payment tunai pelunasan (bukan DP) dari skenario DP + pelunasan. */
+    private fun pelunasan() = port.payment.values.single { it.jumlah != 40_000L }
+
+    @Test
+    fun h_kelebihanTunaiMenutupKenaikanTotalPenuh() = runBlocking {
+        // Review A1 #1: DP 40.000, pajak naik → total 110.000; tunai 70.000 untuk sisa lama 60.000.
+        // Kelebihan 10.000 menutup kenaikan: lunas, tanpa kembalian, tidak ada tagihan lagi.
+        buatOrder(total = 100_000)
+        val dp = payment.bayarTunaiSebagian(orderId, kasir, 40_000, izinkanStokMinus = false)
+        assertTrue(dp is HasilBayarSebagian.Berhasil && !dp.lunas)
+        ubahPajak(10)
+
+        val h = payment.bayarTunaiSebagian(orderId, kasir, 70_000, izinkanStokMinus = false)
+
+        assertTrue("hasil: $h", h is HasilBayarSebagian.Berhasil && h.lunas && h.kembalian == 0L)
+        val p = pelunasan()
+        assertEquals(70_000L, p.jumlah)
+        assertEquals(0L, p.kembalian)
+        val syncTerakhir = port.sync.last { it.entityType == PayloadSync.PAYMENT && it.entityId == p.id }
+        assertTrue(syncTerakhir.payload, syncTerakhir.payload.contains("\"kembalian\":0,"))
+        pastikanLunas()
+        assertTrue(auditAksi(AksiAudit.LEBIH_BAYAR).isEmpty())
+    }
+
+    @Test
+    fun i_kelebihanTunaiMenutupSebagianKenaikanTotal() = runBlocking {
+        // Total naik 20.000 (pajak 20%), kelebihan uang hanya 10.000: kembalian 0, sisa 10.000.
+        buatOrder(total = 100_000)
+        payment.bayarTunaiSebagian(orderId, kasir, 40_000, izinkanStokMinus = false)
+        ubahPajak(20)
+
+        val h = payment.bayarTunaiSebagian(orderId, kasir, 70_000, izinkanStokMinus = false)
+
+        assertEquals(HasilBayarSebagian.TotalBerubah(totalBaru = 120_000, sisa = 10_000, kembalianDipakai = 10_000), h)
+        assertEquals(0L, pelunasan().kembalian)
+        assertEquals(StatusOrder.OPEN, order().status)
+        assertEquals(120_000L, order().total)
+        assertEquals(10_000L, sisa())
+        assertTrue(mutasiJual().isEmpty())
+    }
+
+    @Test
+    fun j_kelebihanTunaiLebihBesarDariKenaikanSisaJadiKembalian() = runBlocking {
+        // Tunai 80.000 untuk sisa lama 60.000 (kelebihan 20.000), kenaikan 10.000 → kembalian 10.000.
+        buatOrder(total = 100_000)
+        payment.bayarTunaiSebagian(orderId, kasir, 40_000, izinkanStokMinus = false)
+        ubahPajak(10)
+
+        val h = payment.bayarTunaiSebagian(orderId, kasir, 80_000, izinkanStokMinus = false)
+
+        assertTrue("hasil: $h", h is HasilBayarSebagian.Berhasil && h.lunas && h.kembalian == 10_000L)
+        assertEquals(10_000L, pelunasan().kembalian)
+        pastikanLunas()
+        assertTrue(auditAksi(AksiAudit.LEBIH_BAYAR).isEmpty())
+    }
+
     @Test
     fun g_lanjutkanTinjauanDitolakBilaTotalNaik() = runBlocking {
         buatOrder(total = 100_000, perluTinjau = true)
