@@ -51,11 +51,18 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
 
-/** Pesan UI dari ViewModel: id string + argumen opsional (tanpa teks hardcode, R3-AC1). */
+/**
+ * Pesan UI dari ViewModel: id string + argumen opsional (tanpa teks hardcode, R3-AC1).
+ * [arg] berupa [List] dipakai untuk string dengan lebih dari satu argumen (%1$s, %2$s, ...).
+ */
 data class Pesan(@StringRes val id: Int, val arg: Any? = null, val galat: Boolean = true)
 
 @Composable
-fun teksPesan(p: Pesan): String = if (p.arg != null) stringResource(p.id, p.arg) else stringResource(p.id)
+fun teksPesan(p: Pesan): String = when (val a = p.arg) {
+    null -> stringResource(p.id)
+    is List<*> -> stringResource(p.id, *a.map { it ?: "" }.toTypedArray())
+    else -> stringResource(p.id, a)
+}
 
 /** Pesan "coba lagi dalam ..." untuk penguncian. */
 fun pesanTerkunci(sisaMs: Long): Pesan {

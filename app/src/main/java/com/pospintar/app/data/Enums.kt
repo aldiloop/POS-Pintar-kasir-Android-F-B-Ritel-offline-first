@@ -73,6 +73,10 @@ object AksiAudit {
     const val TINJAU_BAYAR_LANJUT = "TINJAU_BAYAR_LANJUT"
     /** Tinjauan: uang dicatat sudah dikembalikan ke pelanggan (H-03, M-08). */
     const val TINJAU_BAYAR_KEMBALI = "TINJAU_BAYAR_KEMBALI"
+    /** Total dihitung ulang saat lunas naik dan pembayaran kurang; Order tetap OPEN (A1). */
+    const val TOTAL_BERUBAH = "TOTAL_BERUBAH"
+    /** Total dihitung ulang saat lunas turun; pembayaran berlebih perlu dikembalikan manual (A1). */
+    const val LEBIH_BAYAR = "LEBIH_BAYAR"
     const val RESET_PIN_KODE_PEMULIHAN = "RESET_PIN_KODE_PEMULIHAN"
     const val BUAT_ULANG_KODE_PEMULIHAN = "BUAT_ULANG_KODE_PEMULIHAN"
     const val RESTORE_BACKUP = "RESTORE_BACKUP"

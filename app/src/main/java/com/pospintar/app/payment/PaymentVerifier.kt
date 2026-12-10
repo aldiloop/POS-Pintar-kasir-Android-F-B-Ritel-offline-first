@@ -34,7 +34,10 @@ class PaymentVerifier(
 ) {
     data class HasilVerifikasi(
         val statusAkhir: StatusGateway,
-        /** true bila Order kini PAID. */
+        /**
+         * true bila pembayaran diterima sah: Order kini PAID, ATAU pembayaran sebagian sah dan Order
+         * masih OPEN (mis. total dihitung ulang naik, A1). Cek status Order sebelum membuka struk.
+         */
         val lunas: Boolean,
         /** true bila nominal gateway tidak cocok dengan tagihan (V5). */
         val nominalTidakCocok: Boolean = false,

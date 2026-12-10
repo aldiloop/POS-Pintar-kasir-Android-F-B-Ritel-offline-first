@@ -591,6 +591,7 @@ class CheckoutViewModel(
                         is HasilBayarSebagian.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
                         is HasilBayarSebagian.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                         HasilBayarSebagian.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
+                        is HasilBayarSebagian.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa)
                         else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                     }
                 }
@@ -616,6 +617,7 @@ class CheckoutViewModel(
                     HasilCheckout.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                     HasilCheckout.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
                     HasilCheckout.TidakDitemukan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_tidak_ditemukan))
+                    is HasilCheckout.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa)
                     null -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }
@@ -623,6 +625,18 @@ class CheckoutViewModel(
     }
 
     fun selesaiDitangani() = _state.update { it.copy(selesaiOrderId = null) }
+
+    /**
+     * A1: pembayaran tercatat tetapi total dihitung ulang naik; Order tetap OPEN. Sisa dan daftar
+     * pembayaran dibaca ulang dari database agar kasir menagih sisa yang benar.
+     */
+    private suspend fun totalBerubah(s: CheckoutState, orderId: String, totalBaru: Long, sisa: Long): CheckoutState =
+        s.copy(
+            sedangProses = false,
+            sisa = repo.payment.sisaBayar(orderId),
+            pembayaran = repo.kasir.observePayment(orderId).first(),
+            pesan = Pesan(R.string.checkout_total_berubah, listOf(RupiahFormatter.format(totalBaru), RupiahFormatter.format(sisa))),
+        )
 
     /** T13A.6–T13A.7 — konfirmasi manual dari layar checkout (kartu EDC / transfer / e-wallet / QRIS statis). */
     fun konfirmasiManual(
@@ -670,6 +684,7 @@ class CheckoutViewModel(
                     is HasilManual.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
                     is HasilManual.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     HasilManual.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
+                    is HasilManual.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa)
                     else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }

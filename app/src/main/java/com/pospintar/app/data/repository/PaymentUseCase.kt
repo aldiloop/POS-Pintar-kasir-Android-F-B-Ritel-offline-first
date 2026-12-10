@@ -32,6 +32,8 @@ sealed interface HasilBayarSebagian {
     /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilBayarSebagian
     data object TanpaShift : HasilBayarSebagian
+    /** Payment tercatat, tetapi total dihitung ulang naik (A1): Order tetap OPEN, [sisa] harus ditagih. */
+    data class TotalBerubah(val totalBaru: Long, val sisa: Long) : HasilBayarSebagian
 }
 
 sealed interface HasilManual {
@@ -49,6 +51,8 @@ sealed interface HasilManual {
     /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilManual
     data object TanpaShift : HasilManual
+    /** Konfirmasi tercatat, tetapi total dihitung ulang naik (A1): Order tetap OPEN, [sisa] harus ditagih. */
+    data class TotalBerubah(val totalBaru: Long, val sisa: Long) : HasilManual
 }
 
 sealed interface HasilKasbon {
@@ -134,6 +138,8 @@ class PaymentUseCase(
      * Kasbon / piutang (R47-AC1): sisa tagihan dicatat sebagai piutang [customerId] lalu Order
      * PAID (stok terpotong, struk terbit). Pengecualian R39-AC4: tidak ada Payment untuk sisa
      * ini; uang masuk saat cicilan dicatat. Pembayaran sebagian sebelumnya tetap dihitung.
+     * A1: total dihitung ulang di [CheckoutUseCase.tandaiLunas] (izinkanSisaPiutang = true); piutang
+     * = sisa terhadap total baru yang sudah disimpan di Order.
      */
     suspend fun kasbon(
         orderId: String,
@@ -154,7 +160,7 @@ class PaymentUseCase(
             // Pelanggan ikut menentukan diskon member; tandaiLunas menghitung ulang total.
             port.simpanOrder(awal.copy(customerId = pelanggan.id, updatedAt = t, syncStatus = SyncStatus.PENDING))
         }
-        when (val h = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
+        when (val h = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus, izinkanSisaPiutang = true)) {
             is HasilCheckout.Berhasil -> Unit
             is HasilCheckout.StokKurang -> return@transaksi HasilKasbon.StokKurang(h.namaProduk, h.sisa)
             is HasilCheckout.BahanKurang -> return@transaksi HasilKasbon.BahanKurang(h.namaBahan, h.namaMenu, h.sisa, h.satuan)
@@ -246,6 +252,8 @@ class PaymentUseCase(
         if (efektif < sisa) return@transaksi HasilBayarSebagian.Berhasil(lunas = false, kembalian, null)
         when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
             is HasilCheckout.Berhasil -> HasilBayarSebagian.Berhasil(true, kembalian, lunas.nomorStruk)
+            // A1: Payment ini tetap tercatat; Order OPEN dengan total baru.
+            is HasilCheckout.TotalBerubah -> HasilBayarSebagian.TotalBerubah(lunas.totalBaru, lunas.sisa)
             is HasilCheckout.StokKurang -> HasilBayarSebagian.StokKurang(lunas.namaProduk, lunas.sisa)
             is HasilCheckout.BahanKurang -> HasilBayarSebagian.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
             HasilCheckout.TanpaShift -> HasilBayarSebagian.TanpaShift
@@ -333,6 +341,8 @@ class PaymentUseCase(
         if (sisaBayar(orderId) > 0) return@transaksi HasilManual.Berhasil(lunas = false)
         when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
             is HasilCheckout.Berhasil -> HasilManual.Berhasil(lunas = true)
+            // A1: konfirmasi ini tetap tercatat; Order OPEN dengan total baru.
+            is HasilCheckout.TotalBerubah -> HasilManual.TotalBerubah(lunas.totalBaru, lunas.sisa)
             is HasilCheckout.StokKurang -> HasilManual.StokKurang(lunas.namaProduk, lunas.sisa)
             is HasilCheckout.BahanKurang -> HasilManual.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
             HasilCheckout.TanpaShift -> HasilManual.TanpaShift
@@ -431,6 +441,12 @@ class PaymentUseCase(
      * ternyata ganda (order sudah lunas/batal atau sudah tertutup penuh) — M-08 — Order ditandai
      * [Order.perluTinjauBayar] + AuditLog, agar Owner/Manager memutuskan: lanjutkan penjualan atau
      * kembalikan uang. Mengembalikan true hanya bila Order kini lunas atau pembayaran sebagian sah.
+     *
+     * A1: bila total dihitung ulang saat lunas ternyata naik ([HasilCheckout.TotalBerubah]), uang
+     * gateway tetap SUCCESS (nyata) dan Order tetap OPEN dengan total baru, TANPA perluTinjauBayar
+     * (tanda itu memblokir semua pembayaran lanjutan), agar kasir bisa menagih sisanya. Hasilnya
+     * true (pembayaran sebagian sah), sama seperti cabang `sisaBayar > 0` di bawah. Pemanggil
+     * wajib mengecek status Order sebelum menganggap transaksi lunas.
      */
     suspend fun terapkanHasilGateway(
         paymentId: String,
@@ -477,6 +493,7 @@ class PaymentUseCase(
                 if (sisaBayar(payment.orderId) > 0) return@transaksi true
                 val alasan = when (val h = checkout.tandaiLunas(payment.orderId, kasirId, izinkanStokMinus)) {
                     is HasilCheckout.Berhasil -> return@transaksi true
+                    is HasilCheckout.TotalBerubah -> return@transaksi true
                     is HasilCheckout.StokKurang -> AlasanTinjauBayar.STOK_KURANG to "produk=${h.namaProduk}; sisa=${h.sisa}"
                     is HasilCheckout.BahanKurang -> AlasanTinjauBayar.BAHAN_KURANG to "bahan=${h.namaBahan}; menu=${h.namaMenu}"
                     HasilCheckout.TanpaShift -> AlasanTinjauBayar.TANPA_SHIFT to "kasir=$kasirId"
@@ -542,6 +559,9 @@ class PaymentUseCase(
      * Tinjauan "Lanjutkan penjualan" (H-03, opsi B): uang sudah diterima, Owner/Manager
      * menyetujui barang diserahkan. Order dilunasi atas nama peninjau dengan stok boleh minus
      * (disetujui peninjau, tercatat di AuditLog). Bila barang diganti, pakai Tukar Barang di struk.
+     * A1: bila total dihitung ulang naik sehingga uang yang diterima kurang, hasilnya
+     * [HasilTinjauBayar.TidakBisaDilanjutkan] (menjual dalam keadaan kurang bayar butuh keputusan
+     * pemilik; tidak ada perubahan kebijakan di sini). Order tetap OPEN + bertanda tinjauan.
      */
     suspend fun lanjutkanPenjualanTinjauan(orderId: String, pelakuId: String): HasilTinjauBayar = port.transaksi {
         val order = port.ambilOrder(orderId)
@@ -568,6 +588,8 @@ class PaymentUseCase(
             }
             // Order tetap OPEN + bertanda tinjauan (tidak masuk keranjang aktif).
             HasilCheckout.TanpaShift -> HasilTinjauBayar.TanpaShift
+            // A1: total naik, uang diterima kurang → tidak dilanjutkan (keputusan pemilik).
+            is HasilCheckout.TotalBerubah -> HasilTinjauBayar.TidakBisaDilanjutkan
             else -> HasilTinjauBayar.TidakBisaDilanjutkan
         }
     }

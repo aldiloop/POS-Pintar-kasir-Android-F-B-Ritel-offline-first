@@ -575,6 +575,8 @@
     <string name="qris_perlu_tinjau">Uang sudah diterima, tetapi transaksi belum bisa diselesaikan. Minta Owner/Manager membuka menu Cek mutasi &amp; tinjauan bayar. Jangan tagih pelanggan lagi.</string>
     <string name="qris_belum_terverifikasi">Status pembayaran belum bisa dicek karena internet bermasalah. Aplikasi akan mengecek lagi otomatis. Jangan tagih ulang sebelum dicek.</string>
     <string name="checkout_uang_kurang">Uang diterima kurang dari total %1$s.</string>
+    <string name="checkout_total_berubah">Total berubah menjadi %1$s (promo/voucher/pajak diperbarui). Pembayaran tadi sudah tercatat. Sisa yang harus ditagih: %2$s.</string>
+    <string name="qris_total_berubah">Pembayaran QRIS diterima, tetapi total berubah. Sisa yang harus ditagih: %1$s. Buat QR baru untuk sisa ini atau kembali ke checkout.</string>
     <string name="checkout_butuh_shift">Buka shift dulu sebelum checkout (atau nyalakan \"Buka shift otomatis\" di layar Shift).</string>
     <string name="checkout_gagal_data_utuh">Checkout gagal. Data transaksi tetap utuh, silakan coba lagi.</string>
     <string name="metode_tunai">Tunai</string>
