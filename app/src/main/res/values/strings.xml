@@ -558,6 +558,7 @@
     <string name="gateway_qris_statis_tersimpan">QRIS statis tersimpan.</string>
     <string name="gateway_batas_tersimpan">Batas manual tersimpan.</string>
     <string name="gateway_batas_kasbon_tersimpan">Batas kasbon tersimpan.</string>
+    <string name="pembayaran_batas_kasbon_kosong">Isi batas kasbon dulu (angka 0 sampai 100.000.000).</string>
     <string name="gateway_metode_minimal_satu">Minimal satu metode bayar harus aktif.</string>
     <!-- Perlu Cek Mutasi (T13A.9, R39-AC11) -->
     <string name="cek_mutasi_judul">Perlu Cek Mutasi</string>
@@ -836,6 +837,7 @@
     <string name="laporan_food_cost_catatan">HPP tercatat dibagi omzet periode ini. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead; batas target di atas biasanya dipakai untuk bahan baku saja.</string>
     <string name="laporan_food_cost_kosong">Belum ada penjualan di periode ini.</string>
     <string name="laporan_laba_bersih">Laba bersih</string>
+    <string name="laporan_laba_bersih_catatan">Laba bersih = laba kotor dikurangi pengeluaran. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead dari layar Hitung HPP. Jangan catat biaya yang sama (misalnya gaji dapur atau listrik yang sudah dihitung di HPP) lagi sebagai pengeluaran, supaya tidak terhitung dua kali.</string>
     <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
     <string name="laporan_service">Service charge</string>
     <string name="laporan_pajak">Pajak terkumpul</string>

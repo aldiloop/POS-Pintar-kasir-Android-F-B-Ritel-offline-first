@@ -231,16 +231,25 @@ fun PembayaranScreen(
             // Keputusan Owner 3: batas total kasbon aktif per pelanggan.
             Text(stringResource(R.string.pembayaran_batas_kasbon), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.pembayaran_batas_kasbon_jelasan), style = MaterialTheme.typography.bodyMedium)
+            // Field kosong tidak boleh diam-diam disimpan sebagai nilai bawaan: tombol Simpan mati + pesan.
+            val batasKasbonBaru = batasKasbonTeks.toLongOrNull()
             OutlinedTextField(
                 value = batasKasbonTeks,
                 onValueChange = { batasKasbonTeks = it.filter { c -> c.isDigit() }.take(9) },
                 label = { Text(stringResource(R.string.rp)) },
                 singleLine = true,
+                isError = batasKasbonBaru == null,
+                supportingText = if (batasKasbonBaru == null) {
+                    { Text(stringResource(R.string.pembayaran_batas_kasbon_kosong)) }
+                } else {
+                    null
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
-                onClick = { vm.simpanBatasKasbon(batasKasbonTeks.toLongOrNull() ?: com.pospintar.app.data.SettingsStore.BATAS_KASBON_DEFAULT) },
+                onClick = { batasKasbonBaru?.let { vm.simpanBatasKasbon(it) } },
+                enabled = batasKasbonBaru != null,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.simpan)) }
 

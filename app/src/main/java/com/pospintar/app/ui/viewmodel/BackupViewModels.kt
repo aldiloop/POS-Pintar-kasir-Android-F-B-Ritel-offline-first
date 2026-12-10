@@ -523,6 +523,10 @@ class PulihkanViewModel(private val container: AppContainer, private val app: Ap
                     tambahanPaket?.let { t -> runCatching { com.pospintar.app.backup.PaketBackupAndroid.pasangTambahan(app, container, t) } }
                     tambahanPaket = null
                     com.pospintar.app.backup.PaketBackupAndroid.hapusSementara(app)
+                    // Keputusan Owner 1: backup bisa dari versi lama (HPP menu hanya bahan). Hitung ulang
+                    // HPP lengkap sekarang, jangan tunggu start berikutnya, supaya penjualan setelah
+                    // restore langsung memakai HPP lengkap. Gagal = dicoba lagi saat start berikutnya.
+                    container.hitungUlangHppSekali()
                     // Semua sesi keluar; login memakai PIN dari backup (R38-AC9).
                     container.sessionManager.keluar()
                     _state.update { it.copy(tahap = TahapPulihkan.BERHASIL, pesan = null) }

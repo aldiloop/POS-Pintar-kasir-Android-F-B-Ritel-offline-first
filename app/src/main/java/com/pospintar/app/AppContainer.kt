@@ -159,7 +159,8 @@ class AppContainer(context: Context) {
     /**
      * Keputusan Owner 1: sekali per instalasi (dan sekali lagi setelah restore backup), hitung ulang
      * HPP semua menu ber-resep menjadi HPP lengkap (bahan + tenaga kerja + overhead). Dijalankan di
-     * [appScope] setelah database terbuka. Tanda di [SettingsStore.hppLengkapSelesai] baru diset
+     * [appScope] setelah database terbuka (StartupViewModel) dan langsung setelah restore berhasil
+     * (PulihkanViewModel). Tanda di [SettingsStore.hppLengkapSelesai] baru diset
      * setelah berhasil; gagal hanya dicatat (tidak membuat aplikasi berhenti) dan dicoba lagi saat
      * start berikutnya. Aman diulang: produk yang HPP-nya sudah benar tidak ditulis ulang.
      * hppSnapshot penjualan lama tidak disentuh.
