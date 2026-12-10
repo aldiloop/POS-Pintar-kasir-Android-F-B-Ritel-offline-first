@@ -99,7 +99,9 @@ sealed interface HasilTinjauBayar {
  * - Order PAID hanya dari tunai, gateway SUCCESS, atau manual yang sah (R39-AC4).
  * - Konfirmasi manual untuk QRIS gateway DITOLAK selama jalur utama tersedia (V11).
  * - Total manual per Order di atas [batasManual] butuh PIN Manager/Owner; PIN kasir ditolak
- *   (V12–V15). Batas dihitung dari JUMLAH manual pada Order itu, bukan per pembayaran.
+ *   (V12–V15). Batas dihitung dari JUMLAH manual pada Order itu, bukan per pembayaran. B4: untuk
+ *   bill hasil split, jumlah dihitung atas seluruh keluarga split (induk + semua sub-bill),
+ *   sehingga memecah bill tidak bisa dipakai untuk melewati batas.
  * - Nomor kartu lengkap tidak pernah diminta/disimpan — hanya 4 digit terakhir (R39-AC7).
  * - Setiap konfirmasi manual masuk AuditLog; Order.perluCekMutasi = true (T13A.8).
  */
@@ -229,11 +231,36 @@ class PaymentUseCase(
         return (order.total - dibayar).coerceAtLeast(0)
     }
 
-    /** Total konfirmasi manual (MANUAL/DEMO) pada Order — dasar batas nominal (R39-AC8). */
+    /**
+     * Total konfirmasi manual (MANUAL/DEMO) — dasar batas nominal (R39-AC8). B4: dijumlah atas
+     * keluarga split [orderId] (induk paling atas lewat splitDariId + semua turunannya), karena
+     * split bill membuat sub-bill sebelum dibayar. Order tanpa split = hanya Order itu sendiri.
+     */
     suspend fun totalManual(orderId: String): Long =
-        port.ambilPayment(orderId)
-            .filter { it.status == StatusBayar.SUCCESS && (it.verifikasi == Verifikasi.MANUAL || it.verifikasi == Verifikasi.DEMO) }
-            .sumOf { it.jumlah - it.kembalian }
+        keluargaSplit(orderId).sumOf { id ->
+            port.ambilPayment(id)
+                .filter { it.status == StatusBayar.SUCCESS && (it.verifikasi == Verifikasi.MANUAL || it.verifikasi == Verifikasi.DEMO) }
+                .sumOf { it.jumlah - it.kembalian }
+        }
+
+    /** [orderId] + induk split paling atas + semua sub-bill turunannya (aman dari siklus). */
+    private suspend fun keluargaSplit(orderId: String): Set<String> {
+        var akar = orderId
+        val naik = mutableSetOf(orderId)
+        while (true) {
+            val induk = port.ambilOrder(akar)?.splitDariId ?: break
+            if (!naik.add(induk)) break
+            akar = induk
+        }
+        val keluarga = linkedSetOf(akar)
+        val antre = ArrayDeque(listOf(akar))
+        while (antre.isNotEmpty()) {
+            for (anak in port.ambilOrderPecahan(antre.removeFirst())) {
+                if (keluarga.add(anak.id)) antre.addLast(anak.id)
+            }
+        }
+        return keluarga + orderId
+    }
 
     /** T13.2 — bayar tunai sebagian (split tender). Lunas bila Σ pembayaran ≥ total. */
     suspend fun bayarTunaiSebagian(
@@ -328,7 +355,7 @@ class PaymentUseCase(
             if (metode == MetodeBayar.QRIS && gatewayTersedia && !demoSah) {
                 return@transaksi HasilManual.ManualDitolakGatewayTersedia
             }
-            // V12–V15: batas dihitung dari total manual per Order.
+            // V12–V15: batas dihitung dari total manual per Order (keluarga split, B4).
             val totalManualBaru = totalManual(orderId) + jumlah
             var disetujuiOleh: String? = null
             if (totalManualBaru > batasManual) {
