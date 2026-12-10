@@ -46,6 +46,7 @@ import com.pospintar.app.R
 import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.MetodeBayar
+import com.pospintar.app.ui.screens.auth.DialogPersetujuanManager
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CheckoutViewModel
 import com.pospintar.app.ui.viewmodel.saranNominalCepat
@@ -80,6 +81,10 @@ fun CheckoutScreen(
     val pelanggan by vm.pelanggan.collectAsStateWithLifecycle()
     var sheetPelanggan by remember { mutableStateOf(false) }
     var hariTempo by remember { mutableStateOf<Int?>(7) }
+    val batasKasbon by vm.batasKasbon.collectAsStateWithLifecycle()
+    val kasbonAktif by vm.kasbonAktifPelanggan.collectAsStateWithLifecycle()
+    val kasbonPerluPin by vm.kasbonPerluPin.collectAsStateWithLifecycle()
+    var tampilPinKasbon by remember { mutableStateOf(false) }
     var sheetSplit by remember { mutableStateOf(false) }
     val lanjutNonTunai by vm.lanjutNonTunai.collectAsStateWithLifecycle()
     // Split bayar (R48-AC3): setelah bagian tunai tercatat, lanjut ke QRIS / konfirmasi manual untuk sisa.
@@ -109,6 +114,8 @@ fun CheckoutScreen(
     val total = order?.total ?: 0L
     val sisa = if (s.sisa > 0) s.sisa else total
     val diterima = s.diterima
+    // Keputusan Owner 3: total kasbon aktif + kasbon baru di atas batas butuh PIN Manager/Owner.
+    val kasbonMelebihiBatas = pelanggan != null && kasbonAktif + sisa > batasKasbon
 
     Scaffold(
         topBar = {
@@ -170,6 +177,10 @@ fun CheckoutScreen(
                     hariTempo = hariTempo,
                     onHariTempo = { hariTempo = it },
                     onPilihPelanggan = { sheetPelanggan = true },
+                    kasbonAktif = kasbonAktif,
+                    batasKasbon = batasKasbon,
+                    melebihiBatas = kasbonMelebihiBatas,
+                    perluPin = kasbonPerluPin,
                 )
             } else when (metode) {
                 MetodeBayar.CASH -> {
@@ -223,7 +234,9 @@ fun CheckoutScreen(
             // T9.7: pintasan "Buka Shift" ditambahkan di T17 bersama layar shift.
             if (kasbon) {
                 Button(
-                    onClick = { vm.catatKasbon(hariTempo) },
+                    onClick = {
+                        if (kasbonMelebihiBatas && kasbonPerluPin) tampilPinKasbon = true else vm.catatKasbon(hariTempo)
+                    },
                     enabled = pelanggan != null && !s.sedangProses && item.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) {
@@ -274,6 +287,30 @@ fun CheckoutScreen(
         )
     }
 
+    // Keputusan Owner 3: PIN Manager/Owner untuk kasbon di atas batas. Dibuka dari tombol (cek di
+    // layar) atau dari hasil ViewModel (total dihitung ulang saat pencatatan melewati batas).
+    val infoBatas = s.kasbonButuhPersetujuan
+    if (tampilPinKasbon || infoBatas != null) {
+        DialogPersetujuanManager(
+            alasan = stringResource(
+                R.string.kasbon_butuh_manager,
+                RupiahFormatter.format(infoBatas?.totalAktif ?: kasbonAktif),
+                RupiahFormatter.format(infoBatas?.kasbonBaru ?: sisa),
+                RupiahFormatter.format(infoBatas?.batas ?: batasKasbon),
+            ),
+            onDisetujui = { penyetuju ->
+                val tempo = if (infoBatas != null) infoBatas.hariTempo else hariTempo
+                tampilPinKasbon = false
+                vm.persetujuanKasbonDitangani()
+                vm.catatKasbon(tempo, penyetuju.id)
+            },
+            onBatal = {
+                tampilPinKasbon = false
+                vm.persetujuanKasbonDitangani()
+            },
+        )
+    }
+
     if (tampilManual && order != null) {
         DialogKonfirmasiManual(
             metode = metode,
@@ -298,6 +335,10 @@ private fun PanelKasbon(
     hariTempo: Int?,
     onHariTempo: (Int?) -> Unit,
     onPilihPelanggan: () -> Unit,
+    kasbonAktif: Long,
+    batasKasbon: Long,
+    melebihiBatas: Boolean,
+    perluPin: Boolean,
 ) {
     Text(stringResource(R.string.kasbon_penjelasan), style = MaterialTheme.typography.bodyMedium)
     if (namaPelanggan == null) {
@@ -307,6 +348,17 @@ private fun PanelKasbon(
             stringResource(R.string.kasbon_pelanggan, namaPelanggan + (teleponPelanggan?.let { " • $it" } ?: "")),
             style = MaterialTheme.typography.titleSmall,
         )
+        Text(
+            stringResource(R.string.kasbon_aktif_batas, RupiahFormatter.format(kasbonAktif), RupiahFormatter.format(batasKasbon)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (melebihiBatas) {
+            if (perluPin) {
+                Text(stringResource(R.string.kasbon_melebihi_batas_kasir), color = MaterialTheme.colorScheme.error)
+            } else {
+                Text(stringResource(R.string.kasbon_melebihi_batas_info), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
     OutlinedButton(onClick = onPilihPelanggan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(stringResource(if (namaPelanggan == null) R.string.kasbon_pilih_pelanggan else R.string.kasbon_ganti_pelanggan))

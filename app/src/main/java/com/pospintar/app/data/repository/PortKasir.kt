@@ -86,6 +86,8 @@ interface PortKasir {
     // --- Kontrol toko (R47) ---
     suspend fun ambilTier(productId: String): List<ProductPriceTier>
     suspend fun piutangOrder(orderId: String): Piutang?
+    /** Piutang pelanggan yang belum lunas dan tidak dibatalkan (dasar batas kasbon). */
+    suspend fun piutangAktifPelanggan(customerId: String): List<Piutang>
     suspend fun simpanPiutang(piutang: Piutang)
     suspend fun tambahCicilan(cicilan: CicilanPiutang)
     suspend fun jumlahCicilan(piutangId: String): Int
@@ -148,6 +150,7 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     override suspend fun shiftTerbuka(outletId: String, kasirId: String) = db.shiftDao().ambilShiftTerbuka(outletId, kasirId)
     override suspend fun ambilTier(productId: String) = db.tokoDao().tierProduk(productId)
     override suspend fun piutangOrder(orderId: String) = db.tokoDao().piutangOrder(orderId)
+    override suspend fun piutangAktifPelanggan(customerId: String) = db.tokoDao().piutangAktifPelanggan(customerId)
     override suspend fun simpanPiutang(piutang: Piutang) = db.tokoDao().upsertPiutang(piutang)
     override suspend fun tambahCicilan(cicilan: CicilanPiutang) = db.tokoDao().insertCicilan(cicilan)
     override suspend fun jumlahCicilan(piutangId: String) = db.tokoDao().jumlahCicilan(piutangId)

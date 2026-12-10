@@ -87,6 +87,13 @@ interface TokoDao {
     )
     suspend fun piutangAktifPelanggan(customerId: String): List<Piutang>
 
+    /** Total kasbon aktif pelanggan (Keputusan Owner 3), untuk tampilan batas di checkout. */
+    @Query(
+        "SELECT COALESCE(SUM(sisaHutang), 0) FROM piutang WHERE customerId = :customerId " +
+            "AND sisaHutang > 0 AND dibatalkanPada IS NULL"
+    )
+    fun observeKasbonAktifPelanggan(customerId: String): Flow<Long>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertCicilan(c: CicilanPiutang)
 

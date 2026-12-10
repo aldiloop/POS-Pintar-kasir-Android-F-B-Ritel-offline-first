@@ -395,7 +395,15 @@ data class CheckoutState(
      * ulang saat lunas). Layar menampilkan dialog dulu sebelum pindah ke struk; null = sama.
      */
     val kembalianBerubah: Long? = null,
+    /**
+     * Keputusan Owner 3: kasbon ditolak karena melewati batas tanpa persetujuan sah. Layar
+     * membuka dialog PIN Manager lalu mengulang [CheckoutViewModel.catatKasbon] dengan penyetuju.
+     */
+    val kasbonButuhPersetujuan: InfoBatasKasbon? = null,
 )
+
+/** Rincian penolakan batas kasbon untuk dialog PIN Manager (Keputusan Owner 3). */
+data class InfoBatasKasbon(val totalAktif: Long, val kasbonBaru: Long, val batas: Long, val hariTempo: Int?)
 
 /**
  * A1 (review #2): kembalian yang benar-benar harus diserahkan bila berbeda dari pratinjau
@@ -530,6 +538,22 @@ class CheckoutViewModel(
         .flatMapLatest { id -> if (id == null) flowOf<Customer?>(null) else flow { emit(repo.crm.ambilPelanggan(id)) } }
         .stateIn(viewModelScope, BERBAGI, null)
 
+    /** Batas total kasbon aktif per pelanggan (Keputusan Owner 3) untuk tampilan panel kasbon. */
+    val batasKasbon: StateFlow<Long> = settings.batasKasbon
+        .stateIn(viewModelScope, BERBAGI, com.pospintar.app.data.SettingsStore.BATAS_KASBON_DEFAULT)
+
+    /** Total kasbon aktif pelanggan terpilih (sisa piutang belum lunas, tidak dibatalkan). */
+    val kasbonAktifPelanggan: StateFlow<Long> = keranjang.map { it?.customerId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(0L) else repo.toko.observeKasbonAktifPelanggan(id) }
+        .stateIn(viewModelScope, BERBAGI, 0L)
+
+    /** true bila peran aktif butuh PIN Manager/Owner untuk kasbon di atas batas (Kasir). */
+    val kasbonPerluPin: StateFlow<Boolean> = sesi.peranAktif
+        .map { RoleGuard.cek(it, Permission.KASBON_MELEBIHI_BATAS) != com.pospintar.app.data.Keputusan.DIIZINKAN }
+        .stateIn(viewModelScope, BERBAGI, true)
+
+    fun persetujuanKasbonDitangani() = _state.update { it.copy(kasbonButuhPersetujuan = null) }
+
     fun pilihKasbon() {
         _kasbon.value = true
         _state.update { it.copy(pesan = null) }
@@ -566,16 +590,23 @@ class CheckoutViewModel(
         }
     }
 
-    /** Catat sisa tagihan sebagai kasbon pelanggan terpilih; [hariTempo] null = tanpa jatuh tempo. */
-    fun catatKasbon(hariTempo: Int?) {
+    /**
+     * Catat sisa tagihan sebagai kasbon pelanggan terpilih; [hariTempo] null = tanpa jatuh tempo.
+     * [penyetujuId] = Manager/Owner dari dialog PIN bila total kasbon melewati batas (Keputusan
+     * Owner 3); batas dibaca saat aksi, keputusan akhir tetap di [PaymentUseCase.kasbon].
+     */
+    fun catatKasbon(hariTempo: Int?, penyetujuId: String? = null) {
         val order = keranjang.value ?: return
         val kasir = sesi.sesi.value?.userId ?: return
         if (_state.value.sedangProses) return
-        _state.update { it.copy(sedangProses = true, pesan = null) }
+        _state.update { it.copy(sedangProses = true, pesan = null, kasbonButuhPersetujuan = null) }
         viewModelScope.launch {
             val tempo = hariTempo?.let { System.currentTimeMillis() + it * 24L * 60 * 60 * 1000 }
             val h = runCatching {
-                repo.payment.kasbon(order.id, kasir, order.customerId, tempo, settings.izinkanStokMinus.first())
+                repo.payment.kasbon(
+                    order.id, kasir, order.customerId, tempo, settings.izinkanStokMinus.first(),
+                    batasKasbon = settings.batasKasbon.first(), penyetujuId = penyetujuId,
+                )
             }.getOrNull()
             _state.update {
                 when (h) {
@@ -585,6 +616,15 @@ class CheckoutViewModel(
                         it.copy(sedangProses = false, selesaiOrderId = order.id, sisa = 0)
                     }
                     HasilKasbon.TanpaPelanggan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasbon_wajib_pelanggan))
+                    is HasilKasbon.ButuhPersetujuan -> if (penyetujuId != null) {
+                        // Penyetuju dari dialog ternyata tidak sah (mis. nonaktif / beda outlet).
+                        it.copy(sedangProses = false, pesan = Pesan(R.string.kasbon_penyetuju_tidak_sah))
+                    } else {
+                        it.copy(
+                            sedangProses = false,
+                            kasbonButuhPersetujuan = InfoBatasKasbon(h.totalAktif, h.kasbonBaru, h.batas, hariTempo),
+                        )
+                    }
                     is HasilKasbon.StokKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
                     is HasilKasbon.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     HasilKasbon.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
