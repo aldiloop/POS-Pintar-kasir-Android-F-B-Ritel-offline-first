@@ -100,6 +100,15 @@ class RestSyncApiTest {
         }
     }
 
+    /** Review D4 #6: envelope pull rusak/terlalu dalam menjadi Sementara, bukan exception. */
+    @Test fun pullJawabanTakTerbacaJadiSementara() = runBlocking {
+        for (isi in listOf("<html>portal wifi</html>", "{\"changes\":" + "[".repeat(10_000))) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).pull("o1", null)
+            assertTrue("isi ${isi.take(10)}: $hasil", hasil is HasilPull.Sementara)
+        }
+    }
+
     @Test fun pullMengembalikanPerubahanDenganCursor() = runBlocking {
         api.kirimBatch(listOf(entri(1, "e1"), entri(2, "e2"), entri(3, "e3")))
         val pertama = api.pull("o1", null, limit = 2)

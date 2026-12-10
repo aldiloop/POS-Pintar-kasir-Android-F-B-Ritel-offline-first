@@ -174,7 +174,7 @@ class RestSyncApi(
             is HasilHttp.Ok -> when (hasil.respon.kode) {
                 401, 403 -> HasilPull.TokenDitolak
                 in 200..299 -> {
-                    val isi = JsonSederhana.parseObjek(hasil.respon.isi)
+                    val isi = JsonSederhana.parseObjekAman(hasil.respon.isi)
                         ?: return HasilPull.Sementara("Jawaban server tidak dapat dibaca.")
                     val perubahan = JsonSederhana.daftarObjek(isi, "changes").mapNotNull { m ->
                         val entityType = JsonSederhana.str(m, "entityType") ?: return@mapNotNull null
