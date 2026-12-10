@@ -424,7 +424,8 @@ class PaymentUseCase(
             val payment = port.ambilPaymentById(paymentId) ?: return@transaksi false
             if (payment.status != StatusBayar.SUCCESS || payment.verifikasi != Verifikasi.MANUAL) return@transaksi false
             if (payment.gatewayOrderId != gatewayOrderId) return@transaksi false
-            if (hasil.jumlah != null && hasil.jumlah != payment.jumlah) return@transaksi false
+            // A3: nominal gateway wajib ada dan sama persis.
+            if (hasil.jumlah == null || hasil.jumlah != payment.jumlah) return@transaksi false
             val t = jam.sekarang()
             val baru = payment.copy(verifikasi = Verifikasi.GATEWAY, updatedAt = t, syncStatus = SyncStatus.PENDING)
             port.simpanPayment(baru)
@@ -478,12 +479,17 @@ class PaymentUseCase(
         val t = jam.sekarang()
         when (status) {
             com.pospintar.app.payment.StatusGateway.SUCCESS -> {
-                if (jumlahGateway != null && jumlahGateway != payment.jumlah) {
+                // A3: nominal kosong/tidak terbaca dari gateway = belum terverifikasi, bukan cocok.
+                if (jumlahGateway == null || jumlahGateway != payment.jumlah) {
                     port.catatAudit(
                         AuditLog(
                             id = idBaru(), outletId = payment.outletId, userId = kasirId,
                             aksi = AksiAudit.NOMINAL_TIDAK_COCOK, refId = payment.orderId,
-                            alasan = "gateway ${jumlahGateway}, tagihan ${payment.jumlah}",
+                            alasan = if (jumlahGateway == null) {
+                                "gateway tanpa nominal, tagihan ${payment.jumlah}"
+                            } else {
+                                "gateway ${jumlahGateway}, tagihan ${payment.jumlah}"
+                            },
                             waktu = t,
                             createdAt = t,
                             updatedAt = t,

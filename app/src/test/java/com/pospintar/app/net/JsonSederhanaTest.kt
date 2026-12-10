@@ -54,4 +54,23 @@ class JsonSederhanaTest {
         assertNull(JsonSederhana.num(m, "a"))
         assertNull(JsonSederhana.num(m, "tidakAda"))
     }
+
+    /** A3: nominal rupiah dari gateway bisa angka atau teks desimal ("10000.00"). */
+    @Test fun rupiahMenerimaAngkaDanTeksDesimalUtuh() {
+        val m = JsonSederhana.parseObjek(
+            """{"a":10000,"b":10000.0,"c":"10000","d":"10000.00","e":"10000.0","f":" 10000.00 ","g":"0.00"}""",
+        )!!
+        for (k in listOf("a", "b", "c", "d", "e", "f")) assertEquals("kunci $k", 10_000L, JsonSederhana.rupiah(m, k))
+        assertEquals(0L, JsonSederhana.rupiah(m, "g"))
+        assertEquals(7L, JsonSederhana.rupiah(mapOf("i" to 7), "i"))
+    }
+
+    @Test fun rupiahNullUntukPecahanNegatifKosongDanRusak() {
+        val m = JsonSederhana.parseObjek(
+            """{"a":"10000.50","b":10000.5,"c":"-10000","d":-5,"e":"","f":"   ","g":"abc","h":"99999999999999999999","i":null,"j":true}""",
+        )!!
+        for (k in listOf("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "tidakAda")) {
+            assertNull("kunci $k", JsonSederhana.rupiah(m, k))
+        }
+    }
 }

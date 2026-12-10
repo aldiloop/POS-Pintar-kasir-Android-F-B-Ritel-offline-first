@@ -73,7 +73,8 @@ class PaymentVerifier(
                             val lunas = paymentUseCase.terapkanHasilGateway(
                                 paymentId, StatusGateway.SUCCESS, hasil.jumlah, kasirId, izinkanStokMinus,
                             )
-                            val cocok = hasil.jumlah == null || hasil.jumlah == payment.jumlah
+                            // A3: nominal kosong dari gateway tidak dianggap cocok.
+                            val cocok = hasil.jumlah != null && hasil.jumlah == payment.jumlah
                             return HasilVerifikasi(
                                 StatusGateway.SUCCESS, lunas, nominalTidakCocok = !cocok,
                                 perluTinjau = !lunas && perluTinjau(payment.orderId),
