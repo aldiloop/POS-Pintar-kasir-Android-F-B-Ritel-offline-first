@@ -7,19 +7,25 @@ import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.BuildConfig
 import com.pospintar.app.util.Aktivasi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Kode aktivasi (hanya flavor prod; flavor demo tidak pakai aktivasi).
  *
- * Device ID diambil dari `Settings.Secure.ANDROID_ID` — unik per HP (berubah bila
- * factory reset, dan berbeda tiap aplikasi yang ditandatangani beda; karena itu status
- * aktif juga menyimpan Device ID yang dipakai saat aktivasi, supaya setelah reset
- * aplikasi bisa minta aktivasi ulang dengan kode yang sama).
+ * Kode aktivasi adalah tanda tangan digital 103 karakter yang dibuat pemilik dengan kunci
+ * privat di komputernya (lihat [Aktivasi] dan README bagian "Kode aktivasi (APK prod)").
+ * Pembeli bisa mengetik, menempel, atau memindai QR kode itu.
+ *
+ * Device ID diambil dari `Settings.Secure.ANDROID_ID`, unik per HP (berubah bila factory
+ * reset, dan berbeda tiap aplikasi yang ditandatangani beda). Karena itu status aktif juga
+ * menyimpan Device ID yang dipakai saat aktivasi, supaya setelah data aplikasi dihapus
+ * aktivasi bisa diulang dengan kode yang sama.
  */
 class AktivasiViewModel(
     private val container: AppContainer,
@@ -31,13 +37,13 @@ class AktivasiViewModel(
         Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
     }.getOrDefault("")
 
+    /** false bila APK ini belum berisi kunci publik aktivasi (aktivasi pasti gagal). */
+    val kunciTersedia: Boolean = Aktivasi.bacaKunciPublik(BuildConfig.AKTIVASI_KUNCI_PUBLIK) != null
+
     private val _kode = MutableStateFlow("")
     val kode: StateFlow<String> = _kode.asStateFlow()
 
-    private val _galat = MutableStateFlow(false)
-    val galat: StateFlow<Boolean> = _galat.asStateFlow()
-
-    /** Hasil pemeriksaan terakhir (null = belum diperiksa); dipakai layar untuk pesan. */
+    /** Hasil pemeriksaan gagal terakhir (null = tidak ada pesan galat); dipakai layar untuk pesan. */
     private val _hasil = MutableStateFlow<Aktivasi.HasilPeriksa?>(null)
     val hasil: StateFlow<Aktivasi.HasilPeriksa?> = _hasil.asStateFlow()
 
@@ -56,33 +62,43 @@ class AktivasiViewModel(
     }
 
     fun ubahKode(baru: String) {
-        // Kode tanda tangan 103 karakter (bisa ditempel dengan '-' / spasi / baris baru).
-        // Batas 400 hanya penjaga panjang input; pemeriksaan format ada di Aktivasi.periksa.
-        _kode.value = baru.uppercase().take(400)
-        _galat.value = false
+        // Teks disimpan apa adanya (hanya dijadikan huruf besar) supaya salah ketik tetap
+        // terlihat. Spasi, baris baru, dan '-' dari WhatsApp diabaikan oleh Aktivasi.periksa.
+        // Batas 400 hanya penjaga panjang input.
+        _kode.value = baru.uppercase().take(BATAS_PANJANG_INPUT)
         _hasil.value = null
     }
 
     /**
+     * Isi kode dari tempel/QR. Bila [langsungAktifkan] true, kode langsung diperiksa
+     * (tetap lewat penjaga [memproses], jadi tekan ganda tidak memproses dua kali).
+     */
+    fun isiKode(teks: String, langsungAktifkan: Boolean, onBerhasil: () -> Unit) {
+        if (_memproses.value) return
+        ubahKode(teks.trim())
+        if (langsungAktifkan) aktifkan(onBerhasil)
+    }
+
+    /**
      * Periksa kode; bila benar, simpan status aktif lalu panggil [onBerhasil].
-     * Kode yang salah menyalakan [galat] dan mengisi [hasil] (tidak ada batas percobaan:
+     * Kode yang salah mengisi [hasil] dengan alasannya (tidak ada batas percobaan:
      * kode adalah tanda tangan ECDSA yang hanya bisa dibuat dengan kunci privat pemilik).
      */
     fun aktifkan(onBerhasil: () -> Unit) {
         if (_memproses.value) return
+        _memproses.value = true
         viewModelScope.launch {
-            _memproses.value = true
             try {
-                val hasilPeriksa = Aktivasi.periksa(
-                    deviceId,
-                    BuildConfig.AKTIVASI_KUNCI_PUBLIK,
-                    _kode.value,
-                )
-                _hasil.value = hasilPeriksa
+                val kodeDiperiksa = _kode.value
+                // Pemeriksaan tanda tangan dijalankan di luar main thread.
+                val hasilPeriksa = withContext(Dispatchers.Default) {
+                    Aktivasi.periksa(deviceId, BuildConfig.AKTIVASI_KUNCI_PUBLIK, kodeDiperiksa)
+                }
                 if (hasilPeriksa != Aktivasi.HasilPeriksa.BERHASIL) {
-                    _galat.value = true
+                    _hasil.value = hasilPeriksa
                     return@launch
                 }
+                _hasil.value = null
                 container.settingsStore.setAktivasi(deviceId)
                 onBerhasil()
             } finally {
@@ -92,6 +108,8 @@ class AktivasiViewModel(
     }
 
     companion object {
+        private const val BATAS_PANJANG_INPUT = 400
+
         val Factory = pabrikVmApp { container, app -> AktivasiViewModel(container, app) }
     }
 }
