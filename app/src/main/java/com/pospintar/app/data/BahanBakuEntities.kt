@@ -21,7 +21,8 @@ import androidx.room.PrimaryKey
  *   harga memakai rata-rata tertimbang, paling cocok untuk kuliner).
  * - [ResepItem] menghubungkan satu menu ([Product] tipe MENU) dengan satu bahan:
  *   berapa [qtyPerPorsi] bahan dipakai untuk 1 porsi menu.
- * - HPP menu = Σ (qtyPerPorsi × hargaPerSatuan) — lihat util/HitungHpp.kt.
+ * - Biaya bahan menu = Σ (qtyPerPorsi × hargaPerSatuan); [Product.hpp] menu ber-resep =
+ *   bahan + tenaga kerja + overhead per porsi (Keputusan Owner 1) — lihat util/HitungHpp.kt.
  *   Bila menu tidak punya resep, HPP manual [Product.hpp] tetap dipakai.
  * - Tanpa foreign key SQL (mengikuti pola entity lain): integritas dijaga repository.
  * - Belum disinkronkan (R43): perubahan bahan/resep hanya lokal di HP ini (v1 fitur ini).

@@ -357,6 +357,7 @@ Pengguna baru dapat mulai berjualan setelah tepat 3 langkah onboarding.
 3. **Laba bersih** = laba kotor − Σ pengeluaran operasional (`Expense`) pada periode. Pengguna dapat mencatat pengeluaran (contoh listrik, gaji, sewa) dengan kategori.
 4. Transaksi `VOID`, `HELD`, `OPEN`, dan `MERGED` tidak dihitung.
 5. Hasil perhitungan cocok dengan perhitungan manual pada data uji (diuji unit test terhadap dataset tetap).
+6. Keputusan Owner 1: untuk menu ber-resep, `Product.hpp` (dan karena itu hppSnapshot penjualan baru) = HPP per porsi lengkap = bahan + tenaga kerja + overhead, sama persis dengan "HPP per porsi" di layar Hitung HPP (satu fungsi bersama `hitungHppPorsiProduk`/`hitungRincianHppPorsi` di util/HitungHpp.kt). Produk tanpa resep tetap memakai HPP manual yang diketik (biaya lain tidak ditambahkan). Penjualan lama tetap memakai hppSnapshot lamanya (tidak pernah ditulis ulang). Setelah pembaruan aplikasi (dan setelah restore backup), HPP semua menu ber-resep dihitung ulang sekali. Kartu "Rasio HPP (Food Cost)" di laporan memakai HPP tercatat ini; untuk menu ber-resep angkanya sudah termasuk tenaga kerja dan overhead.
 
 #### R23 — Arus kas dan periode laporan
 **AC:**

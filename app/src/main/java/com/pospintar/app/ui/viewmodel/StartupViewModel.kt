@@ -82,6 +82,8 @@ class StartupViewModel(private val container: AppContainer, private val app: App
             }
             val hasil = container.databaseManager.buka()
             _status.value = keStatusAwal(hasil)
+            // Keputusan Owner 1: HPP menu ber-resep lama (hanya bahan) → HPP lengkap, sekali saja.
+            if (hasil is DatabaseManager.Status.Siap) container.hitungUlangHppSekali()
             if (hasil is DatabaseManager.Status.Siap && container.settingsStore.onboardingSelesai.first()) {
                 try {
                     PengingatBackupAndroid.jadwalkanHarian(app)

@@ -238,6 +238,16 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[ONBOARDING_SELESAI] = selesai }
     }
 
+    /**
+     * true bila HPP semua menu ber-resep sudah dihitung ulang ke HPP lengkap
+     * (bahan + tenaga kerja + overhead, Keputusan Owner 1). Lihat AppContainer.hitungUlangHppSekali.
+     */
+    val hppLengkapSelesai: Flow<Boolean> = dataStore.data.map { it[HPP_LENGKAP_SELESAI] ?: false }
+
+    suspend fun setHppLengkapSelesai(selesai: Boolean) {
+        dataStore.edit { it[HPP_LENGKAP_SELESAI] = selesai }
+    }
+
     suspend fun setOutletAktif(outletId: String, mode: ModeUsaha) {
         dataStore.edit {
             it[OUTLET_AKTIF] = outletId
@@ -388,5 +398,6 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val MAKS_TUKAR_POIN = intPreferencesKey("maks_tukar_poin_persen")
         private val NOTIFIKASI_STOK = booleanPreferencesKey("notifikasi_stok_aktif")
         private val STOK_DIBERITAHU = stringPreferencesKey("stok_menipis_diberitahu")
+        private val HPP_LENGKAP_SELESAI = booleanPreferencesKey("hpp_lengkap_v1_selesai")
     }
 }

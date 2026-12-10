@@ -15,7 +15,8 @@ import com.pospintar.app.util.Jam
 import com.pospintar.app.util.RencanaResep
 import com.pospintar.app.util.rencanakanResep
 import com.pospintar.app.util.hitungHargaRataRata
-import com.pospintar.app.util.hitungHppMenu
+import com.pospintar.app.util.hitungHppPorsiProduk
+import com.pospintar.app.util.overheadPorsi
 import com.pospintar.app.util.BarisResep
 import com.pospintar.app.util.idBaru
 import com.pospintar.app.util.perluHitungUlangHpp
@@ -29,8 +30,10 @@ import kotlin.math.roundToLong
  *   tetap memakai harga terakhir bahan tersebut.
  * - Resep per menu: tambah (bila bahan sudah ada di resep, qty ditimpa), ubah qty, hapus.
  * - Setiap perubahan resep memanggil [perbaruiHppDariResep]: [Product.hpp] di-update ke
- *   HPP terhitung, sehingga laporan laba dan hppSnapshot penjualan otomatis memakai
- *   HPP resep. Menu tanpa resep tidak disentuh (HPP manual tetap berlaku).
+ *   HPP per porsi lengkap (bahan + tenaga kerja + overhead, Keputusan Owner 1; rumus
+ *   sama dengan layar Hitung HPP lewat [hitungHppPorsiProduk]), sehingga laporan laba dan
+ *   hppSnapshot penjualan BARU memakai HPP lengkap. Penjualan lama tetap memakai
+ *   hppSnapshot lamanya. Menu tanpa resep tidak disentuh (HPP manual tetap berlaku).
  * - Bahan/resep belum disinkronkan (hanya lokal di HP ini); syncStatus tetap ditulis
  *   PENDING mengikuti pola entity lain.
  */
@@ -181,7 +184,8 @@ class BahanBakuRepository(
      * SEBELUM ada yang ditulis: satu bahan tidak valid = produk dan resep tidak berubah.
      * [simpanProduk] dipanggil di dalam transaksi ini (mis. ProdukRepository.simpanProdukLengkap;
      * withTransaction bersarang ikut transaksi luar). Exception apa pun membatalkan semuanya.
-     * HPP tetap hanya dari bahan resep ([perbaruiHppDariResep]).
+     * HPP dihitung dari resep + tenaga kerja + overhead produk yang baru tersimpan
+     * ([perbaruiHppDariResep], Keputusan Owner 1).
      */
     suspend fun simpanResepLengkap(
         produk: Product,
@@ -240,10 +244,13 @@ class BahanBakuRepository(
     }
 
     /**
-     * HPP terhitung 1 porsi menu dari resep + harga bahan saat ini; null bila menu
-     * tidak punya resep (pemanggil memakai HPP manual).
+     * HPP 1 porsi menu = bahan (resep × harga bahan saat ini) + tenaga kerja + overhead
+     * per porsi produk (Keputusan Owner 1), dengan rumus layar Hitung HPP
+     * ([hitungHppPorsiProduk]). null bila produk tidak ada atau menu tidak punya resep
+     * yang valid (pemanggil memakai HPP manual).
      */
     suspend fun hitungHpp(productId: String): Long? {
+        val produk = db.produkDao().ambil(productId) ?: return null
         val resep = db.resepDao().ambilPerProduk(productId)
         if (resep.isEmpty()) return null
         val baris = resep.mapNotNull { r ->
@@ -251,7 +258,26 @@ class BahanBakuRepository(
             BarisResep(r.qtyPerPorsi, bahan.hargaPerSatuan)
         }
         if (baris.isEmpty()) return null
-        return hitungHppMenu(baris)
+        return hitungHppPorsiProduk(
+            resepPerPorsi = baris,
+            caraHitung = produk.caraHitungHpp,
+            hasilBatchPorsi = produk.hasilBatchPorsi,
+            biayaTenagaKerjaPorsi = produk.biayaTenagaKerja,
+            biayaOverheadPorsi = overheadPorsi(produk),
+        ).total
+    }
+
+    /**
+     * Hitung ulang HPP semua menu ber-resep (sekali setelah pembaruan Keputusan Owner 1,
+     * supaya HPP lama yang hanya bahan menjadi HPP lengkap). Aman diulang: produk yang
+     * HPP-nya sudah benar dilewati oleh [perbaruiHppDariResep]. Satu transaksi.
+     */
+    suspend fun hitungUlangHppSemuaMenuBerResep() {
+        db.withTransaction {
+            for (productId in db.resepDao().semuaProdukBerResep()) {
+                perbaruiHppDariResep(productId)
+            }
+        }
     }
 
     /**

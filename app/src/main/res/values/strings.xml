@@ -824,13 +824,13 @@
     <string name="laporan_periode_bulan_ini">Bulan ini</string>
     <string name="laporan_omzet">Omzet</string>
     <string name="laporan_laba_kotor">Laba kotor</string>
-    <string name="laporan_food_cost_judul">Food Cost</string>
+    <string name="laporan_food_cost_judul">Rasio HPP (Food Cost)</string>
     <string name="laporan_food_cost_persen">Food cost: %1$s</string>
     <string name="laporan_food_cost_aman">Aman — di bawah target 30%</string>
     <string name="laporan_food_cost_waspada">Waspada — mendekati batas 30%</string>
     <string name="laporan_food_cost_tinggi">Terlalu tinggi — di atas 35%</string>
-    <string name="laporan_food_cost_hpp">HPP</string>
-    <string name="laporan_food_cost_catatan">Dihitung dari HPP tercatat dibagi omzet periode ini.</string>
+    <string name="laporan_food_cost_hpp">HPP tercatat</string>
+    <string name="laporan_food_cost_catatan">HPP tercatat dibagi omzet periode ini. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead; batas target di atas biasanya dipakai untuk bahan baku saja.</string>
     <string name="laporan_food_cost_kosong">Belum ada penjualan di periode ini.</string>
     <string name="laporan_laba_bersih">Laba bersih</string>
     <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
