@@ -142,9 +142,9 @@ class RestSyncApi(
 
     /**
      * Implementasi [SyncApi] untuk [PemrosesAntrean] (T10.2): batch antrean → push.
-     * - Semua diterima → [HasilKirim.Berhasil].
-     * - Sebagian ditolak per entityId → [HasilKirim.Sebagian] (yang diterima SYNCED, yang
-     *   ditolak diparkir oleh [PemrosesAntrean] — R43-AC2).
+     * - Setiap entityId disebut di `accepted` dan tidak ada yang ditolak → [HasilKirim.Berhasil].
+     * - Selain itu → [HasilKirim.Sebagian] (yang diterima SYNCED, yang ditolak diparkir, yang
+     *   tidak disebut server dicoba lagi oleh [PemrosesAntrean] — R43-AC2).
      * - 401/403 → [HasilKirim.Permanen] "Token ditolak server.".
      * - Kode lain, jawaban 2xx tidak terbaca, timeout, tanpa internet → [HasilKirim.Sementara].
      */
@@ -154,8 +154,12 @@ class RestSyncApi(
         }
         return when (val hasil = push(perubahan)) {
             is HasilPushMentah.Sukses -> {
+                // Berhasil hanya bila server menyebut setiap entityId di `accepted`. Jawaban 2xx
+                // yang tidak menyebut sebagian entri (mis. `{}` dari proxy) bukan konfirmasi:
+                // entri itu tetap di antrean dan dicoba lagi oleh PemrosesAntrean.
                 val h = hasil.hasil
-                if (h.ditolak.isEmpty()) HasilKirim.Berhasil
+                val diterima = h.diterima.toSet()
+                if (h.ditolak.isEmpty() && batch.all { it.entityId in diterima }) HasilKirim.Berhasil
                 else HasilKirim.Sebagian(h.diterima, h.ditolak.associate { it.entityId to it.alasan })
             }
             HasilPushMentah.TokenDitolak -> HasilKirim.Permanen("Token ditolak server.")

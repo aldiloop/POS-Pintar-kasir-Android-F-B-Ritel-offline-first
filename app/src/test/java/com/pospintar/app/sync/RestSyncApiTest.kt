@@ -100,6 +100,27 @@ class RestSyncApiTest {
         }
     }
 
+    /**
+     * Review D v2 #5: jawaban 2xx yang tidak menyebut setiap entri di `accepted` bukan Berhasil;
+     * yang diterima hanya id yang benar-benar disebut server.
+     */
+    @Test fun pushJawaban2xxTanpaKonfirmasiLengkapBukanBerhasil() = runBlocking {
+        val batch = listOf(entri(1, "e1"), entri(2, "e2"))
+        val kasus = mapOf(
+            "{}" to emptyList(),
+            "{\"accepted\":[],\"rejected\":[]}" to emptyList(),
+            "{\"accepted\":[\"e2\"]}" to listOf("e2"),
+        )
+        for ((isi, harapan) in kasus) {
+            val http = HttpClientPalsu().apply { antre(ok(200, isi)) }
+            val hasil = RestSyncApi(http, konfigurasi).kirimBatch(batch)
+            assertTrue("isi $isi: $hasil", hasil is HasilKirim.Sebagian)
+            val sebagian = hasil as HasilKirim.Sebagian
+            assertEquals("isi $isi", harapan, sebagian.diterima)
+            assertTrue("isi $isi", sebagian.ditolak.isEmpty())
+        }
+    }
+
     /** Review D4 #6: envelope pull rusak/terlalu dalam menjadi Sementara, bukan exception. */
     @Test fun pullJawabanTakTerbacaJadiSementara() = runBlocking {
         for (isi in listOf("<html>portal wifi</html>", "{\"changes\":" + "[".repeat(10_000))) {

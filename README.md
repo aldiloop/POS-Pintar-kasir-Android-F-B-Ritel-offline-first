@@ -132,6 +132,8 @@ Perubahan yang ditolak (mis. payload tidak valid) dicatat beserta alasannya lalu
 Layar Sinkronisasi menampilkan jumlah yang ditolak dan alasan terakhir; Owner dapat
 menekan **Kirim ulang yang ditolak** untuk memasukkannya lagi ke antrean kirim.
 Hanya penolakan per perubahan (daftar `rejected` di jawaban 2xx) yang diparkir.
+Server wajib mencantumkan setiap id yang diterima di `accepted`; perubahan yang tidak
+disebut di `accepted` maupun `rejected` (mis. jawaban `{}`) tetap di antrean dan dicoba lagi.
 Jawaban 401/403 (token ditolak) menghentikan sync sampai token diperbaiki. Kode lain yang
 menolak seluruh permintaan (5xx, 408, 429, 404, 413, dan sebagainya), jawaban 2xx yang tidak
 dapat dibaca, timeout, atau tanpa internet tidak diparkir, tetapi dicoba lagi nanti.

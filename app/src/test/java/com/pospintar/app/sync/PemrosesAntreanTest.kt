@@ -272,6 +272,40 @@ class PemrosesAntreanTest {
         }
     }
 
+    /**
+     * Review D v2 #5: jawaban 200 `{}` (mis. dari proxy) tidak mengonfirmasi apa pun. Tidak ada
+     * entri yang ditandai SYNCED, dihapus, atau diparkir; semuanya dicoba lagi nanti.
+     */
+    @Test fun jawaban200KosongTidakMenghapusAntrean() {
+        val akses = AksesPalsu(listOf(entri(1), entri(2)))
+        val http = HttpClientPalsu().apply { antre(ok(200, "{}")) }
+        val api = RestSyncApi(http, KonfigurasiSync("https://contoh.test", "token", "dev-1", "A1"))
+        val hasil = prosesDengan(akses, api)
+        assertTrue(hasil.gagalSementara)
+        assertEquals(0, hasil.terkirim)
+        assertEquals(0, hasil.ditolak)
+        assertTrue(akses.ditandai.isEmpty())
+        assertEquals(2, akses.antrean.size)
+        assertTrue(akses.diparkir().isEmpty())
+        assertEquals(1, akses.percobaan[1])
+        assertEquals(1, akses.percobaan[2])
+    }
+
+    /** Review D v2 #5: `accepted` hanya sebagian batch, tanpa `rejected` → hanya yang disebut dihapus. */
+    @Test fun acceptedSebagianHanyaMenghapusYangDisebut() {
+        val akses = AksesPalsu(listOf(entri(1), entri(2), entri(3)))
+        val http = HttpClientPalsu().apply { antre(ok(200, "{\"accepted\":[\"e1\",\"e3\"]}")) }
+        val api = RestSyncApi(http, KonfigurasiSync("https://contoh.test", "token", "dev-1", "A1"))
+        val hasil = prosesDengan(akses, api)
+        assertTrue(hasil.gagalSementara)
+        assertEquals(2, hasil.terkirim)
+        assertEquals(0, hasil.ditolak)
+        assertEquals(listOf("e2"), akses.antrean.map { it.entityId })
+        assertEquals(listOf("e1", "e3"), akses.ditandai.map { it.second })
+        assertTrue(akses.diparkir().isEmpty())
+        assertEquals(1, akses.percobaan[2])
+    }
+
     @Test fun payloadProdukTidakMembawaStokCache() {
         val produk = Product(
             id = "p1", outletId = "o1", categoryId = "k1", nama = "Kopi",
