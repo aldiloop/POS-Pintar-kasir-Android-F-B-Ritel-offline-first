@@ -617,6 +617,7 @@
     <string name="retur_judul">Retur</string>
     <string name="retur_berhasil">Retur berhasil dicatat.</string>
     <string name="retur_berhasil_nominal">Retur berhasil. Uang kembali %1$s.</string>
+    <string name="retur_berhasil_rincian">Retur berhasil. Uang kembali %1$s: tunai %2$s dari laci, non-tunai %3$s dikembalikan lewat metode bayar asal.</string>
     <string name="retur_butuh_manager">Retur butuh persetujuan Manager atau Owner.</string>
     <string name="retur_sisa">Sisa %1$d</string>
     <string name="riwayat_judul">Riwayat transaksi</string>

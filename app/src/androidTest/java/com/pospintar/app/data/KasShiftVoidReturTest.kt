@@ -21,7 +21,8 @@ import org.junit.runner.RunWith
 /**
  * Regresi C1 di Room: void transaksi tunai mengurangi kas seharusnya shift pelaku void
  * (CashMovement OUT ber-refId lewat ShiftDao.returShift), dan penjualan per metode shift tidak
- * lagi memuat transaksi VOID. Data sintetis, database uji terpisah dari aplikasi.
+ * lagi memuat transaksi VOID. Regresi C2: uang kembali retur non-tunai tidak mengurangi kas laci
+ * tetapi tetap masuk laporan retur. Data sintetis, database uji terpisah dari aplikasi.
  */
 @RunWith(AndroidJUnit4::class)
 class KasShiftVoidReturTest {
@@ -98,5 +99,38 @@ class KasShiftVoidReturTest {
         assertEquals(150_000L, repo.shift.hitungKasSeharusnya(baru.id))
         // Shift penerima uang tetap 50.000 (uang memang masuk di shift itu).
         assertEquals(50_000L, repo.shift.hitungKasSeharusnya(lama.id))
+    }
+
+    @Test
+    fun c2ReturQrisTidakMengurangiKasLaciTetapiTetapMasukLaporanRetur() = runBlocking {
+        val (repo, d) = siapkan()
+        d.userDao().upsert(UjiAkunSintetis.user("own-1", Peran.OWNER, outletId = o))
+        assertEquals(HasilShift.Berhasil, repo.shift.bukaShift(o, "kasir-1", 100_000))
+        val shift = repo.shift.shiftTerbuka(o, "kasir-1")!!
+        d.orderDao().upsertOrder(
+            Order(
+                id = "Q", outletId = o, kasirId = "kasir-1", shiftId = shift.id, status = StatusOrder.PAID, nomorStruk = "UJI-Q",
+                subtotal = 50_000, total = 50_000, dibayarPada = 3L, createdAt = 2L, updatedAt = 3L,
+            )
+        )
+        d.orderDao().upsertItem(OrderItem(id = "it-Q", outletId = o, orderId = "Q", productId = "p1", namaSnapshot = "Barang Uji", hargaSnapshot = 50_000, hppSnapshot = 0, qty = 1, createdAt = 2L, updatedAt = 2L))
+        d.orderDao().upsertPayment(
+            Payment(
+                id = "pay-Q", outletId = o, orderId = "Q", metode = MetodeBayar.QRIS, jumlah = 50_000, status = StatusBayar.SUCCESS,
+                verifikasi = Verifikasi.MANUAL, createdAt = 3L, updatedAt = 3L,
+            )
+        )
+        val kasAwal = repo.shift.hitungKasSeharusnya(shift.id)
+        assertEquals(100_000L, kasAwal)
+
+        // Pemilik tanpa shift terbuka: bagian tunai 0, jadi tidak butuh shift.
+        val h = repo.kasir.checkout.retur("Q", "own-1", null, mapOf("it-Q" to 1), "barang rusak")
+
+        assertEquals(HasilVoidRetur.BerhasilRetur(50_000, 0), h)
+        assertEquals(kasAwal, repo.shift.hitungKasSeharusnya(shift.id))
+        assertEquals(0L, repo.shift.ringkasanShift(shift.id)!!.retur)
+        // Laporan retur (R22) dan arus kas (R23) tetap memuat seluruh uang kembali.
+        assertEquals(50_000L, d.laporanDao().totalRetur(o, 0L, Long.MAX_VALUE))
+        assertEquals(50_000L, repo.laporan.arusKas(o, 0L, Long.MAX_VALUE).totalKeluar)
     }
 }

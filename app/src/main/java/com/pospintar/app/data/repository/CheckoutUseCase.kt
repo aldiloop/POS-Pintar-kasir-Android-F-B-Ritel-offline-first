@@ -63,7 +63,11 @@ sealed interface HasilCheckout {
 
 sealed interface HasilVoidRetur {
     data object Berhasil : HasilVoidRetur
-    data class BerhasilRetur(val uangKembali: Long) : HasilVoidRetur
+    /**
+     * Retur berhasil. [tunai] bagian [uangKembali] yang keluar dari laci; sisanya
+     * (uangKembali − tunai) dikembalikan lewat metode bayar non-tunai asal (QRIS/kartu/e-wallet).
+     */
+    data class BerhasilRetur(val uangKembali: Long, val tunai: Long = uangKembali) : HasilVoidRetur
     data object TidakDitemukan : HasilVoidRetur
     data object BukanTransaksiLunas : HasilVoidRetur
     data object AlasanWajib : HasilVoidRetur
@@ -475,7 +479,9 @@ class CheckoutUseCase(
      * Retur sebagian item dari transaksi PAID (R9-AC7, R19-AC1). [qtyPerItem]: id OrderItem →
      * qty yang diretur (≤ qty − qtyRetur). Stok bertambah (RETURN) untuk produk ber-`lacakStok`,
      * uang kembali dicatat sebagai kas keluar (CashMovement OUT, refId = Order). Uang kembali
-     * dihitung proporsional terhadap total transaksi agar diskon ikut diperhitungkan.
+     * dihitung proporsional terhadap total transaksi agar diskon ikut diperhitungkan, lalu dibagi
+     * sesuai metode bayar asal ([bagiUangKembali]): bagian tunai masuk shift terbuka pelaku
+     * (ditolak [HasilVoidRetur.TanpaShift] bila tidak ada), bagian non-tunai tanpa shift.
      */
     suspend fun retur(
         orderId: String,
@@ -498,11 +504,28 @@ class CheckoutUseCase(
             if (q < 0 || q > item.qty - item.qtyRetur) return@transaksi HasilVoidRetur.QtyTidakValid
         }
 
-        val t = jam.sekarang()
+        // C2: hitung semua nominal dulu tanpa menulis apa pun, agar penolakan TanpaShift tidak
+        // meninggalkan perubahan item/stok/piutang setengah jalan.
         var nilaiRetur = 0L
         for ((id, q) in dipilih) {
             val item = items.getValue(id)
             nilaiRetur += item.hargaSnapshot * q - item.diskonItem * q / item.qty
+        }
+        val nilaiKembali = PriceCalculator.proporsi(nilaiRetur, order.total, order.subtotal)
+        // Kasbon (R47-AC1): nilai retur memotong sisa piutang dulu; hanya kelebihannya yang
+        // dikembalikan (barang yang belum dibayar tidak boleh menghasilkan uang kembali).
+        val piutang = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null && it.sisaHutang > 0 }
+        val (potongPiutang, uangKembali) = if (piutang == null) 0L to nilaiKembali else HitungPiutang.potongRetur(piutang.sisaHutang, nilaiKembali)
+        // C2: uang kembali dibagi sesuai metode bayar asal. Hanya bagian tunai yang keluar dari
+        // laci shift pelaku; bagian non-tunai dikembalikan lewat QRIS/kartu/e-wallet.
+        val (tunai, nonTunai) = bagiUangKembali(uangKembali, port.ambilPayment(order.id))
+        // Shift tidak dibuka otomatis: R26-AC7 hanya berlaku saat pembayaran dilunasi.
+        val shiftPelaku = if (tunai > 0) port.shiftTerbuka(order.outletId, pelakuId) else null
+        if (tunai > 0 && wajibShiftTerbuka && shiftPelaku == null) return@transaksi HasilVoidRetur.TanpaShift
+
+        val t = jam.sekarang()
+        for ((id, q) in dipilih) {
+            val item = items.getValue(id)
             val baru = item.copy(qtyRetur = item.qtyRetur + q, updatedAt = t, syncStatus = SyncStatus.PENDING)
             port.simpanItem(baru)
             port.antrekanSync(PayloadSync.item(baru, t))
@@ -521,11 +544,6 @@ class CheckoutUseCase(
             port.ubahStok(p.id, qDasar, t)
             port.antrekanSync(PayloadSync.mutasi(m, t))
         }
-        val nilaiKembali = PriceCalculator.proporsi(nilaiRetur, order.total, order.subtotal)
-        // Kasbon (R47-AC1): nilai retur memotong sisa piutang dulu; hanya kelebihannya yang
-        // dikembalikan tunai (barang yang belum dibayar tidak boleh menghasilkan uang kembali).
-        val piutang = port.piutangOrder(order.id)?.takeIf { it.dibatalkanPada == null && it.sisaHutang > 0 }
-        val (potongPiutang, uangKembali) = if (piutang == null) 0L to nilaiKembali else HitungPiutang.potongRetur(piutang.sisaHutang, nilaiKembali)
         if (piutang != null && potongPiutang > 0) {
             val sisa = piutang.sisaHutang - potongPiutang
             port.simpanPiutang(piutang.copy(sisaHutang = sisa, lunasPada = if (sisa == 0L) t else null, updatedAt = t))
@@ -536,11 +554,22 @@ class CheckoutUseCase(
                 )
             )
         }
-        if (uangKembali > 0) {
-            val shift = port.shiftTerbuka(order.outletId, pelakuId)
+        if (tunai > 0) {
+            // Uang tunai keluar dari laci shift pelaku (ShiftDao.returShift menguranginya).
             val kas = CashMovement(
-                id = idBaru(), outletId = order.outletId, shiftId = shift?.id, jenis = JenisKas.OUT,
-                jumlah = uangKembali, alasan = "Retur ${order.nomorStruk.orEmpty()}: $bersih".take(160),
+                id = idBaru(), outletId = order.outletId, shiftId = shiftPelaku?.id, jenis = JenisKas.OUT,
+                jumlah = tunai, alasan = "Retur ${order.nomorStruk.orEmpty()}: $bersih".take(160),
+                refId = order.id, userId = pelakuId, createdAt = t, updatedAt = t,
+            )
+            port.tambahKas(kas)
+            port.antrekanSync(PayloadSync.kas(kas, t))
+        }
+        if (nonTunai > 0) {
+            // Tanpa shift: tidak mengurangi kas laci, tetapi alasan berawalan "Retur " agar laporan
+            // retur/omzet (R22) dan arus kas (R23) tetap menghitung seluruh uang kembali.
+            val kas = CashMovement(
+                id = idBaru(), outletId = order.outletId, shiftId = null, jenis = JenisKas.OUT,
+                jumlah = nonTunai, alasan = "Retur ${order.nomorStruk.orEmpty()} non-tunai: $bersih".take(160),
                 refId = order.id, userId = pelakuId, createdAt = t, updatedAt = t,
             )
             port.tambahKas(kas)
@@ -549,8 +578,11 @@ class CheckoutUseCase(
         val o2 = order.copy(updatedAt = t, syncStatus = SyncStatus.PENDING)
         port.simpanOrder(o2)
         port.antrekanSync(PayloadSync.order(o2, t))
-        catatAudit(order, pelakuId, penyetuju, AksiAudit.RETUR, bersih, "uangKembali=$uangKembali; potongPiutang=$potongPiutang", t)
-        HasilVoidRetur.BerhasilRetur(uangKembali)
+        catatAudit(
+            order, pelakuId, penyetuju, AksiAudit.RETUR, bersih,
+            "uangKembali=$uangKembali; tunai=$tunai; nonTunai=$nonTunai; potongPiutang=$potongPiutang", t,
+        )
+        HasilVoidRetur.BerhasilRetur(uangKembali, tunai)
     }
 
     /**
@@ -642,5 +674,25 @@ class CheckoutUseCase(
         )
         port.catatAudit(log)
         port.antrekanSync(PayloadSync.audit(log, t))
+    }
+
+    companion object {
+        /**
+         * C2: bagi [uangKembali] retur menjadi (tunai, nonTunai) sebanding dengan pembayaran
+         * efektif Order (SUCCESS, belum dikembalikan, tidak dihapus). Bagian tunai dibulatkan ke
+         * bawah, sehingga tunai + nonTunai selalu = uangKembali. Tanpa pembayaran efektif
+         * (mis. kasbon penuh yang dicicil) seluruhnya dianggap tunai, sama seperti sebelumnya.
+         */
+        internal fun bagiUangKembali(uangKembali: Long, payments: List<Payment>): Pair<Long, Long> {
+            if (uangKembali <= 0) return 0L to 0L
+            val efektif = payments.filter { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null }
+            val semua = efektif.sumOf { (it.jumlah - it.kembalian).coerceAtLeast(0) }
+            if (semua <= 0) return uangKembali to 0L
+            val tunaiBersih = efektif.filter { it.metode == MetodeBayar.CASH }
+                .sumOf { (it.jumlah - it.kembalian).coerceAtLeast(0) }
+            val tunai = (java.math.BigInteger.valueOf(uangKembali) * java.math.BigInteger.valueOf(tunaiBersih) /
+                java.math.BigInteger.valueOf(semua)).toLong().coerceIn(0, uangKembali)
+            return tunai to (uangKembali - tunai)
+        }
     }
 }

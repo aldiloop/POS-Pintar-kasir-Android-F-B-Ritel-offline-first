@@ -897,7 +897,19 @@ class StrukViewModel(
 
         private fun pesanVoidRetur(h: HasilVoidRetur?, berhasil: Int): Pesan = when (h) {
             HasilVoidRetur.Berhasil -> Pesan(berhasil, galat = false)
-            is HasilVoidRetur.BerhasilRetur -> Pesan(R.string.retur_berhasil_nominal, RupiahFormatter.format(h.uangKembali), galat = false)
+            is HasilVoidRetur.BerhasilRetur -> if (h.uangKembali - h.tunai > 0) {
+                Pesan(
+                    R.string.retur_berhasil_rincian,
+                    listOf(
+                        RupiahFormatter.format(h.uangKembali),
+                        RupiahFormatter.format(h.tunai),
+                        RupiahFormatter.format(h.uangKembali - h.tunai),
+                    ),
+                    galat = false,
+                )
+            } else {
+                Pesan(R.string.retur_berhasil_nominal, RupiahFormatter.format(h.uangKembali), galat = false)
+            }
             HasilVoidRetur.AlasanWajib -> Pesan(R.string.alasan_wajib)
             HasilVoidRetur.ButuhPersetujuanManager -> Pesan(R.string.butuh_persetujuan_manager)
             HasilVoidRetur.BukanTransaksiLunas -> Pesan(R.string.bukan_transaksi_lunas)
