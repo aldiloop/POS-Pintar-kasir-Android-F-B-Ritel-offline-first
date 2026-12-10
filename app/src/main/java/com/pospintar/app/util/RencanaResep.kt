@@ -11,6 +11,15 @@ import com.pospintar.app.data.ResepItem
  * sehingga produk dan resep tidak pernah tersimpan setengah.
  */
 
+/**
+ * Apakah HPP menu pemakai bahan perlu dihitung ulang setelah bahan [lama] diubah jadi [baru].
+ * HPP resep = Σ qtyPerPorsi × hargaPerSatuan (lihat hitungHppMenu), jadi hanya perubahan
+ * [BahanBaku.hargaPerSatuan] yang mengubah HPP; faktor konversi, nama, stok tidak.
+ * Bahan baru ([lama] null) belum dipakai resep mana pun.
+ */
+fun perluHitungUlangHpp(lama: BahanBaku?, baru: BahanBaku): Boolean =
+    lama != null && lama.hargaPerSatuan != baru.hargaPerSatuan
+
 /** Alasan draft resep ditolak. */
 enum class AlasanTolakResep {
     /** Draft tidak berisi bahan. */

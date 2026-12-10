@@ -14,7 +14,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Regression Tahap E (layar HPP & Bahan Baku): E1 simpan produk + resep + HPP satu transaksi.
+ * Regression Tahap E (layar HPP & Bahan Baku): E1 simpan produk + resep + HPP satu transaksi,
+ * E2 ubah harga bahan menghitung ulang HPP menu pemakainya.
  * Data sintetis, database uji terpisah dari aplikasi.
  */
 @RunWith(AndroidJUnit4::class)
@@ -106,6 +107,26 @@ class HppResepIntegritasTest {
         assertEquals(setOf("b1", "b2"), resep.keys)
         assertEquals("r1", resep["b1"]!!.id)
         assertTrue(d.syncDao().ambilSemua().any { it.entityId == "m1" })
+    }
+
+    @Test
+    fun e2UbahHargaBahanMenghitungUlangHppMenuDanMengantrekanSync() = runBlocking {
+        val d = siapkan()
+        val bb = BahanBakuRepository(d)
+        // Resep m1 = 20 gram b1. Harga b1 50 → 80: HPP 20 x 80 = 1.600.
+        val h = bb.simpanBahan(d.bahanBakuDao().ambil("b1")!!.copy(hargaPerSatuan = 80))
+        assertEquals(HasilSimpan.Berhasil, h)
+        assertEquals(1_600L, d.produkDao().ambil("m1")!!.hpp)
+        assertTrue(d.syncDao().ambilSemua().any { it.entityId == "m1" })
+    }
+
+    @Test
+    fun e2UbahNamaBahanTanpaUbahHargaTidakMenyentuhProduk() = runBlocking {
+        val d = siapkan()
+        val bb = BahanBakuRepository(d)
+        bb.simpanBahan(d.bahanBakuDao().ambil("b1")!!.copy(nama = "Ayam Fillet"))
+        assertEquals(1_000L, d.produkDao().ambil("m1")!!.hpp)
+        assertTrue(d.syncDao().ambilSemua().none { it.entityId == "m1" })
     }
 
     @Test

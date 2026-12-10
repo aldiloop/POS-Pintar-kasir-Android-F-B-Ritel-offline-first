@@ -18,6 +18,7 @@ import com.pospintar.app.util.hitungHargaRataRata
 import com.pospintar.app.util.hitungHppMenu
 import com.pospintar.app.util.BarisResep
 import com.pospintar.app.util.idBaru
+import com.pospintar.app.util.perluHitungUlangHpp
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.roundToLong
 
@@ -63,7 +64,11 @@ class BahanBakuRepository(
 
     suspend fun ambilResep(productId: String): List<ResepItem> = db.resepDao().ambilPerProduk(productId)
 
-    /** Simpan bahan baru atau ubah yang sudah ada (termasuk satuan beli + faktor konversi). */
+    /**
+     * Simpan bahan baru atau ubah yang sudah ada (termasuk satuan beli + faktor konversi).
+     * Bila harga per satuan berubah, HPP semua menu yang memakai bahan ini dihitung ulang
+     * (beserta antrean sync produk) dalam transaksi yang sama, seperti [beliBahan].
+     */
     suspend fun simpanBahan(bahan: BahanBaku): HasilSimpan {
         if (bahan.nama.isBlank()) return HasilSimpan.Ditolak(HasilSimpan.Alasan.NAMA_KOSONG)
         if (bahan.hargaPerSatuan < 0 || bahan.stok < 0 || bahan.stokMinimum < 0) {
@@ -73,14 +78,21 @@ class BahanBakuRepository(
             return HasilSimpan.Ditolak(HasilSimpan.Alasan.HARGA_TIDAK_VALID)
         }
         val t = jam.sekarang()
-        db.bahanBakuDao().upsert(
-            bahan.copy(
-                nama = bahan.nama.trim(), satuan = bahan.satuan.trim(),
-                satuanBeli = bahan.satuanBeli?.trim()?.ifEmpty { null },
-                faktorKonversi = bahan.faktorKonversi?.takeIf { it > 0 },
-                updatedAt = t, syncStatus = SyncStatus.PENDING,
-            )
+        val baru = bahan.copy(
+            nama = bahan.nama.trim(), satuan = bahan.satuan.trim(),
+            satuanBeli = bahan.satuanBeli?.trim()?.ifEmpty { null },
+            faktorKonversi = bahan.faktorKonversi?.takeIf { it > 0 },
+            updatedAt = t, syncStatus = SyncStatus.PENDING,
         )
+        db.withTransaction {
+            val lama = db.bahanBakuDao().ambil(bahan.id)
+            db.bahanBakuDao().upsert(baru)
+            if (perluHitungUlangHpp(lama, baru)) {
+                for (productId in db.resepDao().produkPemakaiBahan(bahan.id)) {
+                    perbaruiHppDariResep(productId)
+                }
+            }
+        }
         return HasilSimpan.Berhasil
     }
 

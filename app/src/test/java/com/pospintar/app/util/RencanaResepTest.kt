@@ -3,6 +3,7 @@ package com.pospintar.app.util
 import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.ResepItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -116,6 +117,22 @@ class RencanaResepTest {
         val lama = listOf(resep("r-a", "a", 1.0))
         val hasil = rencana(lama, mapOf("x" to 1.0), bahan("a"), bahan("x", aktif = false))
         assertEquals(AlasanTolakResep.BAHAN_NONAKTIF, ditolak(hasil).alasan)
+    }
+
+    @Test
+    fun `E2 harga per satuan berubah perlu hitung ulang HPP`() {
+        assertTrue(perluHitungUlangHpp(bahan("a"), bahan("a").copy(hargaPerSatuan = 12)))
+    }
+
+    @Test
+    fun `E2 harga sama atau hanya faktor konversi dan nama berubah tidak perlu hitung ulang`() {
+        assertFalse(perluHitungUlangHpp(bahan("a"), bahan("a")))
+        assertFalse(perluHitungUlangHpp(bahan("a"), bahan("a").copy(faktorKonversi = 1000.0, nama = "Ayam", stok = 5.0)))
+    }
+
+    @Test
+    fun `E2 bahan baru tidak perlu hitung ulang`() {
+        assertFalse(perluHitungUlangHpp(null, bahan("a")))
     }
 
     @Test
