@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.kasir
 
-import androidx.compose.material3.FilterChip
+import com.pospintar.app.ui.screens.KartuPos
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.material3.ModalBottomSheet
 import com.pospintar.app.util.NomorWhatsApp
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,7 +30,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
@@ -150,7 +151,7 @@ fun StrukScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
-            Card(Modifier.fillMaxWidth()) {
+            KartuPos(Modifier.fillMaxWidth()) {
                 // Struk di tengah kartu: di panel/tablet lebar kartu jauh di atas 32 kolom struk.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Text(
@@ -355,8 +356,8 @@ private fun SheetRetur(
         ) {
             Text(stringResource(R.string.retur_judul), style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !tukar, onClick = { tukar = false }, label = { Text(stringResource(R.string.retur_mode_uang)) })
-                FilterChip(selected = tukar, onClick = { tukar = true }, label = { Text(stringResource(R.string.retur_mode_tukar)) })
+                ChipPilihan(selected = !tukar, onClick = { tukar = false }, label = { Text(stringResource(R.string.retur_mode_uang)) })
+                ChipPilihan(selected = tukar, onClick = { tukar = true }, label = { Text(stringResource(R.string.retur_mode_tukar)) })
             }
             Text(
                 stringResource(if (tukar) R.string.retur_mode_tukar_ket else R.string.retur_mode_uang_ket),
@@ -385,9 +386,9 @@ private fun SheetRetur(
             Text(stringResource(R.string.alasan), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ALASAN_RETUR.forEach { a ->
-                    FilterChip(selected = alasanPilih == a, onClick = { alasanPilih = a }, label = { Text(stringResource(a)) })
+                    ChipPilihan(selected = alasanPilih == a, onClick = { alasanPilih = a }, label = { Text(stringResource(a)) })
                 }
-                FilterChip(selected = alasanPilih == null, onClick = { alasanPilih = null }, label = { Text(stringResource(R.string.retur_alasan_lain)) })
+                ChipPilihan(selected = alasanPilih == null, onClick = { alasanPilih = null }, label = { Text(stringResource(R.string.retur_alasan_lain)) })
             }
             if (alasanPilih == null) {
                 OutlinedTextField(
@@ -455,10 +456,10 @@ fun RiwayatScreen(
                 ) {
                     items(daftar, key = { it.id }) { o ->
                         val dipilih = duaPanel && o.id == terpilih
-                        Card(
+                        KartuPos(
                             Modifier.fillMaxWidth().clickable { if (duaPanel) terpilih = o.id else onBuka(o.id) },
                             colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                            else CardDefaults.cardColors(),
+                            else KartuPosDefaults.warna(),
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {

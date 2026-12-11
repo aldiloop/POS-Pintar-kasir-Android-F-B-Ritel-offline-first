@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.inventori
 
 import kotlinx.coroutines.launch
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.data.ModeUsaha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +25,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.ColumnScope
 import com.pospintar.app.ui.adaptif.DaftarDetail
@@ -222,13 +223,13 @@ fun ProdukScreen(
                             items(produk, key = { it.id }) { p ->
                                 var menuBuka by remember { mutableStateOf(false) }
                                 val menipis = p.lacakStok && p.stok <= p.stokMinimum
-                                Card(
+                                KartuPos(
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = { tambahBaru = false; editProduk = p },
                                     colors = if (duaPanel && editProduk?.id == p.id) {
                                         CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                                     } else {
-                                        CardDefaults.cardColors()
+                                        KartuPosDefaults.warna()
                                     },
                                 ) {
                                     Row(
@@ -368,7 +369,7 @@ fun ProdukScreen(
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(kategori, key = { it.id }) { k ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             Modifier.padding(12.dp).fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -403,7 +404,7 @@ fun ProdukScreen(
                             }
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(menipis, key = { it.id }) { p ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 48.dp),
                                             verticalAlignment = Alignment.CenterVertically,

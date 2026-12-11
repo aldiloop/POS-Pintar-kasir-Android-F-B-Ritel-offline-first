@@ -1,6 +1,9 @@
 package com.pospintar.app.ui.screens.toko
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,7 +111,7 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
     ) { padding ->
         val isiDaftar: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
-                Card(Modifier.fillMaxWidth().padding(12.dp)) {
+                KartuPos(Modifier.fillMaxWidth().padding(12.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text(stringResource(R.string.piutang_uang_di_luar), style = MaterialTheme.typography.bodyMedium)
                         Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineSmall)
@@ -194,9 +195,9 @@ private fun KartuPiutang(
     onPilih: (() -> Unit)? = null,
 ) {
     val lewat = b.sisaHutang > 0 && b.jatuhTempo != null && b.jatuhTempo < System.currentTimeMillis()
-    Card(
+    KartuPos(
         Modifier.fillMaxWidth().then(if (onPilih != null) Modifier.clickable(onClick = onPilih) else Modifier),
-        colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+        colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else KartuPosDefaults.warna(),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,8 +270,8 @@ private fun ColumnScope.IsiCicilan(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { jumlah = b.sisaHutang.toString() }) { Text(stringResource(R.string.piutang_lunasi)) }
-            FilterChip(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
-            FilterChip(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
+            ChipPilihan(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
+            ChipPilihan(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
         }
         OutlinedTextField(
             value = catatan,

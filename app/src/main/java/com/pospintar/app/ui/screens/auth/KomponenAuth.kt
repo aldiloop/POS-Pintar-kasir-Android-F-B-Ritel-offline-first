@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.auth
 
 import android.app.Activity
+import com.pospintar.app.ui.screens.KartuPos
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -24,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -242,7 +242,7 @@ fun SimpanKodePemulihan(
     val judulBagikan = stringResource(R.string.kode_pemulihan_bagikan_judul)
     val teksBagikan = kode?.let { stringResource(R.string.kode_pemulihan_teks_bagikan, it) }
 
-    Card(
+    KartuPos(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {

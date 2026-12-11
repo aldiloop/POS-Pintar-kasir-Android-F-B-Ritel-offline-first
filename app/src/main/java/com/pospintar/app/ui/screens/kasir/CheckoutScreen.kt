@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.activity.compose.BackHandler
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -137,14 +137,14 @@ fun CheckoutScreen(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (m in MetodeBayar.entries) {
                     if (m !in metodeAktif) continue
-                    FilterChip(
+                    ChipPilihan(
                         selected = !kasbon && metode == m,
                         onClick = { vm.pilihMetode(m) },
                         label = { Text(stringResource(metodeLabel(m))) },
                     )
                 }
                 // Kasbon/Piutang (R47-AC1): opsi terpisah dari MetodeBayar.
-                FilterChip(
+                ChipPilihan(
                     selected = kasbon,
                     onClick = vm::pilihKasbon,
                     label = { Text(stringResource(R.string.kasbon_opsi)) },
@@ -314,9 +314,9 @@ private fun PanelKasbon(
     Text(stringResource(R.string.kasbon_jatuh_tempo), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(7, 14, 30).forEach { h ->
-            FilterChip(selected = hariTempo == h, onClick = { onHariTempo(h) }, label = { Text(stringResource(R.string.kasbon_hari, h)) })
+            ChipPilihan(selected = hariTempo == h, onClick = { onHariTempo(h) }, label = { Text(stringResource(R.string.kasbon_hari, h)) })
         }
-        FilterChip(selected = hariTempo == null, onClick = { onHariTempo(null) }, label = { Text(stringResource(R.string.kasbon_tanpa_tempo)) })
+        ChipPilihan(selected = hariTempo == null, onClick = { onHariTempo(null) }, label = { Text(stringResource(R.string.kasbon_tanpa_tempo)) })
     }
 }
 
@@ -344,7 +344,7 @@ private fun SheetSplitBayar(
         BarisRingkas(stringResource(R.string.checkout_sisa), RupiahFormatter.format(sisa), tebal = true)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             metodeNonTunai.forEach { m ->
-                FilterChip(selected = metode == m, onClick = { metode = m }, label = { Text(stringResource(metodeLabel(m))) })
+                ChipPilihan(selected = metode == m, onClick = { metode = m }, label = { Text(stringResource(metodeLabel(m))) })
             }
         }
         OutlinedTextField(

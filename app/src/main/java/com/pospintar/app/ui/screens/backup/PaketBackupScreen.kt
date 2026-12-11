@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.backup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,7 +53,7 @@ fun PaketBackupScreen(
         s.mintaLokasi?.let { vm.lokasiDitangani(); simpan.launch(it) }
     }
     KerangkaLayar(stringResource(R.string.paket_judul), onKembali) {
-        Card(Modifier.fillMaxWidth()) {
+        KartuPos(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.paket_isi_judul), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.paket_isi), style = MaterialTheme.typography.bodyMedium)

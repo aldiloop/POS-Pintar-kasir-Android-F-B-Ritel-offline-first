@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.inventori
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -80,7 +80,7 @@ fun ImporProdukScreen(
             }
 
             s.tersimpan?.let { n ->
-                Card(Modifier.fillMaxWidth()) {
+                KartuPos(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.impor_selesai, n), style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(onClick = vm::ulang, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -108,7 +108,7 @@ fun ImporProdukScreen(
 @Composable
 private fun PratinjauImpor(p: HasilValidasiImpor, sedangProses: Boolean, onSimpan: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(Modifier.fillMaxWidth()) {
+        KartuPos(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.impor_ringkas_valid, p.valid.size), style = MaterialTheme.typography.titleMedium)
                 Text(

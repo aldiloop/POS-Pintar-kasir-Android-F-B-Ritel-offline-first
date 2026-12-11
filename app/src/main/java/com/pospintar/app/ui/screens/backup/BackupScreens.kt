@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.backup
 
 import android.Manifest
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
@@ -15,9 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -126,7 +126,7 @@ fun BackupScreen(
     }
 
     KerangkaLayar(stringResource(R.string.backup_judul), onKembali) {
-        Card(Modifier.fillMaxWidth()) {
+        KartuPos(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     terakhir?.let { stringResource(R.string.backup_terakhir, TanggalFormatter.tanggalJam(it)) }
@@ -254,7 +254,7 @@ private fun BagianPengingat(
         Text(stringResource(R.string.pengingat_hari_label), style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AturanPengingat.PILIHAN_HARI.forEach { h ->
-                FilterChip(
+                ChipPilihan(
                     selected = aturan.hari == h,
                     onClick = { onHari(h) },
                     label = { Text(stringResource(R.string.pengingat_hari_opsi, h)) },
@@ -539,7 +539,7 @@ private fun LangkahKonfirmasi(
     val tanggal = dibuatPada?.let { TanggalFormatter.tanggalJam(it) } ?: "-"
     KartuRingkasan(stringResource(R.string.pulihkan_ringkasan_backup, tanggal), backup, R.string.pulihkan_tidak_terbaca)
     KartuRingkasan(stringResource(R.string.pulihkan_ringkasan_saat_ini), saatIni, R.string.pulihkan_data_saat_ini_terkunci)
-    Card(
+    KartuPos(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,

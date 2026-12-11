@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.kasir
 
 import com.pospintar.app.util.PenyanggaHid
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.ui.adaptif.LocalUkuranLayar
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -47,9 +49,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -185,14 +185,14 @@ fun KatalogKasir(
         ) {
             item(key = "item_cepat") { ChipItemCepat(onClick = { dialogItemCepat = true }) }
             item(key = "semua") {
-                FilterChip(
+                ChipPilihan(
                     selected = terpilih == null,
                     onClick = { katalog.pilihKategori(null) },
                     label = { Text(stringResource(R.string.kasir_kategori_semua)) },
                 )
             }
             items(kategori, key = { it.id }) { k ->
-                FilterChip(
+                ChipPilihan(
                     selected = terpilih == k.id,
                     onClick = { katalog.pilihKategori(k.id) },
                     label = { Text(k.nama) },
@@ -282,7 +282,7 @@ private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit, onTamba
     // pesan sisa stok (R7-AC4) atau "Izinkan stok minus" berlaku.
     val habis = p.lacakStok && p.stok <= 0
     val deskripsi = stringResource(R.string.kasir_tambah_produk, p.nama)
-    Card(
+    KartuPos(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 96.dp)
@@ -354,7 +354,7 @@ private fun BilahKeranjang(jumlah: Int, total: Long, onKeranjang: () -> Unit) {
 /** Kartu warna peringatan kecil, dipakai beberapa layar kasir. */
 @Composable
 internal fun KartuInfo(teks: String, galat: Boolean = false, modifier: Modifier = Modifier) {
-    Card(
+    KartuPos(
         colors = CardDefaults.cardColors(
             containerColor = if (galat) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
         ),

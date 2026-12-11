@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.hpp
 
 import androidx.compose.foundation.Canvas
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -90,7 +90,7 @@ internal fun <T> BarisChip(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         pilihan.forEach { p ->
-            FilterChip(
+            ChipPilihan(
                 selected = p == terpilih,
                 onClick = { onPilih(p) },
                 label = { Text(label(p)) },
@@ -119,13 +119,13 @@ internal fun PilihSatuan(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             pilihan.forEach { s ->
-                FilterChip(
+                ChipPilihan(
                     selected = !ketikSendiri && s.equals(nilai.trim(), ignoreCase = true),
                     onClick = { pilihLainnya = false; onUbah(s) },
                     label = { Text(s) },
                 )
             }
-            FilterChip(
+            ChipPilihan(
                 selected = ketikSendiri,
                 onClick = { pilihLainnya = true; if (diDaftar) onUbah("") },
                 label = { Text(stringResource(R.string.bahan_satuan_lain)) },
