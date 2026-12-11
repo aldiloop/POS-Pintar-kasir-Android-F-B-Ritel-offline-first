@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Peran
+import com.pospintar.app.util.Aktivasi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -34,6 +35,13 @@ class NavigasiViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Pengguna yang sedang login (nama + peran untuk lembar Akun di bottom nav). */
     val sesiAktif: StateFlow<com.pospintar.app.ui.navigation.Sesi?> = sesi.sesi
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Status masa berlaku aktivasi (prod); null = belum dihitung. Demo selalu TidakPerlu.
+     * Dipakai banner H-7/tenggang dan blokir layar penjualan baru.
+     */
+    val statusMasa: StateFlow<Aktivasi.StatusMasa?> = container.penjagaAktivasi.status
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun kunci() = sesi.kunciSekarang()

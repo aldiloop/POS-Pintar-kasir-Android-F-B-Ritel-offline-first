@@ -30,6 +30,7 @@ import com.pospintar.app.ui.screens.database.DatabaseTerkunciScreen
 import com.pospintar.app.ui.theme.PosPintarTheme
 import com.pospintar.app.ui.viewmodel.StartupViewModel
 import com.pospintar.app.ui.viewmodel.StatusAwal
+import kotlinx.coroutines.launch
 
 /**
  * Satu-satunya Activity (T2.3). Seluruh UI Compose (R1-AC2).
@@ -126,5 +127,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         container.sessionManager.periksaTimeout()
+        // Masa aktivasi (prod): catat jam tertinggi; galat diabaikan di dalamnya.
+        container.appScope.launch { container.penjagaAktivasi.catatWaktuTertinggi() }
     }
 }

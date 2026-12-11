@@ -10,7 +10,16 @@ import kotlinx.coroutines.flow.StateFlow
  * pemulihan). Rute lain dicek terhadap matriks [RoleGuard] (R25-AC2) saat dibuka, termasuk saat
  * dibuka langsung lewat navigasi (R25-AC3).
  */
-enum class Rute(val path: String, val izin: Permission?) {
+enum class Rute(
+    val path: String,
+    val izin: Permission?,
+    /**
+     * Rute yang membuat PENJUALAN BARU. Saat masa aktivasi prod habis atau jam HP mundur,
+     * rute ini diganti layar penjelasan (lihat PosNavHost). Rute lain (laporan, backup,
+     * riwayat/struk, shift, piutang, QRIS yang sedang berjalan) tetap bisa dibuka.
+     */
+    val penjualanBaru: Boolean = false,
+) {
     /** Kode aktivasi (hanya flavor prod, sebelum onboarding/login). */
     AKTIVASI("aktivasi", null),
     ONBOARDING("onboarding", null),
@@ -25,11 +34,11 @@ enum class Rute(val path: String, val izin: Permission?) {
     KEAMANAN_AKUN("pengaturan/keamanan", Permission.KODE_PEMULIHAN),
     GANTI_PIN("akun/ganti-pin", Permission.GANTI_PIN_SENDIRI),
     // --- Kasir (T6–T9A) ---
-    KASIR("kasir", Permission.TRANSAKSI),
-    KERANJANG("kasir/keranjang", Permission.TRANSAKSI),
-    DITAHAN("kasir/ditahan", Permission.TRANSAKSI),
-    SCAN("kasir/scan", Permission.TRANSAKSI),
-    CHECKOUT("kasir/checkout?orderId={orderId}", Permission.TRANSAKSI),
+    KASIR("kasir", Permission.TRANSAKSI, penjualanBaru = true),
+    KERANJANG("kasir/keranjang", Permission.TRANSAKSI, penjualanBaru = true),
+    DITAHAN("kasir/ditahan", Permission.TRANSAKSI, penjualanBaru = true),
+    SCAN("kasir/scan", Permission.TRANSAKSI, penjualanBaru = true),
+    CHECKOUT("kasir/checkout?orderId={orderId}", Permission.TRANSAKSI, penjualanBaru = true),
     /** Struk/detail transaksi. Argumen: orderId (path), salinan & baru (query, Boolean). */
     STRUK("kasir/struk/{orderId}?salinan={salinan}&baru={baru}", Permission.TRANSAKSI),
     RIWAYAT("kasir/riwayat", Permission.CETAK_STRUK),
@@ -40,9 +49,9 @@ enum class Rute(val path: String, val izin: Permission?) {
     SINKRONISASI("pengaturan/sinkronisasi", Permission.PENGATURAN_SINKRONISASI),
     // --- Meja F&B (T11–T12) ---
     /** Bill meja F&B. Argumen: tableId (path). */
-    MEJA("meja/{tableId}", Permission.TRANSAKSI),
+    MEJA("meja/{tableId}", Permission.TRANSAKSI, penjualanBaru = true),
     /** Daftar meja F&B (pengganti grid meja di Beranda yang dihapus). */
-    MEJA_DAFTAR("daftar-meja", Permission.TRANSAKSI),
+    MEJA_DAFTAR("daftar-meja", Permission.TRANSAKSI, penjualanBaru = true),
     /** Kelola meja (CRUD). Owner/Manager. */
     MEJA_KELOLA("pengaturan/meja", Permission.KELOLA_MEJA),
     // --- Pembayaran (T13–T13A) ---
@@ -86,6 +95,8 @@ enum class Rute(val path: String, val izin: Permission?) {
     /** Bantuan: tutorial, WhatsApp support, changelog (R49-AC4). Semua peran. */
     BANTUAN("pengaturan/bantuan", Permission.GANTI_PIN_SENDIRI),
     CHANGELOG("pengaturan/bantuan/apa-yang-baru", Permission.GANTI_PIN_SENDIRI),
+    /** Status + perpanjang kode aktivasi (hanya prod). Semua peran boleh memasukkan kode. */
+    PERPANJANG_AKTIVASI("pengaturan/aktivasi", Permission.GANTI_PIN_SENDIRI),
     ;
 
     /** Boleh dibuka oleh [peran]? Rute terlindungi tanpa sesi selalu ditolak. */

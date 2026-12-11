@@ -72,16 +72,25 @@ private enum class StatusKamera { TERTUTUP, TERBUKA, PERLU_RASIONAL, DITOLAK, TI
  * diketik, ditempel dari WhatsApp, dipindai dari QR dengan kamera, atau dibaca dari gambar
  * QR (misalnya screenshot). Setelah berhasil, status aktif disimpan di DataStore, jadi buka
  * berikutnya langsung masuk. Bila data aplikasi dihapus, aktivasi diulang dengan kode yang
- * sama (Device ID tidak berubah).
+ * sama (Device ID tidak berubah) selama masa berlakunya belum lewat.
+ *
+ * [perpanjang] = true: dibuka dari Pengaturan/Akun untuk melihat status masa berlaku dan
+ * memasukkan kode baru. Setelah kode diterima layar tetap terbuka dan menampilkan masa
+ * berlaku baru; [onSelesai] dipanggil lewat tombol Selesai/Kembali.
  */
 @Composable
 fun AktivasiScreen(
     onSelesai: () -> Unit,
+    perpanjang: Boolean = false,
     vm: AktivasiViewModel = viewModel(factory = AktivasiViewModel.Factory),
 ) {
     val kode by vm.kode.collectAsStateWithLifecycle()
     val hasil by vm.hasil.collectAsStateWithLifecycle()
     val memproses by vm.memproses.collectAsStateWithLifecycle()
+    val statusMasa by vm.statusMasa.collectAsStateWithLifecycle()
+    val diterima by vm.diterima.collectAsStateWithLifecycle()
+    // Aktivasi pertama: lanjut ke alur berikutnya. Perpanjang: tetap di layar, tampilkan hasil.
+    val setelahBerhasil: () -> Unit = if (perpanjang) ({}) else onSelesai
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -96,7 +105,7 @@ fun AktivasiScreen(
 
     fun pakaiKode(teks: String) {
         pesanInput = null
-        vm.isiKode(teks, langsungAktifkan = true, onBerhasil = onSelesai)
+        vm.isiKode(teks, langsungAktifkan = true, onBerhasil = setelahBerhasil)
     }
 
     val izinKamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -151,17 +160,38 @@ fun AktivasiScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = stringResource(R.string.aktivasi_judul),
+            text = stringResource(if (perpanjang) R.string.perpanjang_aktivasi_menu else R.string.aktivasi_judul),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = stringResource(R.string.aktivasi_penjelasan),
+            text = stringResource(if (perpanjang) R.string.aktivasi_perpanjang_penjelasan else R.string.aktivasi_penjelasan),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
+        if (perpanjang) {
+            statusMasa?.let { teksStatusMasa(it) }?.let { teks ->
+                Spacer(Modifier.height(16.dp))
+                val bermasalah = statusMasa is Aktivasi.StatusMasa.Habis ||
+                    statusMasa is Aktivasi.StatusMasa.JamMundur ||
+                    statusMasa is Aktivasi.StatusMasa.Tenggang
+                KartuInfo(teks, galat = bermasalah)
+            }
+            diterima?.let { isi ->
+                Spacer(Modifier.height(12.dp))
+                KartuInfo(
+                    isi.berlakuSampaiHari?.let {
+                        stringResource(R.string.aktivasi_perpanjang_berhasil_sampai, tanggalHari(it))
+                    } ?: stringResource(R.string.aktivasi_perpanjang_berhasil_selamanya),
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onSelesai, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.selesai))
+                }
+            }
+        }
         if (!vm.kunciTersedia) {
             Spacer(Modifier.height(16.dp))
             KartuInfo(stringResource(R.string.aktivasi_kunci_belum_ada), galat = true)
@@ -306,7 +336,7 @@ fun AktivasiScreen(
         }
 
         Spacer(Modifier.height(16.dp))
-        val pesanGalat = hasil?.let { pesanHasil(it) }
+        val pesanGalat = hasil?.let { pesanHasil(it, statusMasa) }
         OutlinedTextField(
             value = kode,
             onValueChange = {
@@ -321,7 +351,7 @@ fun AktivasiScreen(
             maxLines = 6,
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             isError = pesanGalat != null,
-            supportingText = pesanGalat?.let { res -> { Text(stringResource(res)) } },
+            supportingText = pesanGalat?.let { teks -> { Text(teks) } },
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 keyboardType = KeyboardType.Text,
@@ -333,7 +363,7 @@ fun AktivasiScreen(
         Button(
             onClick = {
                 pesanInput = null
-                vm.aktifkan(onSelesai)
+                vm.aktifkan(setelahBerhasil)
             },
             enabled = !memproses && !membacaGambar && bisaAktivasi && kode.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -355,12 +385,48 @@ fun AktivasiScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (perpanjang) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onSelesai,
+                enabled = !memproses,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.kembali))
+            }
+        }
     }
 }
 
-/** Pesan galat untuk tiap hasil pemeriksaan; null untuk [Aktivasi.HasilPeriksa.BERHASIL]. */
+/**
+ * Pesan galat untuk tiap hasil pemeriksaan; null untuk [Aktivasi.HasilPeriksa.BERHASIL].
+ * [Aktivasi.HasilPeriksa.LEBIH_PENDEK] menyebut tanggal berakhir yang sedang aktif.
+ */
+@Composable
+private fun pesanHasil(hasil: Aktivasi.HasilPeriksa, status: Aktivasi.StatusMasa?): String? {
+    if (hasil == Aktivasi.HasilPeriksa.LEBIH_PENDEK) {
+        val sampai = berlakuSampai(status)
+        return if (sampai == null) {
+            stringResource(R.string.aktivasi_galat_lebih_pendek_selamanya)
+        } else {
+            stringResource(R.string.aktivasi_galat_lebih_pendek, tanggalHari(sampai))
+        }
+    }
+    return idPesanHasil(hasil)?.let { stringResource(it) }
+}
+
+/** Hari terakhir masa berlaku yang sedang aktif; null = selamanya / tidak diketahui. */
+private fun berlakuSampai(status: Aktivasi.StatusMasa?): Long? = when (status) {
+    is Aktivasi.StatusMasa.Aktif -> status.berlakuSampaiHari
+    is Aktivasi.StatusMasa.Peringatan -> status.berlakuSampaiHari
+    is Aktivasi.StatusMasa.Tenggang -> status.berlakuSampaiHari
+    is Aktivasi.StatusMasa.Habis -> status.berlakuSampaiHari
+    is Aktivasi.StatusMasa.JamMundur -> status.berlakuSampaiHari
+    else -> null
+}
+
 @StringRes
-private fun pesanHasil(hasil: Aktivasi.HasilPeriksa): Int? = when (hasil) {
+private fun idPesanHasil(hasil: Aktivasi.HasilPeriksa): Int? = when (hasil) {
     Aktivasi.HasilPeriksa.BERHASIL -> null
     Aktivasi.HasilPeriksa.KOSONG -> R.string.aktivasi_galat_kosong
     Aktivasi.HasilPeriksa.KODE_LAMA -> R.string.aktivasi_galat_kode_lama

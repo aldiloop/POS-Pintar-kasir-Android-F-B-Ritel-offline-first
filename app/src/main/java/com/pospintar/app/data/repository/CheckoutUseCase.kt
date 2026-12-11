@@ -59,6 +59,11 @@ sealed interface HasilCheckout {
      * kenaikan (lihat parameter `tunaiPenutupId` pada [CheckoutUseCase.tandaiLunas]).
      */
     data class TotalBerubah(val totalBaru: Long, val sisa: Long, val kembalianDipakai: Long = 0) : HasilCheckout
+    /**
+     * Masa aktivasi APK prod sudah habis (atau jam HP mundur): penjualan baru ditolak
+     * SEBELUM ada data yang berubah. Order tetap OPEN tanpa Payment.
+     */
+    data object MasaAktivasiHabis : HasilCheckout
 }
 
 sealed interface HasilVoidRetur {
@@ -114,6 +119,12 @@ class CheckoutUseCase(
     private val kalkulatorTransaksi: KalkulatorTransaksi? = null,
     /** "Buka shift otomatis saat transaksi pertama" (R26-AC7); default mati untuk test/worker lama. */
     private val bukaShiftOtomatis: suspend () -> Boolean = { false },
+    /**
+     * Masa aktivasi masih memperbolehkan penjualan baru (hanya dipakai [bayarTunai]).
+     * [tandaiLunas] sengaja TIDAK dijaga: konfirmasi uang gateway/QRIS yang sudah diterima
+     * harus selalu tercatat. Default true untuk test dan flavor demo.
+     */
+    private val bolehPenjualanBaru: suspend () -> Boolean = { true },
 ) {
     /**
      * Shift terbuka kasir; bila belum ada dan [bukaShiftOtomatis] aktif, shift dibuka di transaksi
@@ -147,6 +158,17 @@ class CheckoutUseCase(
      * dan entri SyncQueue untuk semua record yang berubah (R9-AC2).
      */
     suspend fun bayarTunai(
+        orderId: String,
+        kasirId: String,
+        uangDiterima: Long,
+        izinkanStokMinus: Boolean,
+    ): HasilCheckout {
+        // Diperiksa di luar transaksi DB dan sebelum apa pun ditulis.
+        if (!bolehPenjualanBaru()) return HasilCheckout.MasaAktivasiHabis
+        return bayarTunaiTerjaga(orderId, kasirId, uangDiterima, izinkanStokMinus)
+    }
+
+    private suspend fun bayarTunaiTerjaga(
         orderId: String,
         kasirId: String,
         uangDiterima: Long,

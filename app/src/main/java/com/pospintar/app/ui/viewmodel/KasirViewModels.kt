@@ -712,6 +712,7 @@ class CheckoutViewModel(
                     HasilCheckout.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
                     HasilCheckout.TidakDitemukan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_tidak_ditemukan))
                     is HasilCheckout.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa)
+                    HasilCheckout.MasaAktivasiHabis -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_masa_aktivasi_habis))
                     null -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }

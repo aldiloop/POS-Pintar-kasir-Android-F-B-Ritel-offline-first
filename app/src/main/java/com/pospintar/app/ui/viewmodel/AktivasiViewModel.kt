@@ -9,9 +9,11 @@ import com.pospintar.app.BuildConfig
 import com.pospintar.app.util.Aktivasi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,7 +27,11 @@ import kotlinx.coroutines.withContext
  * Device ID diambil dari `Settings.Secure.ANDROID_ID`, unik per HP (berubah bila factory
  * reset, dan berbeda tiap aplikasi yang ditandatangani beda). Karena itu status aktif juga
  * menyimpan Device ID yang dipakai saat aktivasi, supaya setelah data aplikasi dihapus
- * aktivasi bisa diulang dengan kode yang sama.
+ * aktivasi bisa diulang dengan kode yang sama (selama masa berlakunya belum lewat).
+ *
+ * Kode membawa masa berlaku. Kode baru diterima menurut [Aktivasi.bolehGanti]: kode yang
+ * sudah lewat ditolak, dan pada HP yang sudah aktif kode yang lebih pendek ditolak.
+ * Layar yang sama dipakai untuk perpanjangan dari Pengaturan/Akun.
  */
 class AktivasiViewModel(
     private val container: AppContainer,
@@ -50,6 +56,14 @@ class AktivasiViewModel(
     private val _memproses = MutableStateFlow(false)
     val memproses: StateFlow<Boolean> = _memproses.asStateFlow()
 
+    /** Isi kode yang terakhir diterima (untuk pesan berhasil di layar perpanjang). */
+    private val _diterima = MutableStateFlow<Aktivasi.IsiKode?>(null)
+    val diterima: StateFlow<Aktivasi.IsiKode?> = _diterima.asStateFlow()
+
+    /** Status masa berlaku saat ini (null = belum dihitung). */
+    val statusMasa: StateFlow<Aktivasi.StatusMasa?> = container.penjagaAktivasi.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** true bila status aktif tersimpan dan Device ID-nya sama dengan HP ini. */
     suspend fun sudahAktif(): Boolean {
         val settings = container.settingsStore
@@ -67,6 +81,7 @@ class AktivasiViewModel(
         // Batas 400 hanya penjaga panjang input.
         _kode.value = baru.uppercase().take(BATAS_PANJANG_INPUT)
         _hasil.value = null
+        _diterima.value = null
     }
 
     /**
@@ -80,7 +95,8 @@ class AktivasiViewModel(
     }
 
     /**
-     * Periksa kode; bila benar, simpan status aktif lalu panggil [onBerhasil].
+     * Periksa kode (tanda tangan, lalu aturan masa berlaku [Aktivasi.bolehGanti]); bila
+     * diterima, simpan status aktif + masa berlaku dalam satu langkah lalu panggil [onBerhasil].
      * Kode yang salah mengisi [hasil] dengan alasannya (tidak ada batas percobaan:
      * kode adalah tanda tangan ECDSA yang hanya bisa dibuat dengan kunci privat pemilik).
      */
@@ -91,15 +107,38 @@ class AktivasiViewModel(
             try {
                 val kodeDiperiksa = _kode.value
                 // Pemeriksaan tanda tangan dijalankan di luar main thread.
-                val hasilPeriksa = withContext(Dispatchers.Default) {
-                    Aktivasi.periksa(deviceId, BuildConfig.AKTIVASI_KUNCI_PUBLIK, kodeDiperiksa)
+                val baca = withContext(Dispatchers.Default) {
+                    Aktivasi.bacaKode(deviceId, BuildConfig.AKTIVASI_KUNCI_PUBLIK, kodeDiperiksa)
                 }
-                if (hasilPeriksa != Aktivasi.HasilPeriksa.BERHASIL) {
-                    _hasil.value = hasilPeriksa
+                val isi = baca.isi
+                if (baca.hasil != Aktivasi.HasilPeriksa.BERHASIL || isi == null) {
+                    _hasil.value = baca.hasil
+                    return@launch
+                }
+                val settings = container.settingsStore
+                val penjaga = container.penjagaAktivasi
+                val tersimpan = settings.dataMasaAktivasi.first()
+                val aktif = sudahAktif()
+                val aturan = Aktivasi.bolehGanti(
+                    // Data lama tanpa masa berlaku (atau selamanya) = null.
+                    berlakuLama = if (aktif) tersimpan.berlakuSampaiHari else null,
+                    sudahAktif = aktif,
+                    berlakuBaru = isi.berlakuSampaiHari,
+                    hariIni = penjaga.hariIni(),
+                )
+                if (aturan != Aktivasi.HasilPeriksa.BERHASIL) {
+                    _hasil.value = aturan
                     return@launch
                 }
                 _hasil.value = null
-                container.settingsStore.setAktivasi(deviceId)
+                settings.setAktivasi(
+                    deviceId = deviceId,
+                    terbitHari = isi.terbitHari,
+                    berlakuSampaiHari = isi.berlakuSampaiHari,
+                    kode = Aktivasi.normalisasiKode(kodeDiperiksa),
+                    waktuTertinggiMs = Aktivasi.waktuTertinggiSetelahKodeBaru(penjaga.sekarangMs(), isi.terbitHari),
+                )
+                _diterima.value = isi
                 onBerhasil()
             } finally {
                 _memproses.value = false
