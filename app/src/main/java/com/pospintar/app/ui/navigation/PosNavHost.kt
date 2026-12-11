@@ -538,7 +538,9 @@ private val LocalMasaAktivasi = compositionLocalOf { KeadaanMasaAktivasi(null) {
  * Mendaftarkan rute dengan pemeriksaan [Rute.boleh] sebelum isi layar dirender. Tanpa sesi →
  * kembali ke login; peran tidak berhak → layar "Akses ditolak". Rute [Rute.penjualanBaru]
  * diganti layar penjelasan bila masa aktivasi prod habis atau jam HP mundur (data tidak
- * dikunci: rute lain tetap terbuka). CheckoutUseCase.bayarTunai juga menolak di sisi domain.
+ * dikunci: rute lain tetap terbuka). Selama status prod belum terbaca, rute itu menampilkan
+ * layar memuat. Sisi domain juga menolak: CheckoutUseCase.bayarTunai dan jalur mulai bayar di
+ * PaymentUseCase (kasbon, tunai sebagian, buat QRIS, manual kartu/e-wallet).
  */
 private fun NavGraphBuilder.composableTerjaga(
     rute: Rute,
@@ -562,10 +564,12 @@ private fun NavGraphBuilder.composableTerjaga(
             else -> {
                 val masa = LocalMasaAktivasi.current
                 val status = masa.status
-                if (rute.penjualanBaru && status != null && !Aktivasi.bolehPenjualan(status)) {
-                    LayarPenjualanDiblokir(status, masa.onPerpanjang)
-                } else {
-                    isi(backStack)
+                when {
+                    !rute.penjualanBaru -> isi(backStack)
+                    // Status belum terbaca (prod, sesaat setelah buka): tunggu, jangan buka dulu.
+                    status == null -> LayarMemuat()
+                    !Aktivasi.bolehPenjualan(status) -> LayarPenjualanDiblokir(status, masa.onPerpanjang)
+                    else -> isi(backStack)
                 }
             }
         }

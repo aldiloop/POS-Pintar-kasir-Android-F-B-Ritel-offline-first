@@ -42,7 +42,7 @@ class NavigasiViewModel(private val container: AppContainer) : ViewModel() {
      * Dipakai banner H-7/tenggang dan blokir layar penjualan baru.
      */
     val statusMasa: StateFlow<Aktivasi.StatusMasa?> = container.penjagaAktivasi.status
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), container.penjagaAktivasi.statusAwal)
 
     fun kunci() = sesi.kunciSekarang()
 

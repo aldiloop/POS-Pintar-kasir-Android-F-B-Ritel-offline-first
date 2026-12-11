@@ -120,12 +120,16 @@ class CheckoutUseCase(
     /** "Buka shift otomatis saat transaksi pertama" (R26-AC7); default mati untuk test/worker lama. */
     private val bukaShiftOtomatis: suspend () -> Boolean = { false },
     /**
-     * Masa aktivasi masih memperbolehkan penjualan baru (hanya dipakai [bayarTunai]).
+     * Masa aktivasi masih memperbolehkan penjualan baru (dipakai [bayarTunai] dan, lewat
+     * [penjualanBaruDiizinkan], jalur mulai bayar di PaymentUseCase).
      * [tandaiLunas] sengaja TIDAK dijaga: konfirmasi uang gateway/QRIS yang sudah diterima
      * harus selalu tercatat. Default true untuk test dan flavor demo.
      */
     private val bolehPenjualanBaru: suspend () -> Boolean = { true },
 ) {
+    /** Masa aktivasi masih memperbolehkan penjualan baru? (Demo dan test: selalu true.) */
+    suspend fun penjualanBaruDiizinkan(): Boolean = bolehPenjualanBaru()
+
     /**
      * Shift terbuka kasir; bila belum ada dan [bukaShiftOtomatis] aktif, shift dibuka di transaksi
      * yang sama (R26-AC7). Modal awal = kas akhir tercatat shift terakhir outlet (0 bila belum ada);

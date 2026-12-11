@@ -154,12 +154,21 @@ perlu aktivasi.
   1 hari**, atau tanggal HP lebih awal dari tanggal kode dibuat, statusnya menjadi
   **"Jam HP mundur"** dan penjualan baru diblokir sampai jam diperbaiki.
 - Bila jam HP pernah dimajukan jauh lalu dikembalikan, HP itu juga terbaca "jam mundur".
-  Pemilik cukup membuat kode baru: kode baru menyetel ulang catatan jam tertinggi.
-- Batasan yang tidak bisa dicegah penuh tanpa server: pengguna yang menghapus data
-  aplikasi (semua transaksinya ikut hilang) lalu memundurkan jam, atau yang tidak pernah
-  membuka aplikasi saat jam benar, masih bisa sebagian menghindari batas ini. Kode tetap
-  tidak bisa dipakai di HP lain dan tidak bisa melewati tanggal terakhirnya bila jam HP
-  benar.
+  Pemilik cukup membuat kode baru: hanya kode yang **dibuat lebih baru** (tanggal buat lebih
+  akhir dari kode yang sedang aktif) yang menyetel ulang catatan jam tertinggi.
+- Menempel ulang kode yang sama (atau kode lama) **tidak** menghapus status "Jam HP mundur"
+  dan tidak menghidupkan lagi kode yang sudah lewat: tanggalnya dinilai memakai jam
+  tertinggi yang pernah tercatat, bukan jam HP yang sudah dimundurkan.
+- Batasan yang tidak bisa dicegah penuh tanpa server:
+  - pengguna yang menghapus data aplikasi (semua transaksinya ikut hilang) lalu memundurkan
+    jam, atau yang tidak pernah membuka aplikasi saat jam benar;
+  - pengguna yang setiap hari memundurkan jam sedikit (kurang dari 1 hari) supaya tanggal HP
+    hampir tidak bergerak. Toleransi 1 hari ini sengaja ada agar pindah zona waktu atau
+    koreksi jam otomatis tidak memblokir penjualan. Cara ini merepotkan karena tanggal di
+    struk dan laporan ikut salah.
+
+  Kode tetap tidak bisa dipakai di HP lain dan tidak bisa melewati tanggal terakhirnya bila
+  jam HP benar.
 
 ### Untuk pembeli lama
 

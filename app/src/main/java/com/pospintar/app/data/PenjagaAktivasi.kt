@@ -67,10 +67,42 @@ class PenjagaAktivasi(
     /** Jam HP sekarang (milidetik). */
     fun sekarangMs(): Long = jam.sekarang()
 
+    /**
+     * Nilai awal status untuk StateFlow di layar: demo langsung [Aktivasi.StatusMasa.TidakPerlu]
+     * (tidak ada layar memuat), prod null sampai data aktivasi terbaca.
+     */
+    val statusAwal: Aktivasi.StatusMasa? = if (isDemo) Aktivasi.StatusMasa.TidakPerlu else null
+
+    /** Keputusan menerima kode [isi] terhadap data tersimpan dan jam HP saat ini. */
+    suspend fun putuskanKode(isi: Aktivasi.IsiKode, sudahAktif: Boolean): Aktivasi.KeputusanKode =
+        putuskanKode(settings.dataMasaAktivasi.first(), sudahAktif, isi, jam.sekarang(), zona())
+
     private fun hitung(data: SettingsStore.DataMasaAktivasi, sekarangMs: Long): Aktivasi.StatusMasa =
         hitungStatus(isDemo, data, sekarangMs, zona())
 
     companion object {
+        /**
+         * Fungsi murni untuk [putuskanKode] (bisa diuji di JVM): lihat [Aktivasi.terimaKode].
+         * Data masa lama hanya dipakai bila HP ini memang sudah aktif ([sudahAktif]).
+         */
+        fun putuskanKode(
+            data: SettingsStore.DataMasaAktivasi,
+            sudahAktif: Boolean,
+            isi: Aktivasi.IsiKode,
+            sekarangMs: Long,
+            zona: ZoneId,
+        ): Aktivasi.KeputusanKode = Aktivasi.terimaKode(
+            isi = isi,
+            sudahAktif = sudahAktif,
+            // Data lama tanpa masa berlaku (atau selamanya) = null.
+            berlakuLama = if (sudahAktif) data.berlakuSampaiHari else null,
+            terbitLama = data.terbitHari,
+            waktuTertinggiLama = data.waktuTertinggiMs,
+            hariTertinggi = data.waktuTertinggiMs?.let { hariIni(it, zona) },
+            hariIni = hariIni(sekarangMs, zona),
+            sekarangMs = sekarangMs,
+        )
+
         /** Status dihitung ulang tiap 60 detik. */
         const val JEDA_CEK_MS = 60_000L
 

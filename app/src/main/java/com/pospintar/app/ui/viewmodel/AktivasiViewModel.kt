@@ -115,28 +115,21 @@ class AktivasiViewModel(
                     _hasil.value = baca.hasil
                     return@launch
                 }
-                val settings = container.settingsStore
-                val penjaga = container.penjagaAktivasi
-                val tersimpan = settings.dataMasaAktivasi.first()
-                val aktif = sudahAktif()
-                val aturan = Aktivasi.bolehGanti(
-                    // Data lama tanpa masa berlaku (atau selamanya) = null.
-                    berlakuLama = if (aktif) tersimpan.berlakuSampaiHari else null,
-                    sudahAktif = aktif,
-                    berlakuBaru = isi.berlakuSampaiHari,
-                    hariIni = penjaga.hariIni(),
-                )
-                if (aturan != Aktivasi.HasilPeriksa.BERHASIL) {
-                    _hasil.value = aturan
+                // Aturan masa berlaku + penanda jam tertinggi (lihat Aktivasi.terimaKode):
+                // kode yang sama/lebih lama tidak bisa menghapus deteksi jam HP mundur.
+                val keputusan = container.penjagaAktivasi.putuskanKode(isi, sudahAktif())
+                val tertinggi = keputusan.waktuTertinggiMs
+                if (keputusan.hasil != Aktivasi.HasilPeriksa.BERHASIL || tertinggi == null) {
+                    _hasil.value = keputusan.hasil
                     return@launch
                 }
                 _hasil.value = null
-                settings.setAktivasi(
+                container.settingsStore.setAktivasi(
                     deviceId = deviceId,
                     terbitHari = isi.terbitHari,
                     berlakuSampaiHari = isi.berlakuSampaiHari,
                     kode = Aktivasi.normalisasiKode(kodeDiperiksa),
-                    waktuTertinggiMs = Aktivasi.waktuTertinggiSetelahKodeBaru(penjaga.sekarangMs(), isi.terbitHari),
+                    waktuTertinggiMs = tertinggi,
                 )
                 _diterima.value = isi
                 onBerhasil()

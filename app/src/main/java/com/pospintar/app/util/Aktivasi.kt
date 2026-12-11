@@ -329,6 +329,48 @@ object Aktivasi {
     fun waktuTertinggiSetelahKodeBaru(sekarangMs: Long, terbitHari: Long): Long =
         maxOf(sekarangMs, terbitHari * MS_PER_HARI)
 
+    /** Hasil [terimaKode]: [hasil] BERHASIL berarti simpan dengan penanda [waktuTertinggiMs]. */
+    data class KeputusanKode(val hasil: HasilPeriksa, val waktuTertinggiMs: Long?)
+
+    /**
+     * Keputusan lengkap saat kode bertanda tangan sah dimasukkan: aturan [bolehGanti] plus
+     * penanda jam tertinggi yang akan disimpan.
+     *
+     * Penanda jam hanya boleh DITURUNKAN oleh kode yang benar-benar lebih baru, yaitu
+     * [IsiKode.terbitHari] lebih besar dari [terbitLama] (atau belum ada kode tersimpan).
+     * Hanya pemilik yang bisa membuat kode seperti itu, jadi pemulihan HP yang jamnya pernah
+     * maju jauh tetap bisa. Untuk kode yang sama atau lebih lama (misalnya kode dari WhatsApp
+     * yang ditempel ulang saat jam HP dimundurkan):
+     * - tanggal dinilai memakai hari acuan = max([hariIni], [hariTertinggi]), jadi jam yang
+     *   dimundurkan tidak membuat kode yang sudah lewat terlihat masih berlaku;
+     * - penanda disimpan = max([waktuTertinggiLama], [sekarangMs]) (tidak pernah turun).
+     *
+     * @param terbitLama hari terbit kode yang tersimpan; null bila belum ada (atau versi lama).
+     * @param waktuTertinggiLama penanda jam tertinggi tersimpan (milidetik).
+     * @param hariTertinggi epoch day dari [waktuTertinggiLama] menurut zona HP.
+     */
+    fun terimaKode(
+        isi: IsiKode,
+        sudahAktif: Boolean,
+        berlakuLama: Long?,
+        terbitLama: Long?,
+        waktuTertinggiLama: Long?,
+        hariTertinggi: Long?,
+        hariIni: Long,
+        sekarangMs: Long,
+    ): KeputusanKode {
+        val lebihBaru = terbitLama == null || isi.terbitHari > terbitLama
+        val hariAcuan = if (lebihBaru) hariIni else maxOf(hariIni, hariTertinggi ?: hariIni)
+        val hasil = bolehGanti(berlakuLama, sudahAktif, isi.berlakuSampaiHari, hariAcuan)
+        if (hasil != HasilPeriksa.BERHASIL) return KeputusanKode(hasil, null)
+        val tertinggi = if (lebihBaru) {
+            waktuTertinggiSetelahKodeBaru(sekarangMs, isi.terbitHari)
+        } else {
+            waktuTertinggiBaru(waktuTertinggiLama, sekarangMs)
+        }
+        return KeputusanKode(HasilPeriksa.BERHASIL, tertinggi)
+    }
+
     /**
      * Baca kunci publik base64 (X.509 SubjectPublicKeyInfo). Hasil null bila kosong,
      * masih [KUNCI_PLACEHOLDER], base64 rusak, bukan kunci EC, atau bukan kurva P-256.
