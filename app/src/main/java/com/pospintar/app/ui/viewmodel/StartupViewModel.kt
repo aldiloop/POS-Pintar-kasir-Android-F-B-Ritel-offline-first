@@ -16,6 +16,7 @@ import com.pospintar.app.backup.PengingatStokMenipisWorker
 import com.pospintar.app.shift.PengingatTutupShiftAndroid
 import com.pospintar.app.data.crypto.DatabaseManager
 import com.pospintar.app.ui.navigation.Rute
+import com.pospintar.app.util.Aktivasi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -81,6 +82,9 @@ class StartupViewModel(private val container: AppContainer, private val app: App
                 }
             }
             val hasil = container.databaseManager.buka()
+            // Masa aktivasi (prod): catat jam tertinggi untuk deteksi jam mundur. Masa habis
+            // TIDAK mengubah rute awal: login, laporan, dan backup tetap bisa dibuka.
+            if (hasil is DatabaseManager.Status.Siap) container.penjagaAktivasi.catatWaktuTertinggi()
             _status.value = keStatusAwal(hasil)
             // Keputusan Owner 1: HPP menu ber-resep lama (hanya bahan) → HPP lengkap, sekali saja.
             if (hasil is DatabaseManager.Status.Siap) container.hitungUlangHppSekali()
@@ -132,10 +136,13 @@ class StartupViewModel(private val container: AppContainer, private val app: App
         val deviceId = runCatching {
             Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
         }.getOrDefault("")
-        if (deviceId.isBlank()) return false
         val settings = container.settingsStore
-        return settings.aktivasiSelesai.first() &&
-            settings.aktivasiDeviceId.first() == deviceId
+        return Aktivasi.statusAktifBerlaku(
+            isDemo = BuildConfig.IS_DEMO,
+            selesai = settings.aktivasiSelesai.first(),
+            deviceIdTersimpan = settings.aktivasiDeviceId.first(),
+            deviceIdSekarang = deviceId,
+        )
     }
 
     companion object {

@@ -262,6 +262,8 @@ fun LembarAkun(
     onBantuan: () -> Unit,
     onKunciLayar: () -> Unit,
     onKeluar: () -> Unit,
+    /** Status + perpanjang kode aktivasi; null = tidak ditampilkan (flavor demo). */
+    onAktivasi: (() -> Unit)? = null,
 ) {
     AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.nav_akun)) {
         Row(
@@ -292,6 +294,9 @@ fun LembarAkun(
         BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
         // Bantuan untuk semua peran (kasir tidak bisa membuka Pengaturan).
         BarisLembar(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.bantuan_judul), onBantuan)
+        if (onAktivasi != null) {
+            BarisLembar(Icons.Filled.Verified, stringResource(R.string.perpanjang_aktivasi_menu), onAktivasi)
+        }
         BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
         BarisLembar(
             Icons.Filled.Logout,

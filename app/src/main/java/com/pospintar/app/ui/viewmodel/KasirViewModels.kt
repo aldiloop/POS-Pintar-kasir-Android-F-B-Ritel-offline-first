@@ -522,6 +522,8 @@ class CheckoutViewModel(
                     )
                 }
                 _lanjutNonTunai.value = metode
+            } else if (h == HasilBayarSebagian.MasaAktivasiHabis) {
+                _state.update { it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_masa_aktivasi_habis)) }
             } else {
                 _state.update { it.copy(sedangProses = false, pesan = Pesan(R.string.split_tidak_valid)) }
             }
@@ -629,6 +631,7 @@ class CheckoutViewModel(
                     is HasilKasbon.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     HasilKasbon.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                     HasilKasbon.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
+                    HasilKasbon.MasaAktivasiHabis -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_masa_aktivasi_habis))
                     else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }
@@ -683,6 +686,7 @@ class CheckoutViewModel(
                         is HasilBayarSebagian.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                         HasilBayarSebagian.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                         is HasilBayarSebagian.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa, h.kembalianDipakai)
+                        HasilBayarSebagian.MasaAktivasiHabis -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_masa_aktivasi_habis))
                         else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                     }
                 }
@@ -712,6 +716,7 @@ class CheckoutViewModel(
                     HasilCheckout.KeranjangKosong -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_keranjang_kosong))
                     HasilCheckout.TidakDitemukan -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_tidak_ditemukan))
                     is HasilCheckout.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa)
+                    HasilCheckout.MasaAktivasiHabis -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_masa_aktivasi_habis))
                     null -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }
@@ -796,6 +801,7 @@ class CheckoutViewModel(
                     is HasilManual.BahanKurang -> it.copy(sedangProses = false, pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
                     HasilManual.TanpaShift -> it.copy(sedangProses = false, butuhShift = true, pesan = Pesan(R.string.checkout_butuh_shift))
                     is HasilManual.TotalBerubah -> totalBerubah(it, order.id, h.totalBaru, h.sisa)
+                    HasilManual.MasaAktivasiHabis -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_masa_aktivasi_habis))
                     else -> it.copy(sedangProses = false, pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }

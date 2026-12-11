@@ -32,6 +32,8 @@ sealed interface HasilBayarSebagian {
     /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilBayarSebagian
     data object TanpaShift : HasilBayarSebagian
+    /** Masa aktivasi prod habis / jam HP mundur: tidak ada yang ditulis. */
+    data object MasaAktivasiHabis : HasilBayarSebagian
     /**
      * Payment tercatat, tetapi total dihitung ulang naik (A1): Order tetap OPEN, [sisa] harus ditagih.
      * [kembalianDipakai] = kelebihan uang tunai yang semula akan jadi kembalian, tetapi dipakai untuk
@@ -55,6 +57,8 @@ sealed interface HasilManual {
     /** Stok bahan baku resep tidak cukup untuk menu [namaMenu] (sisa dalam [satuan]). */
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilManual
     data object TanpaShift : HasilManual
+    /** Masa aktivasi prod habis / jam HP mundur: tidak ada yang ditulis (hanya kartu/e-wallet). */
+    data object MasaAktivasiHabis : HasilManual
     /** Konfirmasi tercatat, tetapi total dihitung ulang naik (A1): Order tetap OPEN, [sisa] harus ditagih. */
     data class TotalBerubah(val totalBaru: Long, val sisa: Long) : HasilManual
 }
@@ -68,6 +72,8 @@ sealed interface HasilKasbon {
     data class StokKurang(val namaProduk: String, val sisa: Int) : HasilKasbon
     data class BahanKurang(val namaBahan: String, val namaMenu: String, val sisa: Double, val satuan: String) : HasilKasbon
     data object TanpaShift : HasilKasbon
+    /** Masa aktivasi prod habis / jam HP mundur: tidak ada yang ditulis. */
+    data object MasaAktivasiHabis : HasilKasbon
     /**
      * Keputusan Owner 3: [totalAktif] (kasbon aktif pelanggan) + [kasbonBaru] melewati [batas] dan
      * tidak ada persetujuan Manager/Owner yang sah. Tidak ada data yang berubah (Order tetap OPEN).
@@ -141,6 +147,20 @@ class PaymentUseCase(
         qrPayload: String,
         kedaluwarsaPada: Long,
         penyedia: com.pospintar.app.data.PenyediaGateway,
+    ): Payment? {
+        // Membuat tagihan QRIS baru = penjualan baru; konfirmasi hasilnya (tandaiLunas) tidak dijaga.
+        if (!checkout.penjualanBaruDiizinkan()) return null
+        return buatPaymentQrisTerjaga(orderId, kasirId, jumlah, gatewayOrderId, qrPayload, kedaluwarsaPada, penyedia)
+    }
+
+    private suspend fun buatPaymentQrisTerjaga(
+        orderId: String,
+        kasirId: String,
+        jumlah: Long,
+        gatewayOrderId: String,
+        qrPayload: String,
+        kedaluwarsaPada: Long,
+        penyedia: com.pospintar.app.data.PenyediaGateway,
     ): Payment? = port.transaksi {
         val order = port.ambilOrder(orderId) ?: return@transaksi null
         if (order.status != StatusOrder.OPEN || order.perluTinjauBayar) return@transaksi null
@@ -178,10 +198,14 @@ class PaymentUseCase(
         izinkanStokMinus: Boolean,
         batasKasbon: Long,
         penyetujuId: String? = null,
-    ): HasilKasbon = try {
-        kasbonDalamTransaksi(orderId, kasirId, customerId, jatuhTempo, izinkanStokMinus, batasKasbon, penyetujuId)
-    } catch (e: KasbonMelebihiBatas) {
-        e.hasil
+    ): HasilKasbon {
+        // Diperiksa sebelum transaksi DB: kasbon = penjualan baru.
+        if (!checkout.penjualanBaruDiizinkan()) return HasilKasbon.MasaAktivasiHabis
+        return try {
+            kasbonDalamTransaksi(orderId, kasirId, customerId, jatuhTempo, izinkanStokMinus, batasKasbon, penyetujuId)
+        } catch (e: KasbonMelebihiBatas) {
+            e.hasil
+        }
     }
 
     private suspend fun kasbonDalamTransaksi(
@@ -260,7 +284,12 @@ class PaymentUseCase(
      * (kembalian = diterima − porsi), menyisakan bagian non-tunai untuk QRIS/kartu/transfer.
      * Ditolak bila porsi tidak menyisakan tagihan (pakai bayar tunai biasa) atau uang kurang.
      */
-    suspend fun bayarTunaiPorsi(orderId: String, kasirId: String, porsi: Long, diterima: Long): HasilBayarSebagian = port.transaksi {
+    suspend fun bayarTunaiPorsi(orderId: String, kasirId: String, porsi: Long, diterima: Long): HasilBayarSebagian {
+        if (!checkout.penjualanBaruDiizinkan()) return HasilBayarSebagian.MasaAktivasiHabis
+        return bayarTunaiPorsiTerjaga(orderId, kasirId, porsi, diterima)
+    }
+
+    private suspend fun bayarTunaiPorsiTerjaga(orderId: String, kasirId: String, porsi: Long, diterima: Long): HasilBayarSebagian = port.transaksi {
         val order = port.ambilOrder(orderId)
         if (order == null || order.status != StatusOrder.OPEN || order.perluTinjauBayar) return@transaksi HasilBayarSebagian.TidakDitemukan
         if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilBayarSebagian.KeranjangKosong
@@ -319,6 +348,16 @@ class PaymentUseCase(
 
     /** T13.2 — bayar tunai sebagian (split tender). Lunas bila Σ pembayaran ≥ total. */
     suspend fun bayarTunaiSebagian(
+        orderId: String,
+        kasirId: String,
+        jumlah: Long,
+        izinkanStokMinus: Boolean,
+    ): HasilBayarSebagian {
+        if (!checkout.penjualanBaruDiizinkan()) return HasilBayarSebagian.MasaAktivasiHabis
+        return bayarTunaiSebagianTerjaga(orderId, kasirId, jumlah, izinkanStokMinus)
+    }
+
+    private suspend fun bayarTunaiSebagianTerjaga(
         orderId: String,
         kasirId: String,
         jumlah: Long,
@@ -383,6 +422,10 @@ class PaymentUseCase(
         gatewayOrderId: String? = null,
         izinkanStokMinus: Boolean = false,
     ): HasilManual {
+        // Kartu/e-wallet dari Checkout = penjualan baru. QRIS manual hanya untuk QR statis/demo
+        // yang SUDAH tampil (uang pelanggan mungkin sudah masuk), jadi tidak dijaga di sini;
+        // QR baru tidak dibuat saat masa habis (QrisViewModel + buatPaymentQris).
+        if (metode != MetodeBayar.QRIS && !checkout.penjualanBaruDiizinkan()) return HasilManual.MasaAktivasiHabis
         // Dibaca sebelum transaksi database (pengaturan/kunci gateway, bukan tabel Room).
         val demoSah = demo && !gatewayTerkonfigurasi()
         return port.transaksi {

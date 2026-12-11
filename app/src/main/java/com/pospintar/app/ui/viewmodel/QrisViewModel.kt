@@ -169,6 +169,17 @@ class QrisViewModel(
             _state.update { it.copy(sedangMemuat = false, lunasOrderId = orderId) }
             return
         }
+        // Membuat/menampilkan QR baru = penjualan baru: ditolak saat masa aktivasi prod habis atau
+        // jam HP mundur. Hasil QR yang sudah dibayar (tinjauan/lunas di atas) tetap diproses.
+        if (!repo.kasir.checkout.penjualanBaruDiizinkan()) {
+            _state.update {
+                it.copy(
+                    sedangMemuat = false, gagalBuat = true, status = StatusGateway.FAILED,
+                    pesan = Pesan(R.string.checkout_masa_aktivasi_habis),
+                )
+            }
+            return
+        }
         _state.update { it.copy(jumlah = sisa) }
         val gateway = container.gatewayAktif()
         val statis = settings.qrisStatis.first()

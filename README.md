@@ -16,11 +16,16 @@ Build dilakukan di **GitHub Actions** — tidak perlu Android Studio di laptop/H
 
 1. Push ke branch `main` (atau buka *Actions → Android → Run workflow*).
 2. Workflow menjalankan: pemindaian secret (`scripts/pindai-secret.sh`), cek teks UI
-   hardcode (`scripts/cek-string-hardcode.sh`), `lint`, `testDebugUnitTest`,
-   `assembleDebug`, `assembleRelease`.
-3. APK debug dan rilis diunduh dari **Artifacts** hasil run (`pos-pintar-debug`,
-   `pos-pintar-release`). Build gagal bila APK rilis ≥ 20 MB.
-4. Instal APK di HP Android (sideload): izinkan "instal aplikasi tidak dikenal" untuk
+   hardcode (`scripts/cek-string-hardcode.sh`), `lint`, unit test demo + prod,
+   APK debug demo + prod, langkah **Cek kunci aktivasi** (`scripts/cek-kunci-aktivasi.sh`),
+   lalu APK rilis demo dan APK rilis prod.
+3. APK rilis prod **hanya dibuat bila kunci aktivasi sudah diisi** di
+   `app/kunci-aktivasi-publik.txt` (lihat bagian [Kode aktivasi (APK prod)](#kode-aktivasi-apk-prod)).
+   Selama masih `BELUM_DIISI`, langkah itu dilewati dengan peringatan kuning, run tetap
+   hijau, dan APK demo tetap dibuat.
+4. APK diunduh dari **Artifacts** hasil run (`pos-pintar-demo-debug`, `pos-pintar-prod-debug`,
+   `pos-pintar-demo-release`, `pos-pintar-prod-release`). Build gagal bila APK rilis ≥ 20 MB.
+5. Instal APK di HP Android (sideload): izinkan "instal aplikasi tidak dikenal" untuk
    browser/file manager, lalu buka file APK.
 
 ### Signing rilis (opsional)
@@ -39,6 +44,174 @@ isi GitHub Secrets di repo ini:
 **Jangan pernah** commit keystore, password, atau API key ke repo. `.gitignore`
 sudah menolak `*.keystore`, `*.jks`, dan file sejenis; workflow memindai pola secret
 sebelum build.
+
+## Kode aktivasi (APK prod)
+
+APK **prod** (versi jual) harus diaktivasi sekali di tiap HP pembeli. APK **demo** tidak
+perlu aktivasi.
+
+### Cara kerjanya
+
+- Pemilik punya **kunci privat** (file `kunci-privat-aktivasi.pem`) yang hanya disimpan di
+  laptop pemilik. Hanya kunci ini yang bisa **membuat** kode aktivasi.
+- APK hanya berisi **kunci publik** (file `app/kunci-aktivasi-publik.txt`). Kunci publik
+  hanya bisa **memeriksa** kode. Jadi orang yang membongkar APK tetap tidak bisa membuat
+  kode sendiri.
+- Kode terikat **ID perangkat** HP pembeli. Kode untuk HP A tidak berlaku di HP B.
+- Kode juga membawa **masa berlaku** (7 hari, 30 hari, 1 tahun, atau selamanya). Tanggalnya
+  ikut ditandatangani, jadi tidak bisa diubah. Kode yang dikirim ke HP lain tetap tidak
+  berlaku, dan masa berlakunya tetap terbatas.
+- Kode berisi 109 huruf dan angka (tanda tangan digital). Pembeli tidak perlu mengetiknya:
+  cukup salin dari WhatsApp lalu tekan **Tempel kode**, atau pindai gambar QR-nya.
+
+### Persiapan pemilik (sekali saja)
+
+1. Pasang **Java JDK 17** di laptop (misalnya Temurin dari
+   [adoptium.net](https://adoptium.net)). Cek dengan perintah `java -version`.
+2. Unduh repo ini sebagai ZIP (*Code → Download ZIP*) lalu ekstrak, atau cukup unduh file
+   `tools/aktivasi/BuatKodeAktivasi.java`.
+3. Buat folder khusus kunci **di luar** folder repo, misalnya `kunci-pos` di folder Dokumen.
+   Buka Terminal / Command Prompt di folder repo, lalu jalankan:
+   `java tools/aktivasi/BuatKodeAktivasi.java buat-kunci --folder <lokasi folder kunci-pos>`
+   (bila hanya mengunduh file itu saja: `java BuatKodeAktivasi.java buat-kunci --folder <lokasi folder kunci-pos>`
+   di folder file tersebut).
+4. Perintah itu membuat file `kunci-privat-aktivasi.pem` di folder `kunci-pos` dan mencetak
+   satu baris **kunci publik**. Jangan simpan file `.pem` di folder repo: `.gitignore` hanya
+   melindungi commit lewat git, tidak melindungi unggah file lewat GitHub web. Pemindaian
+   secret di Actions akan menggagalkan build bila menemukan kunci privat di repo.
+5. Simpan `kunci-privat-aktivasi.pem` di tempat aman dan buat **cadangan** (misalnya di
+   flashdisk). **Jangan pernah** mengunggah file ini ke GitHub, WhatsApp, email, atau
+   Google Drive yang dibagikan.
+6. Buka `app/kunci-aktivasi-publik.txt` di GitHub web, tekan **Edit** (ikon pensil), ganti
+   tulisan `BELUM_DIISI` dengan baris kunci publik tadi, lalu **Commit changes** ke `main`.
+7. **Pasang signing rilis dulu** (lihat [Signing rilis](#signing-rilis-opsional)) sebelum
+   membuat kode untuk pembeli. Di Android 8 ke atas, ID perangkat ikut berubah bila kunci
+   tanda tangan APK berubah. Jadi bila signing baru dipasang atau diganti belakangan, ID
+   perangkat semua pembeli berubah, dan pembeli yang memasang ulang aplikasi perlu kode baru.
+8. Tunggu run di tab **Actions** selesai dan hijau, lalu unduh artifact
+   `pos-pintar-prod-release`. Bila signing sudah dipasang, APK inilah yang dijual. Tanpa
+   signing, APK itu belum bertanda tangan (*unsigned*) dan sebaiknya tidak dijual dulu.
+
+### Setiap ada pembeli baru
+
+1. Pembeli memasang APK prod. Layar aktivasi menampilkan **ID perangkat**. Pembeli menekan
+   **Salin ID** lalu mengirim ID itu lewat WhatsApp.
+2. Di laptop, dari folder repo, pemilik menjalankan salah satu perintah ini sesuai masa
+   berlaku yang dijual (`--masa` **wajib** diisi, supaya tidak ada kode selamanya yang
+   terbuat tanpa sengaja):
+   - 7 hari: `java tools/aktivasi/BuatKodeAktivasi.java buat-kode <ID_PERANGKAT> --masa 7h --kunci <lokasi folder kunci-pos>/kunci-privat-aktivasi.pem`
+   - 30 hari: `java tools/aktivasi/BuatKodeAktivasi.java buat-kode <ID_PERANGKAT> --masa 30h --kunci <lokasi folder kunci-pos>/kunci-privat-aktivasi.pem`
+   - 1 tahun (365 hari): `java tools/aktivasi/BuatKodeAktivasi.java buat-kode <ID_PERANGKAT> --masa 1t --kunci <lokasi folder kunci-pos>/kunci-privat-aktivasi.pem`
+   - Selamanya: `java tools/aktivasi/BuatKodeAktivasi.java buat-kode <ID_PERANGKAT> --masa selamanya --kunci <lokasi folder kunci-pos>/kunci-privat-aktivasi.pem`
+
+   Masa dihitung dari tanggal hari ini di laptop pemilik. Hasilnya mencetak kode dan
+   `Berlaku sampai: TAHUN-BULAN-TANGGAL` (hari terakhir, masih ikut berlaku) atau
+   `Berlaku: selamanya`.
+3. Kirim teks yang dicetak (bagian "Teks siap kirim") ke pembeli lewat WhatsApp.
+4. Pembeli menyalin seluruh kode, membuka aplikasi, lalu menekan **Tempel kode**. Aplikasi
+   langsung memeriksa kode dan masuk bila cocok.
+5. Opsional, kode dalam bentuk QR: unduh `core-3.5.3.jar` (ZXing, dari Maven Central
+   `com.google.zxing:core:3.5.3`), lalu jalankan
+   `java -cp core-3.5.3.jar tools/aktivasi/BuatKodeAktivasi.java buat-kode <ID_PERANGKAT> --masa 30h --kunci <lokasi file .pem> --qr kode.png`
+   (ganti `30h` sesuai masa yang dijual).
+   Kirim `kode.png` ke pembeli. Pembeli bisa memilih **Pindai QR dengan kamera** (dari layar
+   HP lain) atau **Pilih gambar QR (screenshot)** dari galeri.
+6. Untuk mengecek kode sebelum dikirim:
+   `java tools/aktivasi/BuatKodeAktivasi.java periksa <ID_PERANGKAT> <KODE>` (hasil `COCOK`
+   beserta tanggal terbit dan masa berlaku). Bila kunci publik belum diisi di repo, tambahkan
+   `--kunci-publik <lokasi folder kunci-pos>/kunci-publik-aktivasi.txt`.
+
+### Masa berlaku dan perpanjangan
+
+- **Peringatan H-7**: mulai 7 hari sebelum hari terakhir, layar utama menampilkan banner
+  "Masa aktivasi berakhir dalam N hari" dengan tombol **Perpanjang**.
+- **Tenggang 3 hari**: setelah hari terakhir lewat, aplikasi masih bisa dipakai penuh selama
+  3 hari, dengan banner merah.
+- **Setelah tenggang habis**, yang diblokir hanya **penjualan baru**: layar Kasir,
+  Keranjang, Transaksi ditahan, Scan, Checkout, dan Meja menampilkan penjelasan dan tombol
+  **Masukkan kode baru**. Pembayaran tunai juga ditolak di dalam aplikasi (bukan hanya di
+  layar), tanpa mengubah data.
+- **Yang tetap bisa dipakai** walau masa habis: login, Laporan, Riwayat dan Struk, Piutang,
+  Shift (termasuk tutup shift dan hitung kas), menyelesaikan QRIS yang sedang berjalan,
+  Backup, Paket Backup, Pengaturan, dan layar perpanjang. **Data tidak pernah dikunci.**
+- **Cara perpanjang**: pembeli membuka **Akun → Kode aktivasi & masa berlaku** (atau
+  **Pengaturan → Kode aktivasi & masa berlaku**). Layar itu menampilkan status sekarang dan
+  ID perangkat. Pemilik membuat kode baru dengan perintah `buat-kode` di atas, lalu pembeli
+  menempelkannya.
+- **Aturan kode baru**:
+  - Kode yang hari terakhirnya sudah lewat ditolak.
+  - Kode dengan hari terakhir sama atau lebih lama dari yang sekarang diterima (yang lebih
+    lama menang).
+  - Kode yang lebih pendek dari yang sedang berjalan ditolak, dan aplikasi menyebut tanggal
+    berakhir yang sekarang.
+  - Kode selamanya selalu diterima. HP yang sudah selamanya tidak bisa turun ke kode
+    bermasa berlaku.
+
+### Batasan jam HP
+
+- Masa berlaku memakai **jam dan tanggal HP**, karena aplikasi bekerja offline tanpa server.
+- Aplikasi mencatat jam tertinggi yang pernah terlihat. Bila jam HP dimundurkan **lebih dari
+  1 hari**, atau tanggal HP lebih awal dari tanggal kode dibuat, statusnya menjadi
+  **"Jam HP mundur"** dan penjualan baru diblokir sampai jam diperbaiki.
+- Bila jam HP pernah dimajukan jauh lalu dikembalikan, HP itu juga terbaca "jam mundur".
+  Pemilik cukup membuat kode baru: hanya kode yang **dibuat lebih baru** (tanggal buat lebih
+  akhir dari kode yang sedang aktif) yang menyetel ulang catatan jam tertinggi.
+- Menempel ulang kode yang sama (atau kode lama) **tidak** menghapus status "Jam HP mundur"
+  dan tidak menghidupkan lagi kode yang sudah lewat: tanggalnya dinilai memakai jam
+  tertinggi yang pernah tercatat, bukan jam HP yang sudah dimundurkan.
+- Batasan yang tidak bisa dicegah penuh tanpa server:
+  - pengguna yang menghapus data aplikasi (semua transaksinya ikut hilang) lalu memundurkan
+    jam, atau yang tidak pernah membuka aplikasi saat jam benar;
+  - pengguna yang setiap hari memundurkan jam sedikit (kurang dari 1 hari) supaya tanggal HP
+    hampir tidak bergerak. Toleransi 1 hari ini sengaja ada agar pindah zona waktu atau
+    koreksi jam otomatis tidak memblokir penjualan. Cara ini merepotkan karena tanggal di
+    struk dan laporan ikut salah.
+
+  Kode tetap tidak bisa dipakai di HP lain dan tidak bisa melewati tanggal terakhirnya bila
+  jam HP benar.
+
+### Untuk pembeli lama
+
+- HP yang **sudah aktif tetap aktif** setelah update APK. Tidak perlu kode baru. HP yang
+  aktif sebelum ada masa berlaku dianggap **selamanya**.
+- Kode lama 8 huruf **tidak berlaku lagi** untuk aktivasi baru. Bila pembeli lama menghapus
+  data aplikasi, instal ulang, atau pindah HP, pemilik perlu membuat kode baru dengan cara
+  di atas. Aplikasi memberi pesan khusus bila kode lama dimasukkan.
+
+### Bila kunci privat hilang atau bocor
+
+1. Buat folder baru di luar folder repo (misalnya `kunci-pos-baru` di folder Dokumen), lalu
+   jalankan lagi `buat-kunci` ke folder itu (file lama tidak akan ditimpa):
+   `java tools/aktivasi/BuatKodeAktivasi.java buat-kunci --folder <lokasi folder kunci-pos-baru>`.
+   Setelah itu `buat-kode` memakai `--kunci <lokasi folder kunci-pos-baru>/kunci-privat-aktivasi.pem`.
+2. Ganti isi `app/kunci-aktivasi-publik.txt` dengan kunci publik yang baru, commit ke `main`,
+   lalu bagikan APK prod yang baru.
+3. HP yang sudah aktif tetap aktif. Kode baru hanya bisa dibuat dengan kunci privat yang
+   baru, dan kode dari kunci lama tidak diterima APK baru.
+
+### Sebelum kunci diisi
+
+- Di GitHub Actions, APK prod rilis **dilewati** dengan peringatan, run tetap hijau, dan
+  APK demo tetap dibuat.
+- APK prod debug tetap dibuat, tetapi **tidak bisa diaktivasi**. Layar aktivasi
+  menampilkan pesan bahwa APK ini belum berisi kunci aktivasi.
+- Build prod rilis di komputer sengaja gagal dengan pesan yang menjelaskan cara mengisi
+  kunci.
+- GitHub Secret lama `AKTIVASI_SECRET` (skema lama) tidak dipakai lagi dan boleh dihapus
+  di *Settings → Secrets and variables → Actions*.
+
+### Kenapa kode tidak dibuat lewat GitHub Actions
+
+Pilihan membuat kode lewat tombol *Run workflow* di GitHub (kunci privat disimpan sebagai
+GitHub Secret) **sengaja tidak dibuat**, karena:
+
+- Repo ini publik, jadi log dan ringkasan run bisa dibaca semua orang. ID perangkat dan
+  kode pembeli akan terlihat oleh siapa saja.
+- Kode memang hanya berlaku di HP itu, tetapi HP yang di-root bisa memalsukan ID perangkat
+  dan memakai kode yang terlihat di log.
+- Kunci privat yang disimpan di GitHub ikut berisiko bila akun GitHub dibobol.
+
+Karena itu, membuat kode di laptop pemilik lebih aman dan disarankan.
 
 ## Cara isi API key gateway (QRIS live)
 

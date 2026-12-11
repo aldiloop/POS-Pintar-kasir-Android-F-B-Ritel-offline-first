@@ -1,9 +1,47 @@
 // POS Pintar v1 — modul app
 // Ringan: tanpa Firebase, tanpa chart lib berat, tanpa library iklan.
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.interfaces.ECPublicKey
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
+}
+
+// Kunci publik aktivasi (Keputusan Owner 2). Dibaca dari file yang di-commit, lewat
+// providers.fileContents supaya aman untuk configuration cache. Ambil baris pertama yang
+// tidak kosong dan tidak diawali '#'. "BELUM_DIISI" = pemilik belum mengisi kunci.
+val kunciAktivasiPublik: String = run {
+    val teks = providers.fileContents(layout.projectDirectory.file("kunci-aktivasi-publik.txt"))
+        .asText.orNull ?: ""
+    val nilai = teks.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: ""
+    if (nilai.isEmpty() || nilai == "BELUM_DIISI") return@run ""
+    // Nilai sudah diisi: periksa sekarang supaya salah tempel langsung ketahuan di build mana pun.
+    val salah = "Isi app/kunci-aktivasi-publik.txt tidak valid.\n" +
+        "Isinya harus SATU baris kunci PUBLIK yang dicetak oleh:\n" +
+        "  java tools/aktivasi/BuatKodeAktivasi.java buat-kunci\n" +
+        "(isi file kunci-publik-aktivasi.txt, bukan kunci privat). Atau kembalikan ke BELUM_DIISI."
+    val kunci = try {
+        val byte = Base64.getDecoder().decode(nilai)
+        KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(byte))
+    } catch (e: Exception) {
+        throw GradleException(salah)
+    }
+    val ec = kunci as? ECPublicKey ?: throw GradleException(salah)
+    // Harus kurva P-256 (sama dengan pemeriksaan di util/Aktivasi.kt).
+    val orderP256 = BigInteger(
+        "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16,
+    )
+    if (ec.params.curve.field.fieldSize != 256 || ec.params.order != orderP256) {
+        throw GradleException(salah)
+    }
+    nilai
 }
 
 android {
@@ -22,11 +60,10 @@ android {
         resourceConfigurations += "id"
         // Label default; tiap flavor menimpa lewat manifestPlaceholders di bawah.
         manifestPlaceholders["appLabel"] = "POS Pintar"
-        // Kode aktivasi (hanya flavor prod; demo mengabaikannya). Secret diisi CI dari
-        // environment variable AKTIVASI_SECRET (GitHub Secret); fallback "DEV" supaya
-        // build lokal tetap jalan. JANGAN tulis secret asli di sini — repo ini publik.
-        val aktivasiSecret = System.getenv("AKTIVASI_SECRET")?.takeIf { it.isNotBlank() } ?: "DEV"
-        buildConfigField("String", "AKTIVASI_SECRET", "\"$aktivasiSecret\"")
+        // Kode aktivasi (hanya flavor prod; demo mengabaikannya). APK hanya berisi KUNCI
+        // PUBLIK dari app/kunci-aktivasi-publik.txt (bisa memeriksa kode, tidak bisa
+        // membuatnya). Selama masih BELUM_DIISI nilainya "" dan aktivasi selalu ditolak.
+        buildConfigField("String", "AKTIVASI_KUNCI_PUBLIK", "\"$kunciAktivasiPublik\"")
     }
 
     // Dua varian APK: demo (data contoh) dan prod (kosong, siap jualan).
@@ -160,4 +197,37 @@ dependencies {
 // T1.6: ekspor skema Room ke app/schemas/
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// Keputusan Owner 2: APK prod RILIS tidak boleh dibuat tanpa kunci publik aktivasi.
+// Nilai Boolean diambil saat konfigurasi supaya task ini aman untuk configuration cache.
+val cekKunciAktivasiRilis = tasks.register("cekKunciAktivasiRilis") {
+    group = "verification"
+    description = "Gagalkan build prod rilis bila app/kunci-aktivasi-publik.txt belum diisi."
+    val adaKunci = kunciAktivasiPublik.isNotEmpty()
+    doLast {
+        if (!adaKunci) {
+            throw GradleException(
+                "Kunci publik aktivasi belum diisi di app/kunci-aktivasi-publik.txt (masih BELUM_DIISI).\n" +
+                    "APK prod rilis sengaja tidak dibuat supaya kode aktivasi tidak bisa dipalsukan.\n" +
+                    "Langkah:\n" +
+                    "  1. Jalankan: java tools/aktivasi/BuatKodeAktivasi.java buat-kunci\n" +
+                    "  2. Simpan kunci-privat-aktivasi.pem di tempat aman (JANGAN di-commit).\n" +
+                    "  3. Tempel kunci publik yang dicetak ke app/kunci-aktivasi-publik.txt, ganti BELUM_DIISI.\n" +
+                    "  4. Commit file itu.\n" +
+                    "Lihat README bagian 'Kode aktivasi'.",
+            )
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "preProdReleaseBuild") dependsOn(cekKunciAktivasiRilis)
+}
+
+// Test generator pemilik (AktivasiAlatTest) menjalankan tools/aktivasi: ikut jadi input
+// test supaya test dijalankan ulang bila alat itu berubah.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.file("tools/aktivasi"))
+        .withPropertyName("alatAktivasi")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

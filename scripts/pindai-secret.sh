@@ -8,12 +8,32 @@
 # Kunci asli tetap terdeteksi: SB-Mid-server-xxxxxxxx, Mid-server-xxxxxxxx, xnd_xxxxxxxx.
 set -euo pipefail
 
-DIR="app/src/main"
-POLA='SB-Mid-server-[A-Za-z0-9]{8,}|Mid-server-[A-Za-z0-9]{8,}|xnd_[A-Za-z0-9]{8,}|-----BEGIN (RSA )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|Authorization: Bearer [A-Za-z0-9._-]{20,}'
+# Keputusan Owner 2: ikut pindai app/src (termasuk test) dan tools/ (generator kunci aktivasi),
+# supaya kunci privat PEM (PKCS#8 / EC / RSA / terenkripsi) yang tidak sengaja masuk terdeteksi.
+DIR="app/src tools"
+POLA='SB-Mid-server-[A-Za-z0-9]{8,}|Mid-server-[A-Za-z0-9]{8,}|xnd_[A-Za-z0-9]{8,}|-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----|AKIA[0-9A-Z]{16}|Authorization: Bearer [A-Za-z0-9._-]{20,}'
 
-if hasil=$(grep -rnE "$POLA" "$DIR" --include='*.kt' --include='*.xml' --include='*.kts'); then
+# shellcheck disable=SC2086 # DIR sengaja dipecah menjadi beberapa folder
+if hasil=$(grep -rnE "$POLA" $DIR --include='*.kt' --include='*.xml' --include='*.kts' --include='*.java' --include='*.txt' --include='*.pem'); then
   echo "Ditemukan pola secret di source — build digagalkan:"
   echo "$hasil"
   exit 1
 fi
-echo "OK: tidak ada pola secret di $DIR"
+
+# Tindak lanjut review Keputusan Owner 2: kunci privat PEM dicari di SELURUH folder repo
+# (semua file teks, termasuk root tempat `buat-kunci` menaruh kunci-privat-aktivasi.pem),
+# karena unggah lewat GitHub web tidak dilindungi .gitignore. Folder hasil build dilewati.
+POLA_PEM='-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----'
+status=0
+hasil=$(grep -rlIE -e "$POLA_PEM" . --exclude-dir=.git --exclude-dir=build --exclude-dir=.gradle \
+  --exclude-dir=.kotlin --exclude-dir=.idea) || status=$?
+if [ "$status" -eq 0 ]; then
+  echo "Ditemukan file kunci privat (PEM) di folder repo, build digagalkan:"
+  echo "$hasil"
+  echo "Pindahkan file itu ke luar folder repo (misalnya ke flashdisk). Jangan di-commit atau diunggah."
+  exit 1
+elif [ "$status" -ne 1 ]; then
+  echo "Pemindaian kunci privat gagal dijalankan (kode $status), build digagalkan."
+  exit 1
+fi
+echo "OK: tidak ada pola secret di $DIR dan tidak ada kunci privat PEM di folder repo"

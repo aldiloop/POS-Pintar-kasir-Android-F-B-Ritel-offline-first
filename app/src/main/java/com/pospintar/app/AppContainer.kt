@@ -9,6 +9,7 @@ import com.pospintar.app.backup.BackupRestorer
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.DemoSeeder
 import com.pospintar.app.data.PenyediaGateway
+import com.pospintar.app.data.PenjagaAktivasi
 import com.pospintar.app.data.SettingsStore
 import kotlinx.coroutines.flow.first
 import com.pospintar.app.data.crypto.DatabaseKeyProvider
@@ -81,6 +82,9 @@ class AppContainer(context: Context) {
     val databaseKeyProvider = DatabaseKeyProvider(secureStore)
     val databaseManager = DatabaseManager(appContext, secureStore, databaseKeyProvider)
     val settingsStore = SettingsStore(appContext)
+
+    /** Masa berlaku aktivasi (prod); demo selalu boleh berjualan. */
+    val penjagaAktivasi = PenjagaAktivasi(settingsStore, BuildConfig.IS_DEMO)
     val pinHasher: PinHasher = Pbkdf2PinHasher()
     val layananPin = LayananPin(kredensial, pinHasher)
     val layananKode = LayananKodePemulihan(kredensial, pinHasher)
@@ -194,6 +198,8 @@ class AppContainer(context: Context) {
                     sesiPelaku = sessionManager::userIdTerautentikasi,
                     // A2: dievaluasi saat konfirmasi manual (bukan saat Repositori dibuat).
                     gatewayTerkonfigurasi = { gatewayTersedia() },
+                    // Masa aktivasi habis / jam mundur: tolak penjualan tunai baru.
+                    bolehPenjualanBaru = penjagaAktivasi::bolehPenjualan,
                 )
                     .also { cache = it }
             }
@@ -215,6 +221,8 @@ class Repositori(
     sesiPelaku: () -> String?,
     /** A2: true bila gateway nyata terkonfigurasi; Mode Demo hanya sah bila false (R16-AC2c). */
     gatewayTerkonfigurasi: suspend () -> Boolean = { false },
+    /** Masa aktivasi masih memperbolehkan penjualan baru (prod); default true. */
+    bolehPenjualanBaru: suspend () -> Boolean = { true },
 ) {
     val audit = AuditRepository(db)
     val outlet = OutletRepository(db, settingsStore, audit)
@@ -224,7 +232,9 @@ class Repositori(
     val bahanBaku = BahanBakuRepository(db)
     val inventory = InventoryRepository(db, audit)
     val order = OrderRepository(db)
-    val kasir = KasirRepository(db, kodePerangkat = kodePerangkat, settingsStore = settingsStore)
+    val kasir = KasirRepository(
+        db, kodePerangkat = kodePerangkat, settingsStore = settingsStore, bolehPenjualanBaru = bolehPenjualanBaru,
+    )
     val meja = MejaRepository(db)
     val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
     val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
