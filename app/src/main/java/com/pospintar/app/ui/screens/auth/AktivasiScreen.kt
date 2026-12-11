@@ -68,7 +68,7 @@ private enum class StatusKamera { TERTUTUP, TERBUKA, PERLU_RASIONAL, DITOLAK, TI
  * Layar aktivasi (hanya flavor prod, sebelum onboarding/login).
  *
  * Pembeli mengirim Device ID di bawah ini ke penjual; penjual membalas kode aktivasi
- * panjang (103 karakter, tanda tangan digital) yang hanya berlaku di HP ini. Kode bisa
+ * panjang (109 karakter, tanda tangan digital dengan masa berlaku) yang hanya berlaku di HP ini. Kode bisa
  * diketik, ditempel dari WhatsApp, dipindai dari QR dengan kamera, atau dibaca dari gambar
  * QR (misalnya screenshot). Setelah berhasil, status aktif disimpan di DataStore, jadi buka
  * berikutnya langsung masuk. Bila data aplikasi dihapus, aktivasi diulang dengan kode yang
@@ -368,4 +368,6 @@ private fun pesanHasil(hasil: Aktivasi.HasilPeriksa): Int? = when (hasil) {
     Aktivasi.HasilPeriksa.TIDAK_COCOK -> R.string.aktivasi_galat_tidak_cocok
     Aktivasi.HasilPeriksa.DEVICE_ID_KOSONG -> R.string.aktivasi_galat_device_id
     Aktivasi.HasilPeriksa.KUNCI_BELUM_DIPASANG -> R.string.aktivasi_galat_kunci
+    Aktivasi.HasilPeriksa.KEDALUWARSA -> R.string.aktivasi_galat_kedaluwarsa
+    Aktivasi.HasilPeriksa.LEBIH_PENDEK -> R.string.aktivasi_galat_lebih_pendek
 }

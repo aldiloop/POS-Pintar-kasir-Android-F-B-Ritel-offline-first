@@ -1088,10 +1088,12 @@
     <string name="aktivasi_kunci_belum_ada">APK ini belum berisi kunci aktivasi, jadi tidak bisa diaktivasi. Minta APK yang benar ke penjual.</string>
     <string name="aktivasi_galat_kosong">Kode aktivasi masih kosong. Tempel atau ketik kode dari penjual.</string>
     <string name="aktivasi_galat_kode_lama">Ini kode lama (8 huruf) yang sudah tidak berlaku. Minta kode aktivasi baru ke penjual.</string>
-    <string name="aktivasi_galat_format">Kode tidak lengkap atau ada huruf yang salah. Kode yang benar berisi 103 huruf dan angka. Salin ulang seluruh kode dari penjual.</string>
+    <string name="aktivasi_galat_format">Kode tidak lengkap atau ada huruf yang salah. Kode yang benar berisi 109 huruf dan angka. Salin ulang seluruh kode dari penjual.</string>
     <string name="aktivasi_galat_tidak_cocok">Kode tidak cocok untuk HP ini. Pastikan penjual membuat kode untuk ID perangkat di atas.</string>
     <string name="aktivasi_galat_device_id">ID perangkat HP ini tidak bisa dibaca, jadi aktivasi tidak bisa dilakukan. Hubungi penjual.</string>
     <string name="aktivasi_galat_kunci">APK ini belum berisi kunci aktivasi. Minta APK yang benar ke penjual.</string>
+    <string name="aktivasi_galat_kedaluwarsa">Masa berlaku kode ini sudah habis. Minta kode aktivasi baru ke penjual.</string>
+    <string name="aktivasi_galat_lebih_pendek">Masa berlaku kode ini lebih pendek dari aktivasi yang sedang berjalan, jadi tidak dipakai.</string>
     <string name="aktivasi_bantuan">Kode hanya berlaku di HP ini. Bila data aplikasi dihapus, aktivasi bisa diulang dengan kode yang sama.</string>
     <!-- Rombak HPP & Bahan Baku + form produk (ketuk-pilih, susunan spreadsheet HPP) -->
     <string name="hpp_tab_nav">HPP</string>

@@ -18,7 +18,7 @@ import kotlinx.coroutines.withContext
 /**
  * Kode aktivasi (hanya flavor prod; flavor demo tidak pakai aktivasi).
  *
- * Kode aktivasi adalah tanda tangan digital 103 karakter yang dibuat pemilik dengan kunci
+ * Kode aktivasi adalah kode bertanda tangan digital 109 karakter yang dibuat pemilik dengan kunci
  * privat di komputernya (lihat [Aktivasi] dan README bagian "Kode aktivasi (APK prod)").
  * Pembeli bisa mengetik, menempel, atau memindai QR kode itu.
  *

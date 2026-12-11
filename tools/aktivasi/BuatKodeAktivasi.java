@@ -1,7 +1,8 @@
 // POS Pintar - generator kode aktivasi untuk PEMILIK (Keputusan Owner 2).
 //
-// Kode aktivasi = tanda tangan digital ECDSA P-256 (SHA256withECDSA) atas teks
-// "pospintar-aktivasi-v1:<Device ID>". Hanya kunci PRIVAT pemilik yang bisa membuat kode.
+// Kode aktivasi berisi tanda tangan digital ECDSA P-256 (SHA256withECDSA) atas teks
+// "pospintar-aktivasi-v2:<Device ID>:<terbitHari>:<berlakuSampaiHari>", jadi Device ID dan
+// masa berlaku ikut terkunci. Hanya kunci PRIVAT pemilik yang bisa membuat kode.
 // APK hanya berisi kunci PUBLIK (app/kunci-aktivasi-publik.txt), yang hanya bisa memeriksa.
 //
 // Kebutuhan: Java JDK 11 atau lebih baru (tidak perlu Android Studio, tidak perlu library).
@@ -9,19 +10,24 @@
 //
 //   java tools/aktivasi/BuatKodeAktivasi.java bantuan
 //   java tools/aktivasi/BuatKodeAktivasi.java buat-kunci [--folder FOLDER]
-//   java tools/aktivasi/BuatKodeAktivasi.java buat-kode <DEVICE_ID> [--kunci FILE.pem] [--qr FILE.png]
+//   java tools/aktivasi/BuatKodeAktivasi.java buat-kode <DEVICE_ID> --masa 7h|30h|1t|selamanya [--kunci FILE.pem] [--qr FILE.png]
 //   java tools/aktivasi/BuatKodeAktivasi.java periksa <DEVICE_ID> <KODE> [--kunci-publik FILE]
 //
 // Gambar QR (--qr) butuh ZXing core di classpath, contoh:
-//   java -cp core-3.5.3.jar tools/aktivasi/BuatKodeAktivasi.java buat-kode <DEVICE_ID> --qr kode.png
+//   java -cp core-3.5.3.jar tools/aktivasi/BuatKodeAktivasi.java buat-kode <DEVICE_ID> --masa 30h --qr kode.png
+//
+// --masa WAJIB diisi (supaya tidak ada kode selamanya yang terbuat tanpa sengaja):
+//   7h = 7 hari, 30h = 30 hari, 1t = 1 tahun (365 hari), selamanya = tanpa batas.
+// Hari terbit = tanggal hari ini di komputer pemilik. Hari terakhir berlaku = terbit + 7 / 30 / 365.
 //
 // PENTING: file kunci privat (kunci-privat-aktivasi.pem) RAHASIA. Jangan pernah di-commit,
 // jangan diunggah ke GitHub, jangan dikirim lewat WhatsApp/email. Buat cadangan di flashdisk.
 // Bila kunci privat hilang, kode baru tidak bisa dibuat lagi (harus ganti kunci + rilis APK baru).
 //
 // Format kode harus sama dengan app/src/main/java/com/pospintar/app/util/Aktivasi.kt:
-// tanda tangan mentah r||s 64 byte, base32 (bit terbesar dulu) dengan alfabet tanpa O/0/I/1,
-// 103 karakter, 3 bit sisa terakhir bernilai nol.
+// 2 byte terbitHari + 2 byte berlakuSampaiHari (epoch day, big-endian, 0 = selamanya)
+// + tanda tangan mentah r||s 64 byte = 68 byte, base32 (bit terbesar dulu) dengan alfabet
+// tanpa O/0/I/1, 109 karakter, 1 bit sisa terakhir bernilai nol.
 
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -43,6 +49,7 @@ import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -51,11 +58,14 @@ import javax.imageio.ImageIO;
 public class BuatKodeAktivasi {
 
     static final String ALFABET_KODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    static final String AWALAN_PESAN = "pospintar-aktivasi-v1:";
+    static final String AWALAN_PESAN = "pospintar-aktivasi-v2:";
     static final String ALGORITMA = "SHA256withECDSA";
     static final String KUNCI_PLACEHOLDER = "BELUM_DIISI";
-    static final int PANJANG_KODE = 103;
+    static final int PANJANG_KODE = 109;
+    static final int PANJANG_DATA = 68;
     static final int PANJANG_TANDA_TANGAN = 64;
+    static final long HARI_SELAMANYA = 0;
+    static final String PILIHAN_MASA = "7h (7 hari), 30h (30 hari), 1t (1 tahun = 365 hari), selamanya";
     static final String FILE_PRIVAT = "kunci-privat-aktivasi.pem";
     static final String FILE_PUBLIK = "kunci-publik-aktivasi.txt";
     static final String FILE_PUBLIK_APP = "app/kunci-aktivasi-publik.txt";
@@ -110,11 +120,13 @@ public class BuatKodeAktivasi {
         System.out.println("  buat-kunci [--folder FOLDER]");
         System.out.println("      Buat pasangan kunci baru (sekali saja). Hasil di FOLDER (bawaan: folder sekarang):");
         System.out.println("      " + FILE_PRIVAT + " (RAHASIA) dan " + FILE_PUBLIK + " (boleh dibagikan).");
-        System.out.println("  buat-kode <DEVICE_ID> [--kunci FILE.pem] [--qr FILE.png]");
+        System.out.println("  buat-kode <DEVICE_ID> --masa 7h|30h|1t|selamanya [--kunci FILE.pem] [--qr FILE.png]");
         System.out.println("      Buat kode aktivasi untuk Device ID dari layar aktivasi pembeli.");
+        System.out.println("      --masa WAJIB: " + PILIHAN_MASA + ".");
+        System.out.println("      Masa dihitung dari tanggal hari ini di komputer ini.");
         System.out.println("      Bawaan --kunci: ./" + FILE_PRIVAT);
         System.out.println("  periksa <DEVICE_ID> <KODE> [--kunci-publik FILE]");
-        System.out.println("      Cek apakah kode cocok. Mencetak COCOK (keluar 0) atau TIDAK COCOK (keluar 1).");
+        System.out.println("      Cek apakah kode cocok. Mencetak COCOK + masa berlaku (keluar 0) atau TIDAK COCOK (keluar 1).");
         System.out.println("      Bawaan --kunci-publik: " + FILE_PUBLIK_APP + " bila ada, selain itu ./" + FILE_PUBLIK);
         System.out.println();
         System.out.println("Butuh Java JDK 11+. Contoh: java tools/aktivasi/BuatKodeAktivasi.java buat-kunci");
@@ -187,16 +199,29 @@ public class BuatKodeAktivasi {
     // ---------------------------------------------------------------- buat-kode
 
     static int buatKode(String[] args) throws Exception {
-        Argumen a = Argumen.baca(args, 1, 1, "--kunci", "--qr");
+        Argumen a = Argumen.baca(args, 1, 1, "--kunci", "--qr", "--masa");
         String deviceId = cekDeviceId(a.posisi.get(0));
+        // --masa dibaca sebelum kunci, supaya salah ketik masa langsung ditolak.
+        Integer tambahHari = bacaMasa(a.opsi("--masa", null));
+        long terbit = LocalDate.now().toEpochDay();
+        long berlaku = tambahHari == null ? HARI_SELAMANYA : terbit + tambahHari;
+        if (terbit > 0xFFFF || berlaku > 0xFFFF) {
+            throw new Gagal(1, "Tanggal di luar jangkauan kode. Periksa tanggal komputer.");
+        }
         File filePrivat = new File(a.opsi("--kunci", FILE_PRIVAT));
         PrivateKey privat = bacaKunciPrivat(filePrivat);
 
         Signature tanda = Signature.getInstance(ALGORITMA);
         tanda.initSign(privat);
-        tanda.update(pesan(deviceId));
+        tanda.update(pesan(deviceId, terbit, berlaku));
         byte[] mentah = derKeMentah(tanda.sign());
-        String kode = enkode(mentah);
+        byte[] data = new byte[PANJANG_DATA];
+        data[0] = (byte) (terbit >> 8);
+        data[1] = (byte) terbit;
+        data[2] = (byte) (berlaku >> 8);
+        data[3] = (byte) berlaku;
+        System.arraycopy(mentah, 0, data, 4, PANJANG_TANDA_TANGAN);
+        String kode = enkode(data);
         if (kode.length() != PANJANG_KODE) {
             throw new Gagal(1, "Panjang kode tidak sesuai (" + kode.length() + "), kode tidak dibuat.");
         }
@@ -206,7 +231,7 @@ public class BuatKodeAktivasi {
         File filePublik = new File(folderKunci, FILE_PUBLIK);
         if (filePublik.isFile()) {
             PublicKey publik = bacaKunciPublik(bacaNilai(filePublik));
-            if (publik == null || !verifikasi(publik, deviceId, kode)) {
+            if (publik == null || verifikasi(publik, deviceId, kode) == null) {
                 throw new Gagal(1, "Kode tidak lolos pemeriksaan dengan " + filePublik.getPath()
                         + ". Kunci privat dan kunci publik bukan pasangan. Kode TIDAK dibuat.");
             }
@@ -222,14 +247,17 @@ public class BuatKodeAktivasi {
             if (publikApp == null) {
                 System.err.println("PERINGATAN: " + fileApp.getPath()
                         + " belum berisi kunci publik yang valid. APK belum bisa memeriksa kode ini.");
-            } else if (!verifikasi(publikApp, deviceId, kode)) {
+            } else if (verifikasi(publikApp, deviceId, kode) == null) {
                 System.err.println("PERINGATAN: kunci publik di " + fileApp.getPath()
                         + " BUKAN pasangan kunci privat ini. Kode ini akan DITOLAK oleh APK.");
             }
         }
 
         String tampil = formatTampil(kode);
+        String teksMasa = teksMasa(berlaku);
         System.out.println("Device ID: " + deviceId);
+        System.out.println("Terbit: " + LocalDate.ofEpochDay(terbit));
+        System.out.println(teksMasa);
         System.out.println("KODE: " + kode);
         System.out.println("Tampilan: " + tampil);
         System.out.println();
@@ -237,6 +265,7 @@ public class BuatKodeAktivasi {
         System.out.println("----");
         System.out.println("Kode aktivasi POS Pintar untuk Device ID " + deviceId + ":");
         System.out.println(tampil);
+        System.out.println(teksMasa);
         System.out.println("Cara pakai: buka aplikasi POS Pintar, salin seluruh kode di atas, tempel di"
                 + " kolom kode aktivasi, lalu tekan Aktifkan. Kode hanya berlaku di HP ini.");
         System.out.println("----");
@@ -311,8 +340,14 @@ public class BuatKodeAktivasi {
             throw new Gagal(2, "Isi " + file.getPath() + " bukan kunci publik P-256 yang valid"
                     + " (atau masih " + KUNCI_PLACEHOLDER + ").");
         }
-        if (verifikasi(publik, deviceId, kode)) {
+        long[] isi = verifikasi(publik, deviceId, kode);
+        if (isi != null) {
             System.out.println("COCOK");
+            System.out.println("Terbit: " + LocalDate.ofEpochDay(isi[0]));
+            System.out.println(teksMasa(isi[1]));
+            if (isi[1] != HARI_SELAMANYA && isi[1] < LocalDate.now().toEpochDay()) {
+                System.out.println("CATATAN: masa berlaku kode ini sudah lewat. Aplikasi akan menolaknya.");
+            }
             return 0;
         }
         String alasan = kode.length() == 8 ? " (kode lama 8 karakter, tidak berlaku lagi)"
@@ -324,20 +359,56 @@ public class BuatKodeAktivasi {
 
     // ---------------------------------------------------------------- inti (sama dengan Aktivasi.kt)
 
-    static byte[] pesan(String deviceId) {
-        return (AWALAN_PESAN + deviceId.trim()).getBytes(StandardCharsets.UTF_8);
+    static byte[] pesan(String deviceId, long terbitHari, long berlakuSampaiHari) {
+        return (AWALAN_PESAN + deviceId.trim() + ":" + terbitHari + ":" + berlakuSampaiHari)
+                .getBytes(StandardCharsets.UTF_8);
     }
 
-    static boolean verifikasi(PublicKey publik, String deviceId, String kode) {
-        byte[] mentah = dekode(normalisasiKode(kode));
-        if (mentah == null) return false;
+    /**
+     * Nilai --masa ke jumlah hari tambahan (null = selamanya). Kosong atau tidak dikenal
+     * ditolak supaya tidak ada kode selamanya yang terbuat tanpa sengaja.
+     */
+    static Integer bacaMasa(String nilai) {
+        if (nilai == null) {
+            throw new Gagal(2, "Opsi --masa wajib diisi. Pilihan: " + PILIHAN_MASA
+                    + ". Contoh: buat-kode <DEVICE_ID> --masa 30h");
+        }
+        switch (nilai.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "7h":
+                return 7;
+            case "30h":
+                return 30;
+            case "1t":
+                return 365;
+            case "selamanya":
+                return null;
+            default:
+                throw new Gagal(2, "Nilai --masa tidak dikenal: \"" + nilai + "\". Pilihan: " + PILIHAN_MASA + ".");
+        }
+    }
+
+    static String teksMasa(long berlakuSampaiHari) {
+        return berlakuSampaiHari == HARI_SELAMANYA
+                ? "Berlaku: selamanya"
+                : "Berlaku sampai: " + LocalDate.ofEpochDay(berlakuSampaiHari);
+    }
+
+    /** Isi kode {terbitHari, berlakuSampaiHari (0 = selamanya)} bila tanda tangan sah, selain itu null. */
+    static long[] verifikasi(PublicKey publik, String deviceId, String kode) {
+        byte[] data = dekode(normalisasiKode(kode));
+        if (data == null) return null;
+        long terbit = ((data[0] & 0xFFL) << 8) | (data[1] & 0xFFL);
+        long berlaku = ((data[2] & 0xFFL) << 8) | (data[3] & 0xFFL);
+        if (berlaku != HARI_SELAMANYA && berlaku < terbit) return null;
+        byte[] mentah = new byte[PANJANG_TANDA_TANGAN];
+        System.arraycopy(data, 4, mentah, 0, PANJANG_TANDA_TANGAN);
         try {
             Signature s = Signature.getInstance(ALGORITMA);
             s.initVerify(publik);
-            s.update(pesan(deviceId));
-            return s.verify(mentahKeDer(mentah));
+            s.update(pesan(deviceId, terbit, berlaku));
+            return s.verify(mentahKeDer(mentah)) ? new long[] {terbit, berlaku} : null;
         } catch (Exception e) {
-            return false;
+            return null;
         }
     }
 
@@ -394,7 +465,7 @@ public class BuatKodeAktivasi {
 
     static byte[] dekode(String kode) {
         if (kode.length() != PANJANG_KODE) return null;
-        byte[] hasil = new byte[PANJANG_TANDA_TANGAN];
+        byte[] hasil = new byte[PANJANG_DATA];
         int penampung = 0;
         int jumlahBit = 0;
         int idx = 0;

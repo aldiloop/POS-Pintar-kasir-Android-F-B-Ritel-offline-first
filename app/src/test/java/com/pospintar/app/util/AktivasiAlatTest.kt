@@ -2,6 +2,7 @@ package com.pospintar.app.util
 
 import com.pospintar.app.util.Aktivasi.HasilPeriksa
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,12 +92,9 @@ class AktivasiAlatTest {
         assertNotEquals(0, ulang.keluar)
         assertEquals(publik, filePublik.readText().trim())
 
-        val kode = jalankan("buat-kode", deviceA, "--kunci", filePrivat.path)
+        val kode = jalankan("buat-kode", deviceA, "--masa", "30h", "--kunci", filePrivat.path)
         wajibSukses(kode, "buat-kode")
-        val baris = checkNotNull(kode.stdout.lines().firstOrNull { it.startsWith("KODE: ") }) {
-            "Baris 'KODE: ' tidak ada:\n${kode.stdout}"
-        }
-        val kodeA = baris.removePrefix("KODE: ").trim()
+        val kodeA = ambilKode(kode)
         assertEquals(Aktivasi.PANJANG_KODE, kodeA.length)
         assertEquals(HasilPeriksa.BERHASIL, Aktivasi.periksa(deviceA, publik, kodeA))
         assertEquals(HasilPeriksa.TIDAK_COCOK, Aktivasi.periksa(deviceB, publik, kodeA))
@@ -109,6 +107,9 @@ class AktivasiAlatTest {
         val cocok = jalankan("periksa", deviceA, kodeA, "--kunci-publik", filePublik.path)
         assertEquals(cocok.stdout + cocok.stderr, 0, cocok.keluar)
         assertTrue(cocok.stdout.trim().startsWith("COCOK"))
+        val isiA = checkNotNull(Aktivasi.bacaKode(deviceA, publik, kodeA).isi)
+        assertTrue(cocok.stdout, cocok.stdout.contains("Berlaku sampai: " + LocalDate.ofEpochDay(isiA.berlakuSampaiHari!!)))
+        assertTrue(cocok.stdout, cocok.stdout.contains("Terbit: " + LocalDate.ofEpochDay(isiA.terbitHari)))
         val tidak = jalankan("periksa", deviceB, kodeA, "--kunci-publik", filePublik.path)
         assertEquals(tidak.stdout + tidak.stderr, 1, tidak.keluar)
         assertTrue(tidak.stdout.contains("TIDAK COCOK"))
@@ -116,13 +117,83 @@ class AktivasiAlatTest {
         assertEquals(tampil.stdout + tampil.stderr, 0, tampil.keluar)
     }
 
+    private fun ambilKode(h: Hasil): String {
+        val baris = checkNotNull(h.stdout.lines().firstOrNull { it.startsWith("KODE: ") }) {
+            "Baris 'KODE: ' tidak ada:\n${h.stdout}"
+        }
+        return baris.removePrefix("KODE: ").trim()
+    }
+
     @Test
     fun `device ID kosong atau berspasi ditolak alat`() {
         val folder = tmp.newFolder("kunci2")
         wajibSukses(jalankan("buat-kunci", "--folder", folder.path), "buat-kunci")
         val privat = File(folder, "kunci-privat-aktivasi.pem").path
-        assertNotEquals(0, jalankan("buat-kode", " ", "--kunci", privat).keluar)
-        assertNotEquals(0, jalankan("buat-kode", "ab cd", "--kunci", privat).keluar)
-        assertNotEquals(0, jalankan("buat-kode", deviceA, "--kunci", File(folder, "tidak-ada.pem").path).keluar)
+        assertNotEquals(0, jalankan("buat-kode", " ", "--masa", "7h", "--kunci", privat).keluar)
+        assertNotEquals(0, jalankan("buat-kode", "ab cd", "--masa", "7h", "--kunci", privat).keluar)
+        assertNotEquals(
+            0,
+            jalankan("buat-kode", deviceA, "--masa", "7h", "--kunci", File(folder, "tidak-ada.pem").path).keluar,
+        )
+    }
+
+    @Test
+    fun `setiap pilihan masa menghasilkan kode dengan hari terakhir yang benar`() {
+        val folder = tmp.newFolder("kunci3")
+        wajibSukses(jalankan("buat-kunci", "--folder", folder.path), "buat-kunci")
+        val privat = File(folder, "kunci-privat-aktivasi.pem").path
+        val publik = File(folder, "kunci-publik-aktivasi.txt").readText().trim()
+        val tambahan = mapOf("7h" to 7L, "30h" to 30L, "1t" to 365L, "selamanya" to null)
+        for ((masa, hari) in tambahan) {
+            // Hari ini dihitung sebelum dan sesudah alat jalan, untuk berjaga bila lewat tengah malam.
+            val sebelum = LocalDate.now().toEpochDay()
+            val h = jalankan("buat-kode", deviceA, "--masa", masa, "--kunci", privat)
+            val sesudah = LocalDate.now().toEpochDay()
+            wajibSukses(h, "buat-kode --masa $masa")
+            val kode = ambilKode(h)
+            assertEquals(masa, Aktivasi.PANJANG_KODE, kode.length)
+            val hasil = Aktivasi.bacaKode(deviceA, publik, kode)
+            assertEquals(masa, HasilPeriksa.BERHASIL, hasil.hasil)
+            val isi = checkNotNull(hasil.isi)
+            assertTrue("$masa terbit ${isi.terbitHari}", isi.terbitHari in sebelum..sesudah)
+            if (hari == null) {
+                assertEquals(masa, null, isi.berlakuSampaiHari)
+                assertTrue(h.stdout, h.stdout.contains("Berlaku: selamanya"))
+            } else {
+                assertEquals(masa, isi.terbitHari + hari, isi.berlakuSampaiHari)
+                val teks = "Berlaku sampai: " + LocalDate.ofEpochDay(isi.berlakuSampaiHari!!)
+                assertTrue(h.stdout, h.stdout.contains(teks))
+            }
+            assertEquals(HasilPeriksa.TIDAK_COCOK, Aktivasi.periksa(deviceB, publik, kode))
+        }
+        // Huruf besar juga diterima.
+        wajibSukses(jalankan("buat-kode", deviceA, "--masa", "30H", "--kunci", privat), "buat-kode --masa 30H")
+
+        // periksa kode selamanya mencetak "Berlaku: selamanya".
+        val selamanya = ambilKode(jalankan("buat-kode", deviceA, "--masa", "selamanya", "--kunci", privat))
+        val cek = jalankan("periksa", deviceA, selamanya, "--kunci-publik", File(folder, "kunci-publik-aktivasi.txt").path)
+        assertEquals(cek.stdout + cek.stderr, 0, cek.keluar)
+        assertTrue(cek.stdout, cek.stdout.contains("Berlaku: selamanya"))
+    }
+
+    @Test
+    fun `tanpa masa atau masa tidak dikenal tidak membuat kode`() {
+        val folder = tmp.newFolder("kunci4")
+        wajibSukses(jalankan("buat-kunci", "--folder", folder.path), "buat-kunci")
+        val privat = File(folder, "kunci-privat-aktivasi.pem").path
+        val tanpa = jalankan("buat-kode", deviceA, "--kunci", privat)
+        assertNotEquals(0, tanpa.keluar)
+        assertFalse(tanpa.stdout, tanpa.stdout.contains("KODE:"))
+        assertTrue(tanpa.stderr, tanpa.stderr.contains("--masa"))
+        assertTrue(tanpa.stderr, tanpa.stderr.contains("selamanya"))
+        for (salah in listOf("", "7", "1h", "2t", "1b", "forever", "-1h")) {
+            val h = jalankan("buat-kode", deviceA, "--masa", salah, "--kunci", privat)
+            assertNotEquals("masa '$salah'", 0, h.keluar)
+            assertFalse("masa '$salah'", h.stdout.contains("KODE:"))
+        }
+        // Opsi --masa tanpa nilai juga ditolak.
+        val kosong = jalankan("buat-kode", deviceA, "--kunci", privat, "--masa")
+        assertNotEquals(0, kosong.keluar)
+        assertFalse(kosong.stdout.contains("KODE:"))
     }
 }

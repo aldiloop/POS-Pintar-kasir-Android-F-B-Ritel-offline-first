@@ -24,16 +24,20 @@ class AktivasiPerangkatTest {
      * uji sekali pakai. Kunci privatnya sudah dibuang; yang disimpan hanya kunci publik dan kode.
      */
     private val kunciPublikUji =
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEtqs7MbyrbFfembglAKyYt95rTuIPw5VK6UrQ6ToIcHiRPFj5+gPg4DSiEZnXkYIoyjbtU17owaoIxZYPLbddwg=="
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYK7jcFyF7HyGoaQqS2yRMW7i4+9Y7fcp7DbcYfv7Ua5KEoZ+hEIkKx3Xt0Oq1pZP595jF6RuChX/+DcnuIH/JA=="
     private val deviceUji = "0123456789abcdef"
+
+    /** Dibuat dengan --masa 30h: terbit 2026-12-11 (20798), berlaku sampai 2027-01-10 (20828). */
     private val kodeUji =
-        "NC6M-SE3T-8C79-CMQ2-TENS-3MC4-2JT2-R355-93NN-KRML-XPET-MYBB-PM6N-YY8J-RBJD-49V2-FTX9-" +
-            "AGGA-ZUZ5-ECH9-C3YY-WJ9Z-3TKM-TL7T-8EYM-W2S"
+        "LE9F-CZCG-XK9P-J3YJ-QAP7-KPD9-R6T6-BF2P-FRXJ-FFGY-5T74-8X46-Y37B-A4YF-VYBE-" +
+            "RWFH-WS35-4EDC-DMH4-RWGM-6FVC-NZDP-K88C-XL69-ZW3P-76HS-3953-6"
 
     @Test
     fun kodeDariGeneratorPemilikDiterimaDiAndroid() {
         assertNotNull(Aktivasi.bacaKunciPublik(kunciPublikUji))
-        assertEquals(HasilPeriksa.BERHASIL, Aktivasi.periksa(deviceUji, kunciPublikUji, kodeUji))
+        val hasil = Aktivasi.bacaKode(deviceUji, kunciPublikUji, kodeUji)
+        assertEquals(HasilPeriksa.BERHASIL, hasil.hasil)
+        assertEquals(Aktivasi.IsiKode(20_798L, 20_828L), hasil.isi)
     }
 
     @Test
@@ -51,10 +55,10 @@ class AktivasiPerangkatTest {
             .generateKeyPair()
         val der = Signature.getInstance("SHA256withECDSA").run {
             initSign(pasangan.private)
-            update(Aktivasi.pesan(deviceUji))
+            update(Aktivasi.pesan(deviceUji, 20_798L, 20_828L))
             sign()
         }
-        val kode = Aktivasi.enkode(Aktivasi.derKeMentah(der)!!)
+        val kode = Aktivasi.susunKode(20_798L, 20_828L, Aktivasi.derKeMentah(der)!!)
         val publik = Base64.getEncoder().encodeToString(pasangan.public.encoded)
         assertEquals(HasilPeriksa.BERHASIL, Aktivasi.periksa(deviceUji, publik, kode))
         assertEquals(HasilPeriksa.TIDAK_COCOK, Aktivasi.periksa("fedcba9876543210", publik, kode))
