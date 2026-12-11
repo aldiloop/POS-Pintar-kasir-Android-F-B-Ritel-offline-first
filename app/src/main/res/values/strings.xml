@@ -371,6 +371,13 @@
     <string name="kasir_cari_petunjuk">Cari nama, SKU, atau barcode</string>
     <string name="kasir_ditahan">Transaksi ditahan.</string>
     <string name="kasir_habis">Habis</string>
+    <string name="kasir_aksi_scan">Scan</string>
+    <string name="kasir_aksi_ditahan">Ditahan</string>
+    <string name="kasir_aksi_riwayat">Riwayat</string>
+    <string name="kasir_ditahan_desc">Pesanan ditahan, %1$d</string>
+    <string name="kasir_shift_terbuka">Shift terbuka</string>
+    <string name="kasir_shift_belum">Belum buka shift</string>
+    <string name="kasir_qty_di_keranjang">%1$d di keranjang</string>
     <string name="kasir_hapus_cari">Hapus pencarian</string>
     <string name="kasir_jumlah_item">%1$d item</string>
     <string name="kasir_kategori_semua">Semua</string>
