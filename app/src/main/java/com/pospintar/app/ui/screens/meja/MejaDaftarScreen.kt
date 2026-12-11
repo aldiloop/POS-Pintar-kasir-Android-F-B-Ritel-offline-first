@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.meja
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -97,13 +98,13 @@ private fun GridMeja(
     ) {
         items(ringkasan, key = { it.mejaId }) { m ->
             val terisi = m.status == StatusMeja.OCCUPIED
-            Card(
+            KartuPos(
                 onClick = { onMeja(m.mejaId) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp),
                 colors = if (terisi) {
                     CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                 } else {
-                    CardDefaults.cardColors()
+                    KartuPosDefaults.warna()
                 },
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

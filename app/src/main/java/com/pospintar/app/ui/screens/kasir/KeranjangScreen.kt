@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.material.icons.filled.Restaurant
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.SnackbarResult
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -363,7 +363,7 @@ private fun BarisItem(
     onCatatan: () -> Unit,
     onHapus: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    KartuPos(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -495,7 +495,7 @@ fun DitahanScreen(
             }
             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tampil, key = { it.id }) { d ->
-                    Card(Modifier.fillMaxWidth()) {
+                    KartuPos(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(d.label ?: stringResource(R.string.ditahan_tanpa_label), style = MaterialTheme.typography.titleMedium)
                             Text(

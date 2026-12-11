@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.inventori
 
 import androidx.compose.foundation.clickable
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,9 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -178,12 +178,12 @@ internal fun IsiFormProduk(
                     // Jenis dulu: menentukan field yang relevan di bawahnya.
                     Text(stringResource(R.string.produk_jenis), style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        ChipPilihan(
                             selected = !menu,
                             onClick = { tipe = TipeProduk.RETAIL; if (ada == null) lacak = true },
                             label = { Text(stringResource(R.string.produk_tipe_retail)) },
                         )
-                        FilterChip(
+                        ChipPilihan(
                             selected = menu,
                             onClick = { tipe = TipeProduk.MENU; if (ada == null) lacak = false },
                             label = { Text(stringResource(R.string.produk_tipe_menu)) },
@@ -203,7 +203,7 @@ internal fun IsiFormProduk(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             kategori.forEach { k ->
-                                FilterChip(
+                                ChipPilihan(
                                     selected = katId == k.id,
                                     onClick = { katId = if (katId == k.id) null else k.id },
                                     label = { Text(k.nama) },
@@ -229,7 +229,7 @@ internal fun IsiFormProduk(
                         )
                     }
                     if (menu) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        KartuPos(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.produk_resep_info), style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(
@@ -250,7 +250,7 @@ internal fun IsiFormProduk(
                         ) {
                             UNTUNG_CEPAT.forEach { p ->
                                 val harga = hargaDariTargetUntung(modalVal, p.toDouble(), dariHargaJual = true, kelipatan = if (menu) 500 else 100)
-                                FilterChip(
+                                ChipPilihan(
                                     selected = harga > 0 && harga == hargaVal,
                                     onClick = { if (harga > 0) hargaJual = harga.toString() },
                                     label = { Text(formatPersen(p.toDouble()) + " → " + RupiahFormatter.format(harga)) },

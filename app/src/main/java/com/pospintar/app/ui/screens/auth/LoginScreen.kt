@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.auth
 
 import androidx.compose.foundation.BorderStroke
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -149,7 +149,7 @@ fun LoginScreen(
             if (s.pengguna.isEmpty()) {
                 Text(stringResource(R.string.login_tidak_ada_pengguna), style = MaterialTheme.typography.bodyLarge)
             } else {
-                Card(
+                KartuPos(
                     colors = CardDefaults.cardColors(containerColor = kartuPutih),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -160,7 +160,7 @@ fun LoginScreen(
                 }
             }
             s.terpilih?.let { u ->
-                Card(
+                KartuPos(
                     colors = CardDefaults.cardColors(containerColor = kartuPutih),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -247,7 +247,7 @@ fun KunciSesiOverlay(
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Card(
+            KartuPos(
                 colors = CardDefaults.cardColors(containerColor = kartuPutih),
                 modifier = Modifier.fillMaxWidth(),
             ) {

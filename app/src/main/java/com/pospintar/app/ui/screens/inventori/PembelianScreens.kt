@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.inventori
 
 import android.content.Intent
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -124,7 +124,7 @@ fun PembelianScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(supplier, key = { it.id }) { s ->
-                                Card(modifier = Modifier.fillMaxWidth()) {
+                                KartuPos(modifier = Modifier.fillMaxWidth()) {
                                     Row(
                                         Modifier.padding(12.dp).fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,7 +158,7 @@ fun PembelianScreen(
                         ) {
                             items(po, key = { it.id }) { p ->
                                 val namaSupplier = supplier.firstOrNull { it.id == p.supplierId }?.nama ?: p.supplierId
-                                Card(modifier = Modifier.fillMaxWidth()) {
+                                KartuPos(modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(namaSupplier, style = MaterialTheme.typography.titleMedium)
                                         Text(TanggalFormatter.tanggal(p.tanggal), style = MaterialTheme.typography.bodySmall)
