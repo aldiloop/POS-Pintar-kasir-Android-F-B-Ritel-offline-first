@@ -627,6 +627,8 @@
     <string name="struk_cetak">Cetak struk</string>
     <string name="struk_cetak_ulang">Cetak ulang struk</string>
     <string name="struk_transaksi_baru">Transaksi baru</string>
+    <string name="struk_berhasil">Pembayaran berhasil</string>
+    <string name="struk_kembalian_info">Kembalian %1$s</string>
     <string name="cetak_mencetak">Mencetak…</string>
     <string name="cetak_berhasil">Struk berhasil dicetak.</string>
     <string name="cetak_gagal_judul">Gagal mencetak</string>

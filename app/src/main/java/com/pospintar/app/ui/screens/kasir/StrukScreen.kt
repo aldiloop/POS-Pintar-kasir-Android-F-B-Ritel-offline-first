@@ -1,6 +1,21 @@
 package com.pospintar.app.ui.screens.kasir
 
 import com.pospintar.app.ui.screens.KartuPos
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.pospintar.app.ui.theme.GayaUang
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import com.pospintar.app.ui.screens.KartuPosDefaults
 import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.material3.ModalBottomSheet
@@ -146,11 +161,39 @@ fun StrukScreen(
             LayarMemuat()
             return@Scaffold
         }
+        Column(Modifier.padding(padding).fillMaxSize().batasLebarKonten()) {
         Column(
-            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+            // Kepala sukses hanya untuk transaksi yang baru selesai (bukan salinan/riwayat).
+            if (baru && !salinan && !d.dibatalkan) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        stringResource(R.string.struk_berhasil),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(RupiahFormatter.format(d.total), style = GayaUang.totalBesar, color = MaterialTheme.colorScheme.primary)
+                    if (d.kembalian > 0) {
+                        Text(
+                            stringResource(R.string.struk_kembalian_info, RupiahFormatter.format(d.kembalian)),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             KartuPos(Modifier.fillMaxWidth()) {
                 // Struk di tengah kartu: di panel/tablet lebar kartu jauh di atas 32 kolom struk.
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -162,35 +205,34 @@ fun StrukScreen(
                     )
                 }
             }
-            // Tombol utama selalu tampil (baru maupun salinan): kembali ke kasir untuk
-            // transaksi berikutnya tanpa harus menekan panah kembali di atas.
-            Button(onClick = onTransaksiBaru, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.struk_transaksi_baru))
+            // Aksi struk dalam grid 2 kolom berukuran sama (tidak lagi bertumpuk beda lebar).
+            val cetakAktif = status != StatusCetak.Mencetak
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TombolAksiStruk(
+                    Icons.Filled.Print,
+                    stringResource(if (salinan) R.string.struk_cetak_ulang else R.string.struk_cetak),
+                    onClick = mintaCetak,
+                    enabled = cetakAktif,
+                )
+                // Kirim struk ke WhatsApp tanpa menyimpan nomor (R46-AC4).
+                TombolAksiStruk(Icons.AutoMirrored.Filled.Send, stringResource(R.string.struk_kirim_wa), onClick = { dialogWa = true })
             }
-            // Kirim struk ke WhatsApp tanpa menyimpan nomor (R46-AC4).
-            FilledTonalButton(onClick = { dialogWa = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.struk_kirim_wa))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TombolAksiStruk(Icons.Filled.Share, stringResource(R.string.struk_bagikan_teks), onClick = ::bagikanTeks)
+                TombolAksiStruk(
+                    Icons.Filled.Image,
+                    stringResource(R.string.struk_bagikan_gambar),
+                    onClick = { scope.launch { BagikanStruk.gambar(context, vm.baris(d), d.nomorStruk, judulBagikan) } },
+                )
             }
             if (waGagal) Text(stringResource(R.string.wa_tidak_terpasang), color = MaterialTheme.colorScheme.error)
             // Tiket dapur tanpa harga (R48-AC1): hanya mode Kafe/Resto.
             if (mode == com.pospintar.app.data.ModeUsaha.FNB) {
                 OutlinedButton(onClick = vm::cetakTiketDapur, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Filled.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.tiket_dapur_cetak))
                 }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = ::bagikanTeks, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.struk_bagikan_teks))
-                }
-                OutlinedButton(
-                    onClick = { scope.launch { BagikanStruk.gambar(context, vm.baris(d), d.nomorStruk, judulBagikan) } },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.struk_bagikan_gambar)) }
-                OutlinedButton(
-                    onClick = mintaCetak,
-                    enabled = status != StatusCetak.Mencetak,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(if (salinan) R.string.struk_cetak_ulang else R.string.struk_cetak)) }
             }
             if (status == StatusCetak.Mencetak) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -210,6 +252,17 @@ fun StrukScreen(
                     }
                 }
             }
+        }
+        // Tombol utama selalu tampil (baru maupun salinan) di bilah bawah: kembali ke kasir
+        // untuk transaksi berikutnya tanpa menggulir atau menekan panah kembali.
+        Surface(color = LocalWarnaPos.current.kartu, shadowElevation = 8.dp) {
+            Button(
+                onClick = onTransaksiBaru,
+                modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp),
+            ) {
+                Text(stringResource(R.string.struk_transaksi_baru))
+            }
+        }
         }
     }
 
@@ -551,4 +604,18 @@ private fun DialogKirimWa(onTeks: (String?) -> Unit, onGambar: (String?) -> Unit
         confirmButton = {},
         dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
     )
+}
+
+/** Tombol aksi struk berukuran sama (min 48 dp) untuk grid 2 kolom. */
+@Composable
+private fun RowScope.TombolAksiStruk(ikon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+    ) {
+        Icon(ikon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(label, maxLines = 2)
+    }
 }
