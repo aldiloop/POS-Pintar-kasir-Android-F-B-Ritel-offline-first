@@ -2,6 +2,12 @@ package com.pospintar.app.ui.screens.kasir
 
 import androidx.activity.compose.BackHandler
 import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import com.pospintar.app.ui.theme.GayaUang
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -122,16 +128,28 @@ fun CheckoutScreen(
             )
         },
     ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().batasLebarKonten()) {
         Column(
-            Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            BarisRingkas(stringResource(R.string.kasir_jumlah_item, item.sumOf { it.qty }), "")
-            BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(order?.subtotal ?: 0))
-            BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(order?.diskon ?: 0))
-            order?.let { BarisBiaya(it) }
-            BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(total), tebal = true)
-            HorizontalDivider()
+            KartuPos(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BarisRingkas(stringResource(R.string.kasir_jumlah_item, item.sumOf { it.qty }), "")
+                    BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(order?.subtotal ?: 0))
+                    BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(order?.diskon ?: 0))
+                    order?.let { BarisBiaya(it) }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.keranjang_total),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(RupiahFormatter.format(total), style = GayaUang.totalSedang, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
 
             Text(stringResource(R.string.checkout_metode), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -193,16 +211,6 @@ fun CheckoutScreen(
                             }
                         }
                     }
-                    if (diterima != null) {
-                        if (diterima >= sisa) {
-                            BarisRingkas(stringResource(R.string.checkout_kembalian), RupiahFormatter.format(diterima - sisa), tebal = true)
-                        } else {
-                            Text(
-                                stringResource(R.string.checkout_kurang, RupiahFormatter.format(sisa - diterima)),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
                 }
                 MetodeBayar.QRIS -> {
                     Text(stringResource(R.string.checkout_qris_jelasan), style = MaterialTheme.typography.bodyMedium)
@@ -219,7 +227,33 @@ fun CheckoutScreen(
                     }
                 }
             }
-            s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+        }
+        // Bilah bawah tetap terlihat: pesan, kembalian, dan tombol bayar tidak ikut tergulir.
+        Surface(color = LocalWarnaPos.current.kartu, shadowElevation = 8.dp) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+                if (!kasbon && metode == MetodeBayar.CASH && diterima != null) {
+                    if (diterima >= sisa) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.checkout_kembalian),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                RupiahFormatter.format(diterima - sisa),
+                                style = GayaUang.totalSedang,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.checkout_kurang, RupiahFormatter.format(sisa - diterima)),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
             // T9.7: pintasan "Buka Shift" ditambahkan di T17 bersama layar shift.
             if (kasbon) {
                 Button(
@@ -253,6 +287,8 @@ fun CheckoutScreen(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text(stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(sisa))) }
             }
+            }
+        }
         }
     }
 
