@@ -16,4 +16,6 @@
 #
 # Selama masih BELUM_DIISI: build prod rilis sengaja gagal, dan aktivasi di APK debug
 # selalu ditolak. Baris yang diawali '#' diabaikan. Lihat README bagian "Kode aktivasi".
-BELUM_DIISI
+#
+# STATUS: SUDAH DIISI dengan kunci publik dari Owner (EC P-256).
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeeLGl0VywSGK0YzEdhyr63LJY1yYgIyjytINF7WERZbAac+OuU6/Awdkl51dqff/2p6BS7fCGLw5P7GwD1nWcA==
