@@ -1,16 +1,22 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +31,7 @@ import com.pospintar.app.data.MetodeBayar
 import com.pospintar.app.data.repository.ManualInput
 import com.pospintar.app.data.repository.PaymentUseCase
 import com.pospintar.app.ui.screens.auth.DialogPersetujuanManager
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import com.pospintar.app.util.RupiahFormatter
 
 /** Label metode bayar (T13.1). */
@@ -77,11 +84,41 @@ fun DialogKonfirmasiManual(
         return
     }
 
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(R.string.manual_judul, RupiahFormatter.format(jumlah))) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AdaptiveSheetOrDialog(
+        onTutup = onBatal,
+        judul = stringResource(R.string.manual_judul, stringResource(metodeLabel(metode))),
+        jarak = 12.dp,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.manual_nominal_pembayaran), style = MaterialTheme.typography.labelLarge)
+                Text(RupiahFormatter.format(jumlah), style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+        if (metode == MetodeBayar.QRIS) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Text(
+                    stringResource(R.string.cek_mutasi_label),
+                    modifier = Modifier.padding(14.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (metode == MetodeBayar.EWALLET) {
                     OutlinedTextField(
                         value = labelEwallet,
@@ -106,7 +143,7 @@ fun DialogKonfirmasiManual(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text(stringResource(R.string.manual_alasan), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.manual_alasan), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in PaymentUseCase.ALASAN_MANUAL) {
                         ChipPilihan(selected = alasan == a, onClick = { alasan = a }, label = { Text(a) })
@@ -121,19 +158,31 @@ fun DialogKonfirmasiManual(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (butuhPin) {
-                    Text(stringResource(R.string.manual_pinjaman_pin, RupiahFormatter.format(batasManual)))
-                }
             }
-        },
-        confirmButton = {
-            TextButton(
+        }
+        if (butuhPin) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Text(
+                    stringResource(R.string.manual_pinjaman_pin, RupiahFormatter.format(batasManual)),
+                    modifier = Modifier.padding(14.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onBatal, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.batal))
+            }
+            Button(
                 onClick = { if (butuhPin) tampilPin = true else onKonfirmasi(input, labelEwallet.trim().ifEmpty { null }, null) },
                 enabled = lengkap,
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             ) { Text(stringResource(R.string.manual_konfirmasi)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
-        },
-    )
+        }
+    }
 }

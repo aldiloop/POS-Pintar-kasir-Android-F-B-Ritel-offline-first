@@ -533,6 +533,7 @@
     <string name="qris_buat_ulang">Buat QR Baru</string>
     <!-- Konfirmasi manual (T13A.6–T13A.7, R39) -->
     <string name="manual_judul">Konfirmasi Pembayaran %1$s</string>
+    <string name="manual_nominal_pembayaran">Nominal pembayaran</string>
     <string name="manual_referensi">Nomor referensi / bukti bayar</string>
     <string name="manual_empat_digit">4 digit terakhir kartu / HP</string>
     <string name="manual_ewallet_nama">Nama e-wallet (mis. GoPay)</string>
@@ -573,6 +574,8 @@
     <string name="gateway_metode_minimal_satu">Minimal satu metode bayar harus aktif.</string>
     <!-- Perlu Cek Mutasi (T13A.9, R39-AC11) -->
     <string name="cek_mutasi_judul">Perlu Cek Mutasi</string>
+    <string name="cek_mutasi_konfirmasi_tindakan">Konfirmasi Tindakan</string>
+    <string name="cek_mutasi_ya_konfirmasi">Ya, Konfirmasi</string>
     <string name="cek_mutasi_kosong">Tidak ada transaksi yang perlu dicek mutasinya.</string>
     <string name="cek_mutasi_label">BELUM TERVERIFIKASI GATEWAY — CEK MUTASI</string>
     <string name="cek_mutasi_sudah_dicek">Sudah dicek di mutasi</string>
