@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -68,7 +68,7 @@ fun SheetModifier(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 grp.opsi.forEach { o ->
                     val dipilih = o.id in pilihan[grp.id].orEmpty()
-                    FilterChip(
+                    ChipPilihan(
                         selected = dipilih,
                         onClick = { pilihan = pilihan + (grp.id to PilihModifier.ketuk(grp, pilihan[grp.id].orEmpty(), o.id)) },
                         label = { Text(o.nama + if (o.harga > 0) " +" + RupiahFormatter.format(o.harga) else "") },
