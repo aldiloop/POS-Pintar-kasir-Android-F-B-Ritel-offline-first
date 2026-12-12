@@ -29,7 +29,8 @@ class DekoderBarcode {
 
     fun dekode(luma: ByteArray, lebar: Int, tinggi: Int): String? {
         require(luma.size >= lebar * tinggi) { "Ukuran data luminans tidak cocok" }
-        return coba(luma, lebar, tinggi) ?: coba(putar90(luma, lebar, tinggi), tinggi, lebar)
+        val teks = coba(luma, lebar, tinggi) ?: coba(putar90(luma, lebar, tinggi), tinggi, lebar)
+        return teks?.takeIf { barcodeValid(it) }
     }
 
     private fun coba(data: ByteArray, w: Int, h: Int): String? {
@@ -77,6 +78,18 @@ class DekoderBarcode {
             }
             return hasil
         }
+
+        /**
+         * Validasi barcode: minimal 3 karakter, tidak mengandung karakter kontrol atau spasi kosong.
+         * Mengabaikan bacaan acak/derau frame kamera yang tidak valid.
+         */
+        fun barcodeValid(kode: String?): Boolean {
+            if (kode.isNullOrBlank()) return false
+            val k = kode.trim()
+            if (k.length < 3) return false
+            if (k.any { it < ' ' || it > '~' }) return false
+            return true
+        }
     }
 }
 
@@ -85,19 +98,69 @@ class DekoderBarcode {
  * [jedaMs] (default 1,5 detik). Kode berbeda selalu diterima.
  */
 class PenyaringScan(private val jam: Jam, private val jedaMs: Long = JEDA_DEFAULT_MS) {
-    private var kodeTerakhir: String? = null
-    private var waktuTerakhir: Long = 0L
+    private var kodeSuksesTerakhir: String? = null
+    private var waktuSuksesTerakhir: Long = 0L
+
+    @Synchronized
+    fun bolehCoba(kode: String): Boolean {
+        val t = jam.sekarang()
+        if (kode == kodeSuksesTerakhir && t - waktuSuksesTerakhir < jedaMs) return false
+        return true
+    }
+
+    @Synchronized
+    fun catatSukses(kode: String) {
+        kodeSuksesTerakhir = kode
+        waktuSuksesTerakhir = jam.sekarang()
+    }
 
     @Synchronized
     fun terima(kode: String): Boolean {
-        val t = jam.sekarang()
-        if (kode == kodeTerakhir && t - waktuTerakhir < jedaMs) return false
-        kodeTerakhir = kode
-        waktuTerakhir = t
+        if (!bolehCoba(kode)) return false
+        catatSukses(kode)
         return true
     }
 
     companion object {
         const val JEDA_DEFAULT_MS = 1_500L
+    }
+}
+
+/**
+ * Penstabil scan barcode untuk mencegah false positive dialog "Barcode tidak dikenal" dari
+ * glitch sesaat kamera. Wajibkan bacaan stabil/berulang ([ambang] kali, default 2) dalam
+ * rentang waktu [jendelaMs] sebelum dialog ditampilkan.
+ */
+class PenstabilScan(
+    private val jam: Jam,
+    private val ambang: Int = 2,
+    private val jendelaMs: Long = 1_500L,
+) {
+    private var kodeTerakhir: String? = null
+    private var hitungan: Int = 0
+    private var waktuAwal: Long = 0L
+
+    @Synchronized
+    fun periksaStabil(kode: String): Boolean {
+        val t = jam.sekarang()
+        if (kode == kodeTerakhir && (t - waktuAwal) <= jendelaMs) {
+            hitungan++
+            if (hitungan >= ambang) {
+                reset()
+                return true
+            }
+        } else {
+            kodeTerakhir = kode
+            hitungan = 1
+            waktuAwal = t
+        }
+        return false
+    }
+
+    @Synchronized
+    fun reset() {
+        kodeTerakhir = null
+        hitungan = 0
+        waktuAwal = 0L
     }
 }

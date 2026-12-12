@@ -10,7 +10,7 @@ import com.pospintar.app.data.ResepDenganBahan
 import com.pospintar.app.data.repository.HasilSimpan
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.util.BarisResep
-import com.pospintar.app.util.hitungHppMenu
+import com.pospintar.app.util.hitungHppPorsiProduk
 import com.pospintar.app.util.idBaru
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,11 +64,15 @@ class BahanBakuViewModel(private val container: AppContainer) : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** HPP terhitung produk yang sedang dibuka; null bila belum ada resep. */
-    val hppTerhitung: StateFlow<Long?> = resep
+    /**
+     * Baris resep per porsi (qty × harga bahan saat ini) produk yang sedang dibuka; null bila
+     * belum ada resep. Form produk menghitung HPP lengkapnya dengan [hitungHppPorsiProduk]
+     * (bahan + tenaga kerja + overhead, sama dengan Product.hpp; Keputusan Owner 1).
+     */
+    val barisResepTerhitung: StateFlow<List<BarisResep>?> = resep
         .map { baris ->
             if (baris.isEmpty()) null
-            else hitungHppMenu(baris.map { BarisResep(it.resep.qtyPerPorsi, it.bahan.hargaPerSatuan) })
+            else baris.map { BarisResep(it.resep.qtyPerPorsi, it.bahan.hargaPerSatuan) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

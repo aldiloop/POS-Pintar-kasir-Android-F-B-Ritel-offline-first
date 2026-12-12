@@ -80,6 +80,10 @@ interface ResepDao {
     /** Id produk (menu) yang resepnya memakai bahan — untuk hitung ulang HPP setelah beli. */
     @Query("SELECT DISTINCT productId FROM resep_item WHERE bahanId = :bahanId AND deletedAt IS NULL")
     suspend fun produkPemakaiBahan(bahanId: String): List<String>
+
+    /** Id semua produk yang punya resep aktif — untuk hitung ulang HPP sekali (Keputusan Owner 1). */
+    @Query("SELECT DISTINCT productId FROM resep_item WHERE deletedAt IS NULL")
+    suspend fun semuaProdukBerResep(): List<String>
 }
 
 @Dao

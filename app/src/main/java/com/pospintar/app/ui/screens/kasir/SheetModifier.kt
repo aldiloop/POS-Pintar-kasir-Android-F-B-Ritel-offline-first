@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -8,12 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,38 +61,76 @@ fun SheetModifier(
         if (g == null) {
             CircularProgressIndicator()
         } else {
-        g.forEach { grp ->
-            Text(
-                grp.nama + (if (grp.wajib) " *" else "") +
-                    (if (grp.maks > 1) " " + stringResource(R.string.modifier_maks, grp.maks) else ""),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                grp.opsi.forEach { o ->
-                    val dipilih = o.id in pilihan[grp.id].orEmpty()
-                    FilterChip(
-                        selected = dipilih,
-                        onClick = { pilihan = pilihan + (grp.id to PilihModifier.ketuk(grp, pilihan[grp.id].orEmpty(), o.id)) },
-                        label = { Text(o.nama + if (o.harga > 0) " +" + RupiahFormatter.format(o.harga) else "") },
+            g.forEach { grp ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            grp.nama + (if (grp.wajib) " *" else "") +
+                                (if (grp.maks > 1) " " + stringResource(R.string.modifier_maks, grp.maks) else ""),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            grp.opsi.forEach { o ->
+                                val dipilih = o.id in pilihan[grp.id].orEmpty()
+                                ChipPilihan(
+                                    selected = dipilih,
+                                    onClick = { pilihan = pilihan + (grp.id to PilihModifier.ketuk(grp, pilihan[grp.id].orEmpty(), o.id)) },
+                                    label = { Text(o.nama + if (o.harga > 0) " +" + RupiahFormatter.format(o.harga) else "") },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val hasil = PilihModifier.ringkas(g, pilihan)
+            val valid = PilihModifier.valid(g, pilihan)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.item_cepat_qty), style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { if (qty > 1) qty-- }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.tombol_kurang))
+                        }
+                        Text(qty.toString(), style = MaterialTheme.typography.titleMedium)
+                        OutlinedButton(onClick = { if (qty < 99) qty++ }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.tombol_tambah))
+                        }
+                    }
+                }
+            }
+            if (!valid) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Text(
+                        stringResource(R.string.modifier_wajib),
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
-        }
-        val hasil = PilihModifier.ringkas(g, pilihan)
-        val valid = PilihModifier.valid(g, pilihan)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { if (qty > 1) qty-- }) { Text(stringResource(R.string.tombol_kurang)) }
-            Text(qty.toString(), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { if (qty < 99) qty++ }) { Text(stringResource(R.string.tombol_tambah)) }
-        }
-        if (!valid) Text(stringResource(R.string.modifier_wajib), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        Button(
-            onClick = { onTambah(hasil, qty) },
-            enabled = valid,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        ) {
-            Text(stringResource(R.string.modifier_tambah, RupiahFormatter.format((p.hargaJual + (hasil?.tambahan ?: 0)) * qty)))
-        }
+            Button(
+                onClick = { onTambah(hasil, qty) },
+                enabled = valid,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
+                Text(stringResource(R.string.modifier_tambah, RupiahFormatter.format((p.hargaJual + (hasil?.tambahan ?: 0)) * qty)))
+            }
         }
     }
 }

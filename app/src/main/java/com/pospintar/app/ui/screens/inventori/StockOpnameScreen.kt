@@ -1,7 +1,11 @@
 package com.pospintar.app.ui.screens.inventori
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,15 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,31 +81,86 @@ fun StockOpnameScreen(onKembali: () -> Unit, vm: StockOpnameViewModel = viewMode
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (tanpaAlasan) Text(stringResource(R.string.opname_alasan_wajib), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    if (vm.perluPin(produk, s.isian)) Text(stringResource(R.string.opname_perlu_pin), style = MaterialTheme.typography.bodySmall)
+            Surface(
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (tanpaAlasan) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                            Text(
+                                stringResource(R.string.opname_alasan_wajib),
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                    if (vm.perluPin(produk, s.isian)) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                            Text(
+                                stringResource(R.string.opname_perlu_pin),
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                     Button(
                         onClick = { vm.simpan() },
                         enabled = berubah.isNotEmpty() && !tanpaAlasan && !s.sedangProses,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) { Text(stringResource(R.string.opname_simpan, berubah.size)) }
                 }
             }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Text(stringResource(R.string.opname_penjelasan), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Text(
+                    stringResource(R.string.opname_penjelasan),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
             OutlinedTextField(
                 value = kata,
                 onValueChange = vm::ubahKata,
                 label = { Text(stringResource(R.string.opname_cari)) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(produk, key = { it.id }) { p ->
-                    BarisOpname(p, s.isian[p.id] ?: IsianOpname(), onFisik = { vm.ubahFisik(p, it) }, onAlasan = { vm.pilihAlasan(p, it) })
+            if (produk.isEmpty()) {
+                Surface(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(R.string.opname_kosong),
+                            modifier = Modifier.padding(24.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(produk, key = { it.id }) { p ->
+                        BarisOpname(p, s.isian[p.id] ?: IsianOpname(), onFisik = { vm.ubahFisik(p, it) }, onAlasan = { vm.pilihAlasan(p, it) })
+                    }
                 }
             }
         }
@@ -116,16 +175,23 @@ fun StockOpnameScreen(onKembali: () -> Unit, vm: StockOpnameViewModel = viewMode
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Unit, onAlasan: (AlasanOpname) -> Unit) {
     val selisih = isian.fisik?.let { StockOpname.selisih(p.stok, it) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    KartuPos(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(p.nama, style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.opname_sistem, p.stok, p.satuan ?: ""), style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(p.nama, style = MaterialTheme.typography.titleMedium)
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                        Text(
+                            stringResource(R.string.opname_sistem, p.stok, p.satuan ?: ""),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = isian.fisik?.toString() ?: "",
@@ -138,19 +204,39 @@ private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Uni
             }
             if (selisih != null && selisih != 0) {
                 val besar = StockOpname.besar(selisih, p.hpp)
-                Text(
-                    stringResource(if (selisih > 0) R.string.opname_selisih_lebih else R.string.opname_selisih_kurang, kotlin.math.abs(selisih)) +
-                        if (besar) " • " + stringResource(R.string.opname_selisih_besar) else "",
-                    color = if (selisih < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (selisih < 0 || besar) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(if (selisih > 0) R.string.opname_selisih_lebih else R.string.opname_selisih_kurang, kotlin.math.abs(selisih)),
+                            color = if (selisih < 0 || besar) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        if (besar) {
+                            Text(
+                                stringResource(R.string.opname_selisih_besar),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     AlasanOpname.entries.forEach { a ->
-                        FilterChip(selected = isian.alasan == a, onClick = { onAlasan(a) }, label = { Text(stringResource(a.label)) })
+                        ChipPilihan(selected = isian.alasan == a, onClick = { onAlasan(a) }, label = { Text(stringResource(a.label)) })
                     }
                 }
             } else if (selisih == 0) {
-                Text(stringResource(R.string.opname_cocok), style = MaterialTheme.typography.bodySmall)
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(
+                        stringResource(R.string.opname_cocok),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
         }
     }

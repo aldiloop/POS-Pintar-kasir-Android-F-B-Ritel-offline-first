@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.navigation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -8,8 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -18,12 +25,11 @@ import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Settings
@@ -35,10 +41,17 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import androidx.compose.foundation.layout.Spacer
 import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import androidx.compose.material3.Text
@@ -70,39 +83,67 @@ fun BarNavigasiUtama(
     onLainnya: () -> Unit,
     onAkun: () -> Unit,
 ) {
-    NavigationBar {
+    // Stitch: bar putih dengan garis tipis di atas; item aktif memakai pil hijau muda.
+    Column {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    NavigationBar(containerColor = LocalWarnaPos.current.kartu, tonalElevation = 0.dp) {
         NavigationBarItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,
             icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_kasir)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.PRODUK,
             onClick = onProduk,
-            icon = { Icon(Icons.Filled.Inventory, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Inventory2, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_produk)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.HITUNG_HPP,
             onClick = onHpp,
             icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
             label = { Text(stringResource(R.string.hpp_tab_nav)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
-            selected = false,
+            selected = ruteAktif == Rute.KELOLA,
             onClick = onLainnya,
-            icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
-            selected = false,
+            selected = ruteAktif == Rute.AKUN,
             onClick = onAkun,
             icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
+            colors = warnaItemBar(),
         )
     }
+    }
 }
+
+/** Item aktif: pil hijau muda + ikon gelap (Stitch: tidak pernah oranye). */
+@Composable
+private fun warnaItemBar() = NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+private fun warnaItemRail() = NavigationRailItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 /**
  * NavigationRail kiri untuk lebar ≥ 600 dp (R50-AC2): item dan aksi sama dengan
@@ -117,38 +158,46 @@ fun RailNavigasiUtama(
     onLainnya: () -> Unit,
     onAkun: () -> Unit,
 ) {
-    NavigationRail {
+    Row(Modifier.fillMaxHeight()) {
+    NavigationRail(containerColor = LocalWarnaPos.current.kartu) {
         NavigationRailItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,
             icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_kasir)) },
+            colors = warnaItemRail(),
         )
         NavigationRailItem(
             selected = ruteAktif == Rute.PRODUK,
             onClick = onProduk,
-            icon = { Icon(Icons.Filled.Inventory, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Inventory2, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_produk)) },
+            colors = warnaItemRail(),
         )
         NavigationRailItem(
             selected = ruteAktif == Rute.HITUNG_HPP,
             onClick = onHpp,
             icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
             label = { Text(stringResource(R.string.hpp_tab_nav)) },
+            colors = warnaItemRail(),
         )
         Spacer(Modifier.weight(1f))
         NavigationRailItem(
-            selected = false,
+            selected = ruteAktif == Rute.KELOLA,
             onClick = onLainnya,
-            icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
+            colors = warnaItemRail(),
         )
         NavigationRailItem(
-            selected = false,
+            selected = ruteAktif == Rute.AKUN,
             onClick = onAkun,
             icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
+            colors = warnaItemRail(),
         )
+    }
+    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -160,22 +209,38 @@ private fun BarisLembar(
     onKlik: () -> Unit,
     warnaTeks: Color = Color.Unspecified,
 ) {
-    TextButton(
-        onClick = onKlik,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 4.dp),
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            .clickable(role = Role.Button, onClick = onKlik),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                ikon,
-                contentDescription = null,
-                tint = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.onSurface else warnaTeks,
+            val warnaIkon = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.primary else warnaTeks
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(13.dp),
+                color = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(ikon, contentDescription = null, tint = warnaIkon)
+                }
+            }
+            Text(
+                teks,
+                modifier = Modifier.weight(1f),
+                color = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.onSurface else warnaTeks,
+                style = MaterialTheme.typography.titleSmall,
             )
-            Text(teks, color = warnaTeks, style = MaterialTheme.typography.bodyLarge)
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else warnaTeks,
+            )
         }
     }
 }
@@ -262,39 +327,54 @@ fun LembarAkun(
     onBantuan: () -> Unit,
     onKunciLayar: () -> Unit,
     onKeluar: () -> Unit,
+    /** Status + perpanjang kode aktivasi; null = tidak ditampilkan (flavor demo). */
+    onAktivasi: (() -> Unit)? = null,
 ) {
     AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.nav_akun)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                Icons.Filled.AccountCircle,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Column {
-                Text(sesi?.nama ?: "", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(
-                        when (peran) {
-                            Peran.OWNER -> R.string.peran_owner
-                            Peran.MANAGER -> R.string.peran_manager
-                            Peran.CASHIER -> R.string.peran_kasir
-                            null -> R.string.peran_kasir
-                        }
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Surface(modifier = Modifier.size(56.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            sesi?.nama?.firstOrNull()?.uppercase() ?: "?",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(sesi?.nama ?: "", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface) {
+                        Text(
+                            stringResource(
+                                when (peran) {
+                                    Peran.OWNER -> R.string.peran_owner
+                                    Peran.MANAGER -> R.string.peran_manager
+                                    Peran.CASHIER -> R.string.peran_kasir
+                                    null -> R.string.peran_kasir
+                                }
+                            ),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
         }
         BarisLembar(Icons.Filled.Key, stringResource(R.string.ganti_pin_judul), onGantiPin)
         // Bantuan untuk semua peran (kasir tidak bisa membuka Pengaturan).
         BarisLembar(Icons.AutoMirrored.Filled.HelpOutline, stringResource(R.string.bantuan_judul), onBantuan)
+        if (onAktivasi != null) {
+            BarisLembar(Icons.Filled.Verified, stringResource(R.string.perpanjang_aktivasi_menu), onAktivasi)
+        }
         BarisLembar(Icons.Filled.Lock, stringResource(R.string.kunci_layar), onKunciLayar)
         BarisLembar(
-            Icons.Filled.Logout,
+            Icons.AutoMirrored.Filled.Logout,
             stringResource(R.string.keluar),
             onKeluar,
             warnaTeks = MaterialTheme.colorScheme.error,

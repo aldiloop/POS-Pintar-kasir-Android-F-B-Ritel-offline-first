@@ -2,6 +2,9 @@
 # Trigger: push/PR ke main + manual. TIDAK ada secret di file ini: signing rilis memakai
 # GitHub Secrets bila tersedia, dan build tetap jalan (unsigned) bila tidak ada.
 # Batas ukuran APK rilis: < 20 MB (Revisi 1, R35-AC2).
+# Kode aktivasi (Keputusan Owner 2): tidak ada secret aktivasi. APK hanya berisi kunci PUBLIK
+# dari app/kunci-aktivasi-publik.txt. Selama file itu masih BELUM_DIISI, APK prod rilis
+# dilewati dengan peringatan (CI tetap hijau); APK demo dan debug tetap dibuat.
 name: Android
 
 on:
@@ -17,10 +20,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Secret kode aktivasi (hanya dipakai BuildConfig prod; demo mengabaikannya).
-    # Bila Secret belum dibuat di repo, build memakai fallback "DEV" (lihat build.gradle.kts).
-    env:
-      AKTIVASI_SECRET: ${{ secrets.AKTIVASI_SECRET }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -79,16 +78,41 @@ jobs:
             echo "Tidak ada Secrets signing — APK rilis dibangun unsigned."
           fi
 
-      - name: Build APK rilis (demo + prod)
-        run: ./gradlew assembleDemoRelease assembleProdRelease --no-daemon
+      # Keputusan Owner 2: APK prod rilis hanya dibuat bila kunci publik aktivasi sudah diisi.
+      - name: Cek kunci aktivasi
+        id: kunci
+        run: bash scripts/cek-kunci-aktivasi.sh
+
+      - name: Build APK rilis demo
+        run: ./gradlew assembleDemoRelease --no-daemon
+
+      - name: Build APK rilis prod
+        if: steps.kunci.outputs.ada == 'true'
+        run: ./gradlew assembleProdRelease --no-daemon
 
       # T23.6 — gagalkan bila APK rilis >= 20 MB; laporkan libsqlcipher.so per ABI.
-      # Dua flavor rilis dicek satu per satu (demo dan prod).
+      # Flavor rilis dicek satu per satu (demo wajib ada; prod hanya bila kunci aktivasi diisi).
       - name: Periksa ukuran APK
+        env:
+          ADA_KUNCI: ${{ steps.kunci.outputs.ada }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
           echo "## Ukuran APK" >> "$GITHUB_STEP_SUMMARY"
-          for APK in app/build/outputs/apk/demo/release/*.apk app/build/outputs/apk/prod/release/*.apk; do
+          DEMO=(app/build/outputs/apk/demo/release/*.apk)
+          PROD=(app/build/outputs/apk/prod/release/*.apk)
+          if [ "${#DEMO[@]}" -eq 0 ]; then
+            echo "APK rilis demo tidak ditemukan, build digagalkan."
+            exit 1
+          fi
+          if [ "$ADA_KUNCI" = "true" ] && [ "${#PROD[@]}" -eq 0 ]; then
+            echo "APK rilis prod tidak ditemukan padahal kunci aktivasi sudah diisi, build digagalkan."
+            exit 1
+          fi
+          if [ "$ADA_KUNCI" != "true" ]; then
+            echo "- Rilis prod: **dilewati** (kunci aktivasi belum diisi di \`app/kunci-aktivasi-publik.txt\`)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          for APK in "${DEMO[@]}" "${PROD[@]}"; do
             BYTES=$(stat -c%s "$APK")
             MB=$(awk "BEGIN {printf \"%.2f\", $BYTES/1048576}")
             echo "APK rilis: $APK ($MB MB)"
@@ -119,6 +143,7 @@ jobs:
           path: app/build/outputs/apk/demo/release/*.apk
 
       - name: Unggah APK rilis prod
+        if: steps.kunci.outputs.ada == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: pos-pintar-prod-release
@@ -126,6 +151,7 @@ jobs:
 
       # Mapping R8 (2026-12-06): tanpa file ini, jejak crash dari build rilis yang
       # ter-obfuscate tidak bisa dibaca. Disimpan per flavor, masa simpan 30 hari.
+      # Mapping prod tidak ada bila rilis prod dilewati; artefak tetap diunggah (hanya demo).
       - name: Unggah mapping R8 (demo + prod)
         uses: actions/upload-artifact@v4
         with:
@@ -133,4 +159,5 @@ jobs:
           path: |
             app/build/outputs/mapping/demoRelease/mapping.txt
             app/build/outputs/mapping/prodRelease/mapping.txt
+          if-no-files-found: warn
           retention-days: 30

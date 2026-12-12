@@ -1,6 +1,9 @@
 package com.pospintar.app.ui.screens.toko
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,13 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -110,10 +113,21 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
     ) { padding ->
         val isiDaftar: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
-                Card(Modifier.fillMaxWidth().padding(12.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(stringResource(R.string.piutang_uang_di_luar), style = MaterialTheme.typography.bodyMedium)
-                        Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineSmall)
+                KartuPos(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(R.string.piutang_uang_di_luar),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            RupiahFormatter.format(total),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
                     }
                 }
                 TabRow(selectedTabIndex = if (aktif) 0 else 1) {
@@ -121,20 +135,35 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
                     Tab(selected = !aktif, onClick = { vm.pilihTab(false) }, text = { Text(stringResource(R.string.piutang_tab_lunas)) })
                 }
                 if (daftar.isEmpty()) {
-                    Text(stringResource(R.string.piutang_kosong), modifier = Modifier.padding(24.dp))
-                }
-                LazyColumn(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(daftar, key = { it.id }) { b ->
-                        KartuPiutang(
-                            b = b,
-                            dipilih = duaPanel && b.id == terpilihId,
-                            onPilih = if (duaPanel) ({ terpilihId = b.id }) else null,
-                            onCicil = { if (duaPanel) terpilihId = b.id else cicil = b },
-                            onTagih = { tagih(b) },
-                        )
+                    Surface(
+                        modifier = Modifier.weight(1f).fillMaxWidth().padding(12.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                stringResource(R.string.piutang_kosong),
+                                modifier = Modifier.padding(24.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(daftar, key = { it.id }) { b ->
+                            KartuPiutang(
+                                b = b,
+                                dipilih = duaPanel && b.id == terpilihId,
+                                onPilih = if (duaPanel) ({ terpilihId = b.id }) else null,
+                                onCicil = { if (duaPanel) terpilihId = b.id else cicil = b },
+                                onTagih = { tagih(b) },
+                            )
+                        }
                     }
                 }
             }
@@ -194,35 +223,49 @@ private fun KartuPiutang(
     onPilih: (() -> Unit)? = null,
 ) {
     val lewat = b.sisaHutang > 0 && b.jatuhTempo != null && b.jatuhTempo < System.currentTimeMillis()
-    Card(
+    KartuPos(
         Modifier.fillMaxWidth().then(if (onPilih != null) Modifier.clickable(onClick = onPilih) else Modifier),
-        colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+        colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else KartuPosDefaults.warna(),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.namaPelanggan ?: "-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(RupiahFormatter.format(b.sisaHutang), style = MaterialTheme.typography.titleMedium)
+                Text(RupiahFormatter.format(b.sisaHutang), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             }
             Text(
                 stringResource(R.string.piutang_ringkas, b.nomorStruk ?: "-", TanggalFormatter.tanggal(b.createdAt), RupiahFormatter.format(b.totalTagihan)),
                 style = MaterialTheme.typography.bodySmall,
             )
             when {
-                b.sisaHutang == 0L -> Text(
-                    stringResource(R.string.piutang_lunas_pada, b.lunasPada?.let { TanggalFormatter.tanggal(it) } ?: "-"),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                b.jatuhTempo != null -> Text(
-                    stringResource(if (lewat) R.string.piutang_lewat_tempo else R.string.piutang_tempo, TanggalFormatter.tanggal(b.jatuhTempo)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (lewat) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                b.sisaHutang == 0L -> Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(
+                        stringResource(R.string.piutang_lunas_pada, b.lunasPada?.let { TanggalFormatter.tanggal(it) } ?: "-"),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                b.jatuhTempo != null -> Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (lewat) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ) {
+                    Text(
+                        stringResource(if (lewat) R.string.piutang_lewat_tempo else R.string.piutang_tempo, TanggalFormatter.tanggal(b.jatuhTempo)),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (lewat) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (b.sisaHutang > 0) {
                 HorizontalDivider()
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onCicil, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.piutang_cicil)) }
-                    OutlinedButton(onClick = onTagih, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.piutang_tagih_wa)) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onCicil, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.piutang_cicil))
+                    }
+                    OutlinedButton(onClick = onTagih, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.piutang_tagih_wa))
+                    }
                 }
             }
         }
@@ -254,8 +297,20 @@ private fun ColumnScope.IsiCicilan(
     var tunai by remember { mutableStateOf(true) }
     var catatan by remember { mutableStateOf("") }
     val angka = jumlah.toLongOrNull() ?: 0L
-    Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)), style = MaterialTheme.typography.bodyLarge)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
     // Kasbon lunas (tab Lunas di panel tablet): hanya riwayat, tanpa isian.
     if (b.sisaHutang > 0) {
         OutlinedTextField(
@@ -269,8 +324,8 @@ private fun ColumnScope.IsiCicilan(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { jumlah = b.sisaHutang.toString() }) { Text(stringResource(R.string.piutang_lunasi)) }
-            FilterChip(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
-            FilterChip(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
+            ChipPilihan(selected = tunai, onClick = { tunai = true }, label = { Text(stringResource(R.string.metode_tunai)) })
+            ChipPilihan(selected = !tunai, onClick = { tunai = false }, label = { Text(stringResource(R.string.piutang_non_tunai)) })
         }
         OutlinedTextField(
             value = catatan,
@@ -283,7 +338,7 @@ private fun ColumnScope.IsiCicilan(
         Button(
             onClick = { onSimpan(angka, tunai, catatan) },
             enabled = angka in 1..b.sisaHutang,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(stringResource(R.string.piutang_simpan_cicilan, RupiahFormatter.format(angka))) }
     }
     if (riwayat.isNotEmpty()) {

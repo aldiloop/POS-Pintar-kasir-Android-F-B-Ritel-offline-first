@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.settings
 
 import kotlinx.coroutines.launch
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,6 +78,7 @@ fun PembayaranScreen(
     val sandbox by vm.sandbox.collectAsStateWithLifecycle()
     val qrisStatis by vm.qrisStatis.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
+    val batasKasbon by vm.batasKasbon.collectAsStateWithLifecycle()
     val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val kunciTerakhir by vm.kunciTerakhir.collectAsStateWithLifecycle()
@@ -84,6 +87,7 @@ fun PembayaranScreen(
     var kunciTeks by remember { mutableStateOf("") }
     var qrisTeks by remember { mutableStateOf(qrisStatis ?: "") }
     var batasTeks by remember { mutableStateOf(batasManual.toString()) }
+    var batasKasbonTeks by remember { mutableStateOf(batasKasbon.toString()) }
     var tampilHapus by remember { mutableStateOf(false) }
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
@@ -115,6 +119,7 @@ fun PembayaranScreen(
         }
     }
     LaunchedEffect(batasManual) { batasTeks = batasManual.toString() }
+    LaunchedEffect(batasKasbon) { batasKasbonTeks = batasKasbon.toString() }
 
     val penyediaAktif = penyedia ?: PenyediaGateway.MIDTRANS
 
@@ -135,107 +140,164 @@ fun PembayaranScreen(
             Modifier.padding(padding).fillMaxSize().batasLebarKonten().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.pembayaran_penyedia), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in PenyediaGateway.entries) {
-                    FilterChip(
-                        selected = penyedia == p,
-                        onClick = { vm.pilihPenyedia(p) },
-                        label = { Text(namaPenyedia(p)) },
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.pembayaran_penyedia), style = MaterialTheme.typography.titleLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (p in PenyediaGateway.entries) {
+                            ChipPilihan(
+                                selected = penyedia == p,
+                                onClick = { vm.pilihPenyedia(p) },
+                                label = { Text(namaPenyedia(p)) },
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.pembayaran_sandbox), modifier = Modifier.weight(1f))
+                        Switch(checked = sandbox, onCheckedChange = vm::setSandbox)
+                    }
+                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                        Text(
+                            stringResource(R.string.gateway_kunci_peringatan),
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = kunciTeks,
+                        onValueChange = { kunciTeks = it.trim() },
+                        label = {
+                            Text(
+                                if (penyediaAktif == PenyediaGateway.MIDTRANS) stringResource(R.string.gateway_kunci_midtrans)
+                                else stringResource(R.string.gateway_kunci_xendit),
+                            )
+                        },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                    kunciTerakhir?.let {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Text(
+                                stringResource(R.string.gateway_kunci_tersimpan_label, it),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = { vm.simpanKunci(penyediaAktif, kunciTeks) },
+                        enabled = kunciTeks.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.simpan)) }
+                    OutlinedButton(
+                        onClick = { vm.tesKoneksi(penyediaAktif, kunciTeks, sandbox) },
+                        enabled = kunciTeks.isNotBlank() && !sedangTes,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) {
+                        if (sedangTes) CircularProgressIndicator(Modifier.padding(4.dp))
+                        else Text(stringResource(R.string.gateway_tes_koneksi))
+                    }
+                    OutlinedButton(
+                        onClick = { tampilHapus = true },
+                        enabled = kunciTerakhir != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.hapus)) }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.pembayaran_sandbox))
-                Switch(checked = sandbox, onCheckedChange = vm::setSandbox)
-            }
-            Text(stringResource(R.string.gateway_kunci_peringatan), style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-                value = kunciTeks,
-                onValueChange = { kunciTeks = it.trim() },
-                label = {
-                    Text(
-                        if (penyediaAktif == PenyediaGateway.MIDTRANS) stringResource(R.string.gateway_kunci_midtrans)
-                        else stringResource(R.string.gateway_kunci_xendit),
+
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.pembayaran_qris_statis), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.pembayaran_qris_statis_jelasan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = qrisTeks,
+                        onValueChange = { qrisTeks = it.trim() },
+                        label = { Text(stringResource(R.string.pembayaran_qris_statis)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            kunciTerakhir?.let {
-                Text(stringResource(R.string.gateway_kunci_tersimpan_label, it))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { vm.simpanKunci(penyediaAktif, kunciTeks) },
-                    enabled = kunciTeks.isNotBlank(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.simpan)) }
-                OutlinedButton(
-                    onClick = { vm.tesKoneksi(penyediaAktif, kunciTeks, sandbox) },
-                    enabled = kunciTeks.isNotBlank() && !sedangTes,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    if (sedangTes) CircularProgressIndicator(Modifier.padding(4.dp))
-                    else Text(stringResource(R.string.gateway_tes_koneksi))
-                }
-                OutlinedButton(
-                    onClick = { tampilHapus = true },
-                    enabled = kunciTerakhir != null,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.hapus)) }
-            }
-
-            Text(stringResource(R.string.pembayaran_qris_statis), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.pembayaran_qris_statis_jelasan), style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-                value = qrisTeks,
-                onValueChange = { qrisTeks = it.trim() },
-                label = { Text(stringResource(R.string.pembayaran_qris_statis)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = { vm.simpanQrisStatis(qrisTeks) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.simpan)) }
-            androidx.compose.material3.OutlinedButton(
-                onClick = { pilihGambarQr.launch("image/*") },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.qris_unggah_gambar)) }
-            if (qrGagal) Text(stringResource(R.string.qris_gambar_gagal), color = MaterialTheme.colorScheme.error)
-
-            Text(stringResource(R.string.pembayaran_batas_manual), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.pembayaran_batas_manual_jelasan), style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(
-                value = batasTeks,
-                onValueChange = { batasTeks = it.filter { c -> c.isDigit() }.take(9) },
-                label = { Text(stringResource(R.string.rp)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = { vm.simpanBatasManual(batasTeks.toLongOrNull() ?: 500_000L) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.simpan)) }
-
-            Text(stringResource(R.string.pembayaran_metode_aktif), style = MaterialTheme.typography.titleMedium)
-            for (m in MetodeBayar.entries) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = m in metodeAktif, onCheckedChange = { vm.ubahMetode(m, it) })
-                    Text(stringResource(metodeLabel(m)))
+                    Button(onClick = { vm.simpanQrisStatis(qrisTeks) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.simpan))
+                    }
+                    OutlinedButton(onClick = { pilihGambarQr.launch("image/*") }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.qris_unggah_gambar))
+                    }
+                    if (qrGagal) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                            Text(stringResource(R.string.qris_gambar_gagal), modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    }
                 }
             }
-            Text(
-                stringResource(R.string.pembayaran_demo_catatan),
-                style = MaterialTheme.typography.bodySmall,
-            )
+
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.pembayaran_batas_manual), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.pembayaran_batas_manual_jelasan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = batasTeks,
+                        onValueChange = { batasTeks = it.filter { c -> c.isDigit() }.take(9) },
+                        label = { Text(stringResource(R.string.rp)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { vm.simpanBatasManual(batasTeks.toLongOrNull() ?: 500_000L) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.simpan)) }
+                }
+            }
+
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.pembayaran_batas_kasbon), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.pembayaran_batas_kasbon_jelasan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val batasKasbonBaru = batasKasbonTeks.toLongOrNull()
+                    OutlinedTextField(
+                        value = batasKasbonTeks,
+                        onValueChange = { batasKasbonTeks = it.filter { c -> c.isDigit() }.take(9) },
+                        label = { Text(stringResource(R.string.rp)) },
+                        singleLine = true,
+                        isError = batasKasbonBaru == null,
+                        supportingText = if (batasKasbonBaru == null) {
+                            { Text(stringResource(R.string.pembayaran_batas_kasbon_kosong)) }
+                        } else {
+                            null
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { batasKasbonBaru?.let { vm.simpanBatasKasbon(it) } },
+                        enabled = batasKasbonBaru != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.simpan)) }
+                }
+            }
+
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.pembayaran_metode_aktif), style = MaterialTheme.typography.titleLarge)
+                    MetodeBayar.entries.forEach { m ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = m in metodeAktif, onCheckedChange = { vm.ubahMetode(m, it) })
+                            Text(stringResource(metodeLabel(m)))
+                        }
+                    }
+                    Text(stringResource(R.string.pembayaran_demo_catatan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 

@@ -351,6 +351,9 @@ class BackupRestorer(
         settings.setOutletAktif(p.outletAktifId, mode)
         settings.setOnboardingSelesai(true)
         settings.setBackupTerakhir(p.manifest.dibuatPada)
+        // Backup bisa dari versi lama (HPP menu hanya bahan): tanda direset, lalu PulihkanViewModel
+        // langsung memanggil AppContainer.hitungUlangHppSekali (cadangan: start berikutnya).
+        settings.setHppLengkapSelesai(false)
         val db = databaseManager.database ?: return
         val t = jam.sekarang()
         val adaPelaku = pelakuId != null && pelakuId in p.idPenggunaBackup

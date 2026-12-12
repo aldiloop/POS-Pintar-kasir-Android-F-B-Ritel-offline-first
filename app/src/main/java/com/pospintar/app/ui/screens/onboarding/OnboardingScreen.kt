@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,37 +60,37 @@ fun OnboardingScreen(
 
     Scaffold(
         bottomBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
             ) {
-                if (state.langkah > 1) {
-                    OutlinedButton(
-                        onClick = vm::kembali,
-                        enabled = !state.sedangProses,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.kembali)) }
-                }
-                Button(
-                    onClick = vm::lanjut,
-                    enabled = state.bolehLanjut,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (state.sedangProses) {
-                        CircularProgressIndicator(modifier = Modifier.padding(4.dp))
-                    } else {
-                        Text(
-                            stringResource(
-                                if (state.langkah == OnboardingState.JUMLAH_LANGKAH) R.string.onboarding_selesai
-                                else R.string.lanjut
+                    if (state.langkah > 1) {
+                        OutlinedButton(
+                            onClick = vm::kembali,
+                            enabled = !state.sedangProses,
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        ) { Text(stringResource(R.string.kembali)) }
+                    }
+                    Button(
+                        onClick = vm::lanjut,
+                        enabled = state.bolehLanjut,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    ) {
+                        if (state.sedangProses) {
+                            CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+                        } else {
+                            Text(
+                                stringResource(
+                                    if (state.langkah == OnboardingState.JUMLAH_LANGKAH) R.string.onboarding_selesai
+                                    else R.string.lanjut
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -102,21 +104,32 @@ fun OnboardingScreen(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(R.string.onboarding_langkah, state.langkah, OnboardingState.JUMLAH_LANGKAH),
-                style = MaterialTheme.typography.labelLarge,
-            )
-            LinearProgressIndicator(
-                progress = { state.langkah / OnboardingState.JUMLAH_LANGKAH.toFloat() },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            when (state.langkah) {
-                1 -> LangkahJenisUsaha(state, vm::pilihMode, onPulihkanBackup)
-                2 -> LangkahNamaOutlet(state, vm::ubahNama, vm::pakaiNamaDemo, vm::lanjut)
-                else -> LangkahData(state, vm::pilihData)
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(R.string.onboarding_langkah, state.langkah, OnboardingState.JUMLAH_LANGKAH),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    LinearProgressIndicator(
+                        progress = { state.langkah / OnboardingState.JUMLAH_LANGKAH.toFloat() },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (state.langkah) {
+                        1 -> LangkahJenisUsaha(state, vm::pilihMode, onPulihkanBackup)
+                        2 -> LangkahNamaOutlet(state, vm::ubahNama, vm::pakaiNamaDemo, vm::lanjut)
+                        else -> LangkahData(state, vm::pilihData)
+                    }
+                }
             }
             state.galat?.let {
-                Text(stringResource(it), color = MaterialTheme.colorScheme.error)
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                    Text(stringResource(it), modifier = Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.hpp
 
 import androidx.compose.foundation.clickable
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -25,7 +27,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -83,8 +84,7 @@ import com.pospintar.app.util.hargaDariTargetUntung
 import com.pospintar.app.util.hargaSetelahDiskon
 import com.pospintar.app.util.hitungHargaRataRata
 import com.pospintar.app.util.hitungHppMenu
-import com.pospintar.app.util.hitungHppPerPorsiBatch
-import com.pospintar.app.util.hitungHppTotal
+import com.pospintar.app.util.hitungRincianHppPorsi
 import com.pospintar.app.util.kebutuhanBelanja
 import com.pospintar.app.util.labaSetelahDiskon
 import com.pospintar.app.util.marginBersihDariHarga
@@ -181,10 +181,15 @@ fun HitungHppScreen(
     val totalTenaga = biayaTenaga.sumOf { it.nilai }
     val totalOverhead = biayaOverhead.sumOf { it.nilai }
     val totalProduksi = totalBahan + totalTenaga + totalOverhead
-    val bahanPorsi = hitungHppPerPorsiBatch(totalBahan, jumlahProduksi.toLong())
-    val tenagaPorsi = hitungHppPerPorsiBatch(totalTenaga, jumlahProduksi.toLong())
-    val overheadPorsi = hitungHppPerPorsiBatch(totalOverhead, jumlahProduksi.toLong())
-    val hppPorsi = hitungHppTotal(bahanPorsi, tenagaPorsi, overheadPorsi)
+    // Rumus yang sama dipakai BahanBakuRepository untuk Product.hpp (Keputusan Owner 1).
+    val rincianPorsi = hitungRincianHppPorsi(
+        barisTampil.map { (d, b) -> BarisResep(d.qtyTampil, b.hargaPerSatuan) },
+        jumlahProduksi, totalTenaga, totalOverhead,
+    )
+    val bahanPorsi = rincianPorsi.bahan
+    val tenagaPorsi = rincianPorsi.tenagaKerja
+    val overheadPorsi = rincianPorsi.overhead
+    val hppPorsi = rincianPorsi.total
     val targetVal = targetPersen.trim().replace(',', '.').toDoubleOrNull()
     val hargaTarget = targetVal?.let { hargaDariTargetUntung(hppPorsi, it, dariHargaJual, kelipatan) } ?: 0L
     val ikutTarget = hargaTarget > 0
@@ -208,19 +213,23 @@ fun HitungHppScreen(
         },
         bottomBar = {
             if (tab == 0) {
-                Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.hpp_per_porsi_label), style = MaterialTheme.typography.labelMedium)
-                            Text(RupiahFormatter.format(hppPorsi), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.hpp_per_porsi_label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(RupiahFormatter.format(hppPorsi), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Button(
                             onClick = { vm.simpanKeProduk(namaMenuBaru, tenagaPorsi, overheadPorsi, hargaFinal) },
                             enabled = bisaSimpan && !sedangMenyimpan,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = 56.dp),
                         ) { Text(stringResource(R.string.hpp_simpan)) }
                     }
                 }
@@ -469,7 +478,7 @@ fun HitungHppScreen(
                 }
                 // Hitung lainnya (terlipat): target penjualan, kebutuhan belanja, simulasi promo.
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().clickable { lainnyaBuka = !lainnyaBuka }.heightIn(min = 40.dp),
@@ -764,15 +773,24 @@ internal fun KartuBagian(
     judul: String,
     isi: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shadowElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(judul, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Text(
+                    judul,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
             isi()
         }
     }
@@ -787,7 +805,7 @@ private fun KartuBahan(
     onNonaktif: () -> Unit,
 ) {
     val faktor = bahan.faktorKonversiEfektif
-    Card(modifier = Modifier.fillMaxWidth()) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(bahan.nama, style = MaterialTheme.typography.titleMedium)
             // Harga tampil per satuan beli dulu (seperti nota belanja), lalu per satuan pakai.
@@ -823,7 +841,7 @@ private fun KartuRiwayatBeli(
 ) {
     val namaBahan = petaBahan[pembelian.bahanId]?.nama ?: stringResource(R.string.bahan_judul)
     val satuanPakai = petaBahan[pembelian.bahanId]?.satuan ?: ""
-    Card(modifier = Modifier.fillMaxWidth()) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 namaBahan + " — " + formatJumlah(pembelian.qtyBeli) + " " + pembelian.satuanBeli,

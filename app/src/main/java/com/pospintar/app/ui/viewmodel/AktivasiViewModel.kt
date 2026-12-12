@@ -7,19 +7,31 @@ import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.BuildConfig
 import com.pospintar.app.util.Aktivasi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Kode aktivasi (hanya flavor prod; flavor demo tidak pakai aktivasi).
  *
- * Device ID diambil dari `Settings.Secure.ANDROID_ID` — unik per HP (berubah bila
- * factory reset, dan berbeda tiap aplikasi yang ditandatangani beda; karena itu status
- * aktif juga menyimpan Device ID yang dipakai saat aktivasi, supaya setelah reset
- * aplikasi bisa minta aktivasi ulang dengan kode yang sama).
+ * Kode aktivasi adalah kode bertanda tangan digital 109 karakter yang dibuat pemilik dengan kunci
+ * privat di komputernya (lihat [Aktivasi] dan README bagian "Kode aktivasi (APK prod)").
+ * Pembeli bisa mengetik, menempel, atau memindai QR kode itu.
+ *
+ * Device ID diambil dari `Settings.Secure.ANDROID_ID`, unik per HP (berubah bila factory
+ * reset, dan berbeda tiap aplikasi yang ditandatangani beda). Karena itu status aktif juga
+ * menyimpan Device ID yang dipakai saat aktivasi, supaya setelah data aplikasi dihapus
+ * aktivasi bisa diulang dengan kode yang sama (selama masa berlakunya belum lewat).
+ *
+ * Kode membawa masa berlaku. Kode baru diterima menurut [Aktivasi.bolehGanti]: kode yang
+ * sudah lewat ditolak, dan pada HP yang sudah aktif kode yang lebih pendek ditolak.
+ * Layar yang sama dipakai untuk perpanjangan dari Pengaturan/Akun.
  */
 class AktivasiViewModel(
     private val container: AppContainer,
@@ -31,47 +43,95 @@ class AktivasiViewModel(
         Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
     }.getOrDefault("")
 
+    /** false bila APK ini belum berisi kunci publik aktivasi (aktivasi pasti gagal). */
+    val kunciTersedia: Boolean = Aktivasi.bacaKunciPublik(BuildConfig.AKTIVASI_KUNCI_PUBLIK) != null
+
     private val _kode = MutableStateFlow("")
     val kode: StateFlow<String> = _kode.asStateFlow()
 
-    private val _galat = MutableStateFlow(false)
-    val galat: StateFlow<Boolean> = _galat.asStateFlow()
+    /** Hasil pemeriksaan gagal terakhir (null = tidak ada pesan galat); dipakai layar untuk pesan. */
+    private val _hasil = MutableStateFlow<Aktivasi.HasilPeriksa?>(null)
+    val hasil: StateFlow<Aktivasi.HasilPeriksa?> = _hasil.asStateFlow()
 
     private val _memproses = MutableStateFlow(false)
     val memproses: StateFlow<Boolean> = _memproses.asStateFlow()
 
+    /** Isi kode yang terakhir diterima (untuk pesan berhasil di layar perpanjang). */
+    private val _diterima = MutableStateFlow<Aktivasi.IsiKode?>(null)
+    val diterima: StateFlow<Aktivasi.IsiKode?> = _diterima.asStateFlow()
+
+    /** Status masa berlaku saat ini (null = belum dihitung). */
+    val statusMasa: StateFlow<Aktivasi.StatusMasa?> = container.penjagaAktivasi.status
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** true bila status aktif tersimpan dan Device ID-nya sama dengan HP ini. */
     suspend fun sudahAktif(): Boolean {
-        if (BuildConfig.IS_DEMO) return true
         val settings = container.settingsStore
-        return settings.aktivasiSelesai.first() &&
-            settings.aktivasiDeviceId.first() == deviceId &&
-            deviceId.isNotBlank()
+        return Aktivasi.statusAktifBerlaku(
+            isDemo = BuildConfig.IS_DEMO,
+            selesai = settings.aktivasiSelesai.first(),
+            deviceIdTersimpan = settings.aktivasiDeviceId.first(),
+            deviceIdSekarang = deviceId,
+        )
     }
 
     fun ubahKode(baru: String) {
-        // Hanya huruf/angka yang dipakai kode; tampilkan huruf besar.
-        _kode.value = baru.uppercase().filter { it.isLetterOrDigit() || it == '-' }.take(9)
-        _galat.value = false
+        // Teks disimpan apa adanya (hanya dijadikan huruf besar) supaya salah ketik tetap
+        // terlihat. Spasi, baris baru, dan '-' dari WhatsApp diabaikan oleh Aktivasi.periksa.
+        // Batas 400 hanya penjaga panjang input.
+        _kode.value = baru.uppercase().take(BATAS_PANJANG_INPUT)
+        _hasil.value = null
+        _diterima.value = null
     }
 
     /**
-     * Periksa kode; bila benar, simpan status aktif lalu panggil [onBerhasil].
-     * Kode yang salah hanya menyalakan [galat] (tidak ada batas percobaan — kode tidak
-     * bisa ditebak: 32^8 kombinasi dan terikat Device ID).
+     * Isi kode dari tempel/QR. Bila [langsungAktifkan] true, kode langsung diperiksa
+     * (tetap lewat penjaga [memproses], jadi tekan ganda tidak memproses dua kali).
+     */
+    fun isiKode(teks: String, langsungAktifkan: Boolean, onBerhasil: () -> Unit) {
+        if (_memproses.value) return
+        ubahKode(teks.trim())
+        if (langsungAktifkan) aktifkan(onBerhasil)
+    }
+
+    /**
+     * Periksa kode (tanda tangan, lalu aturan masa berlaku [Aktivasi.bolehGanti]); bila
+     * diterima, simpan status aktif + masa berlaku dalam satu langkah lalu panggil [onBerhasil].
+     * Kode yang salah mengisi [hasil] dengan alasannya (tidak ada batas percobaan:
+     * kode adalah tanda tangan ECDSA yang hanya bisa dibuat dengan kunci privat pemilik).
      */
     fun aktifkan(onBerhasil: () -> Unit) {
         if (_memproses.value) return
+        _memproses.value = true
         viewModelScope.launch {
-            _memproses.value = true
             try {
-                val benar = deviceId.isNotBlank() &&
-                    Aktivasi.kodeBenar(deviceId, BuildConfig.AKTIVASI_SECRET, _kode.value)
-                if (!benar) {
-                    _galat.value = true
+                val kodeDiperiksa = _kode.value
+                // Pemeriksaan tanda tangan dijalankan di luar main thread.
+                val baca = withContext(Dispatchers.Default) {
+                    Aktivasi.bacaKode(deviceId, BuildConfig.AKTIVASI_KUNCI_PUBLIK, kodeDiperiksa)
+                }
+                val isi = baca.isi
+                if (baca.hasil != Aktivasi.HasilPeriksa.BERHASIL || isi == null) {
+                    _hasil.value = baca.hasil
                     return@launch
                 }
-                container.settingsStore.setAktivasi(deviceId)
+                // Aturan masa berlaku + penanda jam tertinggi (lihat Aktivasi.terimaKode):
+                // kode yang sama/lebih lama tidak bisa menghapus deteksi jam HP mundur.
+                val keputusan = container.penjagaAktivasi.putuskanKode(isi, sudahAktif())
+                val tertinggi = keputusan.waktuTertinggiMs
+                if (keputusan.hasil != Aktivasi.HasilPeriksa.BERHASIL || tertinggi == null) {
+                    _hasil.value = keputusan.hasil
+                    return@launch
+                }
+                _hasil.value = null
+                container.settingsStore.setAktivasi(
+                    deviceId = deviceId,
+                    terbitHari = isi.terbitHari,
+                    berlakuSampaiHari = isi.berlakuSampaiHari,
+                    kode = Aktivasi.normalisasiKode(kodeDiperiksa),
+                    waktuTertinggiMs = tertinggi,
+                )
+                _diterima.value = isi
                 onBerhasil()
             } finally {
                 _memproses.value = false
@@ -80,6 +140,8 @@ class AktivasiViewModel(
     }
 
     companion object {
+        private const val BATAS_PANJANG_INPUT = 400
+
         val Factory = pabrikVmApp { container, app -> AktivasiViewModel(container, app) }
     }
 }

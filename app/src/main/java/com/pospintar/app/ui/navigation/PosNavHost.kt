@@ -1,12 +1,16 @@
 package com.pospintar.app.ui.navigation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +31,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.pospintar.app.BuildConfig
 import com.pospintar.app.R
+import com.pospintar.app.ui.screens.auth.BannerMasaAktivasi
+import com.pospintar.app.ui.screens.auth.LayarPenjualanDiblokir
+import com.pospintar.app.util.Aktivasi
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.LayarPesan
 import com.pospintar.app.ui.screens.auth.AktivasiScreen
+import com.pospintar.app.ui.screens.auth.AkunScreen
 import com.pospintar.app.ui.screens.auth.GantiPinScreen
 import com.pospintar.app.ui.screens.auth.KeamananAkunScreen
 import com.pospintar.app.ui.screens.auth.LoginScreen
@@ -40,6 +49,7 @@ import com.pospintar.app.ui.screens.backup.PaketBackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
 import com.pospintar.app.ui.screens.bantuan.BantuanScreen
 import com.pospintar.app.ui.screens.bantuan.ChangelogScreen
+import com.pospintar.app.ui.screens.kelola.KelolaScreen
 import com.pospintar.app.ui.screens.laporan.LaporanPajakScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
 import com.pospintar.app.ui.screens.hpp.HitungHppScreen
@@ -91,14 +101,15 @@ fun PosNavHost(
     val peran by navVm.peran.collectAsStateWithLifecycle()
     val mode by navVm.mode.collectAsStateWithLifecycle()
     val sesiAktif by navVm.sesiAktif.collectAsStateWithLifecycle()
-    var tampilLainnya by remember { mutableStateOf(false) }
-    var tampilAkun by remember { mutableStateOf(false) }
+    val statusMasa by navVm.statusMasa.collectAsStateWithLifecycle()
     var tampilKonfirmasiKeluar by remember { mutableStateOf(false) }
     val entriSekarang by navController.currentBackStackEntryAsState()
     val tabAktif = when (entriSekarang?.destination?.route) {
         Rute.KASIR.path -> Rute.KASIR
         Rute.PRODUK.path -> Rute.PRODUK
         Rute.HITUNG_HPP.path -> Rute.HITUNG_HPP
+        Rute.KELOLA.path -> Rute.KELOLA
+        Rute.AKUN.path -> Rute.AKUN
         else -> null
     }
 
@@ -121,6 +132,14 @@ fun PosNavHost(
 
     val ukuran = LocalUkuranLayar.current
 
+    /** Layar status + perpanjang kode aktivasi (hanya prod). */
+    fun kePerpanjang() {
+        navController.navigate(Rute.PERPANJANG_AKTIVASI.path) { launchSingleTop = true }
+    }
+    val bukaAktivasi: (() -> Unit)? = if (BuildConfig.IS_DEMO) null else ({ kePerpanjang() })
+
+    val keadaanMasa = remember(statusMasa) { KeadaanMasaAktivasi(statusMasa, ::kePerpanjang) }
+    CompositionLocalProvider(LocalMasaAktivasi provides keadaanMasa) {
     Scaffold(
         bottomBar = {
             // HP (< 600 dp): bottom nav. Tablet/landscape: NavigationRail di kiri (R50-AC2).
@@ -130,21 +149,24 @@ fun PosNavHost(
                     onKasir = { keTab(Rute.KASIR) },
                     onProduk = { keTab(Rute.PRODUK) },
                     onHpp = { keTab(Rute.HITUNG_HPP) },
-                    onLainnya = { tampilLainnya = true },
-                    onAkun = { tampilAkun = true },
+                    onLainnya = { keTab(Rute.KELOLA) },
+                    onAkun = { keTab(Rute.AKUN) },
                 )
             }
         },
     ) { padding ->
-    Row(Modifier.padding(padding).fillMaxSize()) {
+    Column(Modifier.padding(padding).fillMaxSize()) {
+    // H-7 dan masa tenggang (prod): banner di layar tab dengan tombol Perpanjang.
+    if (tabAktif != null) BannerMasaAktivasi(statusMasa, ::kePerpanjang)
+    Row(Modifier.weight(1f).fillMaxWidth()) {
     if (tabAktif != null && ukuran.pakaiRail) {
         RailNavigasiUtama(
             ruteAktif = tabAktif,
             onKasir = { keTab(Rute.KASIR) },
             onProduk = { keTab(Rute.PRODUK) },
             onHpp = { keTab(Rute.HITUNG_HPP) },
-            onLainnya = { tampilLainnya = true },
-            onAkun = { tampilAkun = true },
+            onLainnya = { keTab(Rute.KELOLA) },
+            onAkun = { keTab(Rute.AKUN) },
         )
     }
     NavHost(navController = navController, startDestination = ruteAwal.path, modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -374,6 +396,7 @@ fun PosNavHost(
                 onBantuan = { navController.navigate(Rute.BANTUAN.path) },
                 onPrinter = { navController.navigate(Rute.PRINTER.path) },
                 onResetDemoSelesai = { keAwal(Rute.KEAMANAN) },
+                onAktivasi = bukaAktivasi,
             )
         }
         composableTerjaga(Rute.PEMBAYARAN, sesi, { keAwal(Rute.LOGIN) }) {
@@ -420,41 +443,48 @@ fun PosNavHost(
         composableTerjaga(Rute.CHANGELOG, sesi, { keAwal(Rute.LOGIN) }) {
             ChangelogScreen(onKembali = { navController.popBackStack() })
         }
+        composableTerjaga(Rute.KELOLA, sesi, { keAwal(Rute.LOGIN) }) {
+            KelolaScreen(
+                mode = mode,
+                peran = peran,
+                onLaporan = { navController.navigate(Rute.LAPORAN.path) },
+                onPembelian = { navController.navigate(Rute.PEMBELIAN.path) },
+                onShift = { navController.navigate(Rute.SHIFT.path) },
+                onPiutang = { navController.navigate(Rute.PIUTANG.path) },
+                onOutlet = { navController.navigate(Rute.OUTLET.path) },
+                onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
+                onCrm = { navController.navigate(Rute.CRM.path) },
+                onMeja = { navController.navigate(Rute.MEJA_DAFTAR.path) },
+                onKelolaMeja = { navController.navigate(Rute.MEJA_KELOLA.path) },
+                onLaporanPajak = { navController.navigate(Rute.LAPORAN_PAJAK.path) },
+                onPaketBackup = { navController.navigate(Rute.PAKET_BACKUP.path) },
+                onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
+            )
+        }
+        composableTerjaga(Rute.AKUN, sesi, { keAwal(Rute.LOGIN) }) {
+            AkunScreen(
+                sesi = sesiAktif,
+                peran = peran,
+                onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
+                onBantuan = { navController.navigate(Rute.BANTUAN.path) },
+                onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
+                onKunciLayar = { navVm.kunci() },
+                onKeluar = { tampilKonfirmasiKeluar = true },
+            )
+        }
+        composableTerjaga(Rute.PERPANJANG_AKTIVASI, sesi, { keAwal(Rute.LOGIN) }) {
+            if (BuildConfig.IS_DEMO) {
+                // Demo tidak memakai aktivasi; rute ini tidak punya pintu masuk di demo.
+                LaunchedEffect(Unit) { navController.popBackStack() }
+                LayarMemuat()
+            } else {
+                AktivasiScreen(onSelesai = { navController.popBackStack() }, perpanjang = true)
+            }
+        }
     }
     }
     }
-
-    // Lembar bawah bottom nav (dulu di Beranda, kini di shell navigasi).
-    if (tampilLainnya) {
-        LembarLainnya(
-            mode = mode,
-            peran = peran,
-            onTutup = { tampilLainnya = false },
-            onLaporan = { tampilLainnya = false; navController.navigate(Rute.LAPORAN.path) },
-            onPembelian = { tampilLainnya = false; navController.navigate(Rute.PEMBELIAN.path) },
-            onShift = { tampilLainnya = false; navController.navigate(Rute.SHIFT.path) },
-            onPiutang = { tampilLainnya = false; navController.navigate(Rute.PIUTANG.path) },
-            onOutlet = { tampilLainnya = false; navController.navigate(Rute.OUTLET.path) },
-            onSinkronisasi = { tampilLainnya = false; navController.navigate(Rute.SINKRONISASI.path) },
-            onCrm = { tampilLainnya = false; navController.navigate(Rute.CRM.path) },
-            onMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_DAFTAR.path) },
-            onKelolaMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_KELOLA.path) },
-            onPengaturan = { tampilLainnya = false; navController.navigate(Rute.PENGATURAN.path) },
-            onLaporanPajak = { tampilLainnya = false; navController.navigate(Rute.LAPORAN_PAJAK.path) },
-            onPaketBackup = { tampilLainnya = false; navController.navigate(Rute.PAKET_BACKUP.path) },
-            onCekMutasi = { tampilLainnya = false; navController.navigate(Rute.CEK_MUTASI.path) },
-        )
     }
-    if (tampilAkun) {
-        LembarAkun(
-            sesi = sesiAktif,
-            peran = peran,
-            onTutup = { tampilAkun = false },
-            onGantiPin = { tampilAkun = false; navController.navigate(Rute.GANTI_PIN.path) },
-            onBantuan = { tampilAkun = false; navController.navigate(Rute.BANTUAN.path) },
-            onKunciLayar = { tampilAkun = false; navVm.kunci() },
-            onKeluar = { tampilAkun = false; tampilKonfirmasiKeluar = true },
-        )
     }
     // F2: keluar akun wajib dikonfirmasi dulu.
     if (tampilKonfirmasiKeluar) {
@@ -496,9 +526,18 @@ fun PosNavHost(
     }
 }
 
+/** Status masa aktivasi + aksi buka layar perpanjang, untuk [composableTerjaga]. */
+private data class KeadaanMasaAktivasi(val status: Aktivasi.StatusMasa?, val onPerpanjang: () -> Unit)
+
+private val LocalMasaAktivasi = compositionLocalOf { KeadaanMasaAktivasi(null) {} }
+
 /**
  * Mendaftarkan rute dengan pemeriksaan [Rute.boleh] sebelum isi layar dirender. Tanpa sesi →
- * kembali ke login; peran tidak berhak → layar "Akses ditolak".
+ * kembali ke login; peran tidak berhak → layar "Akses ditolak". Rute [Rute.penjualanBaru]
+ * diganti layar penjelasan bila masa aktivasi prod habis atau jam HP mundur (data tidak
+ * dikunci: rute lain tetap terbuka). Selama status prod belum terbaca, rute itu menampilkan
+ * layar memuat. Sisi domain juga menolak: CheckoutUseCase.bayarTunai dan jalur mulai bayar di
+ * PaymentUseCase (kasbon, tunai sebagian, buat QRIS, manual kartu/e-wallet).
  */
 private fun NavGraphBuilder.composableTerjaga(
     rute: Rute,
@@ -513,13 +552,23 @@ private fun NavGraphBuilder.composableTerjaga(
                 LaunchedEffect(Unit) { keLogin() }
                 LayarMemuat()
             }
-            rute.boleh(peran) -> isi(backStack)
-            else -> LayarPesan(
+            !rute.boleh(peran) -> LayarPesan(
                 judul = stringResource(R.string.akses_ditolak_judul),
                 pesan = stringResource(R.string.akses_ditolak_pesan),
                 teksTombol = null,
                 onTombol = {},
             )
+            else -> {
+                val masa = LocalMasaAktivasi.current
+                val status = masa.status
+                when {
+                    !rute.penjualanBaru -> isi(backStack)
+                    // Status belum terbaca (prod, sesaat setelah buka): tunggu, jangan buka dulu.
+                    status == null -> LayarMemuat()
+                    !Aktivasi.bolehPenjualan(status) -> LayarPenjualanDiblokir(status, masa.onPerpanjang)
+                    else -> isi(backStack)
+                }
+            }
         }
     }
 }

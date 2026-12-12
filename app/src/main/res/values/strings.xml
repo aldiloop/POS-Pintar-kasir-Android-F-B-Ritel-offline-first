@@ -81,6 +81,9 @@
 
     <!-- Login PIN, sesi, hak akses (R25, R33, T5) -->
     <string name="login_judul">Masuk</string>
+    <string name="login_subjudul">Kasir &amp; Manajemen Toko</string>
+    <string name="login_pin_untuk_pengguna">Masukkan PIN untuk %1$s (%2$s)</string>
+    <string name="login_pin_digit">4–6 digit angka</string>
     <string name="login_pilih_pengguna">Pilih pengguna</string>
     <string name="login_pengguna_terpilih">Pengguna terpilih</string>
     <string name="login_petunjuk_pin">Masukkan PIN kasir untuk membuka POS.</string>
@@ -148,6 +151,7 @@
     <string name="produk_baru_pesan">Form produk lengkap dibuat di T14. Untuk sementara, produk baru ditambahkan lewat menu Produk.</string>
     <!-- Meja F&B (T11–T12, R11–R14) -->
     <string name="meja_judul">Bill Meja</string>
+    <string name="meja_daftar_judul">Daftar Meja</string>
     <string name="meja_kelola_judul">Kelola Meja</string>
     <string name="meja_tambah">Tambah Meja</string>
     <string name="meja_nomor_label">Nomor meja</string>
@@ -158,6 +162,9 @@
     <string name="meja_hapus_pesan">Meja %1$s akan dihapus.</string>
     <string name="meja_simpan_berhasil">Meja berhasil disimpan.</string>
     <string name="meja_hapus_berhasil">Meja berhasil dihapus.</string>
+    <string name="meja_menu_lainnya">Menu lainnya</string>
+    <string name="meja_bill_kosong_bantuan">Ketuk Tambah Pesanan untuk mulai mencatat item meja.</string>
+    <string name="meja_ronde_belum_dikirim">Belum dikirim</string>
     <string name="gabung_judul">Gabung Bill</string>
     <string name="gabung_kosong">Tidak ada bill lain yang terbuka di outlet ini.</string>
     <string name="gabung_berhasil">Bill berhasil digabung.</string>
@@ -205,9 +212,13 @@
     <string name="beranda_meja_kosong">Belum ada meja. Tambahkan meja di menu Meja.</string>
     <string name="beranda_stok">Stok %1$d</string>
     <string name="meja_terisi">Terisi</string>
+    <string name="meja_daftar_bantuan">Pilih meja untuk melihat bill</string>
 
     <!-- Pengaturan -->
     <string name="pengaturan_judul">Pengaturan</string>
+    <string name="pengaturan_grup_perangkat">Perangkat &amp; Pembayaran</string>
+    <string name="pengaturan_grup_sinkronisasi">Sinkronisasi</string>
+    <string name="pengaturan_grup_keamanan">Keamanan &amp; Data</string>
     <string name="pengaturan_mode_judul">Jenis usaha</string>
     <string name="pengaturan_mode_keterangan">Mengganti jenis usaha tidak menghapus data.</string>
     <string name="pengaturan_tampilan_judul">Tampilan</string>
@@ -339,6 +350,7 @@
     <string name="sync_hapus_judul">Hapus konfigurasi sync?</string>
     <string name="sync_hapus_pesan">URL dan token dihapus. Data di HP ini tidak dihapus dan antrean yang belum terkirim tetap tersimpan.</string>
     <string name="sync_status_judul">Status</string>
+    <string name="sync_konfigurasi_judul">Koneksi server</string>
     <string name="sync_sinkronkan">Sinkronkan Sekarang</string>
     <string name="sync_sedang">Menyinkronkan…</string>
     <string name="sync_menunggu_label">Menunggu dikirim</string>
@@ -371,6 +383,13 @@
     <string name="kasir_cari_petunjuk">Cari nama, SKU, atau barcode</string>
     <string name="kasir_ditahan">Transaksi ditahan.</string>
     <string name="kasir_habis">Habis</string>
+    <string name="kasir_aksi_scan">Scan</string>
+    <string name="kasir_aksi_ditahan">Ditahan</string>
+    <string name="kasir_aksi_riwayat">Riwayat</string>
+    <string name="kasir_ditahan_desc">Pesanan ditahan, %1$d</string>
+    <string name="kasir_shift_terbuka">Shift terbuka</string>
+    <string name="kasir_shift_belum">Belum buka shift</string>
+    <string name="kasir_qty_di_keranjang">%1$d di keranjang</string>
     <string name="kasir_hapus_cari">Hapus pencarian</string>
     <string name="kasir_jumlah_item">%1$d item</string>
     <string name="kasir_kategori_semua">Semua</string>
@@ -518,6 +537,7 @@
     <string name="qris_buat_ulang">Buat QR Baru</string>
     <!-- Konfirmasi manual (T13A.6–T13A.7, R39) -->
     <string name="manual_judul">Konfirmasi Pembayaran %1$s</string>
+    <string name="manual_nominal_pembayaran">Nominal pembayaran</string>
     <string name="manual_referensi">Nomor referensi / bukti bayar</string>
     <string name="manual_empat_digit">4 digit terakhir kartu / HP</string>
     <string name="manual_ewallet_nama">Nama e-wallet (mis. GoPay)</string>
@@ -536,6 +556,8 @@
     <string name="pembayaran_qris_statis">QRIS statis merchant</string>
     <string name="pembayaran_qris_statis_jelasan">Dipakai bila gateway tidak tersedia. Tempel string QRIS statis dari bank/penyedia. Pembayaran lewat QR ini wajib dikonfirmasi manual dan dicek mutasi.</string>
     <string name="pembayaran_batas_manual">Batas konfirmasi manual</string>
+    <string name="pembayaran_batas_kasbon">Batas kasbon per pelanggan</string>
+    <string name="pembayaran_batas_kasbon_jelasan">Total kasbon aktif satu pelanggan (termasuk kasbon baru) di atas batas ini butuh PIN Manager/Owner. Owner dan Manager yang mencatat sendiri tidak perlu PIN. Isi 0–100.000.000.</string>
     <string name="pembayaran_batas_manual_jelasan">Konfirmasi manual di atas batas ini butuh PIN Manager/Owner. Batas dihitung dari total manual per transaksi. Isi 0–100.000.000.</string>
     <string name="pembayaran_metode_aktif">Metode bayar aktif</string>
     <string name="pembayaran_demo_catatan">Bila gateway dan QRIS statis belum diisi, QRIS berjalan dalam Mode Demo berlabel — bukan pembayaran sungguhan.</string>
@@ -555,9 +577,13 @@
     <string name="gateway_qris_statis_salah">String QRIS statis tidak valid (harus diawali 000201).</string>
     <string name="gateway_qris_statis_tersimpan">QRIS statis tersimpan.</string>
     <string name="gateway_batas_tersimpan">Batas manual tersimpan.</string>
+    <string name="gateway_batas_kasbon_tersimpan">Batas kasbon tersimpan.</string>
+    <string name="pembayaran_batas_kasbon_kosong">Isi batas kasbon dulu (angka 0 sampai 100.000.000).</string>
     <string name="gateway_metode_minimal_satu">Minimal satu metode bayar harus aktif.</string>
     <!-- Perlu Cek Mutasi (T13A.9, R39-AC11) -->
     <string name="cek_mutasi_judul">Perlu Cek Mutasi</string>
+    <string name="cek_mutasi_konfirmasi_tindakan">Konfirmasi Tindakan</string>
+    <string name="cek_mutasi_ya_konfirmasi">Ya, Konfirmasi</string>
     <string name="cek_mutasi_kosong">Tidak ada transaksi yang perlu dicek mutasinya.</string>
     <string name="cek_mutasi_label">BELUM TERVERIFIKASI GATEWAY — CEK MUTASI</string>
     <string name="cek_mutasi_sudah_dicek">Sudah dicek di mutasi</string>
@@ -620,6 +646,8 @@
     <string name="struk_cetak">Cetak struk</string>
     <string name="struk_cetak_ulang">Cetak ulang struk</string>
     <string name="struk_transaksi_baru">Transaksi baru</string>
+    <string name="struk_berhasil">Pembayaran berhasil</string>
+    <string name="struk_kembalian_info">Kembalian %1$s</string>
     <string name="cetak_mencetak">Mencetak…</string>
     <string name="cetak_berhasil">Struk berhasil dicetak.</string>
     <string name="cetak_gagal_judul">Gagal mencetak</string>
@@ -643,6 +671,11 @@
     <string name="riwayat_kosong">Belum ada transaksi.</string>
     <string name="riwayat_void">Dibatalkan</string>
     <string name="scan_judul">Scan barcode</string>
+    <string name="scan_aktif">Scan aktif</string>
+    <string name="scan_arah_kamera">Arahkan kamera ke barcode produk</string>
+    <string name="scan_izin_diperlukan">Izin Kamera Diperlukan</string>
+    <string name="scan_akses_ditolak">Akses Kamera Ditolak</string>
+    <string name="scan_cari_produk">Cari Produk</string>
     <string name="scan_rasional">Kamera dipakai untuk scan barcode produk. Izin ini hanya dipakai saat scan.</string>
     <string name="scan_izinkan_kamera">Izinkan kamera untuk scan barcode.</string>
     <string name="scan_izin_ditolak">Izin kamera ditolak. Anda masih bisa mengetik barcode secara manual.</string>
@@ -691,6 +724,14 @@
     <string name="produk_judul">Produk</string>
     <string name="produk_kosong">Belum ada produk. Tambah produk pertama.</string>
     <string name="produk_tambah">Tambah Produk</string>
+    <string name="produk_cari">Cari nama, barcode, atau SKU</string>
+    <string name="produk_semua_kategori">Semua</string>
+    <string name="produk_tidak_ditemukan">Tidak ada produk yang cocok dengan pencarian atau kategori.</string>
+    <string name="produk_stok_tidak_dilacak">Stok tidak dilacak</string>
+    <string name="produk_informasi_umum">Informasi produk</string>
+    <string name="produk_harga_dan_modal">Modal dan harga jual</string>
+    <string name="produk_pengaturan_stok">Pengaturan stok</string>
+    <string name="produk_informasi_tambahan">Informasi tambahan</string>
     <string name="produk_edit_judul">Ubah Produk</string>
     <string name="produk_nama">Nama produk</string>
     <string name="produk_harga_jual">Harga jual (Rp)</string>
@@ -824,15 +865,16 @@
     <string name="laporan_periode_bulan_ini">Bulan ini</string>
     <string name="laporan_omzet">Omzet</string>
     <string name="laporan_laba_kotor">Laba kotor</string>
-    <string name="laporan_food_cost_judul">Food Cost</string>
+    <string name="laporan_food_cost_judul">Rasio HPP (Food Cost)</string>
     <string name="laporan_food_cost_persen">Food cost: %1$s</string>
     <string name="laporan_food_cost_aman">Aman — di bawah target 30%</string>
     <string name="laporan_food_cost_waspada">Waspada — mendekati batas 30%</string>
     <string name="laporan_food_cost_tinggi">Terlalu tinggi — di atas 35%</string>
-    <string name="laporan_food_cost_hpp">HPP</string>
-    <string name="laporan_food_cost_catatan">Dihitung dari HPP tercatat dibagi omzet periode ini.</string>
+    <string name="laporan_food_cost_hpp">HPP tercatat</string>
+    <string name="laporan_food_cost_catatan">HPP tercatat dibagi omzet periode ini. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead; batas target di atas biasanya dipakai untuk bahan baku saja.</string>
     <string name="laporan_food_cost_kosong">Belum ada penjualan di periode ini.</string>
     <string name="laporan_laba_bersih">Laba bersih</string>
+    <string name="laporan_laba_bersih_catatan">Laba bersih = laba kotor dikurangi pengeluaran. Untuk menu ber-resep, HPP sudah termasuk tenaga kerja dan overhead dari layar Hitung HPP. Jangan catat biaya yang sama (misalnya gaji dapur atau listrik yang sudah dihitung di HPP) lagi sebagai pengeluaran, supaya tidak terhitung dua kali.</string>
     <string name="laporan_jumlah_transaksi">Jumlah transaksi</string>
     <string name="laporan_service">Service charge</string>
     <string name="laporan_pajak">Pajak terkumpul</string>
@@ -902,6 +944,8 @@
     <string name="shift_jenis">Jenis</string>
     <string name="shift_jumlah">Jumlah (Rp)</string>
     <string name="shift_riwayat">Riwayat shift</string>
+    <string name="shift_status_terbuka">Terbuka</string>
+    <string name="shift_status_selesai">Selesai</string>
     <string name="shift_penjualan">Penjualan shift ini</string>
     <string name="karyawan_tambah">Tambah Karyawan</string>
     <string name="karyawan_nama">Nama karyawan</string>
@@ -927,6 +971,8 @@
     <string name="outlet_kosong">Belum ada outlet.</string>
     <string name="outlet_tersimpan">Outlet tersimpan.</string>
     <string name="outlet_dashboard">Dashboard Owner</string>
+    <string name="outlet_daftar">Daftar Outlet</string>
+    <string name="outlet_kelola_daftar">Kelola Outlet</string>
     <string name="outlet_total_gabungan">Total gabungan semua outlet</string>
     <string name="outlet_sync_terakhir">Sinkron terakhir: %1$s</string>
     <string name="outlet_nonaktifkan">Nonaktifkan outlet</string>
@@ -1061,14 +1107,55 @@
 
     <!-- Kode aktivasi (hanya flavor prod) -->
     <string name="aktivasi_judul">Aktivasi POS Pintar</string>
-    <string name="aktivasi_penjelasan">Aplikasi ini perlu diaktivasi di HP ini sebelum dipakai. Kirim ID perangkat di bawah ini ke penjual, lalu masukkan kode aktivasi yang kamu terima.</string>
+    <string name="aktivasi_penjelasan">Aplikasi ini perlu diaktivasi di HP ini sebelum dipakai. Kirim ID perangkat di bawah ini ke penjual. Penjual akan membalas dengan kode aktivasi panjang (atau gambar QR). Salin kode itu lalu tekan Tempel kode, atau pindai QR-nya.</string>
     <string name="aktivasi_device_id">ID perangkat HP ini</string>
     <string name="aktivasi_salin_id">Salin ID</string>
     <string name="aktivasi_disalin">ID disalin</string>
     <string name="aktivasi_kode">Kode aktivasi</string>
-    <string name="aktivasi_kode_contoh">Contoh: ABCD-1234</string>
+    <string name="aktivasi_kode_contoh">Tempel kode panjang dari penjual</string>
     <string name="aktivasi_tombol">Aktifkan</string>
-    <string name="aktivasi_kode_salah">Kode salah, periksa lagi atau minta kode baru.</string>
+    <string name="aktivasi_memeriksa">Memeriksa kode…</string>
+    <string name="aktivasi_tempel">Tempel kode</string>
+    <string name="aktivasi_pindai_qr">Pindai QR dengan kamera</string>
+    <string name="aktivasi_pilih_gambar_qr">Pilih gambar QR (screenshot)</string>
+    <string name="aktivasi_tutup_kamera">Tutup kamera</string>
+    <string name="aktivasi_clipboard_kosong">Belum ada kode yang disalin. Salin dulu seluruh kode aktivasi dari WhatsApp, lalu tekan Tempel kode lagi.</string>
+    <string name="aktivasi_qr_tidak_terbaca">QR tidak terbaca dari gambar itu. Pilih gambar QR yang lebih jelas, atau tempel kodenya.</string>
+    <string name="aktivasi_qr_bukan_kode">Yang terbaca bukan QR kode aktivasi. Arahkan kamera ke QR dari penjual.</string>
+    <string name="aktivasi_rasional_kamera">Kamera dipakai hanya untuk memindai QR kode aktivasi. Tanpa kamera, kamu tetap bisa menempel kode atau memilih gambar QR.</string>
+    <string name="aktivasi_izinkan_kamera">Izinkan kamera</string>
+    <string name="aktivasi_izin_kamera_ditolak">Izin kamera ditolak. Kamu tetap bisa menempel kode atau memilih gambar QR, atau izinkan kamera lewat Pengaturan HP.</string>
+    <string name="aktivasi_tidak_ada_kamera">HP ini tidak punya kamera. Tempel kode atau pilih gambar QR.</string>
+    <string name="aktivasi_kunci_belum_ada">APK ini belum berisi kunci aktivasi, jadi tidak bisa diaktivasi. Minta APK yang benar ke penjual.</string>
+    <string name="aktivasi_galat_kosong">Kode aktivasi masih kosong. Tempel atau ketik kode dari penjual.</string>
+    <string name="aktivasi_galat_kode_lama">Ini kode lama (8 huruf) yang sudah tidak berlaku. Minta kode aktivasi baru ke penjual.</string>
+    <string name="aktivasi_galat_format">Kode tidak lengkap atau ada huruf yang salah. Kode yang benar berisi 109 huruf dan angka. Salin ulang seluruh kode dari penjual.</string>
+    <string name="aktivasi_galat_tidak_cocok">Kode tidak cocok untuk HP ini. Pastikan penjual membuat kode untuk ID perangkat di atas.</string>
+    <string name="aktivasi_galat_device_id">ID perangkat HP ini tidak bisa dibaca, jadi aktivasi tidak bisa dilakukan. Hubungi penjual.</string>
+    <string name="aktivasi_galat_kunci">APK ini belum berisi kunci aktivasi. Minta APK yang benar ke penjual.</string>
+    <string name="aktivasi_galat_kedaluwarsa">Masa berlaku kode ini sudah habis. Minta kode aktivasi baru ke penjual.</string>
+    <string name="aktivasi_galat_lebih_pendek">Masa berlaku kode ini lebih pendek dari aktivasi yang sedang berjalan (sampai %1$s), jadi tidak dipakai. Minta kode yang berlaku sampai tanggal itu atau lebih lama.</string>
+    <string name="aktivasi_galat_lebih_pendek_selamanya">HP ini sudah aktif selamanya, jadi kode bermasa berlaku tidak dipakai. Tidak perlu memasukkan kode baru.</string>
+    <string name="aktivasi_perpanjang_penjelasan">Untuk memperpanjang, kirim ID perangkat di bawah ini ke penjual. Penjual membalas dengan kode baru. Kode baru harus berlaku sama atau lebih lama dari yang sekarang.</string>
+    <string name="aktivasi_perpanjang_berhasil_sampai">Kode diterima. Aktivasi berlaku sampai %1$s.</string>
+    <string name="aktivasi_perpanjang_berhasil_selamanya">Kode diterima. Aktivasi berlaku selamanya.</string>
+    <string name="perpanjang_aktivasi_menu">Kode aktivasi &amp; masa berlaku</string>
+    <string name="masa_status_selamanya">Status: aktif selamanya.</string>
+    <string name="masa_status_aktif">Status: aktif sampai %1$s (%2$d hari lagi).</string>
+    <string name="masa_status_hari_terakhir">Status: hari ini (%1$s) hari terakhir masa aktivasi.</string>
+    <string name="masa_status_tenggang">Status: masa aktivasi habis %1$s. Masa tenggang tinggal %2$d hari.</string>
+    <string name="masa_status_habis">Status: masa aktivasi habis sejak %1$s. Penjualan baru diblokir.</string>
+    <string name="masa_status_jam_mundur">Status: jam HP mundur. Perbaiki tanggal dan jam HP. Penjualan baru diblokir.</string>
+    <string name="masa_banner_peringatan">Masa aktivasi berakhir dalam %1$d hari (%2$s). Minta kode baru ke penjual.</string>
+    <string name="masa_banner_hari_terakhir">Hari ini hari terakhir masa aktivasi (%1$s). Minta kode baru ke penjual.</string>
+    <string name="masa_banner_tenggang">Masa aktivasi sudah habis. Masa tenggang tinggal %1$d hari, setelah itu penjualan baru diblokir.</string>
+    <string name="masa_perpanjang">Perpanjang</string>
+    <string name="masa_habis_judul">Masa aktivasi habis</string>
+    <string name="masa_habis_pesan">Masa aktivasi HP ini berakhir %1$s dan masa tenggang 3 hari sudah lewat. Penjualan baru diblokir sampai kode baru dimasukkan. Data Anda aman: laporan, riwayat, struk, piutang, tutup shift, dan backup tetap bisa dibuka lewat menu Lainnya.</string>
+    <string name="masa_jam_mundur_judul">Jam HP mundur</string>
+    <string name="masa_jam_mundur_pesan">Tanggal atau jam HP ini lebih mundur dari yang pernah tercatat. Perbaiki tanggal dan jam di pengaturan HP (pilih otomatis). Penjualan baru diblokir sampai jam benar atau kode baru dimasukkan. Data Anda aman: laporan, riwayat, struk, piutang, tutup shift, dan backup tetap bisa dibuka lewat menu Lainnya.</string>
+    <string name="masa_masukkan_kode_baru">Masukkan kode baru</string>
+    <string name="checkout_masa_aktivasi_habis">Masa aktivasi habis atau jam HP mundur, jadi penjualan baru tidak bisa dibuat. Tidak ada data yang berubah. Buka Akun lalu Kode aktivasi untuk memasukkan kode baru.</string>
     <string name="aktivasi_bantuan">Kode hanya berlaku di HP ini. Bila data aplikasi dihapus, aktivasi bisa diulang dengan kode yang sama.</string>
     <!-- Rombak HPP & Bahan Baku + form produk (ketuk-pilih, susunan spreadsheet HPP) -->
     <string name="hpp_tab_nav">HPP</string>
@@ -1166,9 +1253,16 @@
     <string name="kasbon_hari">%1$d hari</string>
     <string name="kasbon_tanpa_tempo">Tanpa tempo</string>
     <string name="kasbon_catat">Catat Kasbon %1$s</string>
+    <string name="kasbon_aktif_batas">Kasbon aktif pelanggan: %1$s • Batas: %2$s</string>
+    <string name="kasbon_melebihi_batas_kasir">Melebihi batas kasbon. Perlu PIN Manager/Owner.</string>
+    <string name="kasbon_melebihi_batas_info">Melebihi batas kasbon. Anda Owner/Manager, jadi kasbon tetap bisa dicatat dan tercatat di log aktivitas.</string>
+    <string name="kasbon_butuh_manager">Kasbon aktif %1$s + kasbon baru %2$s melewati batas %3$s. Minta PIN Manager atau Owner.</string>
+    <string name="kasbon_penyetuju_tidak_sah">Persetujuan ditolak. Hanya Manager/Owner aktif di outlet ini yang bisa menyetujui kasbon di atas batas.</string>
     <string name="kasbon_cari_pelanggan">Cari nama atau nomor HP</string>
     <string name="kasbon_pelanggan_tidak_ada">Pelanggan tidak ditemukan.</string>
     <string name="kasbon_tambah_pelanggan">+ Tambah pelanggan baru</string>
+    <string name="kasbon_pelanggan_baru">Pelanggan baru</string>
+    <string name="kasbon_simpan_dan_pilih">Simpan &amp; pilih</string>
     <string name="kasbon_nama_pelanggan">Nama pelanggan</string>
     <string name="kasbon_telepon_pelanggan">Nomor HP (opsional)</string>
     <string name="kasbon_telepon_saran">Isi nomor HP agar bisa ditagih lewat WhatsApp.</string>
@@ -1232,6 +1326,7 @@
     <string name="konsinyasi_laporan_total">Total setoran: %1$s</string>
     <string name="opname_judul">Stock Opname</string>
     <string name="opname_penjelasan">Hitung stok fisik di rak, ketik jumlahnya. Produk yang tidak diisi tidak berubah.</string>
+    <string name="opname_kosong">Tidak ada produk yang cocok dengan pencarian ini.</string>
     <string name="opname_cari">Cari produk</string>
     <string name="opname_sistem">Sistem: %1$d %2$s</string>
     <string name="opname_fisik">Fisik</string>
@@ -1320,6 +1415,7 @@
     <!-- PPh Final UMKM 0,5% -->
     <string name="pajak_judul">Laporan Pajak</string>
     <string name="pajak_tahun">Perkiraan PPh Final UMKM 0,5%% • Tahun %1$d</string>
+    <string name="pajak_jenis_wp">Jenis Wajib Pajak</string>
     <string name="pajak_wp_op">Orang Pribadi</string>
     <string name="pajak_wp_badan">Badan (CV/PT/Koperasi)</string>
     <string name="pajak_omzet_lain">Omzet dari usaha lain (di luar aplikasi), setahun</string>
@@ -1334,6 +1430,7 @@
     <string name="pajak_per_bulan">Rincian per bulan</string>
     <string name="pajak_kolom_bulan">Bulan • omzet</string>
     <string name="pajak_kolom_nilai">Perkiraan PPh</string>
+    <string name="pajak_omzet_bulan">Omzet bulan ini</string>
     <string name="pajak_nol">Rp0</string>
     <string name="pajak_cara_hitung">Cara hitung: omzet = penjualan lunas semua outlet setelah dikurangi retur, tanpa PB1/PPN yang dipungut dari pembeli. Omzet usaha lain dihitung lebih dulu terhadap batas Rp500 juta. Pembayaran dan pelaporan resmi tetap mengikuti ketentuan DJP (setor paling lambat tanggal 15 bulan berikutnya).</string>
 

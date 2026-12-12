@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.laporan
 
 import android.content.Intent
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -11,13 +12,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.screens.ChipPilihan
 import com.pospintar.app.ui.adaptif.LocalUkuranLayar
 import com.pospintar.app.ui.adaptif.batasLebarKonten
 import androidx.compose.foundation.layout.ColumnScope
@@ -133,22 +136,26 @@ fun LaporanScreen(
         val bagianKiri: @Composable ColumnScope.() -> Unit = {
             // FlowRow: 4 tombol periode turun baris di HP 360 dp, tidak terpotong.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
+                ChipPilihan(
+                    selected = state.periode == PeriodeLaporan.HARI_INI,
                     onClick = { vm.ubahPeriode(PeriodeLaporan.HARI_INI) },
-                    enabled = state.periode != PeriodeLaporan.HARI_INI,
-                ) { Text(stringResource(R.string.laporan_periode_hari_ini)) }
-                OutlinedButton(
+                    label = { Text(stringResource(R.string.laporan_periode_hari_ini)) },
+                )
+                ChipPilihan(
+                    selected = state.periode == PeriodeLaporan.MINGGU_INI,
                     onClick = { vm.ubahPeriode(PeriodeLaporan.MINGGU_INI) },
-                    enabled = state.periode != PeriodeLaporan.MINGGU_INI,
-                ) { Text(stringResource(R.string.laporan_periode_minggu_ini)) }
-                OutlinedButton(
+                    label = { Text(stringResource(R.string.laporan_periode_minggu_ini)) },
+                )
+                ChipPilihan(
+                    selected = state.periode == PeriodeLaporan.BULAN_INI,
                     onClick = { vm.ubahPeriode(PeriodeLaporan.BULAN_INI) },
-                    enabled = state.periode != PeriodeLaporan.BULAN_INI,
-                ) { Text(stringResource(R.string.laporan_periode_bulan_ini)) }
-                OutlinedButton(
+                    label = { Text(stringResource(R.string.laporan_periode_bulan_ini)) },
+                )
+                ChipPilihan(
+                    selected = state.periode == PeriodeLaporan.KUSTOM,
                     onClick = { vm.ubahPeriode(PeriodeLaporan.KUSTOM) },
-                    enabled = state.periode != PeriodeLaporan.KUSTOM,
-                ) { Text(stringResource(R.string.laporan_periode_kustom)) }
+                    label = { Text(stringResource(R.string.laporan_periode_kustom)) },
+                )
             }
             // Rentang kustom (T16.4): tanggal yyyy-MM-dd; tombol tampil hanya saat periode KUSTOM.
             if (state.periode == PeriodeLaporan.KUSTOM) {
@@ -180,27 +187,33 @@ fun LaporanScreen(
                     Text(stringResource(R.string.laporan_semua_outlet))
                 }
                 if (state.semuaOutlet && !syncAktif) {
-                    Text(
-                        stringResource(R.string.laporan_sync_belum_aktif),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                        Text(
+                            stringResource(R.string.laporan_sync_belum_aktif),
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
                 }
             }
 
             state.ringkasan?.let { r ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
-                        Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
-                        Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.laporan_omzet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
+                        Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(stringResource(R.string.laporan_laba_bersih_catatan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         if (r.service != 0L) {
-                            Text(stringResource(R.string.laporan_service) + ": " + RupiahFormatter.format(r.service))
+                            Text(stringResource(R.string.laporan_service) + ": " + RupiahFormatter.format(r.service), color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         if (r.pajak != 0L) {
-                            Text(stringResource(R.string.laporan_pajak) + ": " + RupiahFormatter.format(r.pajak))
-                            Text(stringResource(R.string.laporan_pajak_keterangan), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.laporan_pajak) + ": " + RupiahFormatter.format(r.pajak), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(stringResource(R.string.laporan_pajak_keterangan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                     }
                 }
@@ -208,7 +221,7 @@ fun LaporanScreen(
 
             // Kartu Food Cost: HPP tercatat / omzet periode ini (target 30%).
             state.ringkasan?.let { r ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_food_cost_judul), style = MaterialTheme.typography.titleMedium)
                         val persen = state.foodCostPersen
@@ -247,7 +260,7 @@ fun LaporanScreen(
 
             // Setoran konsinyasi per penitip (R47-AC3): hanya tampil bila ada barang titipan terjual.
             if (state.konsinyasi.isNotEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.konsinyasi_laporan_judul), style = MaterialTheme.typography.titleMedium)
                         state.konsinyasi.forEach { k ->
@@ -264,7 +277,7 @@ fun LaporanScreen(
                 }
             }
             state.arusKas?.let { a ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_arus_kas), style = MaterialTheme.typography.titleMedium)
                         a.perMetode.forEach { baris ->
@@ -286,7 +299,7 @@ fun LaporanScreen(
                 GrafikBatangPerJam(data = state.omzetPerJam, modifier = Modifier.fillMaxWidth())
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            KartuPos(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
