@@ -1,6 +1,17 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.pospintar.app.ui.screens.KartuPos
+import com.pospintar.app.ui.theme.GayaUang
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,14 +115,19 @@ fun QrisScreen(
             s.pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
             // Nominal di QR = sisa bayar (split bayar), bukan selalu total.
             val total = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L
-            Text(RupiahFormatter.format(total), style = MaterialTheme.typography.headlineMedium)
+            Text(RupiahFormatter.format(total), style = GayaUang.totalBesar, color = MaterialTheme.colorScheme.primary)
             if (s.sumber == SumberQris.STATIS) {
                 // R48-AC2: pengingat wajib untuk QRIS statis→dinamis tanpa verifikasi gateway.
                 KartuInfo(stringResource(R.string.qris_banner_offline), galat = true)
             }
             namaOutlet?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             s.qrBitmap?.let { bitmap ->
-                Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
+                // Kartu putih selalu (juga di tema gelap) agar QR kontras dan terbaca pemindai.
+                KartuPos(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Box(Modifier.padding(16.dp)) {
+                        Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
+                    }
+                }
             }
             when (s.sumber) {
                 SumberQris.GATEWAY -> Text(stringResource(R.string.qris_sumber_gateway, s.penyedia?.let { namaPenyedia(it) } ?: ""))
@@ -127,12 +143,18 @@ fun QrisScreen(
                 val sisaMs = (kedaluwarsa - sekarang).coerceAtLeast(0)
                 Text(
                     stringResource(R.string.qris_sisa_waktu, sisaMs / 60_000, (sisaMs / 1_000) % 60),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
             when (s.status) {
                 StatusGateway.PENDING -> {
-                    Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
+                    }
                     // A2: hanya QR statis / Mode Demo yang tampil; gagal buat QR tidak membuka manual.
                     if (s.bolehKonfirmasiManual) {
                         Button(
@@ -148,6 +170,8 @@ fun QrisScreen(
                     OutlinedButton(
                         onClick = vm::batalkan,
                         enabled = s.paymentId != null,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.qris_batalkan)) }
                 }

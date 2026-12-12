@@ -8,12 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,84 +113,104 @@ fun PengaturanScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (RoleGuard.boleh(peran, Permission.BACKUP_RESTORE)) {
-                MenuPengaturan(stringResource(R.string.backup_judul), onBackup)
-            }
-            if (RoleGuard.boleh(peran, Permission.KODE_PEMULIHAN)) {
-                MenuPengaturan(stringResource(R.string.keamanan_akun_judul), onKeamanan)
-            }
-            if (RoleGuard.boleh(peran, Permission.PENGATURAN_SINKRONISASI)) {
-                MenuPengaturan(stringResource(R.string.sync_judul), onSinkronisasi)
-            }
-            if (RoleGuard.boleh(peran, Permission.PENGATURAN_PEMBAYARAN)) {
-                MenuPengaturan(stringResource(R.string.pembayaran_judul), onPembayaran)
-            }
-            if (RoleGuard.boleh(peran, Permission.ATUR_PRINTER)) {
-                MenuPengaturan(stringResource(R.string.printer_judul), onPrinter)
-            }
-            MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
-            MenuPengaturan(stringResource(R.string.bantuan_judul), onBantuan)
-            HorizontalDivider()
-
             // Tampilan (semua peran): tema gelap pilihan, default putih/terang.
-            Text(stringResource(R.string.pengaturan_tampilan_judul), style = MaterialTheme.typography.titleMedium)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.pengaturan_tema_keterangan),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                )
-                Switch(checked = temaGelap, onCheckedChange = vm::setTemaGelap)
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.pengaturan_tampilan_judul), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.pengaturan_tema_keterangan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = temaGelap, onCheckedChange = vm::setTemaGelap)
+                }
             }
-            HorizontalDivider()
 
-            Text(stringResource(R.string.pengaturan_mode_judul), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.pengaturan_mode_keterangan), style = MaterialTheme.typography.bodyMedium)
-            KartuPilihan(
-                judul = stringResource(R.string.mode_ritel),
-                keterangan = stringResource(R.string.mode_ritel_keterangan),
-                terpilih = state.modeAktif == ModeUsaha.RETAIL,
-                onPilih = { vm.mintaGantiMode(ModeUsaha.RETAIL) },
-            )
-            KartuPilihan(
-                judul = stringResource(R.string.mode_fnb),
-                keterangan = stringResource(R.string.mode_fnb_keterangan),
-                terpilih = state.modeAktif == ModeUsaha.FNB,
-                onPilih = { vm.mintaGantiMode(ModeUsaha.FNB) },
-            )
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.pengaturan_mode_judul), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.pengaturan_mode_keterangan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    KartuPilihan(
+                        judul = stringResource(R.string.mode_ritel),
+                        keterangan = stringResource(R.string.mode_ritel_keterangan),
+                        terpilih = state.modeAktif == ModeUsaha.RETAIL,
+                        onPilih = { vm.mintaGantiMode(ModeUsaha.RETAIL) },
+                    )
+                    KartuPilihan(
+                        judul = stringResource(R.string.mode_fnb),
+                        keterangan = stringResource(R.string.mode_fnb_keterangan),
+                        terpilih = state.modeAktif == ModeUsaha.FNB,
+                        onPilih = { vm.mintaGantiMode(ModeUsaha.FNB) },
+                    )
+                }
+            }
 
-            // Status sinkronisasi (T10.5, T10A.11): jujur — tanpa konfigurasi, data hanya di HP ini.
-            HorizontalDivider()
-            Text(stringResource(R.string.sync_judul), style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (syncTerakhir == null) stringResource(R.string.sync_belum_aktif)
-                else stringResource(R.string.sync_aktif_singkat),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                stringResource(R.string.sync_menunggu, jumlahPending),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                syncTerakhir?.let { stringResource(R.string.sync_terakhir, TanggalFormatter.tanggalJam(it)) }
-                    ?: stringResource(R.string.sync_belum_pernah),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (RoleGuard.boleh(peran, Permission.ATUR_PRINTER) || RoleGuard.boleh(peran, Permission.PENGATURAN_PEMBAYARAN)) {
+                Text(stringResource(R.string.pengaturan_grup_perangkat), style = MaterialTheme.typography.titleMedium)
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (RoleGuard.boleh(peran, Permission.ATUR_PRINTER)) MenuPengaturan(stringResource(R.string.printer_judul), onPrinter)
+                        if (RoleGuard.boleh(peran, Permission.PENGATURAN_PEMBAYARAN)) MenuPengaturan(stringResource(R.string.pembayaran_judul), onPembayaran)
+                    }
+                }
+            }
+
+            if (RoleGuard.boleh(peran, Permission.PENGATURAN_SINKRONISASI)) {
+                Text(stringResource(R.string.pengaturan_grup_sinkronisasi), style = MaterialTheme.typography.titleMedium)
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MenuPengaturan(stringResource(R.string.sync_judul), onSinkronisasi)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (syncTerakhir == null) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    stringResource(if (syncTerakhir == null) R.string.sync_belum_aktif else R.string.sync_aktif_singkat),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (syncTerakhir == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            Text(stringResource(R.string.sync_menunggu, jumlahPending), modifier = Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(
+                            syncTerakhir?.let { stringResource(R.string.sync_terakhir, TanggalFormatter.tanggalJam(it)) }
+                                ?: stringResource(R.string.sync_belum_pernah),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            Text(stringResource(R.string.pengaturan_grup_keamanan), style = MaterialTheme.typography.titleMedium)
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (RoleGuard.boleh(peran, Permission.BACKUP_RESTORE)) MenuPengaturan(stringResource(R.string.backup_judul), onBackup)
+                    if (RoleGuard.boleh(peran, Permission.KODE_PEMULIHAN)) MenuPengaturan(stringResource(R.string.keamanan_akun_judul), onKeamanan)
+                    MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
+                    MenuPengaturan(stringResource(R.string.bantuan_judul), onBantuan)
+                }
+            }
 
             if (state.adaDataDemo && RoleGuard.boleh(peran, Permission.RESET_DATA_DEMO)) {
-                HorizontalDivider()
-                Text(stringResource(R.string.pengaturan_demo_judul), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(
-                    onClick = { tampilReset = true },
-                    enabled = !state.sedangProses,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.pengaturan_reset_demo)) }
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.pengaturan_demo_judul), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                        OutlinedButton(
+                            onClick = { tampilReset = true },
+                            enabled = !state.sedangProses,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) { Text(stringResource(R.string.pengaturan_reset_demo)) }
+                    }
+                }
             }
         }
     }
@@ -230,8 +252,12 @@ fun PengaturanScreen(
 private fun MenuPengaturan(judul: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp),
-    ) { Text(judul) }
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(judul, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+        }
+    }
 }

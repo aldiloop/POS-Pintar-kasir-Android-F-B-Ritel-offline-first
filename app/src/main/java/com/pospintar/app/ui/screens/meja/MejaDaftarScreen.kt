@@ -1,24 +1,31 @@
 package com.pospintar.app.ui.screens.meja
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.KartuPos
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -27,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -61,7 +69,16 @@ fun MejaDaftarScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.meja_judul)) },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(stringResource(R.string.meja_daftar_judul), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.meja_daftar_bantuan),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
@@ -81,45 +98,113 @@ private fun GridMeja(
     sekarang: Long,
     onMeja: (String) -> Unit,
 ) {
-    if (ringkasan.isEmpty()) {
-        Text(
-            stringResource(R.string.beranda_meja_kosong),
-            modifier = modifier.padding(24.dp),
-        )
-        return
-    }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 120.dp),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(ringkasan, key = { it.mejaId }) { m ->
-            val terisi = m.status == StatusMeja.OCCUPIED
-            Card(
-                onClick = { onMeja(m.mejaId) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp),
-                colors = if (terisi) {
-                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                } else {
-                    CardDefaults.cardColors()
-                },
+    Column(modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LegendaStatusMeja(
+                label = stringResource(R.string.meja_kosong),
+                warna = MaterialTheme.colorScheme.surfaceVariant,
+                warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LegendaStatusMeja(
+                label = stringResource(R.string.meja_terisi_label),
+                warna = MaterialTheme.colorScheme.primaryContainer,
+                warnaTeks = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        if (ringkasan.isEmpty()) {
+            Box(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(m.nama, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(if (terisi) R.string.meja_terisi else R.string.meja_kosong),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (terisi) {
-                        Text(RupiahFormatter.format(m.total), style = MaterialTheme.typography.bodyMedium)
-                        m.dibukaPada?.let { dibuka ->
-                            Text(durasiMeja(sekarang - dibuka), style = MaterialTheme.typography.labelSmall)
+                Text(
+                    stringResource(R.string.beranda_meja_kosong),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 156.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(ringkasan, key = { it.mejaId }) { m ->
+                    val terisi = m.status == StatusMeja.OCCUPIED
+                    KartuPos(
+                        onClick = { onMeja(m.mejaId) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp),
+                        colors = if (terisi) {
+                            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        } else {
+                            KartuPosDefaults.warna()
+                        },
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    m.nama,
+                                    modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (terisi) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Text(
+                                        stringResource(if (terisi) R.string.meja_terisi_label else R.string.meja_kosong),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (terisi) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            if (terisi) {
+                                Text(
+                                    RupiahFormatter.format(m.total),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                m.dibukaPada?.let { dibuka ->
+                                    Text(
+                                        durasiMeja(sekarang - dibuka),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LegendaStatusMeja(label: String, warna: androidx.compose.ui.graphics.Color, warnaTeks: androidx.compose.ui.graphics.Color) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = warna,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(modifier = Modifier.size(8.dp), shape = CircleShape, color = warnaTeks) {}
+            Text(label, style = MaterialTheme.typography.labelMedium, color = warnaTeks)
         }
     }
 }
