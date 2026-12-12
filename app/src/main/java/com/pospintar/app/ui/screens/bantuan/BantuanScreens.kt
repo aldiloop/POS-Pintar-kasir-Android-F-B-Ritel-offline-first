@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.bantuan
 
 import android.content.ActivityNotFoundException
+import com.pospintar.app.ui.screens.KartuPos
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -15,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -106,7 +106,7 @@ fun BantuanScreen(onKembali: () -> Unit, onChangelog: () -> Unit) {
                 Text(stringResource(R.string.bantuan_wa_belum), style = MaterialTheme.typography.bodyMedium)
             } else {
                 if (jamLayanan.isNotBlank()) {
-                    Card(Modifier.fillMaxWidth()) {
+                    KartuPos(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(stringResource(R.string.bantuan_jam_layanan), style = MaterialTheme.typography.labelLarge)
                             Text(jamLayanan, style = MaterialTheme.typography.bodyMedium)
@@ -169,7 +169,7 @@ fun ChangelogScreen(onKembali: () -> Unit) {
         ) {
             Text(stringResource(R.string.bantuan_versi, versiAktif), style = MaterialTheme.typography.bodyMedium)
             versi.zip(isi).forEach { (v, teks) ->
-                Card(Modifier.fillMaxWidth()) {
+                KartuPos(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(v, style = MaterialTheme.typography.titleMedium)
                         Text(teks, style = MaterialTheme.typography.bodyMedium)

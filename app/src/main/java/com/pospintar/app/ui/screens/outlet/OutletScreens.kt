@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.outlet
 
 import com.pospintar.app.util.BiayaTambahan
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.data.JenisPajak
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -107,7 +107,7 @@ fun OutletScreen(
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.outlet_dashboard), style = MaterialTheme.typography.titleMedium)
             laporan.ringkasan?.let { r ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.outlet_total_gabungan), style = MaterialTheme.typography.labelMedium)
                         Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleMedium)
@@ -122,7 +122,7 @@ fun OutletScreen(
                 outlet.forEach { o ->
                     val r = ringkasanPerOutlet[o.id]
                     if (r != null) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        KartuPos(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(o.nama, style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet))
@@ -160,7 +160,7 @@ fun OutletScreen(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(outlet, key = { it.id }) { o ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
+                        KartuPos(modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth(),

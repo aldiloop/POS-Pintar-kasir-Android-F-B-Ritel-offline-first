@@ -1,6 +1,9 @@
 package com.pospintar.app.ui.screens.inventori
 
 import kotlinx.coroutines.launch
+import com.pospintar.app.ui.screens.KartuPosDefaults
+import com.pospintar.app.ui.screens.KartuPos
+import com.pospintar.app.ui.screens.ChipPilihan
 import com.pospintar.app.data.ModeUsaha
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,12 +26,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.layout.ColumnScope
 import com.pospintar.app.ui.adaptif.DaftarDetail
@@ -70,6 +79,7 @@ import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.BahanBakuViewModel
 import com.pospintar.app.ui.viewmodel.ProdukViewModel
+import com.pospintar.app.ui.screens.kasir.FotoProduk
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 import com.pospintar.app.util.formatJumlah
@@ -121,6 +131,8 @@ fun ProdukScreen(
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var tab by remember { mutableIntStateOf(0) }
+    var pencarianProduk by remember { mutableStateOf("") }
+    var kategoriTerpilih by remember { mutableStateOf<String?>(null) }
     var editProduk by remember { mutableStateOf<Product?>(null) }
     var tambahBaru by remember { mutableStateOf(false) }
     var arsipProduk by remember { mutableStateOf<Product?>(null) }
@@ -150,6 +162,12 @@ fun ProdukScreen(
     }
     val mode by vm.mode.collectAsStateWithLifecycle()
     val duaPanel = LocalUkuranLayar.current.duaPanel
+    val produkDitampilkan = produk.filter { p ->
+        val kueri = pencarianProduk.trim()
+        val cocokKueri = kueri.isBlank() || p.nama.contains(kueri, ignoreCase = true) ||
+            p.barcode?.contains(kueri, ignoreCase = true) == true || p.sku?.contains(kueri, ignoreCase = true) == true
+        cocokKueri && (kategoriTerpilih == null || p.categoryId == kategoriTerpilih)
+    }
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
     val teksPesanSnackbar = pesan?.let { teksPesan(it) }
@@ -206,119 +224,184 @@ fun ProdukScreen(
                 0 -> {
                     // Tablet landscape (R50-AC4): daftar produk di kiri, form detail di kanan.
                     val isiDaftarProduk: @Composable ColumnScope.() -> Unit = {
-                    Button(
-                        onClick = { editProduk = null; tambahBaru = true },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.produk_tambah)) }
-                    if (produk.isEmpty()) {
-                        Text(stringResource(R.string.produk_kosong), modifier = Modifier.padding(12.dp))
-                    } else {
-                        // Daftar padat: 1 baris per produk (nama + stok di kiri, harga di
-                        // kanan, menu titik-tiga untuk aksi) — muat ~11 produk per layar.
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        OutlinedTextField(
+                            value = pencarianProduk,
+                            onValueChange = { pencarianProduk = it },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            label = { Text(stringResource(R.string.produk_cari)) },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            singleLine = true,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            items(produk, key = { it.id }) { p ->
-                                var menuBuka by remember { mutableStateOf(false) }
-                                val menipis = p.lacakStok && p.stok <= p.stokMinimum
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = { tambahBaru = false; editProduk = p },
-                                    colors = if (duaPanel && editProduk?.id == p.id) {
-                                        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                                    } else {
-                                        CardDefaults.cardColors()
-                                    },
-                                ) {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 48.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                            ChipPilihan(
+                                selected = kategoriTerpilih == null,
+                                onClick = { kategoriTerpilih = null },
+                                label = { Text(stringResource(R.string.produk_semua_kategori)) },
+                            )
+                            kategori.forEach { k ->
+                                ChipPilihan(
+                                    selected = kategoriTerpilih == k.id,
+                                    onClick = { kategoriTerpilih = if (kategoriTerpilih == k.id) null else k.id },
+                                    label = { Text(k.nama) },
+                                )
+                            }
+                        }
+                        if (produkDitampilkan.isEmpty()) {
+                            Text(
+                                stringResource(if (produk.isEmpty()) R.string.produk_kosong else R.string.produk_tidak_ditemukan),
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(produkDitampilkan, key = { it.id }) { p ->
+                                    var menuBuka by remember { mutableStateOf(false) }
+                                    val menipis = p.lacakStok && p.stok <= p.stokMinimum
+                                    KartuPos(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = { tambahBaru = false; editProduk = p },
+                                        colors = if (duaPanel && editProduk?.id == p.id) {
+                                            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                                        } else {
+                                            KartuPosDefaults.warna()
+                                        },
                                     ) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                (if (p.isFavorit) "★ " else "") + p.nama,
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                stringResource(R.string.produk_stok) + ": " + p.stok + (p.satuan?.let { " $it" } ?: "") +
-                                                    if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Text(
-                                            RupiahFormatter.format(p.hargaJual),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.padding(start = 8.dp),
-                                            maxLines = 1,
-                                        )
-                                        Box {
-                                            IconButton(onClick = { menuBuka = true }) {
-                                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi_untuk, p.nama))
+                                        Column(
+                                            Modifier.fillMaxWidth().padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(56.dp)
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        p.nama.firstOrNull()?.uppercase() ?: "?",
+                                                        style = MaterialTheme.typography.titleLarge,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                    FotoProduk(p.fotoPath, Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
+                                                }
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                    Text(
+                                                        (if (p.isFavorit) "★ " else "") + p.nama,
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    kategori.firstOrNull { it.id == p.categoryId }?.let { k ->
+                                                        Text(
+                                                            k.nama,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                                Box {
+                                                    IconButton(onClick = { menuBuka = true }) {
+                                                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi_untuk, p.nama))
+                                                    }
+                                                    DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.edit)) },
+                                                            onClick = { menuBuka = false; editProduk = p },
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(stringResource(if (p.isFavorit) R.string.produk_favorit_lepas else R.string.produk_favorit_jadikan))
+                                                            },
+                                                            onClick = { menuBuka = false; vm.aturFavorit(p, !p.isFavorit) },
+                                                        )
+                                                        if (mode == ModeUsaha.RETAIL) {
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(R.string.grosir_menu)) },
+                                                                onClick = { menuBuka = false; grosirProduk = p },
+                                                            )
+                                                        }
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.konsinyasi_menu)) },
+                                                            onClick = { menuBuka = false; konsinyasiProduk = p },
+                                                        )
+                                                        if (mode == ModeUsaha.FNB) {
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(R.string.modifier_menu)) },
+                                                                onClick = { menuBuka = false; modifierProduk = p },
+                                                            )
+                                                        }
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(if (p.fotoPath == null) R.string.foto_pilih else R.string.foto_ganti)) },
+                                                            onClick = { menuBuka = false; fotoProduk = p; pilihFoto.launch("image/*") },
+                                                        )
+                                                        if (p.fotoPath != null) {
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(R.string.foto_hapus)) },
+                                                                onClick = {
+                                                                    menuBuka = false
+                                                                    com.pospintar.app.ui.screens.kasir.PenyimpanFoto.hapus(konteks, p.fotoPath)
+                                                                    vm.aturFoto(p, null)
+                                                                },
+                                                            )
+                                                        }
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },
+                                                            onClick = { menuBuka = false; sesuaikanProduk = p },
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.produk_riwayat_stok)) },
+                                                            onClick = { menuBuka = false; riwayatProduk = p; vm.muatRiwayatStok(p.id) },
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.produk_arsip)) },
+                                                            onClick = { menuBuka = false; arsipProduk = p },
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text(stringResource(R.string.hapus)) },
+                                                            onClick = { menuBuka = false; hapusProduk = p },
+                                                        )
+                                                    }
+                                                }
                                             }
-                                            DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.edit)) },
-                                                    onClick = { menuBuka = false; editProduk = p },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Text(stringResource(if (p.isFavorit) R.string.produk_favorit_lepas else R.string.produk_favorit_jadikan))
-                                                    },
-                                                    onClick = { menuBuka = false; vm.aturFavorit(p, !p.isFavorit) },
-                                                )
-                                                // Grosir & satuan besar hanya untuk mode Ritel/Toko (R47-AC2).
-                                                if (mode == ModeUsaha.RETAIL) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.grosir_menu)) },
-                                                        onClick = { menuBuka = false; grosirProduk = p },
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                if (p.lacakStok) {
+                                                    Text(
+                                                        stringResource(R.string.produk_stok) + ": " + p.stok + (p.satuan?.let { " $it" } ?: "") +
+                                                            if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        stringResource(R.string.produk_stok_tidak_dilacak),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
                                                 }
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.konsinyasi_menu)) },
-                                                    onClick = { menuBuka = false; konsinyasiProduk = p },
-                                                )
-                                                // Modifier/topping hanya untuk mode Kafe/Resto (R48-AC1).
-                                                if (mode == ModeUsaha.FNB) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.modifier_menu)) },
-                                                        onClick = { menuBuka = false; modifierProduk = p },
-                                                    )
-                                                }
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(if (p.fotoPath == null) R.string.foto_pilih else R.string.foto_ganti)) },
-                                                    onClick = { menuBuka = false; fotoProduk = p; pilihFoto.launch("image/*") },
-                                                )
-                                                if (p.fotoPath != null) {
-                                                    DropdownMenuItem(
-                                                        text = { Text(stringResource(R.string.foto_hapus)) },
-                                                        onClick = {
-                                                            menuBuka = false
-                                                            com.pospintar.app.ui.screens.kasir.PenyimpanFoto.hapus(konteks, p.fotoPath)
-                                                            vm.aturFoto(p, null)
-                                                        },
-                                                    )
-                                                }
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },
-                                                    onClick = { menuBuka = false; sesuaikanProduk = p },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.produk_riwayat_stok)) },
-                                                    onClick = { menuBuka = false; riwayatProduk = p; vm.muatRiwayatStok(p.id) },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.produk_arsip)) },
-                                                    onClick = { menuBuka = false; arsipProduk = p },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.hapus)) },
-                                                    onClick = { menuBuka = false; hapusProduk = p },
+                                                Text(
+                                                    RupiahFormatter.format(p.hargaJual),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
                                                 )
                                             }
                                         }
@@ -326,7 +409,13 @@ fun ProdukScreen(
                                 }
                             }
                         }
-                    }
+                        Button(
+                            onClick = { editProduk = null; tambahBaru = true },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 52.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.produk_tambah), modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
                     if (duaPanel) {
                         DaftarDetail(
@@ -368,7 +457,7 @@ fun ProdukScreen(
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(kategori, key = { it.id }) { k ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             Modifier.padding(12.dp).fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -403,7 +492,7 @@ fun ProdukScreen(
                             }
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 items(menipis, key = { it.id }) { p ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 48.dp),
                                             verticalAlignment = Alignment.CenterVertically,

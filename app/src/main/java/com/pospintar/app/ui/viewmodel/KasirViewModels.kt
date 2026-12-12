@@ -115,6 +115,16 @@ class KatalogViewModel(container: AppContainer) : ViewModel() {
     val mode: StateFlow<com.pospintar.app.data.ModeUsaha> = container.settingsStore.mode
         .stateIn(viewModelScope, BERBAGI, com.pospintar.app.data.ModeUsaha.RETAIL)
 
+    /** Nama toko untuk header kasir (hanya tampilan). */
+    val namaOutlet: StateFlow<String?> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(null) else repo.outlet.observe(id).map { it?.nama } }
+        .stateIn(viewModelScope, BERBAGI, null)
+
+    /** Apakah kasir yang login punya shift terbuka; hanya untuk chip header, tidak memblokir apa pun. */
+    val shiftTerbuka: StateFlow<Boolean> = combine(outletId, container.sessionManager.sesi) { o, u -> o to u?.userId }
+        .flatMapLatest { (o, u) -> if (o == null || u == null) flowOf(false) else repo.shift.observeShiftTerbuka(o, u).map { it != null } }
+        .stateIn(viewModelScope, BERBAGI, false)
+
     /** Baris "Favorit" di atas grid kasir (R46-AC3). */
     val favorit: StateFlow<List<Product>> = outletId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeFavorit(id) }
