@@ -23,11 +23,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -40,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -136,33 +143,78 @@ fun CrmScreen(
             }
             when (tab) {
                 0 -> {
-                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
                             value = kataCari,
                             onValueChange = vm::ubahKataCari,
                             label = { Text(stringResource(R.string.pelanggan_cari)) },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Button(
                             onClick = { tambahPelanggan = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.pelanggan_tambah)) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.pelanggan_tambah))
+                        }
                         if (pelanggan.isEmpty()) {
-                            Text(stringResource(R.string.pelanggan_kosong))
+                            Surface(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        stringResource(R.string.pelanggan_kosong),
+                                        modifier = Modifier.padding(24.dp),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(pelanggan, key = { it.id }) { c ->
                                     KartuPos(modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(c.nama, style = MaterialTheme.typography.titleMedium)
-                                            c.telepon?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                                            Text(stringResource(R.string.pelanggan_poin) + ": " + c.poin)
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                Surface(modifier = Modifier.size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            c.nama.firstOrNull()?.uppercase() ?: "?",
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        )
+                                                    }
+                                                }
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(c.nama, style = MaterialTheme.typography.titleMedium)
+                                                    c.telepon?.let {
+                                                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    }
+                                                }
+                                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                                    Text(
+                                                        stringResource(R.string.pelanggan_poin) + ": " + c.poin,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    )
+                                                }
+                                            }
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OutlinedButton(onClick = { detailPelanggan = c; vm.muatRiwayatPoin(c.id) }) {
+                                                OutlinedButton(
+                                                    onClick = { detailPelanggan = c; vm.muatRiwayatPoin(c.id) },
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                                ) {
                                                     Text(stringResource(R.string.pelanggan_detail))
                                                 }
-                                                OutlinedButton(onClick = { vm.nonaktifkanPelanggan(c) }) {
+                                                OutlinedButton(
+                                                    onClick = { vm.nonaktifkanPelanggan(c) },
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                                ) {
                                                     Text(stringResource(R.string.pelanggan_nonaktifkan))
                                                 }
                                             }
@@ -174,29 +226,58 @@ fun CrmScreen(
                     }
                 }
                 1 -> {
-                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = { tambahPromo = true },
                             enabled = produk.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.promo_tambah)) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.promo_tambah))
+                        }
                         if (promo.isEmpty()) {
-                            Text(stringResource(R.string.promo_kosong))
+                            Surface(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        stringResource(R.string.promo_kosong),
+                                        modifier = Modifier.padding(24.dp),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(promo, key = { it.id }) { p ->
                                     val namaProduk = produk.firstOrNull { it.id == p.productId }?.nama ?: p.productId
                                     KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Row(
-                                            Modifier.padding(12.dp).fillMaxWidth(),
+                                            Modifier.padding(14.dp).fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Column {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Text(namaProduk, style = MaterialTheme.typography.titleMedium)
-                                                Text(if (p.aktif) stringResource(R.string.promo_aktif) else stringResource(R.string.karyawan_nonaktif))
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = if (p.aktif) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                                ) {
+                                                    Text(
+                                                        stringResource(if (p.aktif) R.string.promo_aktif else R.string.karyawan_nonaktif),
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (p.aktif) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
+                                                }
                                             }
-                                            OutlinedButton(onClick = { vm.hapusPromo(p.id) }) {
+                                            OutlinedButton(
+                                                onClick = { vm.hapusPromo(p.id) },
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                            ) {
                                                 Text(stringResource(R.string.promo_hapus))
                                             }
                                         }
@@ -207,25 +288,56 @@ fun CrmScreen(
                     }
                 }
                 else -> {
-                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = { tambahVoucher = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.voucher_tambah)) }
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.voucher_tambah))
+                        }
                         if (voucher.isEmpty()) {
-                            Text(stringResource(R.string.voucher_kosong))
+                            Surface(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                shape = RoundedCornerShape(24.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        stringResource(R.string.voucher_kosong),
+                                        modifier = Modifier.padding(24.dp),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(voucher, key = { it.id }) { v ->
                                     KartuPos(modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(v.kode, style = MaterialTheme.typography.titleMedium)
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(v.kode, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                                    Text(
+                                                        stringResource(if (v.jenis == JenisVoucher.NOMINAL) R.string.voucher_jenis_nominal else R.string.voucher_jenis_persen),
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    )
+                                                }
+                                            }
                                             Text(
                                                 if (v.jenis == JenisVoucher.NOMINAL) RupiahFormatter.format(v.nilai)
                                                 else v.nilai.toString() + "%",
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                color = MaterialTheme.colorScheme.primary,
                                             )
-                                            Text(stringResource(R.string.voucher_terpakai, v.terpakai, v.kuota))
-                                            OutlinedButton(onClick = { vm.hapusVoucher(v.id) }) {
+                                            Text(stringResource(R.string.voucher_terpakai, v.terpakai, v.kuota), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            OutlinedButton(
+                                                onClick = { vm.hapusVoucher(v.id) },
+                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                            ) {
                                                 Text(stringResource(R.string.voucher_hapus))
                                             }
                                         }
@@ -389,41 +501,78 @@ private fun SheetDetailPelanggan(
     var konfirmasi by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onTutup) {
         Column(
-            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(pelanggan.nama, style = MaterialTheme.typography.titleLarge)
-            pelanggan.telepon?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Text(stringResource(R.string.pelanggan_poin) + ": " + pelanggan.poin)
-            Text(
-                pelanggan.persetujuanPada?.let { stringResource(R.string.pelanggan_persetujuan_pada, TanggalFormatter.tanggalJam(it)) }
-                    ?: stringResource(R.string.pelanggan_persetujuan_belum),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            HorizontalDivider()
-            Text(stringResource(R.string.pelanggan_riwayat_poin), style = MaterialTheme.typography.titleSmall)
-            if (riwayatPoin.isEmpty()) {
-                Text(stringResource(R.string.pelanggan_poin_kosong), style = MaterialTheme.typography.bodySmall)
-            } else {
-                riwayatPoin.take(20).forEach { baris ->
-                    Text(stringResource(R.string.pelanggan_poin_baris, namaJenisPoin(baris.jenis), baris.jumlah))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(pelanggan.nama, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                IconButton(onClick = onTutup) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.tutup))
                 }
             }
-            HorizontalDivider()
-            Text(stringResource(R.string.pelanggan_data_pribadi), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.pelanggan_ekspor_info), style = MaterialTheme.typography.bodySmall)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pelanggan.telepon?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    Text(
+                        stringResource(R.string.pelanggan_poin) + ": " + pelanggan.poin,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        pelanggan.persetujuanPada?.let { stringResource(R.string.pelanggan_persetujuan_pada, TanggalFormatter.tanggalJam(it)) }
+                            ?: stringResource(R.string.pelanggan_persetujuan_belum),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Text(stringResource(R.string.pelanggan_riwayat_poin), style = MaterialTheme.typography.titleMedium)
+            if (riwayatPoin.isEmpty()) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Text(
+                        stringResource(R.string.pelanggan_poin_kosong),
+                        modifier = Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                riwayatPoin.take(20).forEach { baris ->
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Text(
+                            stringResource(R.string.pelanggan_poin_baris, namaJenisPoin(baris.jenis), baris.jumlah),
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.pelanggan_data_pribadi), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.pelanggan_ekspor_info), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { onEkspor(false) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { onEkspor(false) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     Text(stringResource(R.string.pelanggan_ekspor_json))
                 }
-                OutlinedButton(onClick = { onEkspor(true) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { onEkspor(true) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     Text(stringResource(R.string.pelanggan_ekspor_csv))
                 }
             }
             OutlinedButton(
                 onClick = { konfirmasi = true },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) { Text(stringResource(R.string.pelanggan_anonimkan)) }
         }
     }

@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +43,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -187,34 +190,66 @@ fun ShiftScreen(
                                 },
                             )
                         }
-                        Text(stringResource(R.string.shift_tidak_ada), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { bukaDialog = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.shift_buka))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(stringResource(R.string.shift_tidak_ada), style = MaterialTheme.typography.titleMedium)
+                                Button(onClick = { bukaDialog = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                    Text(stringResource(R.string.shift_buka))
+                                }
+                            }
                         }
                     } else {
-                        Text(
-                            stringResource(R.string.shift_terbuka, TanggalFormatter.tanggalJam(shift!!.mulai)),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.shift_modal_awal) + ": " + RupiahFormatter.format(shift!!.modalAwal),
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = { modalDialog = true }) { Text(stringResource(R.string.shift_ubah_modal)) }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    stringResource(R.string.shift_terbuka, TanggalFormatter.tanggalJam(shift!!.mulai)),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                ringkasan?.let { r ->
+                                    Text(
+                                        stringResource(R.string.shift_penjualan) + ": " + r.jumlahTransaksi + " transaksi",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
                         }
-                        ringkasan?.let { r ->
-                            Text(stringResource(R.string.shift_kas_seharusnya) + ": " + RupiahFormatter.format(r.kasSeharusnya))
-                            Text(stringResource(R.string.shift_selisih) + ": " + RupiahFormatter.format(r.selisih))
-                            Text(stringResource(R.string.shift_penjualan) + ": " + r.jumlahTransaksi + " transaksi")
+                        KartuPos(modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(stringResource(R.string.shift_modal_awal), style = MaterialTheme.typography.bodySmall)
+                                        Text(RupiahFormatter.format(shift!!.modalAwal), style = MaterialTheme.typography.titleLarge)
+                                    }
+                                    TextButton(onClick = { modalDialog = true }) { Text(stringResource(R.string.shift_ubah_modal)) }
+                                }
+                                ringkasan?.let { r ->
+                                    HorizontalDivider()
+                                    BarisNilai(stringResource(R.string.shift_kas_seharusnya), RupiahFormatter.format(r.kasSeharusnya), tebal = true)
+                                    BarisNilai(stringResource(R.string.shift_selisih), RupiahFormatter.format(r.selisih))
+                                }
+                            }
                         }
                         Button(
                             onClick = { vm.muatRingkasan(shift!!.id); vm.resetPecahan(); tutupDialog = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         ) { Text(stringResource(R.string.shift_tutup)) }
                         OutlinedButton(
                             onClick = { kasDialog = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                         ) { Text(stringResource(R.string.shift_catat_kas)) }
                     }
                     if (vm.bolehAturShift()) {
@@ -229,17 +264,31 @@ fun ShiftScreen(
                             onMatikanJam = { vm.setJamTutup(null) },
                         )
                     }
-                    Text(stringResource(R.string.shift_riwayat), style = MaterialTheme.typography.titleMedium)
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.shift_riwayat), style = MaterialTheme.typography.titleLarge)
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(riwayat, key = { it.id }) { s ->
                             KartuPos(modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(TanggalFormatter.tanggalJam(s.mulai), style = MaterialTheme.typography.titleMedium)
-                                    s.selesai?.let {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(TanggalFormatter.tanggalJam(s.mulai), style = MaterialTheme.typography.titleMedium)
+                                        s.selesai?.let {
+                                            Text(
+                                                stringResource(R.string.shift_selisih) + ": " + RupiahFormatter.format(s.selisih ?: 0),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                                         Text(
-                                            stringResource(R.string.shift_selisih) + ": " +
-                                                RupiahFormatter.format(s.selisih ?: 0),
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            stringResource(if (s.selesai == null) R.string.shift_status_terbuka else R.string.shift_status_selesai),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -251,19 +300,48 @@ fun ShiftScreen(
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { tambahKaryawan = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) { Text(stringResource(R.string.karyawan_tambah)) }
                     if (karyawan.isEmpty()) {
-                        Text(stringResource(R.string.karyawan_kosong))
+                        Surface(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    stringResource(R.string.karyawan_kosong),
+                                    modifier = Modifier.padding(24.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     } else {
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(karyawan, key = { it.id }) { u ->
                                 KartuPos(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(u.nama, style = MaterialTheme.typography.titleMedium)
-                                        Text(namaPeran(u.peran), style = MaterialTheme.typography.bodyMedium)
-                                        if (!u.aktif) {
-                                            Text(stringResource(R.string.karyawan_nonaktif), color = MaterialTheme.colorScheme.error)
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Surface(modifier = Modifier.size(44.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                                                    Text(u.nama.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
+                                                }
+                                            }
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(u.nama, style = MaterialTheme.typography.titleMedium)
+                                                Text(namaPeran(u.peran), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            if (!u.aktif) {
+                                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
+                                                    Text(
+                                                        stringResource(R.string.karyawan_nonaktif),
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
+                                                }
+                                            }
                                         }
                                         // Tombol hanya untuk akun yang boleh dikelola pelaku (C-01).
                                         val sendiri = u.id == karyawanVm.userIdAktif
