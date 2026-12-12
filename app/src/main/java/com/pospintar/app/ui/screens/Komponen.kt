@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +43,7 @@ fun KartuPilihan(
     onPilih: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    KartuPos(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
@@ -51,8 +51,10 @@ fun KartuPilihan(
         colors = if (terpilih) {
             CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         } else {
-            CardDefaults.cardColors()
+            KartuPosDefaults.warna()
         },
+        // Terpilih: garis hijau tegas (Stitch "selected tile"), bukan hanya beda warna isi.
+        border = if (terpilih) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else KartuPosDefaults.garis(),
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
