@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -159,8 +160,10 @@ fun PapanPin(
     onHapus: () -> Unit,
     onBersihkan: (() -> Unit)? = null,
     aktif: Boolean = true,
+    gayaLogin: Boolean = false,
 ) {
     val baris = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'))
+    val bentukTombol: Shape = if (gayaLogin) RoundedCornerShape(50) else RoundedCornerShape(12.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -168,7 +171,7 @@ fun PapanPin(
     ) {
         baris.forEach { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                r.forEach { c -> TombolAngka(c, aktif, onAngka, Modifier.weight(1f)) }
+                r.forEach { c -> TombolAngka(c, aktif, onAngka, Modifier.weight(1f), bentukTombol) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -177,7 +180,7 @@ fun PapanPin(
                     onClick = onBersihkan,
                     enabled = aktif,
                     modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = bentukTombol,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -186,12 +189,12 @@ fun PapanPin(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            TombolAngka('0', aktif, onAngka, Modifier.weight(1f))
+            TombolAngka('0', aktif, onAngka, Modifier.weight(1f), bentukTombol)
             Button(
                 onClick = onHapus,
                 enabled = aktif,
                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-                shape = RoundedCornerShape(12.dp),
+                shape = bentukTombol,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -204,12 +207,12 @@ fun PapanPin(
 }
 
 @Composable
-private fun TombolAngka(c: Char, aktif: Boolean, onAngka: (Char) -> Unit, modifier: Modifier) {
+private fun TombolAngka(c: Char, aktif: Boolean, onAngka: (Char) -> Unit, modifier: Modifier, bentuk: Shape) {
     Button(
         onClick = { onAngka(c) },
         enabled = aktif,
         modifier = modifier.heightIn(min = 64.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = bentuk,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurface,

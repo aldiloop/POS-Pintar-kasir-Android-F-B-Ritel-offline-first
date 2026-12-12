@@ -81,6 +81,9 @@
 
     <!-- Login PIN, sesi, hak akses (R25, R33, T5) -->
     <string name="login_judul">Masuk</string>
+    <string name="login_subjudul">Kasir &amp; Manajemen Toko</string>
+    <string name="login_pin_untuk_pengguna">Masukkan PIN untuk %1$s (%2$s)</string>
+    <string name="login_pin_digit">4–6 digit angka</string>
     <string name="login_pilih_pengguna">Pilih pengguna</string>
     <string name="login_pengguna_terpilih">Pengguna terpilih</string>
     <string name="login_petunjuk_pin">Masukkan PIN kasir untuk membuka POS.</string>
@@ -158,6 +161,9 @@
     <string name="meja_hapus_pesan">Meja %1$s akan dihapus.</string>
     <string name="meja_simpan_berhasil">Meja berhasil disimpan.</string>
     <string name="meja_hapus_berhasil">Meja berhasil dihapus.</string>
+    <string name="meja_menu_lainnya">Menu lainnya</string>
+    <string name="meja_bill_kosong_bantuan">Ketuk Tambah Pesanan untuk mulai mencatat item meja.</string>
+    <string name="meja_ronde_belum_dikirim">Belum dikirim</string>
     <string name="gabung_judul">Gabung Bill</string>
     <string name="gabung_kosong">Tidak ada bill lain yang terbuka di outlet ini.</string>
     <string name="gabung_berhasil">Bill berhasil digabung.</string>

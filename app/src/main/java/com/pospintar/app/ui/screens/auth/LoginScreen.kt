@@ -3,6 +3,7 @@ package com.pospintar.app.ui.screens.auth
 import androidx.compose.foundation.BorderStroke
 import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,13 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -79,12 +82,20 @@ fun PilihPengguna(pengguna: List<User>, terpilih: User?, onPilih: (User) -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        Icons.Filled.AccountCircle,
-                        contentDescription = null,
-                        tint = if (dipilih) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(32.dp),
-                    )
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                        color = if (dipilih) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                u.nama.firstOrNull()?.uppercase() ?: "?",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (dipilih) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(u.nama, style = MaterialTheme.typography.titleMedium)
                         Text(
@@ -106,17 +117,16 @@ fun PilihPengguna(pengguna: List<User>, terpilih: User?, onPilih: (User) -> Unit
     }
 }
 
-/** Latar abu-abu muda + kartu putih ala BigPOS Locked (tema gelap memakai skema gelap). */
-private val AbuLatarLogin = Color(0xFFF1F1F1)
+/** Latar hijau sangat muda ala Stitch (tema gelap memakai skema gelap). */
+private val AbuLatarLogin = Color(0xFFF6FBF5)
 
 @Composable
 private fun warnaKartuLogin(temaGelap: Boolean): Color =
     if (temaGelap) MaterialTheme.colorScheme.surface else Color.White
 
 /**
- * Layar login PIN ala BigPOS Locked (T5.3, R25-AC1): latar abu-abu muda, kartu pengguna di
- * atas, kartu PIN putih di tengah dengan ikon gembok, judul tegas, 6 titik PIN besar,
- * keypad abu-abu, tombol Masuk full width warna primer, dan petunjuk kecil di bawahnya.
+ * Layar login PIN ala Stitch (T5.3, R25-AC1): identitas POS Pintar, pilihan pengguna, kartu
+ * PIN, 6 titik PIN besar, keypad angka, tombol Masuk full width, dan tautan pemulihan.
  * Logika PIN tidak berubah. Juga menangani "Buat PIN Owner" (T5.9) dan tautan
  * "Lupa PIN Owner?" (T5A.4).
  */
@@ -143,51 +153,87 @@ fun LoginScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Column(
+                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Surface(
+                    modifier = Modifier.size(80.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 4.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.PointOfSale,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(44.dp),
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(R.string.login_subjudul),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (s.pengguna.isEmpty()) {
                 Text(stringResource(R.string.login_tidak_ada_pengguna), style = MaterialTheme.typography.bodyLarge)
             } else {
                 KartuPos(
                     colors = CardDefaults.cardColors(containerColor = kartuPutih),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.login_pilih_pengguna), style = MaterialTheme.typography.titleSmall)
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.login_pilih_pengguna), style = MaterialTheme.typography.titleMedium)
                         PilihPengguna(s.pengguna, s.terpilih, vm::pilih)
                     }
                 }
             }
             s.terpilih?.let { u ->
+                val judulPin = when (s.tahap) {
+                    TahapLogin.PIN -> stringResource(R.string.login_pin_untuk_pengguna, u.nama, namaPeran(u.peran))
+                    TahapLogin.BUAT_PIN -> stringResource(R.string.login_buat_pin_owner)
+                    TahapLogin.ULANGI_PIN -> stringResource(R.string.login_ulangi_pin)
+                }
+                val petunjukPin = stringResource(
+                    if (s.tahap == TahapLogin.BUAT_PIN) R.string.pin_aturan_baru else R.string.login_pin_digit
+                )
                 KartuPos(
                     colors = CardDefaults.cardColors(containerColor = kartuPutih),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
                 ) {
                     Column(
                         Modifier.padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            Icons.Filled.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(48.dp),
-                        )
                         Text(
-                            stringResource(
-                                when (s.tahap) {
-                                    TahapLogin.PIN -> R.string.login_judul
-                                    TahapLogin.BUAT_PIN -> R.string.login_buat_pin_owner
-                                    TahapLogin.ULANGI_PIN -> R.string.login_ulangi_pin
-                                }
-                            ),
-                            style = MaterialTheme.typography.headlineSmall,
+                            judulPin,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.semantics { heading() },
                         )
-                        Text(u.nama, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            petunjukPin,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                         IndikatorPin(s.panjangPin)
                         TeksPesan(s.pesan)
                         PapanPin(
@@ -195,6 +241,7 @@ fun LoginScreen(
                             onHapus = vm::hapus,
                             onBersihkan = vm::bersihkan,
                             aktif = !s.terkunci && !s.sedangProses,
+                            gayaLogin = true,
                         )
                         Button(
                             onClick = vm::ok,
@@ -207,11 +254,6 @@ fun LoginScreen(
                                 )
                             )
                         }
-                        Text(
-                            stringResource(R.string.login_petunjuk_pin),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
