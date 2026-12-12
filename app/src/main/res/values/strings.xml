@@ -1470,6 +1470,9 @@
 
     <!-- Bantuan -->
     <string name="bantuan_judul">Bantuan</string>
+    <string name="akun_bagian_keamanan">Keamanan</string>
+    <string name="akun_bagian_bantuan">Bantuan &amp; Dukungan</string>
+    <string name="pengaturan_tema_judul">Tema Gelap</string>
     <string name="bantuan_tutorial">Video tutorial</string>
     <string name="bantuan_tutorial_kosong">Video tutorial segera tersedia.</string>
     <string name="bantuan_wa_judul">WhatsApp Support</string>

@@ -171,7 +171,7 @@ fun PengaturanScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(Icons.Filled.DarkMode, contentDescription = null, tint = skema.onSurfaceVariant)
-                            Text("Tema Gelap", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.pengaturan_tema_judul), style = MaterialTheme.typography.titleMedium)
                         }
                         Switch(checked = temaGelap, onCheckedChange = vm::setTemaGelap)
                     }

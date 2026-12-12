@@ -40,6 +40,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -143,7 +146,8 @@ fun KelolaScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+            // 4 kolom; turun ke 3 bila ukuran huruf HP diperbesar (≥ 1,3x) agar nama menu tetap terbaca.
+            columns = GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 3 else 4),
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,7 +169,7 @@ private fun KartuItemKelola(item: ItemMenuKelola) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.85f)
+            .heightIn(min = 104.dp)
             .clickable(role = Role.Button, onClick = item.aksi),
         shape = RoundedCornerShape(12.dp),
         color = LocalWarnaPos.current.kartu,
@@ -173,29 +177,27 @@ private fun KartuItemKelola(item: ItemMenuKelola) {
         shadowElevation = 1.dp,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Surface(
-                modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.size(52.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = warnaWadah,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(item.ikon, contentDescription = null, tint = warnaIkon, modifier = Modifier.size(24.dp))
+                    Icon(item.ikon, contentDescription = null, tint = warnaIkon, modifier = Modifier.size(30.dp))
                 }
             }
             Text(
                 text = item.judul,
                 modifier = Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
                 color = skema.onSurface,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
                 minLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
             )
         }
     }
