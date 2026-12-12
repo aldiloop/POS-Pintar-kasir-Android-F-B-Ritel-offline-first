@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.laporan
 
 import android.content.Intent
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -189,7 +189,7 @@ fun LaporanScreen(
             }
 
             state.ringkasan?.let { r ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
@@ -208,7 +208,7 @@ fun LaporanScreen(
 
             // Kartu Food Cost: HPP tercatat / omzet periode ini (target 30%).
             state.ringkasan?.let { r ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_food_cost_judul), style = MaterialTheme.typography.titleMedium)
                         val persen = state.foodCostPersen
@@ -247,7 +247,7 @@ fun LaporanScreen(
 
             // Setoran konsinyasi per penitip (R47-AC3): hanya tampil bila ada barang titipan terjual.
             if (state.konsinyasi.isNotEmpty()) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.konsinyasi_laporan_judul), style = MaterialTheme.typography.titleMedium)
                         state.konsinyasi.forEach { k ->
@@ -264,7 +264,7 @@ fun LaporanScreen(
                 }
             }
             state.arusKas?.let { a ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_arus_kas), style = MaterialTheme.typography.titleMedium)
                         a.perMetode.forEach { baris ->
@@ -286,7 +286,7 @@ fun LaporanScreen(
                 GrafikBatangPerJam(data = state.omzetPerJam, modifier = Modifier.fillMaxWidth())
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            KartuPos(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),

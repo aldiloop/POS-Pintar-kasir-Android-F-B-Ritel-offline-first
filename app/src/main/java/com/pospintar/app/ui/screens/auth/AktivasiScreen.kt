@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.auth
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -76,7 +76,7 @@ fun AktivasiScreen(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Card(modifier = Modifier.fillMaxWidth()) {
+        KartuPos(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
                     text = stringResource(R.string.aktivasi_device_id),

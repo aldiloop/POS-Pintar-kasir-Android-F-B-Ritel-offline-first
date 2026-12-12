@@ -1,6 +1,17 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.material.icons.filled.Restaurant
+import com.pospintar.app.ui.screens.KartuPos
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.text.font.FontWeight
+import com.pospintar.app.ui.theme.GayaUang
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.SnackbarResult
@@ -30,7 +41,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -184,7 +194,23 @@ private fun IsiKeranjang(
                 ChipItemCepat(onClick = { dialogItemCepat = true }, modifier = Modifier.padding(horizontal = 12.dp))
             }
             if (item.isEmpty()) {
-                Text(stringResource(R.string.kasir_keranjang_kosong), modifier = Modifier.padding(24.dp))
+                Column(
+                    Modifier.fillMaxWidth().padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.ShoppingCart,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.outline,
+                    )
+                    Text(
+                        stringResource(R.string.kasir_keranjang_kosong),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 // Pemilih pelanggan (T19.1, R28-AC1): member dapat diskon, poin tercatat.
                 Row(
@@ -231,21 +257,34 @@ private fun IsiKeranjang(
         }
         val o = order
         if (o != null && item.isNotEmpty()) {
-            Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Panel ringkasan putih dengan bayangan lembut (Stitch "Elevation & Depth").
+            Surface(color = LocalWarnaPos.current.kartu, shadowElevation = 8.dp) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(o.subtotal))
                     BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(o.diskon))
                     BarisBiaya(o)
-                    BarisRingkas(stringResource(R.string.keranjang_total), RupiahFormatter.format(o.total), tebal = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { dialogTahan = true },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.keranjang_tahan), maxLines = 1) }
-                        Button(onClick = onBayar, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.keranjang_bayar), maxLines = 1)
-                        }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.keranjang_total),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            RupiahFormatter.format(o.total),
+                            style = GayaUang.totalSedang,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
+                    Button(onClick = onBayar, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Text(stringResource(R.string.keranjang_bayar), maxLines = 1)
+                        Spacer(Modifier.size(8.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                    }
+                    OutlinedButton(
+                        onClick = { dialogTahan = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.keranjang_tahan), maxLines = 1) }
                 }
             }
         }
@@ -363,32 +402,41 @@ private fun BarisItem(
     onCatatan: () -> Unit,
     onHapus: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    KartuPos(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(i.namaSnapshot, style = MaterialTheme.typography.titleSmall)
+                    Text(i.namaSnapshot, style = MaterialTheme.typography.titleMedium)
                     i.modifierTeks?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                     Text(
                         RupiahFormatter.format(i.hargaSnapshot) + (i.satuanSnapshot?.let { " / $it" } ?: "") +
                             (if (i.faktorSatuan > 1) " (${i.faktorSatuan})" else ""),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
                     RupiahFormatter.format(i.hargaSnapshot * i.qty - i.diskonItem),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = GayaUang.nominal,
                 )
             }
             i.catatan?.let { Text(stringResource(R.string.keranjang_catatan_isi, it), style = MaterialTheme.typography.bodySmall) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onKurang) {
+                // Stepper bulat (Stitch): kurang = hijau muda, tambah = hijau tua. Area sentuh tetap 48 dp.
+                FilledTonalIconButton(
+                    onClick = onKurang,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) {
                     Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.keranjang_kurangi))
                 }
                 TextButton(onClick = onKetikQty, modifier = Modifier.widthIn(min = 56.dp)) {
                     Text(i.qty.toString(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 }
-                IconButton(onClick = onTambah) {
+                FilledIconButton(onClick = onTambah) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.keranjang_tambah))
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
@@ -396,7 +444,11 @@ private fun BarisItem(
                         Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.keranjang_catatan))
                     }
                     IconButton(onClick = onHapus) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.hapus))
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.hapus),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -495,7 +547,7 @@ fun DitahanScreen(
             }
             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tampil, key = { it.id }) { d ->
-                    Card(Modifier.fillMaxWidth()) {
+                    KartuPos(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(d.label ?: stringResource(R.string.ditahan_tanpa_label), style = MaterialTheme.typography.titleMedium)
                             Text(

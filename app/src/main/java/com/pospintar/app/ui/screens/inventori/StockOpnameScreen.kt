@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.inventori
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,9 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -120,7 +120,7 @@ fun StockOpnameScreen(onKembali: () -> Unit, vm: StockOpnameViewModel = viewMode
 @Composable
 private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Unit, onAlasan: (AlasanOpname) -> Unit) {
     val selisih = isian.fisik?.let { StockOpname.selisih(p.stok, it) }
-    Card(Modifier.fillMaxWidth()) {
+    KartuPos(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -146,7 +146,7 @@ private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Uni
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AlasanOpname.entries.forEach { a ->
-                        FilterChip(selected = isian.alasan == a, onClick = { onAlasan(a) }, label = { Text(stringResource(a.label)) })
+                        ChipPilihan(selected = isian.alasan == a, onClick = { onAlasan(a) }, label = { Text(stringResource(a.label)) })
                     }
                 }
             } else if (selisih == 0) {

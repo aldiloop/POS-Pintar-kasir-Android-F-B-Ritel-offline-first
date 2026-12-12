@@ -1,23 +1,37 @@
 package com.pospintar.app.ui.screens.meja
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPos
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,6 +42,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -83,6 +98,7 @@ fun MejaScreen(
     var tampilGabung by remember { mutableStateOf(false) }
     var tampilSplit by remember { mutableStateOf(false) }
     var tampilBagiRata by remember { mutableStateOf(false) }
+    var menuAksiTerbuka by remember { mutableStateOf(false) }
     // Alasan void yang menunggu persetujuan PIN Manager (kasir tidak boleh void langsung, R25).
     var alasanBatalTertunda by remember { mutableStateOf<String?>(null) }
     // Jam berjalan untuk durasi (diperbarui tiap 30 detik).
@@ -107,104 +123,243 @@ fun MejaScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(meja?.nama ?: stringResource(R.string.meja_judul)) },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(stringResource(R.string.meja_judul), style = MaterialTheme.typography.titleMedium)
+                            meja?.let {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                ) {
+                                    Text(
+                                        it.nama,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        order?.let {
+                            Text(
+                                stringResource(R.string.meja_dibuka_pada, TanggalFormatter.tanggalJam(it.createdAt)) +
+                                    " • " + durasi(sekarang - it.createdAt),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
                     }
                 },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        val o = order
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (o == null) {
-                Text(stringResource(R.string.meja_bill_tidak_ditemukan), style = MaterialTheme.typography.bodyMedium)
-                return@Column
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.meja_total_berjalan) + ": " + RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleMedium)
-            }
-            Text(
-                stringResource(R.string.meja_dibuka_pada, TanggalFormatter.tanggalJam(o.createdAt)) + " • " + durasi(sekarang - o.createdAt),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { tampilTambah = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.meja_tambah_pesanan))
-                }
-                OutlinedButton(onClick = { tampilPindah = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.meja_pindah))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { tampilGabung = true },
-                    enabled = item.isNotEmpty(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.gabung_judul)) }
-                OutlinedButton(
-                    onClick = { tampilSplit = true },
-                    enabled = item.isNotEmpty(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.split_judul)) }
-                OutlinedButton(
-                    onClick = { tampilBagiRata = true },
-                    enabled = item.isNotEmpty(),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.bagi_rata_judul)) }
-            }
-            if (item.isEmpty()) {
-                Text(stringResource(R.string.meja_bill_kosong), style = MaterialTheme.typography.bodyMedium)
-            } else {
-                val perRonde = item.groupBy { it.ronde }.toSortedMap()
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    perRonde.forEach { (ronde, daftar) ->
-                        item(key = "header-$ronde") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                actions = {
+                    if (order != null) {
+                        Box {
+                            IconButton(onClick = { menuAksiTerbuka = true }) {
+                                Icon(
+                                    Icons.Filled.MoreVert,
+                                    contentDescription = stringResource(R.string.meja_menu_lainnya),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuAksiTerbuka,
+                                onDismissRequest = { menuAksiTerbuka = false },
                             ) {
-                                Text(stringResource(R.string.meja_ronde, ronde), style = MaterialTheme.typography.titleMedium)
-                                if (daftar.all { it.rondeTerkirim }) {
-                                    Text(stringResource(R.string.meja_ronde_terkirim), style = MaterialTheme.typography.labelMedium)
-                                } else {
-                                    OutlinedButton(onClick = { vm.simpanRonde(ronde) }) {
-                                        Text(stringResource(R.string.meja_simpan_ronde))
-                                    }
-                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.split_judul)) },
+                                    enabled = item.isNotEmpty(),
+                                    onClick = { menuAksiTerbuka = false; tampilSplit = true },
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.meja_batalkan)) },
+                                    onClick = { menuAksiTerbuka = false; tampilBatal = true },
+                                )
                             }
                         }
-                        items(daftar, key = { it.id }) { baris ->
-                            BarisItemMeja(
-                                baris = baris,
-                                // Belum terkirim: langsung; terkirim: PIN Manager untuk Kasir (R12-AC3).
-                                onKurangi = { vm.kurangiItem(baris) },
-                                onTambah = { vm.ubahQtyItemBelumTerkirim(baris.id, baris.qty + 1) },
-                            )
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            order?.let { o ->
+                Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Row(
+                            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.meja_total_berjalan),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    RupiahFormatter.format(o.total),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Button(
+                                onClick = { onBayar(o.id) },
+                                enabled = item.isNotEmpty(),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.meja_bayar)) }
                         }
                     }
                 }
             }
-            HorizontalDivider()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = { onBayar(o.id) },
-                    enabled = item.isNotEmpty(),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.meja_bayar) + " • " + RupiahFormatter.format(o.total)) }
-                OutlinedButton(
-                    onClick = { tampilBatal = true },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.meja_batalkan)) }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (order == null) {
+                    item { Text(stringResource(R.string.meja_bill_tidak_ditemukan), style = MaterialTheme.typography.bodyMedium) }
+                } else {
+                    item {
+                        Button(
+                            onClick = { tampilTambah = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text(stringResource(R.string.meja_tambah_pesanan))
+                        }
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { tampilBagiRata = true },
+                                enabled = item.isNotEmpty(),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            ) { Text(stringResource(R.string.bagi_rata_judul), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                            OutlinedButton(
+                                onClick = { tampilPindah = true },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            ) { Text(stringResource(R.string.meja_pindah), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                            OutlinedButton(
+                                onClick = { tampilGabung = true },
+                                enabled = item.isNotEmpty(),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            ) { Text(stringResource(R.string.gabung_judul), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                        }
+                    }
+                    if (item.isEmpty()) {
+                        item {
+                            KartuPos(modifier = Modifier.fillMaxWidth()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(40.dp),
+                                    )
+                                    Text(stringResource(R.string.meja_bill_kosong), style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        stringResource(R.string.meja_bill_kosong_bantuan),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        val perRonde = item.groupBy { it.ronde }.toSortedMap()
+                        perRonde.forEach { (ronde, daftar) ->
+                            item(key = "header-$ronde") {
+                                val semuaTerkirim = daftar.all { it.rondeTerkirim }
+                                KartuPos(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(stringResource(R.string.meja_ronde, ronde), style = MaterialTheme.typography.titleMedium)
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (semuaTerkirim) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    if (semuaTerkirim) {
+                                                        Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    }
+                                                    Text(
+                                                        stringResource(if (semuaTerkirim) R.string.meja_ronde_terkirim else R.string.meja_ronde_belum_dikirim),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (!semuaTerkirim) {
+                                            OutlinedButton(
+                                                onClick = { vm.simpanRonde(ronde) },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text(stringResource(R.string.meja_simpan_ronde)) }
+                                        }
+                                    }
+                                }
+                            }
+                            items(daftar, key = { it.id }) { baris ->
+                                BarisItemMeja(
+                                    baris = baris,
+                                    // Belum terkirim: langsung; terkirim: PIN Manager untuk Kasir (R12-AC3).
+                                    onKurangi = { vm.kurangiItem(baris) },
+                                    onTambah = { vm.ubahQtyItemBelumTerkirim(baris.id, baris.qty + 1) },
+                                )
+                            }
+                        }
+                    }
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                        ) {
+                            Text(
+                                stringResource(R.string.void_butuh_manager),
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -295,33 +450,55 @@ fun MejaScreen(
     }
 }
 
+@Composable
 private fun durasi(ms: Long): String {
     val menit = (ms / 60_000).toInt().coerceAtLeast(0)
-    return if (menit < 60) "$menit mnt" else "${menit / 60} jam ${menit % 60} mnt"
+    return if (menit < 60) {
+        stringResource(R.string.meja_durasi_menit, menit)
+    } else {
+        stringResource(R.string.meja_durasi_jam, menit / 60, menit % 60)
+    }
 }
 
 @Composable
 private fun BarisItemMeja(baris: OrderItem, onKurangi: () -> Unit, onTambah: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(baris.namaSnapshot, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    RupiahFormatter.format(baris.hargaSnapshot) + " × " + baris.qty,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                baris.catatan?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(baris.namaSnapshot, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        baris.qty.toString() + " × " + RupiahFormatter.format(baris.hargaSnapshot),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    baris.catatan?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onKurangi, enabled = baris.qty > 0) {
+                        Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.tombol_kurang))
+                    }
+                    Text(baris.qty.toString(), style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = onTambah, enabled = !baris.rondeTerkirim) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.tombol_tambah))
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onKurangi, enabled = baris.qty > 0) { Text(stringResource(R.string.tombol_kurang)) }
-                Text(baris.qty.toString(), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(onClick = onTambah, enabled = !baris.rondeTerkirim) { Text(stringResource(R.string.tombol_tambah)) }
+            if (baris.rondeTerkirim) {
+                Text(
+                    stringResource(R.string.meja_kurangi_pesan),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
