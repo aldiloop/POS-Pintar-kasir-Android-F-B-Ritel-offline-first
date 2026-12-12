@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.inventori
 
 import android.content.Intent
+import androidx.compose.foundation.layout.Box
 import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,12 +10,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,10 +30,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +60,7 @@ import com.pospintar.app.ui.viewmodel.PembelianViewModel
 import com.pospintar.app.ui.viewmodel.ProdukViewModel
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
+import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import kotlinx.coroutines.launch
 
 /**
@@ -114,25 +119,47 @@ fun PembelianScreen(
                 0 -> {
                     Button(
                         onClick = { tambahSupplier = true },
-                        modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.supplier_tambah)) }
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 52.dp),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text(stringResource(R.string.supplier_tambah))
+                    }
                     if (supplier.isEmpty()) {
-                        Text(stringResource(R.string.supplier_kosong), modifier = Modifier.padding(16.dp))
+                        Surface(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    stringResource(R.string.supplier_kosong),
+                                    modifier = Modifier.padding(24.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(supplier, key = { it.id }) { s ->
                                 KartuPos(modifier = Modifier.fillMaxWidth()) {
                                     Row(
-                                        Modifier.padding(12.dp).fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        Modifier.padding(14.dp).fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Column {
+                                        Surface(modifier = Modifier.size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(s.nama.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(s.nama, style = MaterialTheme.typography.titleMedium)
-                                            s.telepon?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                            s.telepon?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                         }
                                         OutlinedButton(onClick = { vm.hapusSupplier(s.id) }) {
                                             Text(stringResource(R.string.hapus))
@@ -147,59 +174,101 @@ fun PembelianScreen(
                     Button(
                         onClick = { buatPo = true },
                         enabled = supplier.isNotEmpty() && produk.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.po_buat)) }
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 52.dp),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text(stringResource(R.string.po_buat))
+                    }
                     if (po.isEmpty()) {
-                        Text(stringResource(R.string.po_kosong), modifier = Modifier.padding(16.dp))
+                        Surface(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    stringResource(R.string.po_kosong),
+                                    modifier = Modifier.padding(24.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     } else {
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             items(po, key = { it.id }) { p ->
                                 val namaSupplier = supplier.firstOrNull { it.id == p.supplierId }?.nama ?: p.supplierId
+                                val statusPo = when (p.status) {
+                                    StatusPo.DRAFT -> stringResource(R.string.po_status_draft)
+                                    StatusPo.ORDERED -> stringResource(R.string.po_status_ordered)
+                                    StatusPo.RECEIVED -> stringResource(R.string.po_status_received)
+                                    StatusPo.CANCELLED -> stringResource(R.string.po_status_cancelled)
+                                }
+                                val warnaStatus = when (p.status) {
+                                    StatusPo.DRAFT -> MaterialTheme.colorScheme.tertiaryContainer
+                                    StatusPo.ORDERED -> MaterialTheme.colorScheme.primaryContainer
+                                    StatusPo.RECEIVED -> MaterialTheme.colorScheme.secondaryContainer
+                                    StatusPo.CANCELLED -> MaterialTheme.colorScheme.surfaceVariant
+                                }
+                                val warnaTeksStatus = when (p.status) {
+                                    StatusPo.DRAFT -> MaterialTheme.colorScheme.onTertiaryContainer
+                                    StatusPo.ORDERED -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    StatusPo.RECEIVED -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    StatusPo.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                                 KartuPos(modifier = Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(namaSupplier, style = MaterialTheme.typography.titleMedium)
-                                        Text(TanggalFormatter.tanggal(p.tanggal), style = MaterialTheme.typography.bodySmall)
-                                        Text(stringResource(R.string.po_total) + ": " + RupiahFormatter.format(p.total), style = MaterialTheme.typography.bodyMedium)
-                                        Text(
-                                            when (p.status) {
-                                                StatusPo.DRAFT -> stringResource(R.string.po_status_draft)
-                                                StatusPo.ORDERED -> stringResource(R.string.po_status_ordered)
-                                                StatusPo.RECEIVED -> stringResource(R.string.po_status_received)
-                                                StatusPo.CANCELLED -> stringResource(R.string.po_status_cancelled)
-                                            },
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            // Bagikan PO sebagai teks (T15.4): kirim ke supplier via WhatsApp.
-                                            OutlinedButton(
-                                                onClick = {
-                                                    scopeBagikanPo.launch {
-                                                        val teks = vm.teksPo(p.id)
-                                                        if (teks.isNotEmpty()) {
-                                                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                                                type = "text/plain"
-                                                                putExtra(Intent.EXTRA_TEXT, teks)
-                                                            }
-                                                            context.startActivity(Intent.createChooser(intent, context.getString(R.string.po_bagikan)))
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(namaSupplier, style = MaterialTheme.typography.titleMedium)
+                                                Text(TanggalFormatter.tanggal(p.tanggal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                            Surface(shape = RoundedCornerShape(50), color = warnaStatus) {
+                                                Text(statusPo, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = warnaTeksStatus)
+                                            }
+                                        }
+                                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(14.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text(stringResource(R.string.po_total), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                Text(RupiahFormatter.format(p.total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                scopeBagikanPo.launch {
+                                                    val teks = vm.teksPo(p.id)
+                                                    if (teks.isNotEmpty()) {
+                                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                                            type = "text/plain"
+                                                            putExtra(Intent.EXTRA_TEXT, teks)
                                                         }
+                                                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.po_bagikan)))
                                                     }
-                                                },
-                                            ) { Text(stringResource(R.string.po_bagikan)) }
-                                            if (p.status == StatusPo.DRAFT) {
-                                                OutlinedButton(onClick = { vm.tandaiDipesan(p.id) }) {
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text(stringResource(R.string.po_bagikan)) }
+                                        if (p.status == StatusPo.DRAFT) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(onClick = { vm.tandaiDipesan(p.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                                     Text(stringResource(R.string.po_tandai_dipesan))
                                                 }
-                                                OutlinedButton(onClick = { vm.batalkanPo(p.id) }) {
+                                                OutlinedButton(onClick = { vm.batalkanPo(p.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                                                     Text(stringResource(R.string.po_batalkan))
                                                 }
                                             }
-                                            if (p.status == StatusPo.DRAFT || p.status == StatusPo.ORDERED) {
-                                                OutlinedButton(onClick = { terimaPo = p }) {
-                                                    Text(stringResource(R.string.po_terima_barang))
-                                                }
+                                        }
+                                        if (p.status == StatusPo.DRAFT || p.status == StatusPo.ORDERED) {
+                                            Button(onClick = { terimaPo = p }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                                Text(stringResource(R.string.po_terima_barang))
                                             }
                                         }
                                     }
@@ -252,25 +321,23 @@ private fun DialogSupplier(
     var nama by remember { mutableStateOf("") }
     var telepon by remember { mutableStateOf("") }
     var alamat by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(R.string.supplier_tambah)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AdaptiveSheetOrDialog(onTutup = onBatal, judul = stringResource(R.string.supplier_tambah)) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.supplier_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = telepon, onValueChange = { telepon = it }, label = { Text(stringResource(R.string.supplier_telepon)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = alamat, onValueChange = { alamat = it }, label = { Text(stringResource(R.string.supplier_alamat)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onBatal, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.batal))
+                    }
+                    Button(onClick = { onSimpan(nama, telepon, alamat) }, enabled = nama.isNotBlank(), modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.simpan))
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSimpan(nama, telepon, alamat) }, enabled = nama.isNotBlank()) {
-                Text(stringResource(R.string.simpan))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
-        },
-    )
+        }
+    }
 }
 
 /** Form buat PO: pilih supplier, lalu satu item (produk + qty + harga beli). */
@@ -285,11 +352,9 @@ private fun DialogBuatPo(
     var produkId by remember { mutableStateOf(produk.firstOrNull()?.id) }
     var qty by remember { mutableStateOf("1") }
     var harga by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(R.string.po_buat)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AdaptiveSheetOrDialog(onTutup = onBatal, judul = stringResource(R.string.po_buat), jarak = 12.dp) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.supplier_nama), style = MaterialTheme.typography.labelMedium)
                 supplier.forEach { s ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -306,22 +371,23 @@ private fun DialogBuatPo(
                 }
                 OutlinedTextField(value = qty, onValueChange = { qty = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.po_qty_pesan)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = harga, onValueChange = { harga = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.po_harga_beli)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onBatal, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.batal))
+                    }
+                    Button(
+                        onClick = {
+                            val sid = supplierId ?: return@Button
+                            val pid = produkId ?: return@Button
+                            onSimpan(sid, listOf(Triple(pid, qty.toIntOrNull() ?: 0, harga.toLongOrNull() ?: 0)))
+                        },
+                        enabled = supplierId != null && produkId != null,
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.simpan)) }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val sid = supplierId ?: return@TextButton
-                    val pid = produkId ?: return@TextButton
-                    onSimpan(sid, listOf(Triple(pid, qty.toIntOrNull() ?: 0, harga.toLongOrNull() ?: 0)))
-                },
-                enabled = supplierId != null && produkId != null,
-            ) { Text(stringResource(R.string.simpan)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
-        },
-    )
+        }
+    }
 }
 
 /** Terima barang: qty diterima = qty pesan (disederhanakan), opsi HPP + bayar (T15.3). */
@@ -333,12 +399,15 @@ private fun DialogTerimaBarang(
 ) {
     var perbaruiHpp by remember { mutableStateOf(false) }
     var bayar by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onBatal,
-        title = { Text(stringResource(R.string.po_terima_barang)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.po_total) + ": " + RupiahFormatter.format(po.total))
+    AdaptiveSheetOrDialog(onTutup = onBatal, judul = stringResource(R.string.po_terima_barang), jarak = 12.dp) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.po_total), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(RupiahFormatter.format(po.total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = perbaruiHpp, onCheckedChange = { perbaruiHpp = it })
                     Text(stringResource(R.string.po_perbarui_hpp))
@@ -347,15 +416,15 @@ private fun DialogTerimaBarang(
                     Checkbox(checked = bayar, onCheckedChange = { bayar = it })
                     Text(stringResource(R.string.po_bayar_sekaligus))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onBatal, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.batal))
+                    }
+                    Button(onClick = { onSimpan(emptyMap(), perbaruiHpp, bayar) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                        Text(stringResource(R.string.po_terima_barang))
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSimpan(emptyMap(), perbaruiHpp, bayar) }) {
-                Text(stringResource(R.string.po_terima_barang))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
-        },
-    )
+        }
+    }
 }

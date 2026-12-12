@@ -1269,6 +1269,7 @@
     <string name="konsinyasi_laporan_total">Total setoran: %1$s</string>
     <string name="opname_judul">Stock Opname</string>
     <string name="opname_penjelasan">Hitung stok fisik di rak, ketik jumlahnya. Produk yang tidak diisi tidak berubah.</string>
+    <string name="opname_kosong">Tidak ada produk yang cocok dengan pencarian ini.</string>
     <string name="opname_cari">Cari produk</string>
     <string name="opname_sistem">Sistem: %1$d %2$s</string>
     <string name="opname_fisik">Fisik</string>
@@ -1357,6 +1358,7 @@
     <!-- PPh Final UMKM 0,5% -->
     <string name="pajak_judul">Laporan Pajak</string>
     <string name="pajak_tahun">Perkiraan PPh Final UMKM 0,5%% • Tahun %1$d</string>
+    <string name="pajak_jenis_wp">Jenis Wajib Pajak</string>
     <string name="pajak_wp_op">Orang Pribadi</string>
     <string name="pajak_wp_badan">Badan (CV/PT/Koperasi)</string>
     <string name="pajak_omzet_lain">Omzet dari usaha lain (di luar aplikasi), setahun</string>
@@ -1371,6 +1373,7 @@
     <string name="pajak_per_bulan">Rincian per bulan</string>
     <string name="pajak_kolom_bulan">Bulan • omzet</string>
     <string name="pajak_kolom_nilai">Perkiraan PPh</string>
+    <string name="pajak_omzet_bulan">Omzet bulan ini</string>
     <string name="pajak_nol">Rp0</string>
     <string name="pajak_cara_hitung">Cara hitung: omzet = penjualan lunas semua outlet setelah dikurangi retur, tanpa PB1/PPN yang dipungut dari pembeli. Omzet usaha lain dihitung lebih dulu terhadap batas Rp500 juta. Pembayaran dan pelaporan resmi tetap mengikuti ketentuan DJP (setor paling lambat tanggal 15 bulan berikutnya).</string>
 
