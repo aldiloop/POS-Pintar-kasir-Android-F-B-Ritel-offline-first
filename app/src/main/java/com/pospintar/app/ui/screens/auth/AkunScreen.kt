@@ -20,9 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,15 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,7 +65,6 @@ fun AkunScreen(
     modifier: Modifier = Modifier,
 ) {
     val skema = MaterialTheme.colorScheme
-    var modeGelap by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -175,89 +167,10 @@ fun AkunScreen(
                 }
             }
 
-            // Preferensi Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Preferensi",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = skema.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                KartuPos(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Column {
-                        // Mode Gelap
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = skema.surfaceContainer,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.DarkMode, contentDescription = null, tint = skema.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                                Text("Mode Gelap", style = MaterialTheme.typography.bodyLarge)
-                            }
-                            Switch(
-                                checked = modeGelap,
-                                onCheckedChange = { modeGelap = it },
-                            )
-                        }
-                        HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
-                        // Bahasa
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = skema.primaryContainer,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.Language, contentDescription = null, tint = skema.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                                Text("Bahasa", style = MaterialTheme.typography.bodyLarge)
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text("Indonesia", style = MaterialTheme.typography.labelMedium, color = skema.onSurfaceVariant)
-                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = skema.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-
             // Keamanan Section
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Keamanan",
+                    text = stringResource(R.string.akun_bagian_keamanan),
                     style = MaterialTheme.typography.labelLarge,
                     color = skema.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -297,7 +210,7 @@ fun AkunScreen(
             // Bantuan Section
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Bantuan & Dukungan",
+                    text = stringResource(R.string.akun_bagian_bantuan),
                     style = MaterialTheme.typography.labelLarge,
                     color = skema.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
