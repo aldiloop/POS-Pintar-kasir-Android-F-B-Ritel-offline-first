@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -15,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -95,103 +96,119 @@ fun SinkronisasiScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!state.aktif) {
-                Text(stringResource(R.string.sync_belum_aktif), style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(
-                    onClick = onBackup,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.sync_buat_backup)) }
-                HorizontalDivider()
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(stringResource(R.string.sync_belum_aktif), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                        OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                            Text(stringResource(R.string.sync_buat_backup))
+                        }
+                    }
+                }
             }
 
-            Text(stringResource(R.string.sync_status_judul), style = MaterialTheme.typography.titleMedium)
-            Text(
-                status.statusTerakhir ?: stringResource(R.string.sync_belum_pernah_label),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                stringResource(R.string.sync_menunggu, status.jumlahPending),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (status.jumlahDitolak > 0) {
-                Text(
-                    stringResource(R.string.sync_ditolak_label) + ": " + status.jumlahDitolak,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                status.alasanDitolak?.let { alasan ->
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.sync_status_judul), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        stringResource(R.string.sync_ditolak_alasan, alasan),
+                        status.statusTerakhir ?: stringResource(R.string.sync_belum_pernah_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(
+                            stringResource(R.string.sync_menunggu, status.jumlahPending),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    if (status.jumlahDitolak > 0) {
+                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    stringResource(R.string.sync_ditolak_label) + ": " + status.jumlahDitolak,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                status.alasanDitolak?.let { alasan ->
+                                    Text(stringResource(R.string.sync_ditolak_alasan, alasan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                }
+                                Text(stringResource(R.string.sync_ditolak_petunjuk), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                                OutlinedButton(
+                                    onClick = vm::kirimUlangDitolak,
+                                    enabled = !state.sedangKirimUlang && status.jumlahDitolak > 0,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                ) {
+                                    if (state.sedangKirimUlang) CircularProgressIndicator() else Text(stringResource(R.string.sync_kirim_ulang_ditolak))
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        status.syncTerakhir?.let { stringResource(R.string.sync_terakhir, TanggalFormatter.tanggalJam(it)) }
+                            ?: stringResource(R.string.sync_belum_pernah),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    stringResource(R.string.sync_ditolak_petunjuk),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(
-                    onClick = vm::kirimUlangDitolak,
-                    enabled = !state.sedangKirimUlang && status.jumlahDitolak > 0,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) {
-                    if (state.sedangKirimUlang) CircularProgressIndicator() else Text(stringResource(R.string.sync_kirim_ulang_ditolak))
+            }
+
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.sync_konfigurasi_judul), style = MaterialTheme.typography.titleLarge)
+                    OutlinedTextField(
+                        value = state.url,
+                        onValueChange = vm::ubahUrl,
+                        label = { Text(stringResource(R.string.sync_url_label)) },
+                        supportingText = { Text(stringResource(R.string.sync_url_petunjuk)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.tokenTersimpan?.let {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Text(stringResource(R.string.sync_token_tersimpan, it), modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = state.tokenInput,
+                        onValueChange = vm::ubahToken,
+                        label = { Text(stringResource(R.string.sync_token_label)) },
+                        supportingText = { Text(stringResource(R.string.sync_token_petunjuk)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.kode,
+                        onValueChange = vm::ubahKode,
+                        label = { Text(stringResource(R.string.sync_kode_label)) },
+                        supportingText = { Text(stringResource(R.string.sync_kode_petunjuk)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
-            Text(
-                status.syncTerakhir?.let { stringResource(R.string.sync_terakhir, TanggalFormatter.tanggalJam(it)) }
-                    ?: stringResource(R.string.sync_belum_pernah),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-
-            HorizontalDivider()
-
-            OutlinedTextField(
-                value = state.url,
-                onValueChange = vm::ubahUrl,
-                label = { Text(stringResource(R.string.sync_url_label)) },
-                supportingText = { Text(stringResource(R.string.sync_url_petunjuk)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            state.tokenTersimpan?.let {
-                Text(stringResource(R.string.sync_token_tersimpan, it), style = MaterialTheme.typography.bodyMedium)
-            }
-            OutlinedTextField(
-                value = state.tokenInput,
-                onValueChange = vm::ubahToken,
-                label = { Text(stringResource(R.string.sync_token_label)) },
-                supportingText = { Text(stringResource(R.string.sync_token_petunjuk)) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.kode,
-                onValueChange = vm::ubahKode,
-                label = { Text(stringResource(R.string.sync_kode_label)) },
-                supportingText = { Text(stringResource(R.string.sync_kode_petunjuk)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             Button(
                 onClick = vm::tesKoneksi,
                 enabled = !state.sedangTes && !state.sedangAktifkan,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) {
                 if (state.sedangTes) CircularProgressIndicator() else Text(stringResource(R.string.sync_tes_koneksi))
             }
 
             state.selisihJamMs?.let { selisih ->
                 if (kotlin.math.abs(selisih) > RestSyncApi.BATAS_SELISIH_JAM_MS) {
-                    Text(
-                        stringResource(R.string.sync_jam_tidak_tepat),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                        Text(
+                            stringResource(R.string.sync_jam_tidak_tepat),
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
                 }
             }
 
@@ -199,7 +216,7 @@ fun SinkronisasiScreen(
                 Button(
                     onClick = vm::aktifkan,
                     enabled = state.tesOk && !state.sedangAktifkan,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) {
                     if (state.sedangAktifkan) CircularProgressIndicator() else Text(stringResource(R.string.sync_aktifkan))
                 }
@@ -220,11 +237,11 @@ fun SinkronisasiScreen(
             } else {
                 Button(
                     onClick = vm::sinkronkanSekarang,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text(stringResource(R.string.sync_sinkronkan)) }
                 OutlinedButton(
                     onClick = { vm.tampilHapus(true) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) { Text(stringResource(R.string.sync_nonaktifkan)) }
             }
         }

@@ -216,6 +216,9 @@
 
     <!-- Pengaturan -->
     <string name="pengaturan_judul">Pengaturan</string>
+    <string name="pengaturan_grup_perangkat">Perangkat &amp; Pembayaran</string>
+    <string name="pengaturan_grup_sinkronisasi">Sinkronisasi</string>
+    <string name="pengaturan_grup_keamanan">Keamanan &amp; Data</string>
     <string name="pengaturan_mode_judul">Jenis usaha</string>
     <string name="pengaturan_mode_keterangan">Mengganti jenis usaha tidak menghapus data.</string>
     <string name="pengaturan_tampilan_judul">Tampilan</string>
@@ -347,6 +350,7 @@
     <string name="sync_hapus_judul">Hapus konfigurasi sync?</string>
     <string name="sync_hapus_pesan">URL dan token dihapus. Data di HP ini tidak dihapus dan antrean yang belum terkirim tetap tersimpan.</string>
     <string name="sync_status_judul">Status</string>
+    <string name="sync_konfigurasi_judul">Koneksi server</string>
     <string name="sync_sinkronkan">Sinkronkan Sekarang</string>
     <string name="sync_sedang">Menyinkronkan…</string>
     <string name="sync_menunggu_label">Menunggu dikirim</string>
