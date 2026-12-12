@@ -660,6 +660,11 @@
     <string name="riwayat_kosong">Belum ada transaksi.</string>
     <string name="riwayat_void">Dibatalkan</string>
     <string name="scan_judul">Scan barcode</string>
+    <string name="scan_aktif">Scan aktif</string>
+    <string name="scan_arah_kamera">Arahkan kamera ke barcode produk</string>
+    <string name="scan_izin_diperlukan">Izin Kamera Diperlukan</string>
+    <string name="scan_akses_ditolak">Akses Kamera Ditolak</string>
+    <string name="scan_cari_produk">Cari Produk</string>
     <string name="scan_rasional">Kamera dipakai untuk scan barcode produk. Izin ini hanya dipakai saat scan.</string>
     <string name="scan_izinkan_kamera">Izinkan kamera untuk scan barcode.</string>
     <string name="scan_izin_ditolak">Izin kamera ditolak. Anda masih bisa mengetik barcode secara manual.</string>
@@ -1194,6 +1199,8 @@
     <string name="kasbon_cari_pelanggan">Cari nama atau nomor HP</string>
     <string name="kasbon_pelanggan_tidak_ada">Pelanggan tidak ditemukan.</string>
     <string name="kasbon_tambah_pelanggan">+ Tambah pelanggan baru</string>
+    <string name="kasbon_pelanggan_baru">Pelanggan baru</string>
+    <string name="kasbon_simpan_dan_pilih">Simpan &amp; pilih</string>
     <string name="kasbon_nama_pelanggan">Nama pelanggan</string>
     <string name="kasbon_telepon_pelanggan">Nomor HP (opsional)</string>
     <string name="kasbon_telepon_saran">Isi nomor HP agar bisa ditagih lewat WhatsApp.</string>
