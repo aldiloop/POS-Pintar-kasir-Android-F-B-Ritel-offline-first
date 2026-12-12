@@ -371,6 +371,7 @@
     <string name="kasir_cari_petunjuk">Cari nama, SKU, atau barcode</string>
     <string name="kasir_ditahan">Transaksi ditahan.</string>
     <string name="kasir_habis">Habis</string>
+    <string name="kasir_produk_habis_aksesibilitas">Produk %1$s habis dan tidak bisa ditambahkan</string>
     <string name="kasir_hapus_cari">Hapus pencarian</string>
     <string name="kasir_jumlah_item">%1$d item</string>
     <string name="kasir_kategori_semua">Semua</string>
@@ -722,6 +723,7 @@
     <string name="produk_tipe_retail">Ritel</string>
     <string name="produk_tipe_menu">Menu F&amp;B</string>
     <string name="produk_lacak_stok">Lacak stok produk ini</string>
+    <string name="produk_tanpa_stok">Tanpa stok</string>
     <string name="produk_arsip">Arsipkan</string>
     <string name="produk_arsip_judul">Arsipkan produk?</string>
     <string name="produk_arsip_pesan">Produk tidak tampil di kasir, tapi riwayat penjualan tetap tersimpan.</string>

@@ -24,9 +24,9 @@ import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
@@ -223,7 +223,7 @@ fun LembarLainnya(
         if (RoleGuard.boleh(peran, Permission.KELOLA_INVENTORI)) {
             BarisLembar(Icons.Filled.ShoppingBag, stringResource(R.string.menu_pembelian), onPembelian)
         }
-        BarisLembar(Icons.Filled.People, stringResource(R.string.menu_shift), onShift)
+        BarisLembar(Icons.Filled.Schedule, stringResource(R.string.menu_shift), onShift)
         BarisLembar(Icons.Filled.AccountBalanceWallet, stringResource(R.string.piutang_judul), onPiutang)
         if (RoleGuard.boleh(peran, Permission.PENGATURAN_OUTLET)) {
             BarisLembar(Icons.Filled.Store, stringResource(R.string.menu_outlet), onOutlet)

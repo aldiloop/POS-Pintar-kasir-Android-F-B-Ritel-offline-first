@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -76,13 +77,18 @@ fun AdaptiveSheetOrDialog(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .heightIn(max = 720.dp)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp + jarakBilahNavigasi()),
                 verticalArrangement = Arrangement.spacedBy(jarak),
             ) {
                 judul?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
-                isi()
+                Column(
+                    Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(jarak),
+                ) {
+                    isi()
+                }
             }
         }
     } else {
@@ -90,14 +96,19 @@ fun AdaptiveSheetOrDialog(
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
                 tonalElevation = 6.dp,
-                modifier = Modifier.padding(24.dp).widthIn(max = LEBAR_DIALOG_MAKS).fillMaxWidth(),
+                modifier = Modifier.padding(24.dp).widthIn(max = LEBAR_DIALOG_MAKS).fillMaxWidth().heightIn(max = 720.dp),
             ) {
                 Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(jarak),
                 ) {
                     judul?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
-                    isi()
+                    Column(
+                        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(jarak),
+                    ) {
+                        isi()
+                    }
                 }
             }
         }

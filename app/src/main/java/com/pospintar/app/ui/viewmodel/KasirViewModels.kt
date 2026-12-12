@@ -78,6 +78,9 @@ class KatalogViewModel(container: AppContainer) : ViewModel() {
     private val repo = container.repositori
     private val outletId = container.settingsStore.outletAktifId
 
+    val izinkanStokMinus: StateFlow<Boolean> = container.settingsStore.izinkanStokMinus
+        .stateIn(viewModelScope, BERBAGI, false)
+
     private val _kata = MutableStateFlow("")
     val kata: StateFlow<String> = _kata.asStateFlow()
 

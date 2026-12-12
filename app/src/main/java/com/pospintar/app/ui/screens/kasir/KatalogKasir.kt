@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +108,7 @@ fun KatalogKasir(
     val favorit by katalog.favorit.collectAsStateWithLifecycle()
     val ditahan by cart.ditahan.collectAsStateWithLifecycle()
     val mode by katalog.mode.collectAsStateWithLifecycle()
+    val izinkanStokMinus by katalog.izinkanStokMinus.collectAsStateWithLifecycle()
     val bermodifier by cart.produkBermodifier.collectAsStateWithLifecycle()
     var sheetModifier by remember { mutableStateOf<Product?>(null) }
     // Barcode gun HID (R48-AC4): root fokus agar ketikan pemindai tertangkap walau kolom cari tidak aktif.
@@ -221,7 +223,7 @@ fun KatalogKasir(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(favorit, key = { "fav-" + it.id }) { p ->
-                    KartuFavorit(p, onTambah = { ketukProduk(p) })
+                    KartuFavorit(p, izinkanStokMinus, onTambah = { ketukProduk(p) })
                 }
             }
         }
@@ -244,7 +246,8 @@ fun KatalogKasir(
                 ) {
                     items(produk, key = { it.id }) { p ->
                         KartuProduk(
-                            p, b1g1 = p.id in b1g1, onTambah = { ketukProduk(p) },
+                            p, b1g1 = p.id in b1g1, izinkanStokMinus = izinkanStokMinus,
+                            onTambah = { ketukProduk(p) },
                             // Satuan besar (dus) hanya mode Ritel (R47-AC2).
                             onTambahBesar = if (mode == ModeUsaha.RETAIL && p.isiSatuanBesar > 1) ({ cart.tambah(p, satuanBesar = true) }) else null,
                         )
@@ -277,18 +280,30 @@ fun KatalogKasir(
 }
 
 @Composable
-private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit, onTambahBesar: (() -> Unit)? = null) {
-    // R5-AC4: stok 0 (lacakStok) tampil redup dengan label "Habis"; tetap dapat diketuk agar
-    // pesan sisa stok (R7-AC4) atau "Izinkan stok minus" berlaku.
+private fun KartuProduk(
+    p: Product,
+    b1g1: Boolean,
+    izinkanStokMinus: Boolean,
+    onTambah: () -> Unit,
+    onTambahBesar: (() -> Unit)? = null,
+) {
     val habis = p.lacakStok && p.stok <= 0
-    val deskripsi = stringResource(R.string.kasir_tambah_produk, p.nama)
+    val dapatDitambahkan = produkKasirDapatDitambahkan(p.lacakStok, p.stok, izinkanStokMinus)
+    val deskripsi = if (!dapatDitambahkan) {
+        stringResource(R.string.kasir_produk_habis_aksesibilitas, p.nama)
+    } else {
+        stringResource(R.string.kasir_tambah_produk, p.nama)
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 96.dp)
             .alpha(if (habis) 0.5f else 1f)
-            .clickable(role = Role.Button, onClick = onTambah)
-            .semantics { contentDescription = deskripsi },
+            .clickable(enabled = dapatDitambahkan, role = Role.Button, onClick = onTambah)
+            .semantics {
+                contentDescription = deskripsi
+                if (!dapatDitambahkan) disabled()
+            },
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Foto produk lokal (R48-AC1); tanpa foto kartu tetap ringkas.
@@ -310,11 +325,19 @@ private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit, onTamba
                     stringResource(R.string.kasir_tambah_besar, p.satuanBesar ?: "", p.isiSatuanBesar),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onTambahBesar).padding(vertical = 4.dp),
+                    modifier = Modifier.clickable(
+                        enabled = dapatDitambahkan,
+                        role = Role.Button,
+                        onClick = onTambahBesar,
+                    ).padding(vertical = 4.dp),
                 )
             }
             when {
-                !p.lacakStok -> Unit
+                !p.lacakStok -> Text(
+                    stringResource(R.string.produk_tanpa_stok),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 habis -> Text(
                     stringResource(R.string.kasir_habis),
                     style = MaterialTheme.typography.labelMedium,
@@ -330,6 +353,9 @@ private fun KartuProduk(p: Product, b1g1: Boolean, onTambah: () -> Unit, onTamba
         }
     }
 }
+
+internal fun produkKasirDapatDitambahkan(lacakStok: Boolean, stok: Int, izinkanStokMinus: Boolean): Boolean =
+    !lacakStok || stok > 0 || izinkanStokMinus
 
 @Composable
 private fun BilahKeranjang(jumlah: Int, total: Long, onKeranjang: () -> Unit) {
@@ -367,11 +393,27 @@ internal fun KartuInfo(teks: String, galat: Boolean = false, modifier: Modifier 
 /** Kartu kecil baris Favorit: nama + harga, ketuk = tambah 1 (R46-AC3). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KartuFavorit(p: Product, onTambah: () -> Unit) {
-    OutlinedCard(onClick = onTambah, modifier = Modifier.width(120.dp).heightIn(min = 56.dp)) {
+private fun KartuFavorit(p: Product, izinkanStokMinus: Boolean, onTambah: () -> Unit) {
+    val dapatDitambahkan = produkKasirDapatDitambahkan(p.lacakStok, p.stok, izinkanStokMinus)
+    val deskripsi = if (dapatDitambahkan) {
+        stringResource(R.string.kasir_tambah_produk, p.nama)
+    } else {
+        stringResource(R.string.kasir_produk_habis_aksesibilitas, p.nama)
+    }
+    OutlinedCard(
+        onClick = onTambah,
+        enabled = dapatDitambahkan,
+        modifier = Modifier.width(120.dp).heightIn(min = 56.dp).semantics {
+            contentDescription = deskripsi
+            if (!dapatDitambahkan) disabled()
+        },
+    ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(p.nama, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(RupiahFormatter.format(p.hargaJual), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (!dapatDitambahkan) {
+                Text(stringResource(R.string.kasir_habis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            }
         }
     }
 }

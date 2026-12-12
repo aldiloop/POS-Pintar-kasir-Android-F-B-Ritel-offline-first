@@ -129,7 +129,7 @@ interface TokoDao {
             "COALESCE(SUM((oi.qty - oi.qtyRetur) * oi.hppSnapshot), 0) AS totalSetor " +
             "FROM order_items oi JOIN orders o ON o.id = oi.orderId JOIN products p ON p.id = oi.productId " +
             "WHERE o.outletId = :outletId AND o.status = 'PAID' AND o.deletedAt IS NULL AND oi.deletedAt IS NULL " +
-            "AND p.isKonsinyasi = 1 AND o.dibayarPada BETWEEN :dari AND :sampai " +
+            "AND p.isKonsinyasi = 1 AND oi.qty > oi.qtyRetur AND o.dibayarPada BETWEEN :dari AND :sampai " +
             "GROUP BY p.namaPenitip ORDER BY p.namaPenitip"
     )
     suspend fun setoranKonsinyasi(outletId: String, dari: Long, sampai: Long): List<SetoranKonsinyasiMentah>

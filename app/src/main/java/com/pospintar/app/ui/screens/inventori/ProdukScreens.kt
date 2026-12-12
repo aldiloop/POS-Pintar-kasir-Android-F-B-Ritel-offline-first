@@ -244,14 +244,22 @@ fun ProdukScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
-                                            Text(
-                                                stringResource(R.string.produk_stok) + ": " + p.stok + (p.satuan?.let { " $it" } ?: "") +
-                                                    if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
+                                            if (p.lacakStok) {
+                                                Text(
+                                                    stringResource(R.string.produk_stok) + ": " + p.stok + (p.satuan?.let { " $it" } ?: "") +
+                                                        if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            } else {
+                                                Text(
+                                                    stringResource(R.string.produk_tanpa_stok),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
                                         }
                                         Text(
                                             RupiahFormatter.format(p.hargaJual),

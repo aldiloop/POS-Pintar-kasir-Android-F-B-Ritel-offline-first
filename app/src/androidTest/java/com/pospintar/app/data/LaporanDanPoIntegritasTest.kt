@@ -150,4 +150,61 @@ class LaporanDanPoIntegritasTest {
         assertEquals(27_000L, top.omzet)
         assertEquals(15_000L, d.laporanDao().totalHpp(o, 0L, 2_000L))
     }
+
+    @Test
+    fun e5ProdukTerlarisSatuanBesarMengalikanQtyBersihDenganFaktor() = runBlocking {
+        val d = siapkan()
+        d.orderDao().insertOrder(
+            Order(id = "or4", outletId = o, status = StatusOrder.PAID, total = 44_000, dibayarPada = 1_000L, createdAt = 1_000L, updatedAt = 1_000L)
+        )
+        d.orderDao().insertItemSemua(
+            listOf(
+                OrderItem(
+                    id = "oi6", outletId = o, orderId = "or4", productId = "p2", namaSnapshot = "Roti",
+                    hargaSnapshot = 24_000, hppSnapshot = 12_000, qty = 2, qtyRetur = 1, faktorSatuan = 3,
+                    diskonItem = 4_000, createdAt = 1_000L, updatedAt = 1_000L,
+                ),
+            )
+        )
+
+        val top = d.laporanDao().topProdukQty(o, 0L, 2_000L).single()
+
+        assertEquals(3L, top.qty)
+        assertEquals(22_000L, top.omzet)
+        assertEquals(12_000L, d.laporanDao().totalHpp(o, 0L, 2_000L))
+    }
+
+    @Test
+    fun setoranKonsinyasiMengurangiReturPenuhDanMemakaiFaktorSatuanUntukQty() = runBlocking {
+        val d = siapkan()
+        val produk = d.produkDao().ambil("p1")!!
+        d.produkDao().upsert(produk.copy(isKonsinyasi = true, namaPenitip = "Bu Rina"))
+        val produkLain = d.produkDao().ambil("p2")!!
+        d.produkDao().upsert(produkLain.copy(isKonsinyasi = true, namaPenitip = "Pak Budi"))
+        d.orderDao().insertOrder(
+            Order(id = "or3", outletId = o, status = StatusOrder.PAID, total = 56_000, dibayarPada = 1_000L, createdAt = 1_000L, updatedAt = 1_000L)
+        )
+        d.orderDao().insertItemSemua(
+            listOf(
+                OrderItem(
+                    id = "oi4", outletId = o, orderId = "or3", productId = "p1", namaSnapshot = "Teh Botol",
+                    hargaSnapshot = 24_000, hppSnapshot = 12_000, qty = 2, qtyRetur = 1, faktorSatuan = 3,
+                    createdAt = 1_000L, updatedAt = 1_000L,
+                ),
+                OrderItem(
+                    id = "oi5", outletId = o, orderId = "or3", productId = "p2", namaSnapshot = "Roti",
+                    hargaSnapshot = 8_000, hppSnapshot = 4_000, qty = 1, qtyRetur = 1,
+                    createdAt = 1_000L, updatedAt = 1_000L,
+                ),
+            )
+        )
+
+        val setoran = d.tokoDao().setoranKonsinyasi(o, 0L, 2_000L)
+
+        assertEquals(1, setoran.size)
+        assertEquals("Bu Rina", setoran.single().namaPenitip)
+        assertEquals(3L, setoran.single().qtyTerjual)
+        assertEquals(24_000L, setoran.single().totalJual)
+        assertEquals(12_000L, setoran.single().totalSetor)
+    }
 }
