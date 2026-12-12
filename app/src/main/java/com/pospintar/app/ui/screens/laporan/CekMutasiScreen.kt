@@ -1,19 +1,24 @@
 package com.pospintar.app.ui.screens.laporan
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,8 +27,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +38,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -94,18 +101,45 @@ fun CekMutasiScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (daftar.isEmpty() && perluTinjau.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-                Text(stringResource(R.string.cek_mutasi_kosong))
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(stringResource(R.string.cek_mutasi_judul), style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            stringResource(R.string.cek_mutasi_kosong),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
             return@Scaffold
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (perluTinjau.isNotEmpty()) {
                 item(key = "judul-tinjau") {
-                    Text(stringResource(R.string.tinjau_bayar_judul), style = MaterialTheme.typography.titleMedium)
+                    JudulBagianMutasi(stringResource(R.string.tinjau_bayar_judul))
                 }
                 items(perluTinjau, key = { "tinjau-" + it.id }) { order ->
                     KartuTinjau(
@@ -120,28 +154,51 @@ fun CekMutasiScreen(
             }
             if (daftar.isNotEmpty() && perluTinjau.isNotEmpty()) {
                 item(key = "judul-mutasi") {
-                    Text(stringResource(R.string.cek_mutasi_judul), style = MaterialTheme.typography.titleMedium)
+                    JudulBagianMutasi(stringResource(R.string.cek_mutasi_judul))
                 }
             }
             items(daftar, key = { it.id }) { order ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(order.nomorStruk ?: order.id, style = MaterialTheme.typography.titleMedium)
-                        Text(RupiahFormatter.format(order.total), style = MaterialTheme.typography.bodyMedium)
-                        order.dibayarPada?.let {
-                            Text(TanggalFormatter.tanggalJam(it), style = MaterialTheme.typography.bodySmall)
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                order.nomorStruk ?: order.id,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                RupiahFormatter.format(order.total),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
-                        Text(
-                            stringResource(R.string.cek_mutasi_label),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                        order.dibayarPada?.let {
+                            Text(
+                                TanggalFormatter.tanggalJam(it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
+                            Text(
+                                stringResource(R.string.cek_mutasi_label),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                         if (vm.bolehMenandai) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { vm.tandai(order.id, HasilCekMutasi.SUDAH_DICEK) }) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { vm.tandai(order.id, HasilCekMutasi.SUDAH_DICEK) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                ) {
                                     Text(stringResource(R.string.cek_mutasi_sudah_dicek))
                                 }
-                                OutlinedButton(onClick = { vm.tandai(order.id, HasilCekMutasi.TIDAK_DITEMUKAN) }) {
+                                OutlinedButton(
+                                    onClick = { vm.tandai(order.id, HasilCekMutasi.TIDAK_DITEMUKAN) },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                ) {
                                     Text(stringResource(R.string.cek_mutasi_tidak_ditemukan))
                                 }
                             }
@@ -156,19 +213,25 @@ fun CekMutasiScreen(
         AlertDialog(
             onDismissRequest = { konfirmasi = null },
             title = {
-                Text(stringResource(if (k.lanjut) R.string.tinjau_bayar_lanjutkan else R.string.tinjau_bayar_kembalikan))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.cek_mutasi_konfirmasi_tindakan), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        stringResource(if (k.lanjut) R.string.tinjau_bayar_lanjutkan else R.string.tinjau_bayar_kembalikan),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
             },
             text = {
                 Text(stringResource(if (k.lanjut) R.string.tinjau_bayar_konfirmasi_lanjut else R.string.tinjau_bayar_konfirmasi_kembali))
             },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     konfirmasi = null
                     if (k.lanjut) vm.lanjutkanPenjualan(k.orderId) else vm.uangDikembalikan(k.orderId)
-                }) { Text(stringResource(R.string.ya)) }
+                }) { Text(stringResource(R.string.cek_mutasi_ya_konfirmasi)) }
             },
             dismissButton = {
-                TextButton(onClick = { konfirmasi = null }) { Text(stringResource(R.string.batal)) }
+                OutlinedButton(onClick = { konfirmasi = null }) { Text(stringResource(R.string.batal)) }
             },
         )
     }
@@ -191,12 +254,29 @@ private fun KartuTinjau(
         AlasanTinjauBayar.PEMBAYARAN_GANDA -> R.string.tinjau_bayar_alasan_ganda
         else -> R.string.tinjau_bayar_alasan_lain
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(order.nomorStruk ?: order.label ?: order.id, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.tinjau_bayar_dibayar, RupiahFormatter.format(diterima)), style = MaterialTheme.typography.bodyMedium)
-            Text(TanggalFormatter.tanggalJam(order.updatedAt), style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(alasan), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    order.nomorStruk ?: order.label ?: order.id,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Text(
+                stringResource(R.string.tinjau_bayar_dibayar, RupiahFormatter.format(diterima)),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(TanggalFormatter.tanggalJam(order.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                Text(
+                    stringResource(alasan),
+                    modifier = Modifier.padding(12.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             if (boleh) {
                 // Tombol bertumpuk selebar kartu: teks panjang tetap muat di HP 360 dp.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -212,5 +292,21 @@ private fun KartuTinjau(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun JudulBagianMutasi(teks: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Text(
+            teks,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }

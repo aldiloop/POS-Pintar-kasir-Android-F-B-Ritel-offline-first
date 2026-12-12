@@ -81,6 +81,9 @@
 
     <!-- Login PIN, sesi, hak akses (R25, R33, T5) -->
     <string name="login_judul">Masuk</string>
+    <string name="login_subjudul">Kasir &amp; Manajemen Toko</string>
+    <string name="login_pin_untuk_pengguna">Masukkan PIN untuk %1$s (%2$s)</string>
+    <string name="login_pin_digit">4–6 digit angka</string>
     <string name="login_pilih_pengguna">Pilih pengguna</string>
     <string name="login_pengguna_terpilih">Pengguna terpilih</string>
     <string name="login_petunjuk_pin">Masukkan PIN kasir untuk membuka POS.</string>
@@ -148,6 +151,7 @@
     <string name="produk_baru_pesan">Form produk lengkap dibuat di T14. Untuk sementara, produk baru ditambahkan lewat menu Produk.</string>
     <!-- Meja F&B (T11–T12, R11–R14) -->
     <string name="meja_judul">Bill Meja</string>
+    <string name="meja_daftar_judul">Daftar Meja</string>
     <string name="meja_kelola_judul">Kelola Meja</string>
     <string name="meja_tambah">Tambah Meja</string>
     <string name="meja_nomor_label">Nomor meja</string>
@@ -158,6 +162,9 @@
     <string name="meja_hapus_pesan">Meja %1$s akan dihapus.</string>
     <string name="meja_simpan_berhasil">Meja berhasil disimpan.</string>
     <string name="meja_hapus_berhasil">Meja berhasil dihapus.</string>
+    <string name="meja_menu_lainnya">Menu lainnya</string>
+    <string name="meja_bill_kosong_bantuan">Ketuk Tambah Pesanan untuk mulai mencatat item meja.</string>
+    <string name="meja_ronde_belum_dikirim">Belum dikirim</string>
     <string name="gabung_judul">Gabung Bill</string>
     <string name="gabung_kosong">Tidak ada bill lain yang terbuka di outlet ini.</string>
     <string name="gabung_berhasil">Bill berhasil digabung.</string>
@@ -205,6 +212,7 @@
     <string name="beranda_meja_kosong">Belum ada meja. Tambahkan meja di menu Meja.</string>
     <string name="beranda_stok">Stok %1$d</string>
     <string name="meja_terisi">Terisi</string>
+    <string name="meja_daftar_bantuan">Pilih meja untuk melihat bill</string>
 
     <!-- Pengaturan -->
     <string name="pengaturan_judul">Pengaturan</string>
@@ -371,6 +379,13 @@
     <string name="kasir_cari_petunjuk">Cari nama, SKU, atau barcode</string>
     <string name="kasir_ditahan">Transaksi ditahan.</string>
     <string name="kasir_habis">Habis</string>
+    <string name="kasir_aksi_scan">Scan</string>
+    <string name="kasir_aksi_ditahan">Ditahan</string>
+    <string name="kasir_aksi_riwayat">Riwayat</string>
+    <string name="kasir_ditahan_desc">Pesanan ditahan, %1$d</string>
+    <string name="kasir_shift_terbuka">Shift terbuka</string>
+    <string name="kasir_shift_belum">Belum buka shift</string>
+    <string name="kasir_qty_di_keranjang">%1$d di keranjang</string>
     <string name="kasir_hapus_cari">Hapus pencarian</string>
     <string name="kasir_jumlah_item">%1$d item</string>
     <string name="kasir_kategori_semua">Semua</string>
@@ -518,6 +533,7 @@
     <string name="qris_buat_ulang">Buat QR Baru</string>
     <!-- Konfirmasi manual (T13A.6–T13A.7, R39) -->
     <string name="manual_judul">Konfirmasi Pembayaran %1$s</string>
+    <string name="manual_nominal_pembayaran">Nominal pembayaran</string>
     <string name="manual_referensi">Nomor referensi / bukti bayar</string>
     <string name="manual_empat_digit">4 digit terakhir kartu / HP</string>
     <string name="manual_ewallet_nama">Nama e-wallet (mis. GoPay)</string>
@@ -558,6 +574,8 @@
     <string name="gateway_metode_minimal_satu">Minimal satu metode bayar harus aktif.</string>
     <!-- Perlu Cek Mutasi (T13A.9, R39-AC11) -->
     <string name="cek_mutasi_judul">Perlu Cek Mutasi</string>
+    <string name="cek_mutasi_konfirmasi_tindakan">Konfirmasi Tindakan</string>
+    <string name="cek_mutasi_ya_konfirmasi">Ya, Konfirmasi</string>
     <string name="cek_mutasi_kosong">Tidak ada transaksi yang perlu dicek mutasinya.</string>
     <string name="cek_mutasi_label">BELUM TERVERIFIKASI GATEWAY — CEK MUTASI</string>
     <string name="cek_mutasi_sudah_dicek">Sudah dicek di mutasi</string>
@@ -620,6 +638,8 @@
     <string name="struk_cetak">Cetak struk</string>
     <string name="struk_cetak_ulang">Cetak ulang struk</string>
     <string name="struk_transaksi_baru">Transaksi baru</string>
+    <string name="struk_berhasil">Pembayaran berhasil</string>
+    <string name="struk_kembalian_info">Kembalian %1$s</string>
     <string name="cetak_mencetak">Mencetak…</string>
     <string name="cetak_berhasil">Struk berhasil dicetak.</string>
     <string name="cetak_gagal_judul">Gagal mencetak</string>
@@ -643,6 +663,11 @@
     <string name="riwayat_kosong">Belum ada transaksi.</string>
     <string name="riwayat_void">Dibatalkan</string>
     <string name="scan_judul">Scan barcode</string>
+    <string name="scan_aktif">Scan aktif</string>
+    <string name="scan_arah_kamera">Arahkan kamera ke barcode produk</string>
+    <string name="scan_izin_diperlukan">Izin Kamera Diperlukan</string>
+    <string name="scan_akses_ditolak">Akses Kamera Ditolak</string>
+    <string name="scan_cari_produk">Cari Produk</string>
     <string name="scan_rasional">Kamera dipakai untuk scan barcode produk. Izin ini hanya dipakai saat scan.</string>
     <string name="scan_izinkan_kamera">Izinkan kamera untuk scan barcode.</string>
     <string name="scan_izin_ditolak">Izin kamera ditolak. Anda masih bisa mengetik barcode secara manual.</string>
@@ -691,6 +716,14 @@
     <string name="produk_judul">Produk</string>
     <string name="produk_kosong">Belum ada produk. Tambah produk pertama.</string>
     <string name="produk_tambah">Tambah Produk</string>
+    <string name="produk_cari">Cari nama, barcode, atau SKU</string>
+    <string name="produk_semua_kategori">Semua</string>
+    <string name="produk_tidak_ditemukan">Tidak ada produk yang cocok dengan pencarian atau kategori.</string>
+    <string name="produk_stok_tidak_dilacak">Stok tidak dilacak</string>
+    <string name="produk_informasi_umum">Informasi produk</string>
+    <string name="produk_harga_dan_modal">Modal dan harga jual</string>
+    <string name="produk_pengaturan_stok">Pengaturan stok</string>
+    <string name="produk_informasi_tambahan">Informasi tambahan</string>
     <string name="produk_edit_judul">Ubah Produk</string>
     <string name="produk_nama">Nama produk</string>
     <string name="produk_harga_jual">Harga jual (Rp)</string>
@@ -902,6 +935,8 @@
     <string name="shift_jenis">Jenis</string>
     <string name="shift_jumlah">Jumlah (Rp)</string>
     <string name="shift_riwayat">Riwayat shift</string>
+    <string name="shift_status_terbuka">Terbuka</string>
+    <string name="shift_status_selesai">Selesai</string>
     <string name="shift_penjualan">Penjualan shift ini</string>
     <string name="karyawan_tambah">Tambah Karyawan</string>
     <string name="karyawan_nama">Nama karyawan</string>
@@ -1169,6 +1204,8 @@
     <string name="kasbon_cari_pelanggan">Cari nama atau nomor HP</string>
     <string name="kasbon_pelanggan_tidak_ada">Pelanggan tidak ditemukan.</string>
     <string name="kasbon_tambah_pelanggan">+ Tambah pelanggan baru</string>
+    <string name="kasbon_pelanggan_baru">Pelanggan baru</string>
+    <string name="kasbon_simpan_dan_pilih">Simpan &amp; pilih</string>
     <string name="kasbon_nama_pelanggan">Nama pelanggan</string>
     <string name="kasbon_telepon_pelanggan">Nomor HP (opsional)</string>
     <string name="kasbon_telepon_saran">Isi nomor HP agar bisa ditagih lewat WhatsApp.</string>
@@ -1232,6 +1269,7 @@
     <string name="konsinyasi_laporan_total">Total setoran: %1$s</string>
     <string name="opname_judul">Stock Opname</string>
     <string name="opname_penjelasan">Hitung stok fisik di rak, ketik jumlahnya. Produk yang tidak diisi tidak berubah.</string>
+    <string name="opname_kosong">Tidak ada produk yang cocok dengan pencarian ini.</string>
     <string name="opname_cari">Cari produk</string>
     <string name="opname_sistem">Sistem: %1$d %2$s</string>
     <string name="opname_fisik">Fisik</string>
@@ -1320,6 +1358,7 @@
     <!-- PPh Final UMKM 0,5% -->
     <string name="pajak_judul">Laporan Pajak</string>
     <string name="pajak_tahun">Perkiraan PPh Final UMKM 0,5%% • Tahun %1$d</string>
+    <string name="pajak_jenis_wp">Jenis Wajib Pajak</string>
     <string name="pajak_wp_op">Orang Pribadi</string>
     <string name="pajak_wp_badan">Badan (CV/PT/Koperasi)</string>
     <string name="pajak_omzet_lain">Omzet dari usaha lain (di luar aplikasi), setahun</string>
@@ -1334,6 +1373,7 @@
     <string name="pajak_per_bulan">Rincian per bulan</string>
     <string name="pajak_kolom_bulan">Bulan • omzet</string>
     <string name="pajak_kolom_nilai">Perkiraan PPh</string>
+    <string name="pajak_omzet_bulan">Omzet bulan ini</string>
     <string name="pajak_nol">Rp0</string>
     <string name="pajak_cara_hitung">Cara hitung: omzet = penjualan lunas semua outlet setelah dikurangi retur, tanpa PB1/PPN yang dipungut dari pembeli. Omzet usaha lain dihitung lebih dulu terhadap batas Rp500 juta. Pembayaran dan pelaporan resmi tetap mengikuti ketentuan DJP (setor paling lambat tanggal 15 bulan berikutnya).</string>
 
