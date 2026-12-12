@@ -175,62 +175,66 @@ internal fun IsiFormProduk(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // Jenis dulu: menentukan field yang relevan di bawahnya.
-                    Text(stringResource(R.string.produk_jenis), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ChipPilihan(
-                            selected = !menu,
-                            onClick = { tipe = TipeProduk.RETAIL; if (ada == null) lacak = true },
-                            label = { Text(stringResource(R.string.produk_tipe_retail)) },
-                        )
-                        ChipPilihan(
-                            selected = menu,
-                            onClick = { tipe = TipeProduk.MENU; if (ada == null) lacak = false },
-                            label = { Text(stringResource(R.string.produk_tipe_menu)) },
-                        )
-                    }
-                    OutlinedTextField(
-                        value = nama,
-                        onValueChange = { nama = it },
-                        label = { Text(stringResource(R.string.produk_nama)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (kategori.isNotEmpty()) {
-                        Text(stringResource(R.string.produk_kategori), style = MaterialTheme.typography.labelLarge)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            kategori.forEach { k ->
+                    KartuPos(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.produk_informasi_umum), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.produk_jenis), style = MaterialTheme.typography.labelLarge)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ChipPilihan(
-                                    selected = katId == k.id,
-                                    onClick = { katId = if (katId == k.id) null else k.id },
-                                    label = { Text(k.nama) },
+                                    selected = !menu,
+                                    onClick = { tipe = TipeProduk.RETAIL; if (ada == null) lacak = true },
+                                    label = { Text(stringResource(R.string.produk_tipe_retail)) },
                                 )
+                                ChipPilihan(
+                                    selected = menu,
+                                    onClick = { tipe = TipeProduk.MENU; if (ada == null) lacak = false },
+                                    label = { Text(stringResource(R.string.produk_tipe_menu)) },
+                                )
+                            }
+                            OutlinedTextField(
+                                value = nama,
+                                onValueChange = { nama = it },
+                                label = { Text(stringResource(R.string.produk_nama)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (kategori.isNotEmpty()) {
+                                Text(stringResource(R.string.produk_kategori), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    kategori.forEach { k ->
+                                        ChipPilihan(
+                                            selected = katId == k.id,
+                                            onClick = { katId = if (katId == k.id) null else k.id },
+                                            label = { Text(k.nama) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
 
-                    // Modal & harga jual.
-                    if (pakaiResep) {
-                        Text(
-                            stringResource(R.string.produk_modal_resep, RupiahFormatter.format(modalVal)),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    } else {
-                        OutlinedTextField(
-                            value = modal,
-                            onValueChange = { modal = it.filter(Char::isDigit) },
-                            label = { Text(stringResource(if (menu) R.string.produk_modal_porsi else R.string.produk_harga_beli)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (menu) {
-                        KartuPos(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KartuPos(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.produk_harga_dan_modal), style = MaterialTheme.typography.titleMedium)
+                            if (pakaiResep) {
+                                Text(
+                                    stringResource(R.string.produk_modal_resep, RupiahFormatter.format(modalVal)),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            } else {
+                                OutlinedTextField(
+                                    value = modal,
+                                    onValueChange = { modal = it.filter(Char::isDigit) },
+                                    label = { Text(stringResource(if (menu) R.string.produk_modal_porsi else R.string.produk_harga_beli)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (menu) {
                                 Text(stringResource(R.string.produk_resep_info), style = MaterialTheme.typography.bodySmall)
                                 OutlinedButton(
                                     onClick = { onSimpan(isian(), true) },
@@ -240,93 +244,95 @@ internal fun IsiFormProduk(
                                     Text(stringResource(if (ada == null) R.string.produk_simpan_atur_resep else R.string.produk_atur_resep))
                                 }
                             }
-                        }
-                    }
-                    if (modalVal > 0) {
-                        Text(stringResource(R.string.produk_harga_dari_untung), style = MaterialTheme.typography.labelLarge)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            UNTUNG_CEPAT.forEach { p ->
-                                val harga = hargaDariTargetUntung(modalVal, p.toDouble(), dariHargaJual = true, kelipatan = if (menu) 500 else 100)
-                                ChipPilihan(
-                                    selected = harga > 0 && harga == hargaVal,
-                                    onClick = { if (harga > 0) hargaJual = harga.toString() },
-                                    label = { Text(formatPersen(p.toDouble()) + " → " + RupiahFormatter.format(harga)) },
-                                )
+                            if (modalVal > 0) {
+                                Text(stringResource(R.string.produk_harga_dari_untung), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    UNTUNG_CEPAT.forEach { p ->
+                                        val harga = hargaDariTargetUntung(modalVal, p.toDouble(), dariHargaJual = true, kelipatan = if (menu) 500 else 100)
+                                        ChipPilihan(
+                                            selected = harga > 0 && harga == hargaVal,
+                                            onClick = { if (harga > 0) hargaJual = harga.toString() },
+                                            label = { Text(formatPersen(p.toDouble()) + " → " + RupiahFormatter.format(harga)) },
+                                        )
+                                    }
+                                }
                             }
+                            OutlinedTextField(
+                                value = hargaJual,
+                                onValueChange = { hargaJual = it.filter(Char::isDigit) },
+                                label = { Text(stringResource(R.string.produk_harga_jual)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth(),
+                                supportingText = if (modalVal > 0 && hargaVal > 0) {
+                                    {
+                                        val untung = hargaVal - modalVal
+                                        if (untung >= 0) {
+                                            Text(
+                                                stringResource(
+                                                    if (menu) R.string.produk_untung_ringkas_porsi else R.string.produk_untung_ringkas,
+                                                    RupiahFormatter.format(untung),
+                                                    formatPersen(marginBersihDariHarga(modalVal, hargaVal) ?: 0.0),
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        } else {
+                                            Text(
+                                                stringResource(if (menu) R.string.produk_rugi_ringkas_porsi else R.string.produk_rugi_ringkas, RupiahFormatter.format(-untung)),
+                                                color = MaterialTheme.colorScheme.error,
+                                            )
+                                        }
+                                    }
+                                } else null,
+                            )
                         }
                     }
-                    OutlinedTextField(
-                        value = hargaJual,
-                        onValueChange = { hargaJual = it.filter(Char::isDigit) },
-                        label = { Text(stringResource(R.string.produk_harga_jual)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                        supportingText = if (modalVal > 0 && hargaVal > 0) {
-                            {
-                                val untung = hargaVal - modalVal
-                                if (untung >= 0) {
-                                    Text(
-                                        stringResource(
-                                            if (menu) R.string.produk_untung_ringkas_porsi else R.string.produk_untung_ringkas,
-                                            RupiahFormatter.format(untung),
-                                            formatPersen(marginBersihDariHarga(modalVal, hargaVal) ?: 0.0),
-                                        ),
-                                        color = MaterialTheme.colorScheme.primary,
+
+                    KartuPos(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.produk_pengaturan_stok), style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { lacak = !lacak },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.produk_lacak_stok), modifier = Modifier.weight(1f))
+                                Switch(checked = lacak, onCheckedChange = { lacak = it })
+                            }
+                            if (lacak) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = stok,
+                                        onValueChange = { stok = it.filter(Char::isDigit) },
+                                        label = { Text(stringResource(R.string.produk_stok_awal)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.weight(1f),
                                     )
-                                } else {
-                                    Text(
-                                        stringResource(if (menu) R.string.produk_rugi_ringkas_porsi else R.string.produk_rugi_ringkas, RupiahFormatter.format(-untung)),
-                                        color = MaterialTheme.colorScheme.error,
+                                    OutlinedTextField(
+                                        value = stokMin,
+                                        onValueChange = { stokMin = it.filter(Char::isDigit) },
+                                        label = { Text(stringResource(R.string.produk_stok_minimum)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
-                        } else null,
-                    )
-
-                    // Stok.
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { lacak = !lacak },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.produk_lacak_stok), modifier = Modifier.weight(1f))
-                        Switch(checked = lacak, onCheckedChange = { lacak = it })
-                    }
-                    if (lacak) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = stok,
-                                onValueChange = { stok = it.filter(Char::isDigit) },
-                                label = { Text(stringResource(R.string.produk_stok_awal)) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f),
-                            )
-                            OutlinedTextField(
-                                value = stokMin,
-                                onValueChange = { stokMin = it.filter(Char::isDigit) },
-                                label = { Text(stringResource(R.string.produk_stok_minimum)) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f),
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { lainnyaBuka = !lainnyaBuka }.heightIn(min = 40.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.produk_informasi_tambahan), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                Icon(if (lainnyaBuka) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                            }
+                            if (lainnyaBuka) {
+                                OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text(stringResource(R.string.produk_barcode)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text(stringResource(R.string.produk_sku)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            }
                         }
-                    }
-
-                    // Barcode & SKU (jarang dipakai → terlipat).
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { lainnyaBuka = !lainnyaBuka }.heightIn(min = 40.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.produk_lainnya), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        Icon(if (lainnyaBuka) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
-                    }
-                    if (lainnyaBuka) {
-                        OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text(stringResource(R.string.produk_barcode)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text(stringResource(R.string.produk_sku)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
