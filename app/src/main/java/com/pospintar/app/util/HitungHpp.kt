@@ -1,5 +1,7 @@
 package com.pospintar.app.util
 
+import com.pospintar.app.data.CaraHitungHpp
+import com.pospintar.app.data.Product
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -97,12 +99,68 @@ fun hitungHppPerPorsiBatch(totalBiayaBatch: Long, hasilPorsi: Long): Long {
 /**
  * HPP total 1 porsi = biaya bahan baku + biaya tenaga kerja + biaya overhead.
  * Semua komponen dijepit ke ≥ 0 (nilai negatif dari input lama diabaikan);
- * hasil 0 bila ketiganya 0. Dipakai layar Hitung HPP (gabungan Bahan Baku + HPP);
- * [Product.hpp] sendiri tetap HPP bahan saja (diperbarui dari resep).
+ * hasil 0 bila ketiganya 0. Sejak Keputusan Owner 1, [Product.hpp] menu ber-resep
+ * juga memakai rumus ini (lewat [hitungHppPorsiProduk]), sama dengan layar Hitung HPP.
  */
 fun hitungHppTotal(biayaBahan: Long, biayaTenagaKerja: Long, biayaOverhead: Long): Long =
     (biayaBahan.coerceAtLeast(0) + biayaTenagaKerja.coerceAtLeast(0) + biayaOverhead.coerceAtLeast(0))
         .coerceAtLeast(0)
+
+/** Rincian HPP 1 porsi; [total] = bahan + tenaga kerja + overhead (= "HPP per porsi" di layar). */
+data class RincianHppPorsi(val bahan: Long, val tenagaKerja: Long, val overhead: Long) {
+    val total: Long get() = hitungHppTotal(bahan, tenagaKerja, overhead)
+}
+
+/**
+ * Rumus HPP per porsi layar Hitung HPP (satu-satunya sumber, Keputusan Owner 1).
+ * [barisProduksi] = jumlah bahan untuk SELURUH produksi; [totalTenagaKerja] dan
+ * [totalOverhead] juga total untuk seluruh produksi. Tiap komponen dibagi
+ * [jumlahProduksi] (minimal 1) dengan [hitungHppPerPorsiBatch].
+ */
+fun hitungRincianHppPorsi(
+    barisProduksi: List<BarisResep>,
+    jumlahProduksi: Int,
+    totalTenagaKerja: Long,
+    totalOverhead: Long,
+): RincianHppPorsi {
+    val n = jumlahProduksi.coerceAtLeast(1).toLong()
+    return RincianHppPorsi(
+        bahan = hitungHppPerPorsiBatch(hitungHppMenu(barisProduksi), n),
+        tenagaKerja = hitungHppPerPorsiBatch(totalTenagaKerja, n),
+        overhead = hitungHppPerPorsiBatch(totalOverhead, n),
+    )
+}
+
+/**
+ * HPP per porsi dari data produk yang tersimpan (resep per porsi + biaya per porsi),
+ * dipakai repository dan form produk. Data dikembalikan ke bentuk "seluruh produksi"
+ * seperti saat layar Hitung HPP menyimpannya (qty × jumlah, biaya × jumlah), lalu
+ * dihitung dengan [hitungRincianHppPorsi] supaya hasilnya sama dengan layar.
+ * Jumlah = [hasilBatchPorsi] (minimal 1) bila PER_BATCH, selain itu 1.
+ */
+fun hitungHppPorsiProduk(
+    resepPerPorsi: List<BarisResep>,
+    caraHitung: CaraHitungHpp,
+    hasilBatchPorsi: Int,
+    biayaTenagaKerjaPorsi: Long,
+    biayaOverheadPorsi: Long,
+): RincianHppPorsi {
+    val jumlah = if (caraHitung == CaraHitungHpp.PER_BATCH) hasilBatchPorsi.coerceAtLeast(1) else 1
+    return hitungRincianHppPorsi(
+        barisProduksi = resepPerPorsi.map { it.copy(qtyPerPorsi = it.qtyPerPorsi * jumlah) },
+        jumlahProduksi = jumlah,
+        totalTenagaKerja = biayaTenagaKerjaPorsi.coerceAtLeast(0) * jumlah,
+        totalOverhead = biayaOverheadPorsi.coerceAtLeast(0) * jumlah,
+    )
+}
+
+/**
+ * Overhead per porsi produk: [Product.biayaOverhead] (kanonik sejak v5), atau
+ * [Product.biayaLain] untuk data lama yang belum punya overhead. Sama dengan
+ * HitungHppViewModel.muatDraft.
+ */
+fun overheadPorsi(produk: Product): Long =
+    produk.biayaOverhead.takeIf { it > 0 } ?: produk.biayaLain.coerceAtLeast(0)
 
 /**
  * Parse jumlah pecahan dari input pengguna ("0,15", "120", "120.5") menjadi Double;

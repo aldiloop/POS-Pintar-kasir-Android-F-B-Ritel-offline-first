@@ -9,6 +9,7 @@ import com.pospintar.app.backup.BackupRestorer
 import com.pospintar.app.data.AppDatabase
 import com.pospintar.app.data.DemoSeeder
 import com.pospintar.app.data.PenyediaGateway
+import com.pospintar.app.data.PenjagaAktivasi
 import com.pospintar.app.data.SettingsStore
 import kotlinx.coroutines.flow.first
 import com.pospintar.app.data.crypto.DatabaseKeyProvider
@@ -52,6 +53,7 @@ import com.pospintar.app.util.KredensialStore
 import com.pospintar.app.util.LayananKodePemulihan
 import com.pospintar.app.util.LayananPin
 import com.pospintar.app.util.Pbkdf2PinHasher
+import com.pospintar.app.util.SafeLog
 import com.pospintar.app.util.PinHasher
 import com.pospintar.app.util.SecureStore
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +82,9 @@ class AppContainer(context: Context) {
     val databaseKeyProvider = DatabaseKeyProvider(secureStore)
     val databaseManager = DatabaseManager(appContext, secureStore, databaseKeyProvider)
     val settingsStore = SettingsStore(appContext)
+
+    /** Masa berlaku aktivasi (prod); demo selalu boleh berjualan. */
+    val penjagaAktivasi = PenjagaAktivasi(settingsStore, BuildConfig.IS_DEMO)
     val pinHasher: PinHasher = Pbkdf2PinHasher()
     val layananPin = LayananPin(kredensial, pinHasher)
     val layananKode = LayananKodePemulihan(kredensial, pinHasher)
@@ -155,6 +160,27 @@ class AppContainer(context: Context) {
         return true
     }
 
+    /**
+     * Keputusan Owner 1: sekali per instalasi (dan sekali lagi setelah restore backup), hitung ulang
+     * HPP semua menu ber-resep menjadi HPP lengkap (bahan + tenaga kerja + overhead). Dijalankan di
+     * [appScope] setelah database terbuka (StartupViewModel) dan langsung setelah restore berhasil
+     * (PulihkanViewModel). Tanda di [SettingsStore.hppLengkapSelesai] baru diset
+     * setelah berhasil; gagal hanya dicatat (tidak membuat aplikasi berhenti) dan dicoba lagi saat
+     * start berikutnya. Aman diulang: produk yang HPP-nya sudah benar tidak ditulis ulang.
+     * hppSnapshot penjualan lama tidak disentuh.
+     */
+    fun hitungUlangHppSekali() {
+        appScope.launch {
+            try {
+                if (settingsStore.hppLengkapSelesai.first()) return@launch
+                repositori.bahanBaku.hitungUlangHppSemuaMenuBerResep()
+                settingsStore.setHppLengkapSelesai(true)
+            } catch (e: Exception) {
+                SafeLog.w("Hitung ulang HPP lengkap gagal; dicoba lagi saat start berikutnya", e)
+            }
+        }
+    }
+
     @Volatile
     private var cache: Repositori? = null
 
@@ -172,6 +198,8 @@ class AppContainer(context: Context) {
                     sesiPelaku = sessionManager::userIdTerautentikasi,
                     // A2: dievaluasi saat konfirmasi manual (bukan saat Repositori dibuat).
                     gatewayTerkonfigurasi = { gatewayTersedia() },
+                    // Masa aktivasi habis / jam mundur: tolak penjualan tunai baru.
+                    bolehPenjualanBaru = penjagaAktivasi::bolehPenjualan,
                 )
                     .also { cache = it }
             }
@@ -193,6 +221,8 @@ class Repositori(
     sesiPelaku: () -> String?,
     /** A2: true bila gateway nyata terkonfigurasi; Mode Demo hanya sah bila false (R16-AC2c). */
     gatewayTerkonfigurasi: suspend () -> Boolean = { false },
+    /** Masa aktivasi masih memperbolehkan penjualan baru (prod); default true. */
+    bolehPenjualanBaru: suspend () -> Boolean = { true },
 ) {
     val audit = AuditRepository(db)
     val outlet = OutletRepository(db, settingsStore, audit)
@@ -202,7 +232,9 @@ class Repositori(
     val bahanBaku = BahanBakuRepository(db)
     val inventory = InventoryRepository(db, audit)
     val order = OrderRepository(db)
-    val kasir = KasirRepository(db, kodePerangkat = kodePerangkat, settingsStore = settingsStore)
+    val kasir = KasirRepository(
+        db, kodePerangkat = kodePerangkat, settingsStore = settingsStore, bolehPenjualanBaru = bolehPenjualanBaru,
+    )
     val meja = MejaRepository(db)
     val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
     val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)

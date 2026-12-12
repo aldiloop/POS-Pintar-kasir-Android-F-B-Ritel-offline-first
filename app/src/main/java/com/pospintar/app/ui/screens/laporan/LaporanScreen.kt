@@ -206,6 +206,7 @@ fun LaporanScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
                         Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor), color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(stringResource(R.string.laporan_laba_bersih_catatan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         if (r.service != 0L) {
                             Text(stringResource(R.string.laporan_service) + ": " + RupiahFormatter.format(r.service), color = MaterialTheme.colorScheme.onPrimaryContainer)

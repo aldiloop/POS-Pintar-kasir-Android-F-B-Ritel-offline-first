@@ -152,6 +152,9 @@ class PortKasirMemori : PortKasir {
 
     override suspend fun ambilTier(productId: String) = tier.filter { it.productId == productId }
     override suspend fun piutangOrder(orderId: String) = piutang.values.firstOrNull { it.orderId == orderId }
+    override suspend fun piutangAktifPelanggan(customerId: String) = piutang.values
+        .filter { it.customerId == customerId && it.sisaHutang > 0 && it.dibatalkanPada == null }
+        .sortedBy { it.createdAt }
     override suspend fun simpanPiutang(piutang: Piutang) { this.piutang[piutang.id] = piutang }
     override suspend fun tambahCicilan(cicilan: CicilanPiutang) { this.cicilan += cicilan }
     override suspend fun jumlahCicilan(piutangId: String) = cicilan.count { it.piutangId == piutangId }

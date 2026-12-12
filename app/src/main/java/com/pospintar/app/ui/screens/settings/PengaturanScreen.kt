@@ -71,6 +71,8 @@ fun PengaturanScreen(
     onBantuan: () -> Unit,
     onPrinter: () -> Unit,
     onResetDemoSelesai: () -> Unit,
+    /** Status + perpanjang kode aktivasi; null = tidak ditampilkan (flavor demo). */
+    onAktivasi: (() -> Unit)? = null,
     vm: PengaturanViewModel = viewModel(factory = PengaturanViewModel.Factory),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -197,6 +199,9 @@ fun PengaturanScreen(
                     if (RoleGuard.boleh(peran, Permission.KODE_PEMULIHAN)) MenuPengaturan(stringResource(R.string.keamanan_akun_judul), onKeamanan)
                     MenuPengaturan(stringResource(R.string.ganti_pin_judul), onGantiPin)
                     MenuPengaturan(stringResource(R.string.bantuan_judul), onBantuan)
+                    if (onAktivasi != null) {
+                        MenuPengaturan(stringResource(R.string.perpanjang_aktivasi_menu), onAktivasi)
+                    }
                 }
             }
 

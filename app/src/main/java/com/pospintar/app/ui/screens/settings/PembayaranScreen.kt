@@ -78,6 +78,7 @@ fun PembayaranScreen(
     val sandbox by vm.sandbox.collectAsStateWithLifecycle()
     val qrisStatis by vm.qrisStatis.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
+    val batasKasbon by vm.batasKasbon.collectAsStateWithLifecycle()
     val metodeAktif by vm.metodeAktif.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val kunciTerakhir by vm.kunciTerakhir.collectAsStateWithLifecycle()
@@ -86,6 +87,7 @@ fun PembayaranScreen(
     var kunciTeks by remember { mutableStateOf("") }
     var qrisTeks by remember { mutableStateOf(qrisStatis ?: "") }
     var batasTeks by remember { mutableStateOf(batasManual.toString()) }
+    var batasKasbonTeks by remember { mutableStateOf(batasKasbon.toString()) }
     var tampilHapus by remember { mutableStateOf(false) }
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
@@ -117,6 +119,7 @@ fun PembayaranScreen(
         }
     }
     LaunchedEffect(batasManual) { batasTeks = batasManual.toString() }
+    LaunchedEffect(batasKasbon) { batasKasbonTeks = batasKasbon.toString() }
 
     val penyediaAktif = penyedia ?: PenyediaGateway.MIDTRANS
 
@@ -248,6 +251,33 @@ fun PembayaranScreen(
                     )
                     Button(
                         onClick = { vm.simpanBatasManual(batasTeks.toLongOrNull() ?: 500_000L) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    ) { Text(stringResource(R.string.simpan)) }
+                }
+            }
+
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.pembayaran_batas_kasbon), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.pembayaran_batas_kasbon_jelasan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val batasKasbonBaru = batasKasbonTeks.toLongOrNull()
+                    OutlinedTextField(
+                        value = batasKasbonTeks,
+                        onValueChange = { batasKasbonTeks = it.filter { c -> c.isDigit() }.take(9) },
+                        label = { Text(stringResource(R.string.rp)) },
+                        singleLine = true,
+                        isError = batasKasbonBaru == null,
+                        supportingText = if (batasKasbonBaru == null) {
+                            { Text(stringResource(R.string.pembayaran_batas_kasbon_kosong)) }
+                        } else {
+                            null
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { batasKasbonBaru?.let { vm.simpanBatasKasbon(it) } },
+                        enabled = batasKasbonBaru != null,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) { Text(stringResource(R.string.simpan)) }
                 }

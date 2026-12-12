@@ -53,6 +53,8 @@ class KasirRepository(
     kodePerangkat: () -> String? = { null },
     /** SettingsStore untuk rasio promo/poin (T19–T20); null = checkout subtotal saja. */
     settingsStore: SettingsStore? = null,
+    /** Masa aktivasi masih memperbolehkan penjualan baru (prod); default true. */
+    bolehPenjualanBaru: suspend () -> Boolean = { true },
 ) {
     private val port = RoomPortKasir(db)
     private val kalkulatorTransaksi = settingsStore?.let { KalkulatorTransaksi(db, it) }
@@ -64,6 +66,7 @@ class KasirRepository(
         port, jam, kodePerangkat = kodePerangkat,
         pembangunKalkulator = pembangunKalkulator, kalkulatorTransaksi = kalkulatorTransaksi,
         bukaShiftOtomatis = { settingsStore?.bukaShiftOtomatis?.first() ?: false },
+        bolehPenjualanBaru = bolehPenjualanBaru,
     )
 
     fun observeKeranjangAktif(outletId: String, kasirId: String): Flow<Order?> =
