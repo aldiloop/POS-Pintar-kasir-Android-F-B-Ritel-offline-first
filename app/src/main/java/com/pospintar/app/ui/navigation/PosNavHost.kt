@@ -456,7 +456,6 @@ fun PosNavHost(
                 onCrm = { navController.navigate(Rute.CRM.path) },
                 onMeja = { navController.navigate(Rute.MEJA_DAFTAR.path) },
                 onKelolaMeja = { navController.navigate(Rute.MEJA_KELOLA.path) },
-                onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
                 onLaporanPajak = { navController.navigate(Rute.LAPORAN_PAJAK.path) },
                 onPaketBackup = { navController.navigate(Rute.PAKET_BACKUP.path) },
                 onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
@@ -468,6 +467,7 @@ fun PosNavHost(
                 peran = peran,
                 onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
                 onBantuan = { navController.navigate(Rute.BANTUAN.path) },
+                onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
                 onKunciLayar = { navVm.kunci() },
                 onKeluar = { tampilKonfirmasiKeluar = true },
             )

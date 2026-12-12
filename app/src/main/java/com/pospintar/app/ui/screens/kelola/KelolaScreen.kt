@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.RequestQuote
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
@@ -81,7 +80,6 @@ fun KelolaScreen(
     onCrm: () -> Unit,
     onMeja: () -> Unit,
     onKelolaMeja: () -> Unit,
-    onPengaturan: () -> Unit,
     onLaporanPajak: () -> Unit,
     onPaketBackup: () -> Unit,
     onCekMutasi: () -> Unit,
@@ -118,9 +116,6 @@ fun KelolaScreen(
         }
         if (RoleGuard.boleh(peran, Permission.BACKUP_RESTORE)) {
             add(ItemMenuKelola(Icons.Filled.Backup, stringResource(R.string.paket_judul), onPaketBackup, skema.tertiary, skema.tertiaryContainer))
-        }
-        if (RoleGuard.boleh(peran, Permission.BUKA_PENGATURAN)) {
-            add(ItemMenuKelola(Icons.Filled.Settings, stringResource(R.string.pengaturan_judul), onPengaturan, skema.primary, skema.primaryContainer))
         }
     }
 
