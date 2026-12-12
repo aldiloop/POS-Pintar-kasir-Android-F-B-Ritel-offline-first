@@ -212,7 +212,7 @@ private fun BarisLembar(
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
             .clickable(role = Role.Button, onClick = onKlik),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
@@ -331,7 +331,7 @@ fun LembarAkun(
     onAktivasi: (() -> Unit)? = null,
 ) {
     AdaptiveSheetOrDialog(onTutup = onTutup, judul = stringResource(R.string.nav_akun)) {
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically,

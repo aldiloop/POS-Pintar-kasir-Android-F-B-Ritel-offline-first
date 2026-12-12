@@ -5,11 +5,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,7 +59,14 @@ fun teksStatusMasa(status: Aktivasi.StatusMasa): String? = when (status) {
  * (demo, selamanya, aktif, habis, jam mundur: dua terakhir punya layar sendiri).
  */
 @Composable
-fun BannerMasaAktivasi(status: Aktivasi.StatusMasa?, onPerpanjang: () -> Unit) {
+fun BannerMasaAktivasi(
+    status: Aktivasi.StatusMasa?,
+    onPerpanjang: () -> Unit,
+    onTutup: (() -> Unit)? = null,
+) {
+    var ditutup by rememberSaveable { mutableStateOf(false) }
+    if (ditutup) return
+
     val teks = when (status) {
         is Aktivasi.StatusMasa.Peringatan ->
             if (status.sisaHari == 0L) {
@@ -80,6 +96,18 @@ fun BannerMasaAktivasi(status: Aktivasi.StatusMasa?, onPerpanjang: () -> Unit) {
             Text(teks, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             TextButton(onClick = onPerpanjang, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.masa_perpanjang))
+            }
+            IconButton(
+                onClick = {
+                    ditutup = true
+                    onTutup?.invoke()
+                },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.tutup),
+                )
             }
         }
     }

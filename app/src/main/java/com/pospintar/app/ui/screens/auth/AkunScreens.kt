@@ -83,7 +83,7 @@ fun GantiPinScreen(
     val s by vm.state.collectAsStateWithLifecycle()
     KerangkaLayar(stringResource(R.string.ganti_pin_judul), onSelesai) {
         if (s.tahap == TahapGantiPin.SELESAI) {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TeksPesan(s.pesan)
                     Button(onClick = onSelesai, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
@@ -93,7 +93,7 @@ fun GantiPinScreen(
             }
             return@KerangkaLayar
         }
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
                     stringResource(
@@ -132,7 +132,7 @@ fun LupaPinScreen(
     LaunchedEffect(s.tahap) { if (s.tahap == TahapLupaPin.SELESAI) onSelesai() }
 
     KerangkaLayar(stringResource(R.string.lupa_pin_judul), onSelesai) {
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (s.tahap) {
                     TahapLupaPin.PILIH_OWNER, TahapLupaPin.KODE -> {

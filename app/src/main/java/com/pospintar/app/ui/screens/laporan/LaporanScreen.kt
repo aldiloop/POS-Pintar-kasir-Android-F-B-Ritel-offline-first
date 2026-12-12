@@ -187,7 +187,7 @@ fun LaporanScreen(
                     Text(stringResource(R.string.laporan_semua_outlet))
                 }
                 if (state.semuaOutlet && !syncAktif) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer) {
                         Text(
                             stringResource(R.string.laporan_sync_belum_aktif),
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -199,7 +199,7 @@ fun LaporanScreen(
             }
 
             state.ringkasan?.let { r ->
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.laporan_omzet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)

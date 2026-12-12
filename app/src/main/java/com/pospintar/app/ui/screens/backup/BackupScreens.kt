@@ -128,7 +128,7 @@ fun BackupScreen(
     }
 
     KerangkaLayar(stringResource(R.string.backup_judul), onKembali) {
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     terakhir?.let { stringResource(R.string.backup_terakhir, TanggalFormatter.tanggalJam(it)) }
@@ -141,7 +141,7 @@ fun BackupScreen(
             }
         }
         if (s.sedangProses) {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.backup_sedang_dibuat), style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(progress = { s.progres }, modifier = Modifier.fillMaxWidth())
@@ -252,7 +252,7 @@ private fun BagianPengingat(
     onIzinkanNotif: () -> Unit,
 ) {
     var isianTransaksi by rememberSaveable(aturan.transaksi) { mutableStateOf(aturan.transaksi.toString()) }
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.pengingat_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -352,7 +352,7 @@ private fun BagianBackupOtomatis(
     onUbah: () -> Unit,
     onSekarang: () -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.backup_otomatis_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
