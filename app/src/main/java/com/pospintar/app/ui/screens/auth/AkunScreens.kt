@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -81,33 +83,41 @@ fun GantiPinScreen(
     val s by vm.state.collectAsStateWithLifecycle()
     KerangkaLayar(stringResource(R.string.ganti_pin_judul), onSelesai) {
         if (s.tahap == TahapGantiPin.SELESAI) {
-            TeksPesan(s.pesan)
-            Button(onClick = onSelesai, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.selesai))
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TeksPesan(s.pesan)
+                    Button(onClick = onSelesai, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Text(stringResource(R.string.selesai))
+                    }
+                }
             }
             return@KerangkaLayar
         }
-        Text(
-            stringResource(
-                when (s.tahap) {
-                    TahapGantiPin.LAMA -> R.string.ganti_pin_lama
-                    TahapGantiPin.BARU -> R.string.ganti_pin_baru
-                    else -> R.string.ganti_pin_ulangi
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    stringResource(
+                        when (s.tahap) {
+                            TahapGantiPin.LAMA -> R.string.ganti_pin_lama
+                            TahapGantiPin.BARU -> R.string.ganti_pin_baru
+                            else -> R.string.ganti_pin_ulangi
+                        }
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (s.tahap != TahapGantiPin.LAMA) {
+                    Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            ),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        if (s.tahap != TahapGantiPin.LAMA) {
-            Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium)
+                IndikatorPin(s.panjangPin)
+                TeksPesan(s.pesan)
+                PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
+                Button(
+                    onClick = vm::ok,
+                    enabled = !s.sedangProses && s.panjangPin >= 4,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.lanjut)) }
+            }
         }
-        IndikatorPin(s.panjangPin)
-        TeksPesan(s.pesan)
-        PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
-        Button(
-            onClick = vm::ok,
-            enabled = !s.sedangProses && s.panjangPin >= 4,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text(stringResource(R.string.lanjut)) }
     }
 }
 
@@ -122,49 +132,53 @@ fun LupaPinScreen(
     LaunchedEffect(s.tahap) { if (s.tahap == TahapLupaPin.SELESAI) onSelesai() }
 
     KerangkaLayar(stringResource(R.string.lupa_pin_judul), onSelesai) {
-        when (s.tahap) {
-            TahapLupaPin.PILIH_OWNER, TahapLupaPin.KODE -> {
-                Text(stringResource(R.string.lupa_pin_pilih_owner), style = MaterialTheme.typography.titleMedium)
-                if (s.owner.isEmpty()) Text(stringResource(R.string.login_tidak_ada_pengguna))
-                PilihPengguna(s.owner, s.terpilih, vm::pilih)
-                Text(stringResource(R.string.lupa_pin_hanya_owner), style = MaterialTheme.typography.bodyMedium)
-                if (s.terpilih != null) {
-                    OutlinedTextField(
-                        value = s.isianKode,
-                        onValueChange = vm::ubahKode,
-                        singleLine = true,
-                        enabled = !s.terkunci,
-                        label = { Text(stringResource(R.string.lupa_pin_label_kode)) },
-                        supportingText = { Text(stringResource(R.string.lupa_pin_bantuan_kode)) },
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TeksPesan(s.pesan)
-                    Button(
-                        onClick = vm::periksaKode,
-                        enabled = !s.terkunci && !s.sedangProses && s.isianKode.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.lanjut)) }
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                when (s.tahap) {
+                    TahapLupaPin.PILIH_OWNER, TahapLupaPin.KODE -> {
+                        Text(stringResource(R.string.lupa_pin_pilih_owner), style = MaterialTheme.typography.titleLarge)
+                        if (s.owner.isEmpty()) Text(stringResource(R.string.login_tidak_ada_pengguna))
+                        PilihPengguna(s.owner, s.terpilih, vm::pilih)
+                        Text(stringResource(R.string.lupa_pin_hanya_owner), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (s.terpilih != null) {
+                            OutlinedTextField(
+                                value = s.isianKode,
+                                onValueChange = vm::ubahKode,
+                                singleLine = true,
+                                enabled = !s.terkunci,
+                                label = { Text(stringResource(R.string.lupa_pin_label_kode)) },
+                                supportingText = { Text(stringResource(R.string.lupa_pin_bantuan_kode)) },
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TeksPesan(s.pesan)
+                            Button(
+                                onClick = vm::periksaKode,
+                                enabled = !s.terkunci && !s.sedangProses && s.isianKode.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                            ) { Text(stringResource(R.string.lanjut)) }
+                        }
+                    }
+                    TahapLupaPin.PIN_BARU, TahapLupaPin.ULANGI_PIN, TahapLupaPin.KONFIRMASI -> {
+                        Text(
+                            stringResource(if (s.tahap == TahapLupaPin.PIN_BARU) R.string.ganti_pin_baru else R.string.ganti_pin_ulangi),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IndikatorPin(s.panjangPin)
+                        TeksPesan(s.pesan)
+                        PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
+                        Button(
+                            onClick = vm::okPin,
+                            enabled = !s.sedangProses && s.panjangPin >= 4,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) { Text(stringResource(R.string.lanjut)) }
+                    }
+                    TahapLupaPin.KODE_BARU, TahapLupaPin.SELESAI -> {
+                        Text(stringResource(R.string.lupa_pin_berhasil), style = MaterialTheme.typography.titleLarge)
+                        SimpanKodePemulihan(kode = s.kodeBaru, onCocokkan = vm::cocokkanKodeBaru)
+                    }
                 }
-            }
-            TahapLupaPin.PIN_BARU, TahapLupaPin.ULANGI_PIN, TahapLupaPin.KONFIRMASI -> {
-                Text(
-                    stringResource(if (s.tahap == TahapLupaPin.PIN_BARU) R.string.ganti_pin_baru else R.string.ganti_pin_ulangi),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium)
-                IndikatorPin(s.panjangPin)
-                TeksPesan(s.pesan)
-                PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
-                Button(
-                    onClick = vm::okPin,
-                    enabled = !s.sedangProses && s.panjangPin >= 4,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(R.string.lanjut)) }
-            }
-            TahapLupaPin.KODE_BARU, TahapLupaPin.SELESAI -> {
-                Text(stringResource(R.string.lupa_pin_berhasil), style = MaterialTheme.typography.titleMedium)
-                SimpanKodePemulihan(kode = s.kodeBaru, onCocokkan = vm::cocokkanKodeBaru)
             }
         }
     }

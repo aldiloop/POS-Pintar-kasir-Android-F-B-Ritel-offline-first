@@ -966,6 +966,8 @@
     <string name="outlet_kosong">Belum ada outlet.</string>
     <string name="outlet_tersimpan">Outlet tersimpan.</string>
     <string name="outlet_dashboard">Dashboard Owner</string>
+    <string name="outlet_daftar">Daftar Outlet</string>
+    <string name="outlet_kelola_daftar">Kelola Outlet</string>
     <string name="outlet_total_gabungan">Total gabungan semua outlet</string>
     <string name="outlet_sync_terakhir">Sinkron terakhir: %1$s</string>
     <string name="outlet_nonaktifkan">Nonaktifkan outlet</string>
