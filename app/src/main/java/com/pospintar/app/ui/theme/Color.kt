@@ -22,11 +22,26 @@ val MerahGalat = Color(0xFFBA1A1A)
 val PadaMerahGalat = Color(0xFFFFFFFF)
 val WadahMerah = Color(0xFFFFDAD6)
 val PadaWadahMerah = Color(0xFF410002)
+// Netral terang mengikuti design system Google Stitch (docs/desain-stitch-pos-pintar.md,
+// bagian "Colors"). Wadah permukaan diisi eksplisit agar dialog, menu, dan lembar bawah
+// memakai abu kehijauan yang sama, bukan abu keunguan bawaan Material 3.
 val LatarTerang = Color(0xFFF6FBF5)
-val PadaLatarTerang = Color(0xFF171D19)
-val PermukaanVarianTerang = Color(0xFFDCE5DC)
-val PadaPermukaanVarianTerang = Color(0xFF404943)
-val GarisTerang = Color(0xFF707972)
+val PadaLatarTerang = Color(0xFF181D1A)
+val PermukaanVarianTerang = Color(0xFFDBE5DC)
+val PadaPermukaanVarianTerang = Color(0xFF3F4942)
+val GarisTerang = Color(0xFF6F7A72)
+val GarisVarianTerang = Color(0xFFBFC9C0)
+val WadahPermukaanTerendahTerang = Color(0xFFFFFFFF)
+val WadahPermukaanRendahTerang = Color(0xFFF1F5EF)
+val WadahPermukaanTerang = Color(0xFFEBEFEA)
+val WadahPermukaanTinggiTerang = Color(0xFFE6E9E4)
+val WadahPermukaanTertinggiTerang = Color(0xFFE0E4DF)
+val PermukaanTerbalikTerang = Color(0xFF2D312E)
+val PadaPermukaanTerbalikTerang = Color(0xFFEEF2EC)
+val PrimerTerbalikTerang = Color(0xFF8AD5AB)
+
+/** Kartu & bar navigasi: putih bersih di atas latar mint (Stitch "surface"). */
+val KartuTerang = Color(0xFFFFFFFF)
 
 // Gelap
 val HijauUtamaGelap = Color(0xFF8AD5AB)
@@ -50,3 +65,17 @@ val PadaLatarGelap = Color(0xFFDEE4DE)
 val PermukaanVarianGelap = Color(0xFF404943)
 val PadaPermukaanVarianGelap = Color(0xFFC0C9C1)
 val GarisGelap = Color(0xFF8A938B)
+// Stitch hanya memberi palet terang; nada gelap di bawah mengikuti tangga nada Material 3
+// untuk palet hijau yang sama (nilai latar & teks gelap di atas tidak diubah).
+val GarisVarianGelap = Color(0xFF404943)
+val WadahPermukaanTerendahGelap = Color(0xFF0A0F0C)
+val WadahPermukaanRendahGelap = Color(0xFF171D19)
+val WadahPermukaanGelap = Color(0xFF1B211D)
+val WadahPermukaanTinggiGelap = Color(0xFF252B27)
+val WadahPermukaanTertinggiGelap = Color(0xFF303632)
+val PermukaanTerbalikGelap = Color(0xFFDEE4DE)
+val PadaPermukaanTerbalikGelap = Color(0xFF2C322E)
+val PrimerTerbalikGelap = Color(0xFF1B6C4A)
+
+/** Kartu & bar navigasi gelap: satu tingkat lebih terang dari latar. */
+val KartuGelap = Color(0xFF1B211D)

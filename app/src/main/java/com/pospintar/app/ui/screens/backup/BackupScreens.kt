@@ -1,6 +1,8 @@
 package com.pospintar.app.ui.screens.backup
 
 import android.Manifest
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
@@ -12,12 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -126,31 +128,36 @@ fun BackupScreen(
     }
 
     KerangkaLayar(stringResource(R.string.backup_judul), onKembali) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     terakhir?.let { stringResource(R.string.backup_terakhir, TanggalFormatter.tanggalJam(it)) }
                         ?: stringResource(R.string.backup_belum_pernah),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Text(stringResource(R.string.backup_transaksi_sejak, sejak), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.backup_info_tidak_cloud), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.backup_transaksi_sejak, sejak), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(stringResource(R.string.backup_info_tidak_cloud), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
         if (s.sedangProses) {
-            Text(stringResource(R.string.backup_sedang_dibuat), style = MaterialTheme.typography.bodyMedium)
-            LinearProgressIndicator(progress = { s.progres }, modifier = Modifier.fillMaxWidth())
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.backup_sedang_dibuat), style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(progress = { s.progres }, modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
         TeksPesan(s.pesan)
         Button(
             onClick = vm::bukaDialog,
             enabled = !s.sedangProses,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) { Text(stringResource(R.string.backup_buat)) }
         OutlinedButton(
             onClick = onPulihkan,
             enabled = !s.sedangProses,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) { Text(stringResource(R.string.db_terkunci_pulihkan)) }
 
         HorizontalDivider()
@@ -245,41 +252,43 @@ private fun BagianPengingat(
     onIzinkanNotif: () -> Unit,
 ) {
     var isianTransaksi by rememberSaveable(aturan.transaksi) { mutableStateOf(aturan.transaksi.toString()) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.pengingat_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Switch(checked = aturan.aktif, onCheckedChange = onAktif)
-        }
-        if (!aturan.aktif) return@Column
-        Text(stringResource(R.string.pengingat_hari_label), style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AturanPengingat.PILIHAN_HARI.forEach { h ->
-                FilterChip(
-                    selected = aturan.hari == h,
-                    onClick = { onHari(h) },
-                    label = { Text(stringResource(R.string.pengingat_hari_opsi, h)) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.pengingat_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Switch(checked = aturan.aktif, onCheckedChange = onAktif)
             }
-        }
-        OutlinedTextField(
-            value = isianTransaksi,
-            onValueChange = { v ->
-                isianTransaksi = v.filter { it.isDigit() }.take(5)
-                isianTransaksi.toIntOrNull()?.let(onTransaksi)
-            },
-            singleLine = true,
-            label = { Text(stringResource(R.string.pengingat_transaksi_label)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedButton(onClick = onTunda, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.pengingat_tunda))
-        }
-        if (!notifDiizinkan) {
-            Text(stringResource(R.string.pengingat_izin_notif_rasional), style = MaterialTheme.typography.bodySmall)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                TombolTeks(R.string.pengingat_izin_notif_tombol, onIzinkanNotif)
+            if (!aturan.aktif) return@Column
+            Text(stringResource(R.string.pengingat_hari_label), style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AturanPengingat.PILIHAN_HARI.forEach { h ->
+                    ChipPilihan(
+                        selected = aturan.hari == h,
+                        onClick = { onHari(h) },
+                        label = { Text(stringResource(R.string.pengingat_hari_opsi, h)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = isianTransaksi,
+                onValueChange = { v ->
+                    isianTransaksi = v.filter { it.isDigit() }.take(5)
+                    isianTransaksi.toIntOrNull()?.let(onTransaksi)
+                },
+                singleLine = true,
+                label = { Text(stringResource(R.string.pengingat_transaksi_label)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedButton(onClick = onTunda, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.pengingat_tunda))
+            }
+            if (!notifDiizinkan) {
+                Text(stringResource(R.string.pengingat_izin_notif_rasional), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    TombolTeks(R.string.pengingat_izin_notif_tombol, onIzinkanNotif)
+                }
             }
         }
     }
@@ -343,30 +352,42 @@ private fun BagianBackupOtomatis(
     onUbah: () -> Unit,
     onSekarang: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.backup_otomatis_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Switch(checked = aktif, onCheckedChange = onAktif, enabled = !sibuk)
-        }
-        Text(stringResource(R.string.backup_otomatis_keterangan), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.backup_otomatis_saran_folder), style = MaterialTheme.typography.bodySmall)
-        if (!aktif) return@Column
-        Text(
-            stringResource(R.string.backup_otomatis_folder, namaFolder?.ifEmpty { null } ?: stringResource(R.string.backup_otomatis_folder_tanpa_nama)),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        status?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (statusGagal) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        OutlinedButton(onClick = onSekarang, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.backup_otomatis_sekarang))
-        }
-        OutlinedButton(onClick = onUbah, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.backup_otomatis_ubah))
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.backup_otomatis_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Switch(checked = aktif, onCheckedChange = onAktif, enabled = !sibuk)
+            }
+            Text(stringResource(R.string.backup_otomatis_keterangan), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.backup_otomatis_saran_folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!aktif) return@Column
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Text(
+                    stringResource(R.string.backup_otomatis_folder, namaFolder?.ifEmpty { null } ?: stringResource(R.string.backup_otomatis_folder_tanpa_nama)),
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            status?.let {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (statusGagal) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        it,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (statusGagal) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+            OutlinedButton(onClick = onSekarang, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.backup_otomatis_sekarang))
+            }
+            OutlinedButton(onClick = onUbah, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text(stringResource(R.string.backup_otomatis_ubah))
+            }
         }
     }
 }
@@ -539,7 +560,7 @@ private fun LangkahKonfirmasi(
     val tanggal = dibuatPada?.let { TanggalFormatter.tanggalJam(it) } ?: "-"
     KartuRingkasan(stringResource(R.string.pulihkan_ringkasan_backup, tanggal), backup, R.string.pulihkan_tidak_terbaca)
     KartuRingkasan(stringResource(R.string.pulihkan_ringkasan_saat_ini), saatIni, R.string.pulihkan_data_saat_ini_terkunci)
-    Card(
+    KartuPos(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,

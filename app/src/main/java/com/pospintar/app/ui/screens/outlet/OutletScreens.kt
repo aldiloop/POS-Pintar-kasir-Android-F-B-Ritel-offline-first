@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.outlet
 
 import com.pospintar.app.util.BiayaTambahan
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.data.JenisPajak
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
@@ -10,14 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -104,37 +107,70 @@ fun OutletScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.outlet_dashboard), style = MaterialTheme.typography.titleMedium)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "dashboard-title") {
+                Text(stringResource(R.string.outlet_dashboard), style = MaterialTheme.typography.titleLarge)
+            }
             laporan.ringkasan?.let { r ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.outlet_total_gabungan), style = MaterialTheme.typography.labelMedium)
-                        Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
-                        Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
-                        Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
+                item(key = "dashboard-gabungan") {
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.outlet_total_gabungan), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(stringResource(R.string.laporan_omzet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.laporan_laba_kotor), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(RupiahFormatter.format(r.labaKotor), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.laporan_laba_bersih), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(RupiahFormatter.format(r.labaBersih), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.laporan_jumlah_transaksi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(r.jumlahTransaksi.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
+                        }
                     }
                 }
             }
-            // Perincian per outlet hari ini (T18.3, R27-AC2): omzet, laba kotor, laba bersih, stok menipis.
             if (outlet.isNotEmpty()) {
-                outlet.forEach { o ->
-                    val r = ringkasanPerOutlet[o.id]
-                    if (r != null) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(o.nama, style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.laporan_omzet) + ": " + RupiahFormatter.format(r.omzet))
-                                Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor))
-                                Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih))
-                                Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi)
-                                val menipis = stokMenipisPerOutlet[o.id] ?: 0
-                                if (menipis > 0) {
+                item(key = "dashboard-outlet-title") {
+                    Text(stringResource(R.string.outlet_daftar), style = MaterialTheme.typography.titleLarge)
+                }
+                items(outlet.filter { ringkasanPerOutlet[it.id] != null }, key = { "ringkasan-${it.id}" }) { o ->
+                    val r = ringkasanPerOutlet[o.id] ?: return@items
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(o.nama, style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.laporan_omzet), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.titleSmall)
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.laporan_laba_bersih), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(RupiahFormatter.format(r.labaBersih), style = MaterialTheme.typography.titleSmall)
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(stringResource(R.string.laporan_jumlah_transaksi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(r.jumlahTransaksi.toString(), style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
+                            val menipis = stokMenipisPerOutlet[o.id] ?: 0
+                            if (menipis > 0) {
+                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
                                     Text(
                                         stringResource(R.string.beranda_stok_menipis_isi, menipis),
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        style = MaterialTheme.typography.labelMedium,
                                     )
                                 }
                             }
@@ -142,58 +178,72 @@ fun OutletScreen(
                     }
                 }
             }
-            Text(
-                syncTerakhir?.let { stringResource(R.string.outlet_sync_terakhir, TanggalFormatter.tanggalJam(it)) }
-                    ?: stringResource(R.string.sync_belum_pernah),
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedButton(onClick = onLaporan, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.laporan_judul))
+            item(key = "outlet-sync") {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Text(
+                        syncTerakhir?.let { stringResource(R.string.outlet_sync_terakhir, TanggalFormatter.tanggalJam(it)) }
+                            ?: stringResource(R.string.sync_belum_pernah),
+                        modifier = Modifier.padding(14.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-
-            Button(
-                onClick = { tambah = true },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.outlet_tambah)) }
+            item(key = "outlet-laporan") {
+                OutlinedButton(onClick = onLaporan, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(stringResource(R.string.laporan_judul))
+                }
+            }
+            item(key = "outlet-tambah") {
+                Button(onClick = { tambah = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.outlet_tambah))
+                }
+            }
             if (outlet.isEmpty()) {
-                Text(stringResource(R.string.outlet_kosong))
+                item(key = "outlet-kosong") {
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text(stringResource(R.string.outlet_kosong), modifier = Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(outlet, key = { it.id }) { o ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
+                item(key = "outlet-daftar-title") {
+                    Text(stringResource(R.string.outlet_kelola_daftar), style = MaterialTheme.typography.titleLarge)
+                }
+                items(outlet, key = { "kelola-${it.id}" }) { o ->
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(o.nama, style = MaterialTheme.typography.titleMedium)
-                                    if (o.id == aktifId) {
+                                    Text(
+                                        if (o.mode == ModeUsaha.FNB) stringResource(R.string.produk_tipe_menu) else stringResource(R.string.produk_tipe_retail),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (o.id == aktifId) {
+                                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
                                         Text(
                                             stringResource(R.string.outlet_aktif),
-                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                                             style = MaterialTheme.typography.labelMedium,
                                         )
                                     }
                                 }
-                                Text(
-                                    if (o.mode == ModeUsaha.FNB) stringResource(R.string.produk_tipe_menu)
-                                    else stringResource(R.string.produk_tipe_retail),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = { editOutlet = o }) {
-                                        Text(stringResource(R.string.edit))
-                                    }
-                                    if (o.id != aktifId) {
-                                        OutlinedButton(onClick = { vm.gantiOutletAktif(o.id) }) {
-                                            Text(stringResource(R.string.outlet_ganti))
-                                        }
-                                    }
-                                    OutlinedButton(onClick = { vm.nonaktifkanOutlet(o.id) }) {
-                                        Text(stringResource(R.string.outlet_nonaktifkan))
-                                    }
+                            }
+                            OutlinedButton(onClick = { editOutlet = o }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.edit))
+                            }
+                            if (o.id != aktifId) {
+                                OutlinedButton(onClick = { vm.gantiOutletAktif(o.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.outlet_ganti))
                                 }
+                            }
+                            OutlinedButton(onClick = { vm.nonaktifkanOutlet(o.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.outlet_nonaktifkan))
                             }
                         }
                     }
