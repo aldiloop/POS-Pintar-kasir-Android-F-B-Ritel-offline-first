@@ -9,6 +9,7 @@
 .cxx
 local.properties
 app/build/
+app/schemas/
 *.keystore
 *.jks
 # Jangan pernah commit keystore / API key / token

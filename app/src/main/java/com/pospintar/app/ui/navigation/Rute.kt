@@ -83,6 +83,10 @@ enum class Rute(val path: String, val izin: Permission?) {
     LAPORAN_PAJAK("kelola/laporan-pajak", Permission.LAPORAN_SEMUA_OUTLET),
     /** Paket migrasi .posbackup (DB + foto + printer) dan pulihkan di HP baru (R49-AC3). */
     PAKET_BACKUP("kelola/paket-backup", Permission.BACKUP_RESTORE),
+    /** Layar Kelola utama (Stitch Screen 9). */
+    KELOLA("kelola", Permission.TRANSAKSI),
+    /** Layar Akun utama (Stitch Screen 10). */
+    AKUN("akun", Permission.GANTI_PIN_SENDIRI),
     /** Bantuan: tutorial, WhatsApp support, changelog (R49-AC4). Semua peran. */
     BANTUAN("pengaturan/bantuan", Permission.GANTI_PIN_SENDIRI),
     CHANGELOG("pengaturan/bantuan/apa-yang-baru", Permission.GANTI_PIN_SENDIRI),

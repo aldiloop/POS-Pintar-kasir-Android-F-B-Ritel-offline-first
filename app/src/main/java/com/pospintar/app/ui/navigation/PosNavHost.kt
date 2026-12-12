@@ -31,6 +31,7 @@ import com.pospintar.app.R
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.LayarPesan
 import com.pospintar.app.ui.screens.auth.AktivasiScreen
+import com.pospintar.app.ui.screens.auth.AkunScreen
 import com.pospintar.app.ui.screens.auth.GantiPinScreen
 import com.pospintar.app.ui.screens.auth.KeamananAkunScreen
 import com.pospintar.app.ui.screens.auth.LoginScreen
@@ -40,6 +41,7 @@ import com.pospintar.app.ui.screens.backup.PaketBackupScreen
 import com.pospintar.app.ui.screens.backup.PulihkanScreen
 import com.pospintar.app.ui.screens.bantuan.BantuanScreen
 import com.pospintar.app.ui.screens.bantuan.ChangelogScreen
+import com.pospintar.app.ui.screens.kelola.KelolaScreen
 import com.pospintar.app.ui.screens.laporan.LaporanPajakScreen
 import com.pospintar.app.ui.screens.crm.CrmScreen
 import com.pospintar.app.ui.screens.hpp.HitungHppScreen
@@ -91,14 +93,14 @@ fun PosNavHost(
     val peran by navVm.peran.collectAsStateWithLifecycle()
     val mode by navVm.mode.collectAsStateWithLifecycle()
     val sesiAktif by navVm.sesiAktif.collectAsStateWithLifecycle()
-    var tampilLainnya by remember { mutableStateOf(false) }
-    var tampilAkun by remember { mutableStateOf(false) }
     var tampilKonfirmasiKeluar by remember { mutableStateOf(false) }
     val entriSekarang by navController.currentBackStackEntryAsState()
     val tabAktif = when (entriSekarang?.destination?.route) {
         Rute.KASIR.path -> Rute.KASIR
         Rute.PRODUK.path -> Rute.PRODUK
         Rute.HITUNG_HPP.path -> Rute.HITUNG_HPP
+        Rute.KELOLA.path -> Rute.KELOLA
+        Rute.AKUN.path -> Rute.AKUN
         else -> null
     }
 
@@ -130,8 +132,8 @@ fun PosNavHost(
                     onKasir = { keTab(Rute.KASIR) },
                     onProduk = { keTab(Rute.PRODUK) },
                     onHpp = { keTab(Rute.HITUNG_HPP) },
-                    onLainnya = { tampilLainnya = true },
-                    onAkun = { tampilAkun = true },
+                    onLainnya = { keTab(Rute.KELOLA) },
+                    onAkun = { keTab(Rute.AKUN) },
                 )
             }
         },
@@ -143,8 +145,8 @@ fun PosNavHost(
             onKasir = { keTab(Rute.KASIR) },
             onProduk = { keTab(Rute.PRODUK) },
             onHpp = { keTab(Rute.HITUNG_HPP) },
-            onLainnya = { tampilLainnya = true },
-            onAkun = { tampilAkun = true },
+            onLainnya = { keTab(Rute.KELOLA) },
+            onAkun = { keTab(Rute.AKUN) },
         )
     }
     NavHost(navController = navController, startDestination = ruteAwal.path, modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -420,42 +422,39 @@ fun PosNavHost(
         composableTerjaga(Rute.CHANGELOG, sesi, { keAwal(Rute.LOGIN) }) {
             ChangelogScreen(onKembali = { navController.popBackStack() })
         }
+        composableTerjaga(Rute.KELOLA, sesi, { keAwal(Rute.LOGIN) }) {
+            KelolaScreen(
+                mode = mode,
+                peran = peran,
+                onLaporan = { navController.navigate(Rute.LAPORAN.path) },
+                onPembelian = { navController.navigate(Rute.PEMBELIAN.path) },
+                onShift = { navController.navigate(Rute.SHIFT.path) },
+                onPiutang = { navController.navigate(Rute.PIUTANG.path) },
+                onOutlet = { navController.navigate(Rute.OUTLET.path) },
+                onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
+                onCrm = { navController.navigate(Rute.CRM.path) },
+                onMeja = { navController.navigate(Rute.MEJA_DAFTAR.path) },
+                onKelolaMeja = { navController.navigate(Rute.MEJA_KELOLA.path) },
+                onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
+                onLaporanPajak = { navController.navigate(Rute.LAPORAN_PAJAK.path) },
+                onPaketBackup = { navController.navigate(Rute.PAKET_BACKUP.path) },
+                onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
+            )
+        }
+        composableTerjaga(Rute.AKUN, sesi, { keAwal(Rute.LOGIN) }) {
+            AkunScreen(
+                sesi = sesiAktif,
+                peran = peran,
+                onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
+                onBantuan = { navController.navigate(Rute.BANTUAN.path) },
+                onKunciLayar = { navVm.kunci() },
+                onKeluar = { tampilKonfirmasiKeluar = true },
+            )
+        }
     }
     }
     }
 
-    // Lembar bawah bottom nav (dulu di Beranda, kini di shell navigasi).
-    if (tampilLainnya) {
-        LembarLainnya(
-            mode = mode,
-            peran = peran,
-            onTutup = { tampilLainnya = false },
-            onLaporan = { tampilLainnya = false; navController.navigate(Rute.LAPORAN.path) },
-            onPembelian = { tampilLainnya = false; navController.navigate(Rute.PEMBELIAN.path) },
-            onShift = { tampilLainnya = false; navController.navigate(Rute.SHIFT.path) },
-            onPiutang = { tampilLainnya = false; navController.navigate(Rute.PIUTANG.path) },
-            onOutlet = { tampilLainnya = false; navController.navigate(Rute.OUTLET.path) },
-            onSinkronisasi = { tampilLainnya = false; navController.navigate(Rute.SINKRONISASI.path) },
-            onCrm = { tampilLainnya = false; navController.navigate(Rute.CRM.path) },
-            onMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_DAFTAR.path) },
-            onKelolaMeja = { tampilLainnya = false; navController.navigate(Rute.MEJA_KELOLA.path) },
-            onPengaturan = { tampilLainnya = false; navController.navigate(Rute.PENGATURAN.path) },
-            onLaporanPajak = { tampilLainnya = false; navController.navigate(Rute.LAPORAN_PAJAK.path) },
-            onPaketBackup = { tampilLainnya = false; navController.navigate(Rute.PAKET_BACKUP.path) },
-            onCekMutasi = { tampilLainnya = false; navController.navigate(Rute.CEK_MUTASI.path) },
-        )
-    }
-    if (tampilAkun) {
-        LembarAkun(
-            sesi = sesiAktif,
-            peran = peran,
-            onTutup = { tampilAkun = false },
-            onGantiPin = { tampilAkun = false; navController.navigate(Rute.GANTI_PIN.path) },
-            onBantuan = { tampilAkun = false; navController.navigate(Rute.BANTUAN.path) },
-            onKunciLayar = { tampilAkun = false; navVm.kunci() },
-            onKeluar = { tampilAkun = false; tampilKonfirmasiKeluar = true },
-        )
-    }
     // F2: keluar akun wajib dikonfirmasi dulu.
     if (tampilKonfirmasiKeluar) {
         AlertDialog(

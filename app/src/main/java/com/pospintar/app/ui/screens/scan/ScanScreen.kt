@@ -72,7 +72,9 @@ import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.screens.kasir.KartuInfo
 import com.pospintar.app.ui.viewmodel.CartViewModel
 import com.pospintar.app.ui.viewmodel.HasilScan
+import com.pospintar.app.util.DekoderBarcode
 import com.pospintar.app.util.Jam
+import com.pospintar.app.util.PenstabilScan
 import com.pospintar.app.util.PenyaringScan
 import kotlinx.coroutines.launch
 
@@ -96,6 +98,7 @@ fun ScanScreen(
     val scope = rememberCoroutineScope()
     val peran by vm.peran.collectAsStateWithLifecycle()
     val penyaring = remember { PenyaringScan(Jam { SystemClock.elapsedRealtime() }) }
+    val penstabil = remember { PenstabilScan(Jam { SystemClock.elapsedRealtime() }) }
     var status by remember { mutableStateOf(StatusIzin.BELUM_DICEK) }
     var hasil by remember { mutableStateOf<Pesan?>(null) }
     var tidakDikenal by rememberSaveable { mutableStateOf<String?>(null) }
@@ -126,18 +129,28 @@ fun ScanScreen(
         }
     }
 
-    fun proses(kode: String) {
+    fun proses(kode: String, dariManual: Boolean = false) {
         val bersih = kode.trim()
-        if (bersih.isEmpty() || tidakDikenal != null || !penyaring.terima(bersih)) return
+        if (bersih.isEmpty() || tidakDikenal != null || !DekoderBarcode.barcodeValid(bersih)) return
+        if (!dariManual && !penyaring.bolehCoba(bersih)) return
         scope.launch {
             when (val h = vm.tambahBarcode(bersih)) {
                 is HasilScan.Ditambahkan -> {
+                    penyaring.catatSukses(bersih)
+                    penstabil.reset()
                     runCatching { nada?.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     hasil = Pesan(R.string.scan_ditambahkan, h.nama, galat = false)
                 }
-                is HasilScan.TidakDikenal -> { tidakDikenal = h.kode }
-                is HasilScan.Ditolak -> { hasil = h.pesan }
+                is HasilScan.TidakDikenal -> {
+                    if (dariManual || penstabil.periksaStabil(bersih)) {
+                        tidakDikenal = h.kode
+                    }
+                }
+                is HasilScan.Ditolak -> {
+                    penstabil.reset()
+                    hasil = h.pesan
+                }
             }
         }
     }
@@ -291,13 +304,13 @@ fun ScanScreen(
                     singleLine = true,
                     label = { Text(stringResource(R.string.scan_manual_label)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { proses(manual); manual = ""; manualBuka = false }),
+                    keyboardActions = KeyboardActions(onDone = { proses(manual, dariManual = true); manual = ""; manualBuka = false }),
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
             confirmButton = {
                 Button(
-                    onClick = { proses(manual); manual = ""; manualBuka = false },
+                    onClick = { proses(manual, dariManual = true); manual = ""; manualBuka = false },
                     enabled = manual.isNotBlank(),
                 ) { Text(stringResource(R.string.scan_cari_produk)) }
             },

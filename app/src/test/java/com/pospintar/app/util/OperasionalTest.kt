@@ -117,4 +117,30 @@ class OperasionalTest {
         assertTrue(teks.contains("* es sedikit"))
         assertFalse(teks.contains("Rp"))
     }
+
+    @Test
+    fun `validasi dan penstabil barcode mencegah false positive`() {
+        assertFalse(DekoderBarcode.barcodeValid(null))
+        assertFalse(DekoderBarcode.barcodeValid(""))
+        assertFalse(DekoderBarcode.barcodeValid("12"))
+        assertFalse(DekoderBarcode.barcodeValid("a\u0001b"))
+        assertTrue(DekoderBarcode.barcodeValid("123"))
+        assertTrue(DekoderBarcode.barcodeValid("8991234567890"))
+
+        var waktu = 1_000L
+        val jam = Jam { waktu }
+        val penstabil = PenstabilScan(jam, ambang = 2, jendelaMs = 1_500L)
+
+        // Bacaan pertama kode asing tidak langsung stabil.
+        assertFalse(penstabil.periksaStabil("999999"))
+        // Bacaan kedua dalam jendela waktu menjadi stabil.
+        waktu += 200L
+        assertTrue(penstabil.periksaStabil("999999"))
+
+        // Bacaan acak/berubah-ubah tidak menjadi stabil.
+        waktu += 2_000L
+        assertFalse(penstabil.periksaStabil("111111"))
+        waktu += 100L
+        assertFalse(penstabil.periksaStabil("222222"))
+    }
 }

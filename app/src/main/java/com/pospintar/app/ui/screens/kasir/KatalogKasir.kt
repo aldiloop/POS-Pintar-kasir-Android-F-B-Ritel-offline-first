@@ -398,6 +398,7 @@ private fun KartuProduk(
                 RupiahFormatter.format(p.hargaJual),
                 style = GayaUang.nominal.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 color = if (habis) skema.onSurfaceVariant else skema.primary,
+                maxLines = 1,
             )
             if (onTambahBesar != null) {
                 Text(
@@ -407,13 +408,17 @@ private fun KartuProduk(
                     modifier = Modifier.clickable(role = Role.Button, onClick = onTambahBesar).padding(vertical = 4.dp),
                 )
             }
-            if (p.lacakStok && !habis) {
-                Text(
-                    stringResource(R.string.beranda_stok, p.stok),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (p.stokMinimum > 0 && p.stok <= p.stokMinimum) skema.error else skema.onSurfaceVariant,
-                )
+            val teksStok = when {
+                habis -> stringResource(R.string.kasir_habis)
+                p.lacakStok -> stringResource(R.string.beranda_stok, p.stok)
+                else -> ""
             }
+            Text(
+                text = teksStok.ifEmpty { " " },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (habis || (p.stokMinimum > 0 && p.stok <= p.stokMinimum)) skema.error else skema.onSurfaceVariant,
+                maxLines = 1,
+            )
         }
     }
 }

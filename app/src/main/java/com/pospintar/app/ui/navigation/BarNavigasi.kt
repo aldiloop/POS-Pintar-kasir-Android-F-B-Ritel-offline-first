@@ -109,14 +109,14 @@ fun BarNavigasiUtama(
             colors = warnaItemBar(),
         )
         NavigationBarItem(
-            selected = false,
+            selected = ruteAktif == Rute.KELOLA,
             onClick = onLainnya,
             icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
             colors = warnaItemBar(),
         )
         NavigationBarItem(
-            selected = false,
+            selected = ruteAktif == Rute.AKUN,
             onClick = onAkun,
             icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
@@ -183,14 +183,14 @@ fun RailNavigasiUtama(
         )
         Spacer(Modifier.weight(1f))
         NavigationRailItem(
-            selected = false,
+            selected = ruteAktif == Rute.KELOLA,
             onClick = onLainnya,
             icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
             colors = warnaItemRail(),
         )
         NavigationRailItem(
-            selected = false,
+            selected = ruteAktif == Rute.AKUN,
             onClick = onAkun,
             icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
