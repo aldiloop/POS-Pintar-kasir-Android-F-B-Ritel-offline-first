@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.crm
 
 import android.content.Context
+import com.pospintar.app.ui.screens.KartuPos
 import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -153,7 +153,7 @@ fun CrmScreen(
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(pelanggan, key = { it.id }) { c ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(c.nama, style = MaterialTheme.typography.titleMedium)
                                             c.telepon?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -186,7 +186,7 @@ fun CrmScreen(
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(promo, key = { it.id }) { p ->
                                     val namaProduk = produk.firstOrNull { it.id == p.productId }?.nama ?: p.productId
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Row(
                                             Modifier.padding(12.dp).fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -217,7 +217,7 @@ fun CrmScreen(
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(voucher, key = { it.id }) { v ->
-                                    Card(modifier = Modifier.fillMaxWidth()) {
+                                    KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(v.kode, style = MaterialTheme.typography.titleMedium)
                                             Text(

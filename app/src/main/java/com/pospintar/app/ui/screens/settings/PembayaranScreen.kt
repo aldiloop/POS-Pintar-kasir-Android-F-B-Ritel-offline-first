@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.settings
 
 import kotlinx.coroutines.launch
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -138,7 +138,7 @@ fun PembayaranScreen(
             Text(stringResource(R.string.pembayaran_penyedia), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (p in PenyediaGateway.entries) {
-                    FilterChip(
+                    ChipPilihan(
                         selected = penyedia == p,
                         onClick = { vm.pilihPenyedia(p) },
                         label = { Text(namaPenyedia(p)) },

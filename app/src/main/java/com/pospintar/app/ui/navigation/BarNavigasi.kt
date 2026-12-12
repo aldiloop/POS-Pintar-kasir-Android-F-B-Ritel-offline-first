@@ -18,12 +18,12 @@ import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Inventory
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Settings
@@ -35,10 +35,16 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import androidx.compose.foundation.layout.Spacer
 import com.pospintar.app.ui.adaptif.AdaptiveSheetOrDialog
 import androidx.compose.material3.Text
@@ -70,39 +76,67 @@ fun BarNavigasiUtama(
     onLainnya: () -> Unit,
     onAkun: () -> Unit,
 ) {
-    NavigationBar {
+    // Stitch: bar putih dengan garis tipis di atas; item aktif memakai pil hijau muda.
+    Column {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    NavigationBar(containerColor = LocalWarnaPos.current.kartu, tonalElevation = 0.dp) {
         NavigationBarItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,
             icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_kasir)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.PRODUK,
             onClick = onProduk,
-            icon = { Icon(Icons.Filled.Inventory, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Inventory2, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_produk)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.HITUNG_HPP,
             onClick = onHpp,
             icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
             label = { Text(stringResource(R.string.hpp_tab_nav)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = false,
             onClick = onLainnya,
-            icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
+            colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = false,
             onClick = onAkun,
             icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
+            colors = warnaItemBar(),
         )
     }
+    }
 }
+
+/** Item aktif: pil hijau muda + ikon gelap (Stitch: tidak pernah oranye). */
+@Composable
+private fun warnaItemBar() = NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+@Composable
+private fun warnaItemRail() = NavigationRailItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 /**
  * NavigationRail kiri untuk lebar ≥ 600 dp (R50-AC2): item dan aksi sama dengan
@@ -117,38 +151,46 @@ fun RailNavigasiUtama(
     onLainnya: () -> Unit,
     onAkun: () -> Unit,
 ) {
-    NavigationRail {
+    Row(Modifier.fillMaxHeight()) {
+    NavigationRail(containerColor = LocalWarnaPos.current.kartu) {
         NavigationRailItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,
             icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_kasir)) },
+            colors = warnaItemRail(),
         )
         NavigationRailItem(
             selected = ruteAktif == Rute.PRODUK,
             onClick = onProduk,
-            icon = { Icon(Icons.Filled.Inventory, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Inventory2, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_produk)) },
+            colors = warnaItemRail(),
         )
         NavigationRailItem(
             selected = ruteAktif == Rute.HITUNG_HPP,
             onClick = onHpp,
             icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
             label = { Text(stringResource(R.string.hpp_tab_nav)) },
+            colors = warnaItemRail(),
         )
         Spacer(Modifier.weight(1f))
         NavigationRailItem(
             selected = false,
             onClick = onLainnya,
-            icon = { Icon(Icons.Filled.MoreHoriz, contentDescription = null) },
+            icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
+            colors = warnaItemRail(),
         )
         NavigationRailItem(
             selected = false,
             onClick = onAkun,
             icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
+            colors = warnaItemRail(),
         )
+    }
+    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

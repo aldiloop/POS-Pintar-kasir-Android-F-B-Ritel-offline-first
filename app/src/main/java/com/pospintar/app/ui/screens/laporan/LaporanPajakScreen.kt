@@ -1,16 +1,16 @@
 package com.pospintar.app.ui.screens.laporan
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.ChipPilihan
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,11 +51,11 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.pajak_tahun, vm.tahun), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                ChipPilihan(
                     selected = jenis == SimulasiPph.JenisWp.ORANG_PRIBADI, onClick = { vm.setJenis(SimulasiPph.JenisWp.ORANG_PRIBADI) },
                     label = { Text(stringResource(R.string.pajak_wp_op)) },
                 )
-                FilterChip(
+                ChipPilihan(
                     selected = jenis == SimulasiPph.JenisWp.BADAN, onClick = { vm.setJenis(SimulasiPph.JenisWp.BADAN) },
                     label = { Text(stringResource(R.string.pajak_wp_badan)) },
                 )
@@ -76,7 +76,7 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
             if (h == null) {
                 CircularProgressIndicator()
             } else {
-                Card(Modifier.fillMaxWidth()) {
+                KartuPos(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         BarisPajak(stringResource(R.string.pajak_omzet_aplikasi), RupiahFormatter.format(h.omzetAplikasi))
                         BarisPajak(stringResource(R.string.pajak_omzet_lain_singkat), RupiahFormatter.format(h.omzetLain))
@@ -100,7 +100,7 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
                     }
                 }
                 // Disclaimer wajib tepat di bawah angka (R49-AC1).
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
+                KartuPos(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), modifier = Modifier.fillMaxWidth()) {
                     Text(
                         stringResource(R.string.pajak_disclaimer),
                         style = MaterialTheme.typography.titleSmall,
