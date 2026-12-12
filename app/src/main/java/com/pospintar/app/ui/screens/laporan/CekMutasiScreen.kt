@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.laporan
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,7 +124,7 @@ fun CekMutasiScreen(
                 }
             }
             items(daftar, key = { it.id }) { order ->
-                Card(modifier = Modifier.fillMaxWidth()) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(order.nomorStruk ?: order.id, style = MaterialTheme.typography.titleMedium)
                         Text(RupiahFormatter.format(order.total), style = MaterialTheme.typography.bodyMedium)
@@ -191,7 +191,7 @@ private fun KartuTinjau(
         AlasanTinjauBayar.PEMBAYARAN_GANDA -> R.string.tinjau_bayar_alasan_ganda
         else -> R.string.tinjau_bayar_alasan_lain
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(order.nomorStruk ?: order.label ?: order.id, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.tinjau_bayar_dibayar, RupiahFormatter.format(diterima)), style = MaterialTheme.typography.bodyMedium)

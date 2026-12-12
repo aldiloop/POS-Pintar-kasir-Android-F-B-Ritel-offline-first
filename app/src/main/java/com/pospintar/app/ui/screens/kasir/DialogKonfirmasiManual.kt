@@ -1,13 +1,13 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.foundation.layout.Arrangement
+import com.pospintar.app.ui.screens.ChipPilihan
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -109,7 +109,7 @@ fun DialogKonfirmasiManual(
                 Text(stringResource(R.string.manual_alasan), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in PaymentUseCase.ALASAN_MANUAL) {
-                        FilterChip(selected = alasan == a, onClick = { alasan = a }, label = { Text(a) })
+                        ChipPilihan(selected = alasan == a, onClick = { alasan = a }, label = { Text(a) })
                     }
                 }
                 if (alasan == "Lainnya") {

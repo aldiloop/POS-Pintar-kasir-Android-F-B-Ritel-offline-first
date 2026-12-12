@@ -1,6 +1,7 @@
 package com.pospintar.app.ui.screens.shift
 
 import kotlinx.coroutines.launch
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.util.PecahanKas
 import com.pospintar.app.printer.CetakRingkasanShift
 import com.pospintar.app.data.repository.RingkasanShift
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -232,7 +232,7 @@ fun ShiftScreen(
                     Text(stringResource(R.string.shift_riwayat), style = MaterialTheme.typography.titleMedium)
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(riwayat, key = { it.id }) { s ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            KartuPos(modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(TanggalFormatter.tanggalJam(s.mulai), style = MaterialTheme.typography.titleMedium)
                                     s.selesai?.let {
@@ -258,7 +258,7 @@ fun ShiftScreen(
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(karyawan, key = { it.id }) { u ->
-                                Card(modifier = Modifier.fillMaxWidth()) {
+                                KartuPos(modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(u.nama, style = MaterialTheme.typography.titleMedium)
                                         Text(namaPeran(u.peran), style = MaterialTheme.typography.bodyMedium)
@@ -589,7 +589,7 @@ private fun BarisNilai(kiri: String, kanan: String, tebal: Boolean = false) {
 @Composable
 private fun KartuHasilTutup(r: RingkasanShift, onCetak: () -> Unit, onBagikan: () -> Unit) {
     val selisih = r.shift.selisih ?: 0L
-    Card(Modifier.fillMaxWidth()) {
+    KartuPos(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.shift_hasil_tutup), style = MaterialTheme.typography.titleMedium)
             BarisNilai(stringResource(R.string.shift_kas_seharusnya), RupiahFormatter.format(r.shift.kasAkhirSistem ?: r.kasSeharusnya))
@@ -619,7 +619,7 @@ private fun PengaturanShift(
     onAturJam: () -> Unit,
     onMatikanJam: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.shift_pengaturan_judul), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
