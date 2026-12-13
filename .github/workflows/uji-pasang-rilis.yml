@@ -5,6 +5,11 @@ name: Uji Pasang Rilis
 
 on:
   workflow_dispatch:
+  # Workflow baru belum bisa dijalankan manual sebelum ada di branch utama: jalan otomatis saat
+  # file ini sendiri diubah di branch fitur (tidak memicu untuk perubahan lain).
+  push:
+    branches: ["fitur/**"]
+    paths: [".github/workflows/uji-pasang-rilis.yml"]
 
 permissions:
   contents: read
