@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -147,118 +148,91 @@ fun LoginScreen(
     val kartuPutih = warnaKartuLogin(temaGelap)
 
     Scaffold(containerColor = if (temaGelap) MaterialTheme.colorScheme.background else AbuLatarLogin) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
-                modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Surface(
-                    modifier = Modifier.size(64.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    shadowElevation = 2.dp,
+        // Satu layar tanpa gulir di HP 360×640: logo kecil satu baris, pilihan pengguna satu baris
+        // geser, keypad mengisi sisa tinggi, tombol Masuk selalu terlihat.
+        LayarPin(
+            modifier = Modifier.padding(padding),
+            atas = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.PointOfSale,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                }
-                Text(
-                    stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    stringResource(R.string.login_subjudul),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            if (s.pengguna.isEmpty()) {
-                Text(stringResource(R.string.login_tidak_ada_pengguna), style = MaterialTheme.typography.bodyLarge)
-            } else {
-                KartuPos(
-                    colors = CardDefaults.cardColors(containerColor = kartuPutih),
-                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.login_pilih_pengguna), style = MaterialTheme.typography.titleMedium)
-                        PilihPengguna(s.pengguna, s.terpilih, vm::pilih)
-                    }
-                }
-            }
-            s.terpilih?.let { u ->
-                val judulPin = when (s.tahap) {
-                    TahapLogin.PIN -> stringResource(R.string.login_pin_untuk_pengguna, u.nama, namaPeran(u.peran))
-                    TahapLogin.BUAT_PIN -> stringResource(R.string.login_buat_pin_owner)
-                    TahapLogin.ULANGI_PIN -> stringResource(R.string.login_ulangi_pin)
-                }
-                val petunjukPin = stringResource(
-                    if (s.tahap == TahapLogin.BUAT_PIN) R.string.pin_aturan_baru else R.string.login_pin_digit
-                )
-                KartuPos(
-                    colors = CardDefaults.cardColors(containerColor = kartuPutih),
-                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-                ) {
-                    Column(
-                        Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Surface(
+                        modifier = Modifier.size(36.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary,
                     ) {
-                        Text(
-                            judulPin,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        Text(
-                            petunjukPin,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        IndikatorPin(s.panjangPin)
-                        TeksPesan(s.pesan)
-                        PapanPin(
-                            onAngka = vm::tekan,
-                            onHapus = vm::hapus,
-                            onBersihkan = vm::bersihkan,
-                            aktif = !s.terkunci && !s.sedangProses,
-                            gayaLogin = true,
-                        )
-                        Button(
-                            onClick = vm::ok,
-                            enabled = !s.terkunci && !s.sedangProses && s.panjangPin >= 4,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (s.tahap == TahapLogin.PIN) R.string.masuk else R.string.lanjut
-                                )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.PointOfSale,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                     }
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
+                    )
                 }
-            }
-            TombolTeks(R.string.login_lupa_pin_owner, onLupaPin)
-        }
+                if (s.pengguna.isEmpty()) {
+                    Text(stringResource(R.string.login_tidak_ada_pengguna), style = MaterialTheme.typography.bodyLarge)
+                } else {
+                    PilihPenggunaRingkas(s.pengguna, s.terpilih, vm::pilih)
+                }
+                val u = s.terpilih
+                if (u == null) {
+                    Text(stringResource(R.string.login_pilih_pengguna), style = MaterialTheme.typography.titleMedium)
+                    IndikatorPin(0)
+                } else {
+                    val judulPin = when (s.tahap) {
+                        TahapLogin.PIN -> stringResource(R.string.login_pin_untuk_pengguna, u.nama, namaPeran(u.peran))
+                        TahapLogin.BUAT_PIN -> stringResource(R.string.login_buat_pin_owner)
+                        TahapLogin.ULANGI_PIN -> stringResource(R.string.login_ulangi_pin)
+                    }
+                    Text(
+                        judulPin,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                    )
+                    Text(
+                        stringResource(if (s.tahap == TahapLogin.BUAT_PIN) R.string.pin_aturan_baru else R.string.login_pin_digit),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    IndikatorPin(s.panjangPin)
+                    TeksPesan(s.pesan)
+                }
+            },
+            papan = { tinggi ->
+                // Keypad selalu tampil (tata letak tidak melompat); aktif setelah pengguna dipilih.
+                PapanPin(
+                    onAngka = vm::tekan,
+                    onHapus = vm::hapus,
+                    onBersihkan = vm::bersihkan,
+                    aktif = s.terpilih != null && !s.terkunci && !s.sedangProses,
+                    gayaLogin = true,
+                    tinggiTombol = tinggi,
+                )
+            },
+            bawah = {
+                Button(
+                    onClick = vm::ok,
+                    enabled = s.terpilih != null && !s.terkunci && !s.sedangProses && s.panjangPin >= 4,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(if (s.tahap == TahapLogin.PIN) R.string.masuk else R.string.lanjut))
+                }
+                TombolTeks(R.string.login_lupa_pin_owner, onLupaPin)
+            },
+        )
     }
 }
 
@@ -281,57 +255,53 @@ fun KunciSesiOverlay(
         Modifier.fillMaxSize(),
         color = if (temaGelap) MaterialTheme.colorScheme.background else AbuLatarLogin,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            KartuPos(
-                colors = CardDefaults.cardColors(containerColor = kartuPutih),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+        LayarPin(
+            modifier = Modifier.systemBarsPadding(),
+            atas = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
                         Icons.Filled.Lock,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                     Text(
                         stringResource(R.string.sesi_terkunci_judul),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Text(
-                        stringResource(R.string.sesi_terkunci_pesan, namaPengguna),
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                    IndikatorPin(s.panjangPin)
-                    TeksPesan(s.pesan)
-                    PapanPin(
-                        onAngka = vm::tekan,
-                        onHapus = vm::hapus,
-                        onBersihkan = vm::bersihkan,
-                        aktif = !s.sedangProses,
-                    )
-                    Button(
-                        onClick = vm::ok,
-                        enabled = !s.sedangProses && s.panjangPin >= 4,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) { Text(stringResource(R.string.buka)) }
                 }
-            }
-            TombolTeks(R.string.ganti_pengguna, vm::gantiPengguna)
-        }
+                Text(
+                    stringResource(R.string.sesi_terkunci_pesan, namaPengguna),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+                IndikatorPin(s.panjangPin)
+                TeksPesan(s.pesan)
+            },
+            papan = { tinggi ->
+                PapanPin(
+                    onAngka = vm::tekan,
+                    onHapus = vm::hapus,
+                    onBersihkan = vm::bersihkan,
+                    aktif = !s.sedangProses,
+                    tinggiTombol = tinggi,
+                )
+            },
+            bawah = {
+                Button(
+                    onClick = vm::ok,
+                    enabled = !s.sedangProses && s.panjangPin >= 4,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.buka)) }
+                TombolTeks(R.string.ganti_pengguna, vm::gantiPengguna)
+            },
+        )
     }
 }
 
@@ -356,17 +326,24 @@ fun DialogPin(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            pesanAtas?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            pesanAtas?.let { Text(it, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
             isiTambahan()
             IndikatorPin(panjangPin)
             TeksPesan(pesan)
-            PapanPin(onAngka, onHapus, onBersihkan = null, aktif = !sedangProses)
-            Button(
-                onClick = onOk,
-                enabled = !sedangProses && panjangPin >= 4,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) { Text(stringResource(R.string.ok)) }
-            TextButton(onClick = onBatal, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.batal)) }
+            // Keypad dikecilkan sesuai tinggi layar agar dialog muat tanpa digeser di HP kecil.
+            PapanPin(onAngka, onHapus, onBersihkan = null, aktif = !sedangProses, tinggiTombol = tinggiTombolPinDialog())
+            // Batal + OK satu baris: hemat satu baris tinggi dibanding ditumpuk.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onBatal,
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) { Text(stringResource(R.string.batal)) }
+                Button(
+                    onClick = onOk,
+                    enabled = !sedangProses && panjangPin >= 4,
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                ) { Text(stringResource(R.string.ok)) }
+            }
         }
     }
 }

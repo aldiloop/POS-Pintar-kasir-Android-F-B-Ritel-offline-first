@@ -74,6 +74,24 @@ fun KerangkaLayar(judul: String, onKembali: () -> Unit, isi: @Composable () -> U
     }
 }
 
+/** Kerangka dengan top app bar tanpa gulir: isi mengisi sisa tinggi (layar PIN satu layar). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KerangkaLayarPenuh(judul: String, onKembali: () -> Unit, isi: @Composable (Modifier) -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(judul) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+    ) { padding -> isi(Modifier.padding(padding)) }
+}
+
 /** Ganti PIN sendiri (T5.8): PIN lama → PIN baru → ulangi. */
 @Composable
 fun GantiPinScreen(
@@ -81,8 +99,8 @@ fun GantiPinScreen(
     vm: GantiPinViewModel = viewModel(factory = GantiPinViewModel.Factory),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
-    KerangkaLayar(stringResource(R.string.ganti_pin_judul), onSelesai) {
-        if (s.tahap == TahapGantiPin.SELESAI) {
+    if (s.tahap == TahapGantiPin.SELESAI) {
+        KerangkaLayar(stringResource(R.string.ganti_pin_judul), onSelesai) {
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TeksPesan(s.pesan)
@@ -91,10 +109,13 @@ fun GantiPinScreen(
                     }
                 }
             }
-            return@KerangkaLayar
         }
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        return
+    }
+    KerangkaLayarPenuh(stringResource(R.string.ganti_pin_judul), onSelesai) { m ->
+        LayarPin(
+            modifier = m,
+            atas = {
                 Text(
                     stringResource(
                         when (s.tahap) {
@@ -106,18 +127,20 @@ fun GantiPinScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
                 if (s.tahap != TahapGantiPin.LAMA) {
-                    Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IndikatorPin(s.panjangPin)
                 TeksPesan(s.pesan)
-                PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
+            },
+            papan = { t -> PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses, tinggiTombol = t) },
+            bawah = {
                 Button(
                     onClick = vm::ok,
                     enabled = !s.sedangProses && s.panjangPin >= 4,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text(stringResource(R.string.lanjut)) }
-            }
-        }
+            },
+        )
     }
 }
 
@@ -131,14 +154,38 @@ fun LupaPinScreen(
     LayarAman()
     LaunchedEffect(s.tahap) { if (s.tahap == TahapLupaPin.SELESAI) onSelesai() }
 
-    KerangkaLayar(stringResource(R.string.lupa_pin_judul), onSelesai) {
+    val tahapPin = s.tahap == TahapLupaPin.PIN_BARU || s.tahap == TahapLupaPin.ULANGI_PIN || s.tahap == TahapLupaPin.KONFIRMASI
+    if (tahapPin) {
+        KerangkaLayarPenuh(stringResource(R.string.lupa_pin_judul), onSelesai) { m ->
+            LayarPin(
+                modifier = m,
+                atas = {
+                    Text(
+                        stringResource(if (s.tahap == TahapLupaPin.PIN_BARU) R.string.ganti_pin_baru else R.string.ganti_pin_ulangi),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IndikatorPin(s.panjangPin)
+                    TeksPesan(s.pesan)
+                },
+                papan = { t -> PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses, tinggiTombol = t) },
+                bawah = {
+                    Button(
+                        onClick = vm::okPin,
+                        enabled = !s.sedangProses && s.panjangPin >= 4,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.lanjut)) }
+                },
+            )
+        }
+    } else KerangkaLayar(stringResource(R.string.lupa_pin_judul), onSelesai) {
         Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 when (s.tahap) {
                     TahapLupaPin.PILIH_OWNER, TahapLupaPin.KODE -> {
                         Text(stringResource(R.string.lupa_pin_pilih_owner), style = MaterialTheme.typography.titleLarge)
                         if (s.owner.isEmpty()) Text(stringResource(R.string.login_tidak_ada_pengguna))
-                        PilihPengguna(s.owner, s.terpilih, vm::pilih)
+                        PilihPenggunaRingkas(s.owner, s.terpilih, vm::pilih)
                         Text(stringResource(R.string.lupa_pin_hanya_owner), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (s.terpilih != null) {
                             OutlinedTextField(
@@ -278,7 +325,7 @@ fun DialogPersetujuanManager(
             if (s.penyetuju.isEmpty()) {
                 Text(stringResource(R.string.persetujuan_tidak_ada), style = MaterialTheme.typography.bodyMedium)
             } else {
-                PilihPengguna(s.penyetuju, s.terpilih, vm::pilih)
+                PilihPenggunaRingkas(s.penyetuju, s.terpilih, vm::pilih)
             }
         },
     )
