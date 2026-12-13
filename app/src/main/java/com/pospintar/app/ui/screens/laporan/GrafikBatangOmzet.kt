@@ -126,6 +126,13 @@ fun GrafikBatangOmzet(
             }
 
             val slot = lebarPlot / titik.size
+            // Label berdempetan di layar sempit ("Kam 10Jum 11"): pakai bagian terakhir saja ("10").
+            val jarakLabel = 4.dp.toPx()
+            val langkahLabel = titik.indexOfFirst { it.tampilLabel }.let { awal ->
+                titik.withIndex().firstOrNull { it.index > awal && it.value.tampilLabel }?.index?.minus(awal) ?: 1
+            }.coerceAtLeast(1)
+            val labelPendek = titik.filter { it.tampilLabel }
+                .any { pengukur.measure(it.label, gayaLabel).size.width + jarakLabel > slot * langkahLabel }
             val lebarBatang = (slot * 0.6f).coerceIn(minOf(20.dp.toPx(), slot * 0.8f), 32.dp.toPx())
             val radius = minOf(6.dp.toPx(), lebarBatang / 2f)
             titik.forEachIndexed { i, t ->
@@ -153,7 +160,8 @@ fun GrafikBatangOmzet(
                     drawPath(jalur, warna)
                 }
                 if (t.tampilLabel) {
-                    val ukur = pengukur.measure(t.label, gayaLabel)
+                    val teks = if (labelPendek) t.label.substringAfterLast(' ') else t.label
+                    val ukur = pengukur.measure(teks, gayaLabel)
                     val lx = (tengah - ukur.size.width / 2f).coerceIn(kiri, (size.width - ukur.size.width).coerceAtLeast(kiri))
                     drawText(ukur, topLeft = Offset(lx, size.height - bawah + 4.dp.toPx()))
                 }
