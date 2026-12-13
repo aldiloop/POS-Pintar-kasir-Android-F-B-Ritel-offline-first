@@ -55,6 +55,8 @@ import com.pospintar.app.data.dao.UserDao
  * - v11: `customers.persetujuanPada`, `customers.dianonimkanPada` (UU PDP, R49).
  * - v12: `orders.perluTinjauBayar/alasanTinjauBayar`, `payments.dikembalikanPada/dikembalikanOleh`
  *   (tinjauan pembayaran QRIS: H-03, M-08).
+ * - v13: `orders.statusVerifikasi/dikonfirmasiPada/dikonfirmasiOleh/fotoBuktiPath/direkonsiliasiPada`
+ *   (konfirmasi QRIS statis sederhana + foto bukti opsional). Data lama di-backfill dari payments.
  */
 @Database(
     entities = [
@@ -94,7 +96,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tokoDao(): TokoDao
 
     companion object {
-        const val VERSI = 12
+        const val VERSI = 13
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -305,10 +307,55 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Konfirmasi QRIS sederhana (v13). Semua kolom baru NULLABLE (data lama tetap valid), lalu
+         * diisi dari data yang sudah ada:
+         * - dikonfirmasiPada/Oleh = Payment manual (MANUAL/DEMO, SUCCESS) pertama Order itu;
+         * - perluCekMutasi = 1 → PENDING_VERIFICATION;
+         * - sudah dicek "Sudah dicek di mutasi" → VERIFIED_MANUAL (+ direkonsiliasiPada);
+         *   "Tidak ditemukan" → tetap PENDING_VERIFICATION dengan direkonsiliasiPada (sudah ditinjau);
+         * - ada Payment QRIS GATEWAY SUCCESS → VERIFIED_AUTO.
+         * Kolom/status lama (perluCekMutasi, verifikasi, hasilCekMutasi) tidak diubah.
+         */
+        val MIGRASI_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `statusVerifikasi` TEXT")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `dikonfirmasiPada` INTEGER")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `dikonfirmasiOleh` TEXT")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `fotoBuktiPath` TEXT")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `direkonsiliasiPada` INTEGER")
+                val manual = "p.orderId = orders.id AND p.status = 'SUCCESS' AND p.verifikasi IN ('MANUAL', 'DEMO') AND p.deletedAt IS NULL"
+                db.execSQL(
+                    "UPDATE `orders` SET " +
+                        "`dikonfirmasiPada` = (SELECT MIN(p.createdAt) FROM payments p WHERE $manual), " +
+                        "`dikonfirmasiOleh` = (SELECT p.dibuatOleh FROM payments p WHERE $manual ORDER BY p.createdAt LIMIT 1) " +
+                        "WHERE EXISTS (SELECT 1 FROM payments p WHERE $manual)"
+                )
+                db.execSQL("UPDATE `orders` SET `statusVerifikasi` = 'PENDING_VERIFICATION' WHERE `perluCekMutasi` = 1")
+                db.execSQL(
+                    "UPDATE `orders` SET `statusVerifikasi` = 'VERIFIED_MANUAL', " +
+                        "`direkonsiliasiPada` = (SELECT MAX(p.dicekMutasiPada) FROM payments p WHERE $manual) " +
+                        "WHERE `statusVerifikasi` IS NULL AND EXISTS (SELECT 1 FROM payments p WHERE $manual " +
+                        "AND p.hasilCekMutasi = 'SUDAH_DICEK')"
+                )
+                db.execSQL(
+                    "UPDATE `orders` SET `statusVerifikasi` = 'PENDING_VERIFICATION', " +
+                        "`direkonsiliasiPada` = (SELECT MAX(p.dicekMutasiPada) FROM payments p WHERE $manual) " +
+                        "WHERE `statusVerifikasi` IS NULL AND EXISTS (SELECT 1 FROM payments p WHERE $manual " +
+                        "AND p.hasilCekMutasi = 'TIDAK_DITEMUKAN')"
+                )
+                db.execSQL(
+                    "UPDATE `orders` SET `statusVerifikasi` = 'VERIFIED_AUTO' WHERE `statusVerifikasi` IS NULL AND EXISTS " +
+                        "(SELECT 1 FROM payments p WHERE p.orderId = orders.id AND p.status = 'SUCCESS' " +
+                        "AND p.verifikasi = 'GATEWAY' AND p.metode = 'QRIS' AND p.deletedAt IS NULL)"
+                )
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
         val MIGRASI = arrayOf(
             MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8, MIGRASI_8_9,
-            MIGRASI_9_10, MIGRASI_10_11, MIGRASI_11_12,
+            MIGRASI_9_10, MIGRASI_10_11, MIGRASI_11_12, MIGRASI_12_13,
         )
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */

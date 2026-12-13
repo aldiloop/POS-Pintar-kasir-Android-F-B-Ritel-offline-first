@@ -99,20 +99,7 @@ fun DialogKonfirmasiManual(
                 Text(RupiahFormatter.format(jumlah), style = MaterialTheme.typography.headlineSmall)
             }
         }
-        if (metode == MetodeBayar.QRIS) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-            ) {
-                Text(
-                    stringResource(R.string.cek_mutasi_label),
-                    modifier = Modifier.padding(14.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
+        // QRIS statis tidak lagi memakai form ini (lihat PanelKonfirmasiQris); form ini untuk kartu/e-wallet.
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),

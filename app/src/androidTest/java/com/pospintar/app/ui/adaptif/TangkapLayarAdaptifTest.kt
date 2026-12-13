@@ -136,6 +136,11 @@ class TangkapLayarAdaptifTest {
                 )
             })
             tangkap(Layar("pembayaran_$akhiran", w, h) { PembayaranScreen(onKembali = {}) })
+            // Bagian 1: panel konfirmasi QRIS (nominal kecil = satu tap, besar = checklist), Cek Mutasi, pengaturan.
+            tangkap(Layar("qris_kecil_$akhiran", w, h) { ContohPanelQris(24_000) })
+            tangkap(Layar("qris_besar_$akhiran", w, h) { ContohPanelQris(185_000) })
+            tangkap(Layar("cekmutasi_$akhiran", w, h) { com.pospintar.app.ui.screens.laporan.CekMutasiScreen(onKembali = {}) })
+            tangkap(Layar("pengaturan_qris_$akhiran", w, h) { com.pospintar.app.ui.screens.settings.PengaturanQrisScreen(onKembali = {}) })
             // Dialog/sheet: jendela terpisah; semua root ditangkap.
             tangkap(Layar("itemcepat_$akhiran", w, h) { DialogItemCepat(onSimpan = { _, _, _ -> }, onBatal = {}) })
             tangkap(Layar("pin_$akhiran", w, h) {
@@ -144,6 +149,17 @@ class TangkapLayarAdaptifTest {
                     onAngka = {}, onHapus = {}, onOk = {}, onBatal = {},
                 )
             })
+        }
+    }
+
+    @Composable
+    private fun ContohPanelQris(jumlah: Long) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            com.pospintar.app.ui.screens.kasir.PanelKonfirmasiQris(
+                jumlah = jumlah, namaMerchant = "TOKO UJI", perluChecklist = jumlah > 50_000, butuhPin = false,
+                batasManual = 500_000, sibuk = false, foto = null, adaFoto = false, ocr = null,
+                onSudahCek = { _, _ -> }, onVerifikasiNanti = {}, onFoto = {}, onHapusFoto = {},
+            )
         }
     }
 
@@ -223,6 +239,16 @@ class TangkapLayarAdaptifTest {
             orderId?.let { id ->
                 (repo.kasir.checkout.bayarTunai(id, owner.id, 1_000_000, izinkanStokMinus = true) as? HasilCheckout.Berhasil)?.let { nomor = it.nomorStruk }
             }
+        }
+        // Bagian 1: satu transaksi QRIS "Verifikasi nanti" agar Cek Mutasi berisi.
+        produk.take(1).forEach { p -> repo.kasir.keranjang.tambahProduk(outletId, owner.id, p.id, izinkanStokMinus = true) }
+        db.orderDao().keranjangAktif(outletId, owner.id)?.let { o ->
+            repo.payment.konfirmasiQrisStatis(
+                o.id, owner.id, o.total,
+                com.pospintar.app.data.repository.KonfirmasiQris(com.pospintar.app.data.repository.CaraKonfirmasiQris.VERIFIKASI_NANTI),
+                penyetujuId = null, gatewayTersedia = false, batasManual = 100_000_000, ambangChecklist = 50_000,
+                izinkanStokMinus = true,
+            )
         }
         produk.take(3).forEach { p -> repo.kasir.keranjang.tambahProduk(outletId, owner.id, p.id, izinkanStokMinus = true) }
         PRODUK_DIKLIK = produk.first().nama

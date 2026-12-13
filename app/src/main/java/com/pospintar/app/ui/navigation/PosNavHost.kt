@@ -393,6 +393,7 @@ fun PosNavHost(
                 onGantiPin = { navController.navigate(Rute.GANTI_PIN.path) },
                 onSinkronisasi = { navController.navigate(Rute.SINKRONISASI.path) },
                 onPembayaran = { navController.navigate(Rute.PEMBAYARAN.path) },
+                onKonfirmasiQris = { navController.navigate(Rute.PENGATURAN_QRIS.path) },
                 onBantuan = { navController.navigate(Rute.BANTUAN.path) },
                 onPrinter = { navController.navigate(Rute.PRINTER.path) },
                 onResetDemoSelesai = { keAwal(Rute.KEAMANAN) },
@@ -401,6 +402,9 @@ fun PosNavHost(
         }
         composableTerjaga(Rute.PEMBAYARAN, sesi, { keAwal(Rute.LOGIN) }) {
             PembayaranScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.PENGATURAN_QRIS, sesi, { keAwal(Rute.LOGIN) }) {
+            com.pospintar.app.ui.screens.settings.PengaturanQrisScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.SINKRONISASI, sesi, { keAwal(Rute.LOGIN) }) {
             SinkronisasiScreen(

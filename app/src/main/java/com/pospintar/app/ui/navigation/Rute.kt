@@ -56,10 +56,12 @@ enum class Rute(
     MEJA_KELOLA("pengaturan/meja", Permission.KELOLA_MEJA),
     // --- Pembayaran (T13–T13A) ---
     PEMBAYARAN("pengaturan/pembayaran", Permission.PENGATURAN_PEMBAYARAN),
+    /** Ambang checklist QRIS, retensi foto bukti, fitur lanjutan (OCR/notifikasi). Owner. */
+    PENGATURAN_QRIS("pengaturan/konfirmasi-qris", Permission.PENGATURAN_PEMBAYARAN),
     /** Tampilkan QRIS dinamis untuk satu Order. Argumen: orderId (path). */
     QRIS("kasir/qris/{orderId}", Permission.TRANSAKSI),
     /** Daftar transaksi yang perlu dicek mutasi (R39-AC11). */
-    CEK_MUTASI("laporan/cek-mutasi", Permission.TANDAI_CEK_MUTASI),
+    CEK_MUTASI("laporan/cek-mutasi", Permission.REKONSILIASI_QRIS),
     // --- Inventori (T14–T15) ---
     /** Daftar produk + kategori + stok menipis (T14). */
     PRODUK("produk", Permission.KELOLA_INVENTORI),

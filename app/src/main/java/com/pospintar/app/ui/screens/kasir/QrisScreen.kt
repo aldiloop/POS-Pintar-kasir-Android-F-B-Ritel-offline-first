@@ -75,8 +75,17 @@ fun QrisScreen(
     val s by vm.state.collectAsStateWithLifecycle()
     val batasManual by vm.batasManual.collectAsStateWithLifecycle()
     val totalManual by vm.totalManual.collectAsStateWithLifecycle()
-    var tampilManual by remember { mutableStateOf(false) }
+    val ambang by vm.ambangChecklist.collectAsStateWithLifecycle()
+    var tampilKamera by remember { mutableStateOf(false) }
     var sekarang by remember { mutableStateOf(System.currentTimeMillis()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Izin kamera hanya diminta saat kasir menekan "Foto bukti" (foto tetap opsional).
+    val izinKamera = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { ok -> if (ok) tampilKamera = true else vm.izinKameraDitolak() }
+    val fotoGambar by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, s.fotoBukti) {
+        value = s.fotoBukti?.let { vm.muatFoto(it) }
+    }
 
     LaunchedEffect(s.lunasOrderId) {
         s.lunasOrderId?.let {
@@ -118,7 +127,8 @@ fun QrisScreen(
             Text(RupiahFormatter.format(total), style = GayaUang.totalBesar, color = MaterialTheme.colorScheme.primary)
             if (s.sumber == SumberQris.STATIS) {
                 // R48-AC2: pengingat wajib untuk QRIS statis→dinamis tanpa verifikasi gateway.
-                KartuInfo(stringResource(R.string.qris_banner_offline), galat = true)
+                // Teks ramah kasir dengan aksi jelas (pengganti banner merah "cek mutasi").
+                KartuInfo(stringResource(R.string.qris_banner_offline), galat = false)
             }
             namaOutlet?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             s.qrBitmap?.let { bitmap ->
@@ -151,29 +161,49 @@ fun QrisScreen(
             }
             when (s.status) {
                 StatusGateway.PENDING -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
+                    if (s.sumber != SumberQris.STATIS) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Text(stringResource(R.string.qris_menunggu), style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                     // A2: hanya QR statis / Mode Demo yang tampil; gagal buat QR tidak membuka manual.
                     if (s.bolehKonfirmasiManual) {
-                        Button(
-                            onClick = { tampilManual = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        ) {
-                            Text(
-                                if (s.sumber == SumberQris.STATIS) stringResource(R.string.qris_lunas_cek, RupiahFormatter.format(total))
-                                else stringResource(R.string.checkout_konfirmasi_manual, RupiahFormatter.format(total)),
-                            )
-                        }
+                        PanelKonfirmasiQris(
+                            jumlah = total,
+                            namaMerchant = s.namaMerchant ?: namaOutlet,
+                            perluChecklist = com.pospintar.app.payment.AturanKonfirmasiQris.perluChecklist(total, ambang),
+                            butuhPin = totalManual + total > batasManual,
+                            batasManual = batasManual,
+                            sibuk = s.sibuk,
+                            foto = fotoGambar,
+                            adaFoto = s.fotoBukti != null,
+                            ocr = s.ocr,
+                            onSudahCek = { lengkap, penyetujuId ->
+                                vm.konfirmasiQris(com.pospintar.app.data.repository.CaraKonfirmasiQris.SUDAH_CEK, lengkap, penyetujuId)
+                            },
+                            onVerifikasiNanti = { penyetujuId ->
+                                vm.konfirmasiQris(com.pospintar.app.data.repository.CaraKonfirmasiQris.VERIFIKASI_NANTI, false, penyetujuId)
+                            },
+                            onFoto = {
+                                val sudah = androidx.core.content.ContextCompat.checkSelfPermission(
+                                    context, android.Manifest.permission.CAMERA,
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (sudah) tampilKamera = true else izinKamera.launch(android.Manifest.permission.CAMERA)
+                            },
+                            onHapusFoto = vm::hapusFoto,
+                        )
                     }
-                    OutlinedButton(
-                        onClick = vm::batalkan,
-                        enabled = s.paymentId != null,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.qris_batalkan)) }
+                    // Batalkan hanya untuk QR gateway/demo yang punya tagihan di gateway.
+                    if (s.sumber != SumberQris.STATIS) {
+                        OutlinedButton(
+                            onClick = vm::batalkan,
+                            enabled = s.paymentId != null,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.qris_batalkan)) }
+                    }
                 }
                 StatusGateway.SUCCESS -> {
                     Text(stringResource(R.string.qris_lunas), style = MaterialTheme.typography.titleMedium)
@@ -195,17 +225,13 @@ fun QrisScreen(
         }
     }
 
-    if (tampilManual && s.bolehKonfirmasiManual) {
-        DialogKonfirmasiManual(
-            metode = MetodeBayar.QRIS,
-            jumlah = s.jumlah.takeIf { it > 0 } ?: order?.total ?: 0L,
-            batasManual = batasManual,
-            totalManualSudahAda = totalManual,
-            onKonfirmasi = { input, label, penyetujuId ->
-                tampilManual = false
-                vm.konfirmasiManual(input, penyetujuId, label)
+    if (tampilKamera) {
+        KameraBukti(
+            onFoto = { gambar, rotasi ->
+                tampilKamera = false
+                vm.simpanFoto(gambar, rotasi)
             },
-            onBatal = { tampilManual = false },
+            onBatal = { tampilKamera = false },
         )
     }
 }

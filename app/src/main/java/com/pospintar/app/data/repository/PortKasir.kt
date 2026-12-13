@@ -203,6 +203,9 @@ object PayloadSync {
             .num("pembulatan", o.pembulatan)
             .bool("perluCekMutasi", o.perluCekMutasi).num("dibayarPada", o.dibayarPada)
             .bool("perluTinjauBayar", o.perluTinjauBayar).str("alasanTinjauBayar", o.alasanTinjauBayar)
+            // v13: jejak konfirmasi pembayaran. fotoBuktiPath sengaja TIDAK dikirim (berkas lokal, privasi).
+            .str("statusVerifikasi", o.statusVerifikasi?.name).num("dikonfirmasiPada", o.dikonfirmasiPada)
+            .str("dikonfirmasiOleh", o.dikonfirmasiOleh).num("direkonsiliasiPada", o.direkonsiliasiPada)
             .str("alasanVoid", o.alasanVoid).num("updatedAt", o.updatedAt).selesai(),
         t,
     )

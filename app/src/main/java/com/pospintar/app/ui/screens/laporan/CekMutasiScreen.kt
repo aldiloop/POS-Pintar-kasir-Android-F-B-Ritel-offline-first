@@ -50,6 +50,17 @@ import com.pospintar.app.data.Order
 import com.pospintar.app.data.repository.AlasanTinjauBayar
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.CekMutasiViewModel
+import com.pospintar.app.ui.viewmodel.ItemCekMutasi
+import com.pospintar.app.data.MetodeBayar
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 
@@ -70,10 +81,12 @@ fun CekMutasiScreen(
     onKembali: () -> Unit,
     vm: CekMutasiViewModel = viewModel(factory = CekMutasiViewModel.Factory),
 ) {
-    val daftar by vm.daftar.collectAsStateWithLifecycle()
+    val kelompok by vm.kelompok.collectAsStateWithLifecycle()
     val perluTinjau by vm.perluTinjau.collectAsStateWithLifecycle()
     val sibuk by vm.sibuk.collectAsStateWithLifecycle()
+    val terpilih by vm.terpilih.collectAsStateWithLifecycle()
     var konfirmasi by remember { mutableStateOf<AksiTinjau?>(null) }
+    var konfirmasiTidakAda by remember { mutableStateOf(false) }
     val pesan by vm.pesan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
@@ -99,8 +112,30 @@ fun CekMutasiScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            // Konfirmasi banyak sekaligus (bulk confirm) untuk transaksi yang dipilih.
+            if (terpilih.isNotEmpty()) {
+                Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { konfirmasiTidakAda = true },
+                            enabled = !sibuk,
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        ) { Text(stringResource(R.string.cek_mutasi_tidak_ditemukan)) }
+                        Button(
+                            onClick = { vm.tandaiTerpilih(HasilCekMutasi.SUDAH_DICEK) },
+                            enabled = !sibuk,
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        ) { Text(stringResource(R.string.cek_mutasi_cocok_n, terpilih.size)) }
+                    }
+                }
+            }
+        },
     ) { padding ->
-        if (daftar.isEmpty() && perluTinjau.isEmpty()) {
+        if (kelompok.isEmpty() && perluTinjau.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center,
@@ -152,61 +187,68 @@ fun CekMutasiScreen(
                     )
                 }
             }
-            if (daftar.isNotEmpty() && perluTinjau.isNotEmpty()) {
+            if (kelompok.isNotEmpty()) {
                 item(key = "judul-mutasi") {
                     JudulBagianMutasi(stringResource(R.string.cek_mutasi_judul))
                 }
+                item(key = "petunjuk-mutasi") {
+                    Text(
+                        stringResource(R.string.cek_mutasi_petunjuk),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            items(daftar, key = { it.id }) { order ->
-                KartuPos(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                order.nomorStruk ?: order.id,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                RupiahFormatter.format(order.total),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        order.dibayarPada?.let {
-                            Text(
-                                TanggalFormatter.tanggalJam(it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
-                            Text(
-                                stringResource(R.string.cek_mutasi_label),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                        if (vm.bolehMenandai) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { vm.tandai(order.id, HasilCekMutasi.SUDAH_DICEK) },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                ) {
-                                    Text(stringResource(R.string.cek_mutasi_sudah_dicek))
-                                }
-                                OutlinedButton(
-                                    onClick = { vm.tandai(order.id, HasilCekMutasi.TIDAK_DITEMUKAN) },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                ) {
-                                    Text(stringResource(R.string.cek_mutasi_tidak_ditemukan))
-                                }
+            for (k in kelompok) {
+                item(key = "shift-" + (k.shiftId ?: "tanpa")) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (k.shift != null) {
+                                stringResource(
+                                    R.string.cek_mutasi_shift, k.namaKasir ?: "-", TanggalFormatter.tanggalJam(k.shift.mulai),
+                                )
+                            } else {
+                                stringResource(R.string.cek_mutasi_tanpa_shift)
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (k.item.any { vm.bolehTandai(it) }) {
+                            TextButton(onClick = { vm.pilihSemua(k.item) }, enabled = !sibuk) {
+                                Text(stringResource(R.string.cek_mutasi_pilih_semua))
                             }
                         }
                     }
                 }
+                items(k.item, key = { it.order.id }) { item ->
+                    KartuCekMutasi(
+                        item = item,
+                        boleh = vm.bolehTandai(item),
+                        dipilih = item.order.id in terpilih,
+                        sibuk = sibuk,
+                        muatFoto = vm::muatFoto,
+                        onPilih = { vm.pilih(item.order.id, it) },
+                    )
+                }
             }
         }
+    }
+
+    if (konfirmasiTidakAda) {
+        AlertDialog(
+            onDismissRequest = { konfirmasiTidakAda = false },
+            title = { Text(stringResource(R.string.cek_mutasi_tidak_ditemukan)) },
+            text = { Text(stringResource(R.string.cek_mutasi_tidak_ditemukan_konfirmasi, terpilih.size)) },
+            confirmButton = {
+                Button(onClick = {
+                    konfirmasiTidakAda = false
+                    vm.tandaiTerpilih(HasilCekMutasi.TIDAK_DITEMUKAN)
+                }) { Text(stringResource(R.string.cek_mutasi_ya_konfirmasi)) }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { konfirmasiTidakAda = false }) { Text(stringResource(R.string.batal)) }
+            },
+        )
     }
 
     konfirmasi?.let { k ->
@@ -294,6 +336,64 @@ private fun KartuTinjau(
         }
     }
 }
+
+/** Kartu transaksi menunggu dicocokkan: kotak pilih, nominal, waktu, metode, thumbnail foto bukti. */
+@Composable
+private fun KartuCekMutasi(
+    item: ItemCekMutasi,
+    boleh: Boolean,
+    dipilih: Boolean,
+    sibuk: Boolean,
+    muatFoto: suspend (String) -> ImageBitmap?,
+    onPilih: (Boolean) -> Unit,
+) {
+    val order = item.order
+    val labelMetode = item.metode.map { m -> labelMetodeSingkat(m) }
+    val foto by produceState<ImageBitmap?>(null, order.fotoBuktiPath) { value = order.fotoBuktiPath?.let { muatFoto(it) } }
+    KartuPos(
+        modifier = Modifier.fillMaxWidth().then(
+            if (boleh) Modifier.toggleable(value = dipilih, enabled = !sibuk, role = Role.Checkbox, onValueChange = onPilih) else Modifier,
+        ),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (boleh) Checkbox(checked = dipilih, onCheckedChange = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    RupiahFormatter.format(order.total),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    listOfNotNull(
+                        order.nomorStruk,
+                        (order.dikonfirmasiPada ?: order.dibayarPada)?.let { TanggalFormatter.jam(it) },
+                        labelMetode.joinToString(" + ").ifEmpty { null },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.tertiaryContainer) {
+                    Text(
+                        stringResource(R.string.cek_mutasi_label),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+            foto?.let {
+                Image(
+                    it, contentDescription = stringResource(R.string.qris_foto_thumbnail),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun labelMetodeSingkat(m: MetodeBayar): String = stringResource(com.pospintar.app.ui.screens.kasir.metodeLabel(m))
 
 @Composable
 private fun JudulBagianMutasi(teks: String) {

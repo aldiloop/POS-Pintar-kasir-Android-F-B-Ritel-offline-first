@@ -12,7 +12,6 @@ import com.pospintar.app.data.PenyediaGateway
 import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.repository.HasilManual
-import com.pospintar.app.data.repository.ManualInput
 import com.pospintar.app.payment.MidtransGatewayStub
 import com.pospintar.app.payment.PaymentGateway
 import com.pospintar.app.payment.PaymentVerifier
@@ -62,6 +61,16 @@ fun bolehKonfirmasiManualQris(sumber: SumberQris?, gagalBuat: Boolean, adaQr: Bo
  */
 fun gatewayTersediaKonfirmasiManualQris(sumber: SumberQris?): Boolean = sumber == SumberQris.GATEWAY
 
+/** Tiga poin yang dicentang kasir saat melihat layar bukti bayar pelanggan (bagian 1). */
+enum class PoinCekQris { NAMA_MERCHANT, NOMINAL, STATUS_BERHASIL }
+
+/**
+ * Tombol "Sudah cek, uang masuk" aktif? Di bawah/sama dengan ambang: selalu (satu tap). Di atas
+ * ambang: setelah ketiga poin dicentang. Selalu mati saat sedang memproses (cegah klik ganda).
+ */
+fun bolehSudahCekQris(perluChecklist: Boolean, dicentang: Set<PoinCekQris>, sibuk: Boolean): Boolean =
+    !sibuk && (!perluChecklist || dicentang.containsAll(PoinCekQris.entries))
+
 /**
  * A1: gateway SUCCESS dan `terapkanHasilGateway` mengembalikan true juga untuk pembayaran
  * sebagian sah (total dihitung ulang naik). Kembalikan sisa yang harus ditagih bila Order masih
@@ -104,6 +113,18 @@ data class QrisState(
     val offline: Boolean = false,
     /** Uang sudah diterima tetapi transaksi menunggu tinjauan Owner/Manager (H-03, M-08). */
     val perluTinjau: Boolean = false,
+    /** Nama merchant di QRIS statis (tag 59) untuk poin checklist "nama merchant benar". */
+    val namaMerchant: String? = null,
+    /** Konfirmasi QRIS sedang diproses (tombol mati, cegah klik ganda). */
+    val sibuk: Boolean = false,
+    /** Nama berkas foto bukti (opsional) di penyimpanan privat. */
+    val fotoBukti: String? = null,
+    /** Hasil OCR foto bukti (hanya bila fitur OCR diaktifkan); null = belum/tidak dijalankan. */
+    val ocr: com.pospintar.app.payment.HasilOcrBukti? = null,
+    /** true bila konfirmasi tercatat sebagai "Verifikasi nanti" (layar struk menampilkan catatan). */
+    val ditunda: Boolean = false,
+    /** Konfirmasi QRIS sudah tercatat (foto bukti tidak lagi dihapus saat layar ditutup). */
+    val terkonfirmasi: Boolean = false,
 ) {
     val bolehKonfirmasiManual: Boolean
         get() = bolehKonfirmasiManualQris(sumber, gagalBuat, qrBitmap != null, status)
@@ -140,6 +161,17 @@ class QrisViewModel(
     private val _totalManual = MutableStateFlow(0L)
     val totalManual: StateFlow<Long> = _totalManual.asStateFlow()
 
+    /** Ambang checklist QRIS statis (Pengaturan, default Rp50.000). */
+    val ambangChecklist: StateFlow<Long> = settings.ambangChecklistQris
+        .stateIn(viewModelScope, SharingStarted.Eagerly, com.pospintar.app.data.SettingsStore.AMBANG_CHECKLIST_QRIS_DEFAULT)
+
+    /** OCR foto bukti diaktifkan (tahap lanjutan, opt-in). */
+    private val ocrAktif: StateFlow<Boolean> = settings.ocrFotoBuktiAktif
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val penyimpanFoto = container.penyimpanFotoBukti
+    private val pencocok = container.pencocokPembayaran
+
     private var gatewayDipakai: PaymentGateway? = null
     private var verifier: PaymentVerifier? = null
 
@@ -148,6 +180,26 @@ class QrisViewModel(
             _totalManual.value = runCatching { repo.payment.totalManual(orderId) }.getOrDefault(0L)
         }
         viewModelScope.launch { siapkanQr() }
+        // Tahap lanjutan: notifikasi pembayaran cocok dengan TEPAT SATU QR → konfirmasi otomatis.
+        viewModelScope.launch {
+            pencocok.konfirmasiOtomatis.collect { k ->
+                val s = _state.value
+                if (k.orderId == orderId && s.bolehKonfirmasiManual && s.sumber == SumberQris.STATIS && k.nominal == s.jumlah) {
+                    konfirmasiQris(com.pospintar.app.data.repository.CaraKonfirmasiQris.OTOMATIS, checklistLengkap = true, penyetujuId = null, sumberOtomatis = k.sumber)
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        pencocok.hapusQr(orderId)
+        // Foto yang tidak jadi dipakai (transaksi belum dikonfirmasi) langsung dihapus (privasi).
+        val s = _state.value
+        if (s.fotoBukti != null && s.lunasOrderId == null && !s.terkonfirmasi) {
+            val nama = s.fotoBukti
+            container.appScope.launch { penyimpanFoto.hapus(nama) }
+        }
+        super.onCleared()
     }
 
     private suspend fun siapkanQr() {
@@ -197,8 +249,10 @@ class QrisViewModel(
                     it.copy(
                         sedangMemuat = false, sumber = SumberQris.STATIS, qrBitmap = bitmap, offline = !online,
                         kedaluwarsaPada = System.currentTimeMillis() + 15 * 60_000L,
+                        namaMerchant = QrisPayloadBuilder.namaMerchant(statis),
                     )
                 }
+                pencocok.daftarkanQr(orderId, sisa)
                 return
             }
         }
@@ -305,43 +359,103 @@ class QrisViewModel(
     }
 
     /**
-     * Konfirmasi manual untuk sumber statis/demo (T13A.6). A2: ditolak bila QR gagal dibuat atau
-     * sumbernya gateway. V11 memakai sumber QR yang ditampilkan
+     * Konfirmasi QRIS statis/demo yang disederhanakan (bagian 1). A2: ditolak bila QR gagal dibuat
+     * atau sumbernya gateway. V11 memakai sumber QR yang ditampilkan
      * ([gatewayTersediaKonfirmasiManualQris]), bukan status online saat ini, agar QR statis yang
-     * sudah dibayar saat offline tetap bisa dicatat walau internet kembali.
+     * sudah dibayar saat offline tetap bisa dicatat walau internet kembali. [sibuk] mencegah
+     * klik ganda; checklist juga divalidasi ulang di domain.
      */
-    fun konfirmasiManual(input: ManualInput, penyetujuId: String?, labelMetode: String?) {
+    fun konfirmasiQris(
+        cara: com.pospintar.app.data.repository.CaraKonfirmasiQris,
+        checklistLengkap: Boolean,
+        penyetujuId: String?,
+        sumberOtomatis: String? = null,
+    ) {
         val kasir = sesi.sesi.value?.userId ?: return
         val awal = _state.value
-        if (!awal.bolehKonfirmasiManual) return
+        if (!awal.bolehKonfirmasiManual || awal.sibuk) return
+        _state.update { it.copy(sibuk = true) }
         viewModelScope.launch {
-            val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull() ?: return@launch
-            val gatewayTersedia = gatewayTersediaKonfirmasiManualQris(awal.sumber)
-            val h = repo.payment.konfirmasiManual(
-                orderId, kasir, MetodeBayar.QRIS, labelMetode, sisa, input, penyetujuId,
-                gatewayTersedia = gatewayTersedia,
-                batasManual = settings.batasManual.first(),
-                demo = awal.sumber == SumberQris.DEMO,
-                izinkanStokMinus = settings.izinkanStokMinus.first(),
-            )
-            if (h is HasilManual.Berhasil && h.lunas) rapikanMeja()
+            val sisa = runCatching { repo.payment.sisaBayar(orderId) }.getOrNull()
+            if (sisa == null) {
+                _state.update { it.copy(sibuk = false, pesan = Pesan(R.string.checkout_gagal_data_utuh)) }
+                return@launch
+            }
+            val h = runCatching {
+                repo.payment.konfirmasiQrisStatis(
+                    orderId, kasir, sisa,
+                    com.pospintar.app.data.repository.KonfirmasiQris(cara, checklistLengkap, awal.fotoBukti, sumberOtomatis),
+                    penyetujuId,
+                    gatewayTersedia = gatewayTersediaKonfirmasiManualQris(awal.sumber),
+                    batasManual = settings.batasManual.first(),
+                    ambangChecklist = settings.ambangChecklistQris.first(),
+                    demo = awal.sumber == SumberQris.DEMO,
+                    izinkanStokMinus = settings.izinkanStokMinus.first(),
+                )
+            }.getOrNull()
+            if (h is HasilManual.Berhasil) {
+                pencocok.hapusQr(orderId)
+                if (h.lunas) rapikanMeja()
+            }
             _state.update {
+                val dasar = it.copy(sibuk = false)
                 when (h) {
-                    is HasilManual.Berhasil -> it.copy(
+                    is HasilManual.Berhasil -> dasar.copy(
                         lunasOrderId = if (h.lunas) orderId else null,
-                        pesan = Pesan(R.string.manual_berhasil_sebagian, galat = false),
+                        terkonfirmasi = true,
+                        ditunda = cara == com.pospintar.app.data.repository.CaraKonfirmasiQris.VERIFIKASI_NANTI,
+                        pesan = Pesan(
+                            if (cara == com.pospintar.app.data.repository.CaraKonfirmasiQris.VERIFIKASI_NANTI) R.string.qris_tersimpan_nanti
+                            else R.string.qris_tercatat,
+                            galat = false,
+                        ),
                     )
-                    HasilManual.InputTidakLengkap -> it.copy(pesan = Pesan(R.string.manual_input_kurang))
-                    HasilManual.ManualDitolakGatewayTersedia -> it.copy(pesan = Pesan(R.string.manual_ditolak_gateway))
-                    HasilManual.ButuhPersetujuanManager -> it.copy(pesan = Pesan(R.string.manual_butuh_manager))
-                    is HasilManual.StokKurang -> it.copy(pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
-                    is HasilManual.BahanKurang -> it.copy(pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
-                    is HasilManual.TotalBerubah -> it.denganTotalBerubah(h.sisa)
-                    else -> it.copy(pesan = Pesan(R.string.checkout_gagal_data_utuh))
+                    HasilManual.InputTidakLengkap -> dasar.copy(pesan = Pesan(R.string.qris_checklist_kurang))
+                    HasilManual.ManualDitolakGatewayTersedia -> dasar.copy(pesan = Pesan(R.string.manual_ditolak_gateway))
+                    HasilManual.ButuhPersetujuanManager -> dasar.copy(pesan = Pesan(R.string.manual_butuh_manager))
+                    is HasilManual.StokKurang -> dasar.copy(pesan = Pesan(R.string.kasir_stok_kurang, h.sisa))
+                    is HasilManual.BahanKurang -> dasar.copy(pesan = Pesan(R.string.kasir_bahan_kurang, "${h.namaBahan} (${h.namaMenu}), sisa ${formatJumlah(h.sisa)} ${h.satuan}"))
+                    is HasilManual.TotalBerubah -> dasar.denganTotalBerubah(h.sisa)
+                    HasilManual.TanpaShift -> dasar.copy(pesan = Pesan(R.string.checkout_butuh_shift))
+                    else -> dasar.copy(pesan = Pesan(R.string.checkout_gagal_data_utuh))
                 }
             }
         }
     }
+
+    /** Simpan foto bukti (opsional) dari kamera; foto lama diganti. OCR dijalankan bila aktif. */
+    fun simpanFoto(gambar: Bitmap, rotasi: Int) {
+        viewModelScope.launch {
+            val nama = penyimpanFoto.simpan(orderId, gambar, rotasi)
+            if (nama == null) {
+                _state.update { it.copy(pesan = Pesan(R.string.qris_foto_gagal)) }
+                return@launch
+            }
+            val lama = _state.value.fotoBukti
+            _state.update { it.copy(fotoBukti = nama, ocr = null) }
+            if (lama != null && lama != nama) penyimpanFoto.hapus(lama)
+            if (ocrAktif.value) {
+                val teks = penyimpanFoto.bitmap(nama)?.let { com.pospintar.app.bukti.OcrBukti.baca(it) }
+                val hasil = teks?.let { com.pospintar.app.payment.PencocokNominalOcr.periksa(it, _state.value.jumlah) }
+                    ?: com.pospintar.app.payment.HasilOcrBukti.TidakTerbaca
+                _state.update { if (it.fotoBukti == nama) it.copy(ocr = hasil) else it }
+            }
+        }
+    }
+
+    /** Hapus foto bukti yang belum dipakai. */
+    fun hapusFoto() {
+        val nama = _state.value.fotoBukti ?: return
+        _state.update { it.copy(fotoBukti = null, ocr = null) }
+        viewModelScope.launch { penyimpanFoto.hapus(nama) }
+    }
+
+    fun pesanDitampilkan() = _state.update { it.copy(pesan = null) }
+
+    fun izinKameraDitolak() = _state.update { it.copy(pesan = Pesan(R.string.qris_kamera_ditolak)) }
+
+    /** Thumbnail foto bukti dari penyimpanan privat. */
+    suspend fun muatFoto(nama: String): androidx.compose.ui.graphics.ImageBitmap? = penyimpanFoto.muat(nama)
 
     fun lunasDitangani() = _state.update { it.copy(lunasOrderId = null) }
 

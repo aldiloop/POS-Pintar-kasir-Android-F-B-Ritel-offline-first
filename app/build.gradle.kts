@@ -178,6 +178,10 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
     implementation("com.google.zxing:core:3.5.3")
+    // OCR foto bukti bayar (tahap lanjutan, opt-in, default mati). Versi Google Play services
+    // (model diunduh Play services, tidak dibundel) agar APK tetap kecil (R35). Hanya membaca
+    // nominal di perangkat; foto tidak dikirim ke mana pun.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     // T1.8 (Rev.1): enkripsi database penuh — SQLCipher (R40)
     implementation("net.zetetic:sqlcipher-android:4.6.1")

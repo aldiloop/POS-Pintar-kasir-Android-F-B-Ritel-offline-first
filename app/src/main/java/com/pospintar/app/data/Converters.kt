@@ -46,6 +46,11 @@ class Converters {
     @TypeConverter fun dariPenyedia(v: PenyediaGateway?): String? = v?.name
     @TypeConverter fun kePenyedia(v: String?): PenyediaGateway? = v?.let { PenyediaGateway.valueOf(it) }
 
+    @TypeConverter fun dariStatusVerifikasi(v: StatusVerifikasi?): String? = v?.name
+    /** Nilai tak dikenal (sync dari versi lebih baru) → null, jangan crash. */
+    @TypeConverter fun keStatusVerifikasi(v: String?): StatusVerifikasi? =
+        v?.let { runCatching { StatusVerifikasi.valueOf(it) }.getOrNull() }
+
     @TypeConverter fun dariHasilCekMutasi(v: HasilCekMutasi?): String? = v?.name
     @TypeConverter fun keHasilCekMutasi(v: String?): HasilCekMutasi? = v?.let { HasilCekMutasi.valueOf(it) }
 

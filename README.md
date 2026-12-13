@@ -227,10 +227,25 @@ QRIS dinamis **tidak aktif** tanpa API key gateway. Kunci tidak pernah ditulis d
    risiko bila HP di-root/dicuri (lihat F8 di `spec.md`).
 
 Tanpa gateway aktif, pembayaran QRIS memakai jalur cadangan: QRIS statis merchant +
-nominal, lalu **konfirmasi manual** oleh kasir. Pembayaran di atas Rp500.000 butuh
-PIN Manager. **Jangan pernah percaya screenshot bukti bayar** — selalu cek mutasi
-bank; transaksi manual ditandai "BELUM TERVERIFIKASI GATEWAY — CEK MUTASI" dan masuk
-daftar "Perlu Cek Mutasi" di Laporan.
+nominal tertanam, lalu kasir mengonfirmasi setelah melihat layar bukti bayar di HP pelanggan.
+QRIS statis tidak punya pemberitahuan otomatis, jadi layar ini adalah jejak audit dan
+pengecekan visual:
+
+- **Nominal kecil** (sampai ambang, default Rp50.000): cukup satu tap **Sudah cek, uang masuk**.
+- **Nominal di atas ambang**: centang 3 poin (nama merchant benar, nominal sesuai, status
+  "Berhasil"), ada pintasan **Centang semua**. **Foto bukti** disarankan tetapi tetap opsional.
+- **Verifikasi nanti**: transaksi langsung tersimpan (antrean tidak tertahan) dengan status
+  menunggu verifikasi, lalu dicocokkan di **Kelola → Cek Mutasi** (per shift, bisa banyak
+  sekaligus). Saat tutup shift, aplikasi mengingatkan bila masih ada yang belum dicocokkan.
+- Waktu konfirmasi, kasir, dan shift tercatat otomatis. Total manual di atas batas
+  (default Rp500.000) tetap butuh PIN Manager/Owner.
+- Status pembayaran di transaksi: `VERIFIED_MANUAL`, `VERIFIED_AUTO`, `PENDING_VERIFICATION`.
+- Foto bukti disimpan di penyimpanan privat aplikasi (bukan galeri, tidak ikut backup/sync) dan
+  dihapus otomatis sesuai **Pengaturan → Konfirmasi QRIS & foto bukti** (setelah dicocokkan,
+  7 hari, 30 hari, atau jangan hapus). Hanya berkas foto yang dihapus; catatan transaksi tetap.
+- Fitur lanjutan (default mati, diaktifkan di pengaturan yang sama): OCR nominal di foto bukti
+  (bantuan, bukan penentu) dan deteksi otomatis dari notifikasi pembayaran (ditandai otomatis
+  hanya bila tepat satu transaksi cocok; butuh izin "Akses notifikasi").
 
 ## Backup & restore (`.posbak`)
 

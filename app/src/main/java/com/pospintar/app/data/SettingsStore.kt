@@ -407,6 +407,44 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[BATAS_KASBON] = batas.coerceIn(0L, 100_000_000L) }
     }
 
+    // --- Konfirmasi QRIS statis + foto bukti (bagian 1) ---
+    /**
+     * Nominal QRIS statis di atas ambang ini wajib checklist 3 poin; sama atau di bawahnya cukup
+     * satu tap. Default [AMBANG_CHECKLIST_QRIS_DEFAULT].
+     */
+    val ambangChecklistQris: Flow<Long> = dataStore.data.map { it[AMBANG_CHECKLIST_QRIS] ?: AMBANG_CHECKLIST_QRIS_DEFAULT }
+
+    suspend fun setAmbangChecklistQris(nilai: Long) {
+        dataStore.edit { it[AMBANG_CHECKLIST_QRIS] = nilai.coerceIn(0L, 100_000_000L) }
+    }
+
+    /** Kapan berkas foto bukti bayar dihapus otomatis. Default setelah direkonsiliasi. */
+    val retensiFotoBukti: Flow<RetensiFotoBukti> = dataStore.data.map { p ->
+        p[RETENSI_FOTO_BUKTI]?.let { runCatching { RetensiFotoBukti.valueOf(it) }.getOrNull() }
+            ?: RetensiFotoBukti.SETELAH_REKONSILIASI
+    }
+
+    suspend fun setRetensiFotoBukti(r: RetensiFotoBukti) {
+        dataStore.edit { it[RETENSI_FOTO_BUKTI] = r.name }
+    }
+
+    /** Tahap lanjutan (opt-in, default mati): baca nominal di foto bukti dengan OCR di perangkat. */
+    val ocrFotoBuktiAktif: Flow<Boolean> = dataStore.data.map { it[OCR_FOTO_BUKTI] ?: false }
+
+    suspend fun setOcrFotoBuktiAktif(aktif: Boolean) {
+        dataStore.edit { it[OCR_FOTO_BUKTI] = aktif }
+    }
+
+    /**
+     * Tahap lanjutan (opt-in, default mati): cocokkan notifikasi pembayaran masuk dengan transaksi
+     * yang menunggu. Izin akses notifikasi tetap harus diberikan pengguna di pengaturan Android.
+     */
+    val deteksiNotifikasiAktif: Flow<Boolean> = dataStore.data.map { it[DETEKSI_NOTIFIKASI] ?: false }
+
+    suspend fun setDeteksiNotifikasiAktif(aktif: Boolean) {
+        dataStore.edit { it[DETEKSI_NOTIFIKASI] = aktif }
+    }
+
     /** Metode bayar yang diaktifkan untuk satu outlet (T13.2); default semua aktif. */
     fun metodeAktif(outletId: String): Flow<Set<MetodeBayar>> = dataStore.data.map { p ->
         val mentah = p[stringPreferencesKey("metode_aktif_$outletId")]
@@ -425,6 +463,12 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         const val BATAS_MANUAL_DEFAULT = 500_000L
         /** Keputusan Owner 3: total kasbon aktif per pelanggan tanpa persetujuan Manager. */
         const val BATAS_KASBON_DEFAULT = 100_000L
+        /** Ambang default checklist konfirmasi QRIS statis (bagian 1). */
+        const val AMBANG_CHECKLIST_QRIS_DEFAULT = 50_000L
+        private val AMBANG_CHECKLIST_QRIS = longPreferencesKey("ambang_checklist_qris")
+        private val RETENSI_FOTO_BUKTI = stringPreferencesKey("retensi_foto_bukti")
+        private val OCR_FOTO_BUKTI = booleanPreferencesKey("ocr_foto_bukti_aktif")
+        private val DETEKSI_NOTIFIKASI = booleanPreferencesKey("deteksi_notifikasi_aktif")
         private val ONBOARDING_SELESAI = booleanPreferencesKey("onboarding_selesai")
         private val OUTLET_AKTIF = stringPreferencesKey("outlet_aktif_id")
         private val MODE = stringPreferencesKey("mode_usaha")

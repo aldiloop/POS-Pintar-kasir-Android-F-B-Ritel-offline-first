@@ -188,6 +188,35 @@ interface OrderDao {
     /** Payment manual yang punya gatewayOrderId — rekonsiliasi otomatis (T13A.10). */
     @Query("SELECT * FROM payments WHERE status = 'SUCCESS' AND verifikasi = 'MANUAL' AND gatewayOrderId IS NOT NULL AND deletedAt IS NULL")
     suspend fun daftarPaymentManualGateway(): List<Payment>
+
+    // --- Konfirmasi QRIS + foto bukti (v13) ---
+    /** Transaksi shift ini yang pembayarannya masih menunggu dicocokkan (peringatan tutup shift). */
+    @Query("SELECT COUNT(*) FROM orders WHERE shiftId = :shiftId AND perluCekMutasi = 1 AND deletedAt IS NULL")
+    fun observeJumlahPerluCekMutasiShift(shiftId: String): Flow<Int>
+
+    /** Semua Order yang masih menyimpan foto bukti + data untuk aturan retensi. */
+    @Query(
+        "SELECT o.id AS orderId, o.outletId AS outletId, o.fotoBuktiPath AS nama, o.statusVerifikasi AS statusVerifikasi, " +
+            "o.dikonfirmasiPada AS dikonfirmasiPada, o.direkonsiliasiPada AS direkonsiliasiPada, o.createdAt AS createdAt, " +
+            "(o.shiftId IS NULL OR s.selesai IS NOT NULL) AS shiftDitutup " +
+            "FROM orders o LEFT JOIN shifts s ON s.id = o.shiftId WHERE o.fotoBuktiPath IS NOT NULL"
+    )
+    suspend fun daftarFotoBukti(): List<com.pospintar.app.payment.FotoBuktiTercatat>
+
+    /**
+     * Lepas referensi berkas foto setelah berkasnya dihapus. Kolom lokal: updatedAt tidak diubah
+     * (tidak memicu sync, fotoBuktiPath memang tidak disinkronkan).
+     */
+    @Query("UPDATE orders SET fotoBuktiPath = NULL WHERE id = :orderId AND fotoBuktiPath = :nama")
+    suspend fun lepasFotoBukti(orderId: String, nama: String)
+
+    /** Kandidat deteksi notifikasi: transaksi "Verifikasi nanti" yang dikonfirmasi dalam rentang ini. */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND statusVerifikasi = 'PENDING_VERIFICATION' " +
+            "AND perluCekMutasi = 1 AND direkonsiliasiPada IS NULL AND deletedAt IS NULL " +
+            "AND dikonfirmasiPada BETWEEN :dari AND :sampai"
+    )
+    suspend fun daftarPendingVerifikasi(outletId: String, dari: Long, sampai: Long): List<Order>
 }
 
 @Dao
@@ -203,6 +232,10 @@ interface ShiftDao {
             "AND deletedAt IS NULL LIMIT 1"
     )
     suspend fun ambilShiftTerbuka(outletId: String, kasirId: String): Shift?
+
+    /** Shift berdasarkan id (judul kelompok per shift di Cek Mutasi). */
+    @Query("SELECT * FROM shifts WHERE id IN (:ids)")
+    suspend fun ambilBanyak(ids: List<String>): List<Shift>
 
     @Query(
         "SELECT * FROM shifts WHERE outletId = :outletId AND kasirId = :kasirId AND selesai IS NULL " +

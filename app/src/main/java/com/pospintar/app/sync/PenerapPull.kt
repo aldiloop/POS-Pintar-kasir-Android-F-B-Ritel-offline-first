@@ -31,6 +31,7 @@ import com.pospintar.app.data.PurchaseOrderItem
 import com.pospintar.app.data.Shift
 import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.data.StatusVerifikasi
 import com.pospintar.app.data.StatusPo
 import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.Supplier
@@ -478,6 +479,13 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
                 perluCekMutasi = b(p, "perluCekMutasi") ?: lokal?.perluCekMutasi ?: false,
                 perluTinjauBayar = b(p, "perluTinjauBayar") ?: lokal?.perluTinjauBayar ?: false,
                 alasanTinjauBayar = s(p, "alasanTinjauBayar") ?: lokal?.alasanTinjauBayar,
+                statusVerifikasi = s(p, "statusVerifikasi")?.let { runCatching { StatusVerifikasi.valueOf(it) }.getOrNull() }
+                    ?: lokal?.statusVerifikasi,
+                dikonfirmasiPada = n(p, "dikonfirmasiPada") ?: lokal?.dikonfirmasiPada,
+                dikonfirmasiOleh = s(p, "dikonfirmasiOleh") ?: lokal?.dikonfirmasiOleh,
+                // Foto bukti hanya di perangkat yang memotret: tidak pernah dari pull.
+                fotoBuktiPath = lokal?.fotoBuktiPath,
+                direkonsiliasiPada = n(p, "direkonsiliasiPada") ?: lokal?.direkonsiliasiPada,
                 digabungKeId = s(p, "digabungKeId") ?: lokal?.digabungKeId,
                 splitDariId = s(p, "splitDariId") ?: lokal?.splitDariId,
                 dibayarPada = n(p, "dibayarPada") ?: lokal?.dibayarPada,

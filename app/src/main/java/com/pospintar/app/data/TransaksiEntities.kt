@@ -73,6 +73,24 @@ data class Order(
     val perluTinjauBayar: Boolean = false,
     /** Kode alasan tinjauan: STOK_KURANG, BAHAN_KURANG, TANPA_SHIFT, PEMBAYARAN_GANDA, LAINNYA. v12. */
     val alasanTinjauBayar: String? = null,
+    /**
+     * Status verifikasi pembayaran non-tunai (lihat [StatusVerifikasi]); null = tunai/data lama.
+     * Selaras dengan [perluCekMutasi]: PENDING_VERIFICATION yang belum dicocokkan → perluCekMutasi.
+     * v13.
+     */
+    val statusVerifikasi: StatusVerifikasi? = null,
+    /** Waktu kasir mengonfirmasi pembayaran manual/QRIS (epoch ms). v13. */
+    val dikonfirmasiPada: Long? = null,
+    /** userId kasir yang mengonfirmasi pembayaran manual/QRIS. v13. */
+    val dikonfirmasiOleh: String? = null,
+    /**
+     * Nama berkas foto bukti bayar di penyimpanan privat aplikasi (`filesDir/bukti_bayar/`), opsional.
+     * Hanya di perangkat ini: tidak disinkronkan dan tidak ikut backup. Dihapus otomatis sesuai
+     * pengaturan retensi; kolom lain (waktu, kasir) tetap. v13.
+     */
+    val fotoBuktiPath: String? = null,
+    /** Waktu pembayaran dicocokkan dengan mutasi (cek mutasi / otomatis setelah pending). v13. */
+    val direkonsiliasiPada: Long? = null,
     /** Bill tujuan bila status MERGED (R13-AC2). */
     val digabungKeId: String? = null,
     /** Bill induk untuk sub-bill split per item (R14-AC1). */

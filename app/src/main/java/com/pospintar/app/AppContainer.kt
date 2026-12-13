@@ -144,6 +144,15 @@ class AppContainer(context: Context) {
     /** Pop-up pengingat → layar Shift langsung membuka dialog tutup shift (R26-AC8). */
     val mintaTutupShift = MutableStateFlow(false)
 
+    /** Pencocok notifikasi pembayaran ↔ transaksi menunggu (tahap lanjutan, opt-in). */
+    val pencocokPembayaran = com.pospintar.app.payment.PencocokPembayaran(settingsStore, databaseManager) { repositori }
+
+    /** Foto bukti bayar di penyimpanan privat aplikasi. */
+    val penyimpanFotoBukti = com.pospintar.app.bukti.PenyimpanFotoBukti(appContext)
+
+    /** Jalankan penghapusan foto bukti sekali (setelah rekonsiliasi / tutup shift). */
+    fun bersihkanFotoBuktiSekarang() = com.pospintar.app.bukti.HapusFotoBuktiWorker.jalankanSekarang(appContext)
+
     /** Jadwalkan satu kali jalan SyncWorker setelah transaksi berhasil (T10.3). */
     fun jadwalkanSyncSekali() = SyncWorker.jadwalkanSekali(appContext)
 

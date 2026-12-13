@@ -108,7 +108,7 @@ fun KelolaScreen(
 ) {
     val skema = MaterialTheme.colorScheme
     val penjualan = buildList {
-        if (RoleGuard.boleh(peran, Permission.TANDAI_CEK_MUTASI)) {
+        if (RoleGuard.boleh(peran, Permission.REKONSILIASI_QRIS)) {
             add(ItemMenuKelola(Icons.Filled.Verified, stringResource(R.string.kelola_cek_mutasi), onCekMutasi, skema.tertiary, skema.tertiaryContainer))
         }
         add(ItemMenuKelola(Icons.Filled.AccountBalanceWallet, stringResource(R.string.piutang_judul), onPiutang, skema.secondary, skema.secondaryContainer))
