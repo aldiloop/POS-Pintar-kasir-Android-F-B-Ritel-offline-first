@@ -16,7 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import com.pospintar.app.ui.screens.kelola.KelolaScreen
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -108,6 +111,12 @@ class TangkapLayarAdaptifTest {
                 if (w >= 840) rule.onNodeWithText(PRODUK_DIKLIK, substring = true).performClick()
             }
             tangkap(Layar("piutang_$akhiran", w, h) { PiutangScreen(onKembali = {}) })
+            // Grid Kelola: Owner F&B (item terbanyak), huruf normal dan huruf sistem 1,3×.
+            tangkap(Layar("kelola_$akhiran", w, h) { KelolaOwnerFnb() })
+            tangkap(Layar("kelola_huruf130_$akhiran", w, h) {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 1.3f)) { KelolaOwnerFnb() }
+            })
             tangkap(Layar("laporan_$akhiran", w, h) { LaporanScreen(onKembali = {}) })
             tangkap(Layar("pengaturan_$akhiran", w, h) {
                 PengaturanScreen(
@@ -125,6 +134,15 @@ class TangkapLayarAdaptifTest {
                 )
             })
         }
+    }
+
+    @Composable
+    private fun KelolaOwnerFnb() {
+        KelolaScreen(
+            mode = ModeUsaha.FNB, peran = Peran.OWNER, onLaporan = {}, onPembelian = {}, onShift = {}, onPiutang = {},
+            onOutlet = {}, onSinkronisasi = {}, onCrm = {}, onMeja = {}, onKelolaMeja = {}, onLaporanPajak = {},
+            onPaketBackup = {}, onCekMutasi = {},
+        )
     }
 
     private fun tangkap(l: Layar, aksi: () -> Unit = {}) {

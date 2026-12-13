@@ -592,6 +592,15 @@
     <string name="cek_mutasi_gagal">Gagal menyimpan. Coba lagi.</string>
     <!-- Tinjauan pembayaran gateway (H-03 opsi B, M-08) -->
     <string name="menu_cek_mutasi_tinjau">Cek mutasi &amp; tinjauan bayar</string>
+    <!-- Grid menu Kelola: label pendek (maks. 2 baris) + judul seksi -->
+    <string name="kelola_subjudul">Pengaturan &amp; Manajemen Toko</string>
+    <string name="kelola_cek_mutasi">Cek Mutasi</string>
+    <string name="kelola_sinkronisasi">Sinkronisasi</string>
+    <string name="kelola_seksi_penjualan">Penjualan</string>
+    <string name="kelola_seksi_laporan">Laporan</string>
+    <string name="kelola_seksi_operasional">Operasional</string>
+    <string name="kelola_seksi_pelanggan">Pelanggan</string>
+    <string name="kelola_seksi_sistem">Data &amp; sistem</string>
     <string name="tinjau_bayar_judul">Pembayaran perlu ditinjau</string>
     <string name="tinjau_bayar_alasan_stok">Uang QRIS sudah diterima, tetapi stok barang kurang.</string>
     <string name="tinjau_bayar_alasan_bahan">Uang QRIS sudah diterima, tetapi bahan baku kurang.</string>
