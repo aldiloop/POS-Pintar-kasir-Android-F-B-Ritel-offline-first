@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -161,17 +162,19 @@ fun PapanPin(
     onBersihkan: (() -> Unit)? = null,
     aktif: Boolean = true,
     gayaLogin: Boolean = false,
+    /** Tinggi tombol; layar PIN menghitungnya dari ruang tersisa (lihat [LayarPin]). */
+    tinggiTombol: androidx.compose.ui.unit.Dp = 64.dp,
 ) {
     val baris = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'))
     val bentukTombol: Shape = if (gayaLogin) RoundedCornerShape(50) else RoundedCornerShape(12.dp)
     Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(JARAK_PIN_DP.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.widthIn(max = 360.dp),
     ) {
         baris.forEach { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                r.forEach { c -> TombolAngka(c, aktif, onAngka, Modifier.weight(1f), bentukTombol) }
+                r.forEach { c -> TombolAngka(c, aktif, onAngka, Modifier.weight(1f).height(tinggiTombol), bentukTombol) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -179,7 +182,7 @@ fun PapanPin(
                 Button(
                     onClick = onBersihkan,
                     enabled = aktif,
-                    modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                    modifier = Modifier.weight(1f).height(tinggiTombol),
                     shape = bentukTombol,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -189,11 +192,11 @@ fun PapanPin(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            TombolAngka('0', aktif, onAngka, Modifier.weight(1f), bentukTombol)
+            TombolAngka('0', aktif, onAngka, Modifier.weight(1f).height(tinggiTombol), bentukTombol)
             Button(
                 onClick = onHapus,
                 enabled = aktif,
-                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                modifier = Modifier.weight(1f).height(tinggiTombol),
                 shape = bentukTombol,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -211,7 +214,7 @@ private fun TombolAngka(c: Char, aktif: Boolean, onAngka: (Char) -> Unit, modifi
     Button(
         onClick = { onAngka(c) },
         enabled = aktif,
-        modifier = modifier.heightIn(min = 64.dp),
+        modifier = modifier,
         shape = bentuk,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,

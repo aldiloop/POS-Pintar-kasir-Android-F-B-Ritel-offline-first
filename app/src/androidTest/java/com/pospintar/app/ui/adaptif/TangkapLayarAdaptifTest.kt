@@ -108,6 +108,10 @@ class TangkapLayarAdaptifTest {
                 if (w >= 840) rule.onNodeWithText(PRODUK_DIKLIK, substring = true).performClick()
             }
             tangkap(Layar("piutang_$akhiran", w, h) { PiutangScreen(onKembali = {}) })
+            // Layar PIN wajib satu layar tanpa gulir (360×640 dp).
+            tangkap(Layar("login_$akhiran", w, h) { com.pospintar.app.ui.screens.auth.LoginScreen(onMasuk = {}, onLupaPin = {}) })
+            tangkap(Layar("kunci_$akhiran", w, h) { com.pospintar.app.ui.screens.auth.KunciSesiOverlay(namaPengguna = "Pemilik") })
+            tangkap(Layar("gantipin_$akhiran", w, h) { com.pospintar.app.ui.screens.auth.GantiPinScreen(onSelesai = {}) })
             tangkap(Layar("laporan_$akhiran", w, h) { LaporanScreen(onKembali = {}) })
             tangkap(Layar("pengaturan_$akhiran", w, h) {
                 PengaturanScreen(
