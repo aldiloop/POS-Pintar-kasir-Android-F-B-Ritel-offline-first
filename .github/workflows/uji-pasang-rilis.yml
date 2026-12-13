@@ -1,0 +1,77 @@
+# Uji pasang APK rilis prod di emulator: pasang baru, update di atas versi yang sudah terpasang
+# (versionCode lebih tinggi), dan buka aplikasi. Manual saja (workflow_dispatch).
+# Bukti bahwa APK rilis bisa dipasang dan di-update; sidik jari sertifikat dicetak di ringkasan.
+name: Uji Pasang Rilis
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Siapkan keystore rilis
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ]; then echo "Tidak ada Secrets signing."; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"
+            echo "KEY_ALIAS=$KEY_ALIAS"
+            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # Dua build prod rilis dengan versionCode berbeda: "lama" lalu "baru" (update).
+      - name: Build rilis prod versionCode 100 dan 101
+        run: |
+          set -euo pipefail
+          VERSION_CODE=100 ./gradlew assembleProdRelease --no-daemon
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk "$RUNNER_TEMP/lama.apk"
+          VERSION_CODE=101 ./gradlew assembleProdRelease --no-daemon
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk "$RUNNER_TEMP/baru.apk"
+
+      - name: Periksa tanda tangan
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          for f in lama baru; do
+            "$BT/apksigner" verify --print-certs -v "$RUNNER_TEMP/$f.apk" | grep -E "Verifies|Verified using|SHA-256"
+            "$BT/aapt2" dump badging "$RUNNER_TEMP/$f.apk" | grep -E "^package|sdkVersion|native-code"
+          done
+
+      - name: Emulator, pasang baru, update, buka
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -x
+            adb install "$RUNNER_TEMP/lama.apk"
+            adb shell dumpsys package com.pospintar.app | grep -E "versionCode|signatures|Signatures" | head -3
+            adb install -r "$RUNNER_TEMP/baru.apk"
+            adb shell dumpsys package com.pospintar.app | grep -E "versionCode" | head -1
+            adb shell monkey -p com.pospintar.app -c android.intent.category.LAUNCHER 1
+            sleep 8
+            adb shell pidof com.pospintar.app
+            adb logcat -d -s AndroidRuntime:E | head -20

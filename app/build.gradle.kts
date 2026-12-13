@@ -52,7 +52,11 @@ android {
         applicationId = "com.pospintar.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        // versionCode naik di setiap build CI (nomor run GitHub Actions, env VERSION_CODE) supaya HP
+        // yang sudah punya versi sebelumnya selalu melihat build baru sebagai UPDATE yang lebih baru
+        // (versionCode tetap 1 membuat update tak bisa dibedakan dan build lokal/CI bisa saling
+        // menghalangi). Build lokal tanpa env memakai 1. Nilai hanya boleh naik.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull()?.takeIf { it >= 1 } ?: 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -95,6 +99,9 @@ android {
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
+                // v2 (wajib di Android 7+) + v3 (rotasi kunci). v1 (JAR) tidak dibuat: minSdk 26.
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }

@@ -20,6 +20,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # versionCode naik tiap run: HP yang sudah punya versi lama menerima build ini sebagai update.
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -123,6 +126,34 @@ jobs:
               exit 1
             fi
           done
+
+      # APK rilis yang tidak bertanda tangan sah tidak bisa dipasang ("Aplikasi tidak terinstal").
+      # Bila Secrets signing ada, build digagalkan kalau tanda tangan tidak lolos apksigner.
+      # Sidik jari sertifikat dan versionCode dicetak agar bisa dibandingkan dengan yang terpasang di HP.
+      - name: Verifikasi tanda tangan APK rilis
+        env:
+          ADA_KEYSTORE: ${{ steps.keystore.outputs.ada }}
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "## Tanda tangan APK rilis" >> "$GITHUB_STEP_SUMMARY"
+          GAGAL=0
+          for APK in app/build/outputs/apk/*/release/*.apk; do
+            PKG=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)' versionCode='\([^']*\)'.*/\1 versionCode=\2/p")
+            if "$BT/apksigner" verify --print-certs -v "$APK" > /tmp/sig.txt 2>&1; then
+              SHA=$(grep -m1 'SHA-256 digest' /tmp/sig.txt | sed 's/.*: //')
+              SKEMA=$(grep -E 'Verified using v[123] scheme .*: true' /tmp/sig.txt | sed -E 's/Verified using (v[0-9]) .*/\1/' | tr '\n' ' ')
+              echo "- \`$(basename "$APK")\`: $PKG, skema $SKEMA, SHA-256 \`$SHA\`" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- \`$(basename "$APK")\`: $PKG, TIDAK BERTANDA TANGAN SAH" | tee -a "$GITHUB_STEP_SUMMARY"
+              GAGAL=1
+            fi
+          done
+          if [ "$GAGAL" = 1 ] && [ "$ADA_KEYSTORE" = "true" ]; then
+            echo "APK rilis gagal verifikasi tanda tangan padahal Secrets signing ada."
+            exit 1
+          fi
 
       - name: Unggah APK debug demo
         uses: actions/upload-artifact@v4
