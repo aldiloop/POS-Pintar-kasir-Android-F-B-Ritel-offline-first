@@ -13,13 +13,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Foto bukti bayar di penyimpanan PRIVAT aplikasi (`filesDir/bukti_bayar/`): tidak masuk galeri,
+ * Foto bukti bayar di penyimpanan PRIVAT aplikasi (`filesDir/bukti_bayar/`), TERENKRIPSI: tidak masuk galeri,
  * tidak bisa dibaca aplikasi lain, tidak ikut backup cloud (data_extraction_rules) maupun paket
  * backup/sync. Gambar diperkecil (sisi terpanjang maks. [SISI_MAKS] px) dan dikompres JPEG sampai
  * ≤ [UKURAN_MAKS_BYTE].
  */
 class PenyimpanFotoBukti(context: Context) : BerkasFotoBukti {
-    private val folder = File(context.applicationContext.filesDir, FOLDER)
+    private val ctx = context.applicationContext
+    private val folder = File(ctx.filesDir, FOLDER)
+
+    // Berkas dienkripsi (AES-256-GCM, kunci di Android Keystore) karena foto bukti bisa memuat
+    // nama/nomor rekening pelanggan; database sudah terenkripsi SQLCipher, foto juga.
+    private val kunciUtama by lazy {
+        androidx.security.crypto.MasterKey.Builder(ctx).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build()
+    }
+
+    private fun terenkripsi(f: File) = androidx.security.crypto.EncryptedFile.Builder(
+        ctx, f, kunciUtama, androidx.security.crypto.EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
+    ).build()
+
+    private fun bacaByte(nama: String): ByteArray? {
+        if (!NamaFotoBukti.valid(nama)) return null
+        val f = File(dir(), nama)
+        if (!f.exists()) return null
+        return runCatching { terenkripsi(f).openFileInput().use { it.readBytes() } }.getOrNull()
+    }
 
     private fun dir(): File = folder.apply { mkdirs() }
 
@@ -41,7 +59,7 @@ class PenyimpanFotoBukti(context: Context) : BerkasFotoBukti {
             }
             val data = kompres(kecil)
             val nama = NamaFotoBukti.buat(orderId, System.currentTimeMillis())
-            File(dir(), nama).writeBytes(data)
+            terenkripsi(File(dir(), nama)).openFileOutput().use { it.write(data) }
             if (kecil !== diputar) kecil.recycle()
             if (diputar !== asli) diputar.recycle()
             nama
@@ -79,22 +97,20 @@ class PenyimpanFotoBukti(context: Context) : BerkasFotoBukti {
 
     /** Gambar kecil untuk thumbnail; null bila tidak ada. */
     suspend fun muat(nama: String, sisi: Int = 320): ImageBitmap? = withContext(Dispatchers.IO) {
-        if (!NamaFotoBukti.valid(nama)) return@withContext null
-        val f = File(dir(), nama)
-        if (!f.exists()) return@withContext null
+        val data = bacaByte(nama) ?: return@withContext null
         runCatching {
             val batas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(f.path, batas)
+            BitmapFactory.decodeByteArray(data, 0, data.size, batas)
             var sampel = 1
             while (maxOf(batas.outWidth, batas.outHeight) / (sampel * 2) >= sisi) sampel *= 2
-            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sampel })?.asImageBitmap()
+            BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sampel })?.asImageBitmap()
         }.getOrNull()
     }
 
     /** Bitmap ukuran simpan (untuk OCR). */
     suspend fun bitmap(nama: String): Bitmap? = withContext(Dispatchers.IO) {
-        if (!NamaFotoBukti.valid(nama)) return@withContext null
-        runCatching { BitmapFactory.decodeFile(File(dir(), nama).path) }.getOrNull()
+        val data = bacaByte(nama) ?: return@withContext null
+        runCatching { BitmapFactory.decodeByteArray(data, 0, data.size) }.getOrNull()
     }
 
     companion object {

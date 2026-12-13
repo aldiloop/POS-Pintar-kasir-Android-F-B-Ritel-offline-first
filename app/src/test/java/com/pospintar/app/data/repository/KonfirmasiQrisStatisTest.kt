@@ -156,6 +156,9 @@ class KonfirmasiQrisStatisTest {
     fun f_tidak_ditemukan_tetap_pending_tetapi_sudah_direkonsiliasi() = runBlocking {
         buatOrder("o-nanti", 2)
         konfirmasi("o-nanti", CaraKonfirmasiQris.VERIFIKASI_NANTI)
+        // Kasir tidak boleh menandai "tidak ditemukan" (menutup sendiri transaksinya dari daftar).
+        assertFalse(useCase().tandaiCekMutasi("o-nanti", kasir, HasilCekMutasi.TIDAK_DITEMUKAN))
+        assertTrue(port.order.getValue("o-nanti").perluCekMutasi)
 
         assertTrue(useCase().tandaiCekMutasi("o-nanti", owner, HasilCekMutasi.TIDAK_DITEMUKAN))
         val o = port.order.getValue("o-nanti")

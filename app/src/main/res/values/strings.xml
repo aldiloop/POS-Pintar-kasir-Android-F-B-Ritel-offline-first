@@ -674,7 +674,8 @@
     <string name="so_konfirmasi_ke_dapur">%1$s lunas, tiket dapur dicetak.</string>
     <string name="so_konfirmasi_tanpa_tiket">%1$s lunas. Tiket dapur tidak tercetak, sampaikan pesanan ke dapur.</string>
     <string name="so_status_tidak_sah">Pesanan sudah lunas atau dibatalkan.</string>
-    <string name="so_total_berubah">Total pesanan berubah menjadi %1$s. Tidak ada yang dicatat; minta pelanggan memesan ulang.</string>
+    <string name="so_total_berubah">Total pesanan berubah menjadi %1$s. Cek pesanan dengan pelanggan.</string>
+    <string name="so_perlu_tinjau">Uang tercatat masuk, tetapi stok/total tidak cocok. Pesanan masuk \"Pembayaran perlu ditinjau\" di Cek Mutasi untuk Owner/Manager.</string>
     <string name="so_kasir_judul">Pesanan self-order</string>
     <string name="so_kasir_kosong">Tidak ada pesanan self-order yang menunggu.</string>
     <string name="so_kasir_petunjuk">Cek notifikasi atau mutasi: nominal dan jam harus cocok. Lalu tekan \"Sudah masuk\" agar pesanan diteruskan ke dapur.</string>
@@ -723,6 +724,9 @@
     <string name="pengaturan_qris_notif_akses_ada">Akses notifikasi sudah diberikan.</string>
     <string name="pengaturan_qris_notif_akses_belum">Akses notifikasi belum diberikan, deteksi otomatis belum berjalan.</string>
     <string name="pengaturan_qris_notif_buka">Buka pengaturan akses notifikasi</string>
+    <string name="pengaturan_qris_sumber_judul">Aplikasi sumber notifikasi</string>
+    <string name="pengaturan_qris_sumber_jelasan">Hanya notifikasi dari aplikasi yang Anda nyalakan (bank atau aplikasi merchant) yang dipakai. Aplikasi muncul di sini setelah mengirim notifikasi yang mirip uang masuk.</string>
+    <string name="pengaturan_qris_sumber_kosong">Belum ada. Lakukan satu transaksi QRIS uji, lalu kembali ke sini.</string>
     <string name="cek_mutasi_cocok_n">Cocok dengan mutasi (%1$d)</string>
     <string name="cek_mutasi_petunjuk">Cocokkan nominal dan jam dengan mutasi bank atau aplikasi merchant. Pilih yang sudah cocok, lalu tandai sekaligus.</string>
     <string name="cek_mutasi_shift">Shift %1$s · mulai %2$s</string>

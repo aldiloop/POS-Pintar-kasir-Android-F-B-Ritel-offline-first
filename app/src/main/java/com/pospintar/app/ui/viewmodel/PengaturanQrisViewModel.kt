@@ -32,6 +32,16 @@ class PengaturanQrisViewModel(private val container: AppContainer) : ViewModel()
     val deteksiNotifikasi: StateFlow<Boolean> = settings.deteksiNotifikasiAktif
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val sumberTepercaya: StateFlow<Set<String>> = settings.sumberNotifikasiTepercaya
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val sumberTerlihat: StateFlow<Set<String>> = settings.sumberNotifikasiTerlihat
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun setSumberTepercaya(paket: String, percaya: Boolean) {
+        if (!boleh()) return
+        viewModelScope.launch { settings.setSumberNotifikasiTepercaya(paket, percaya) }
+    }
+
     private val _pesan = MutableStateFlow<Pesan?>(null)
     val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()
 

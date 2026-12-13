@@ -122,11 +122,14 @@ fun CekMutasiScreen(
                         Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        OutlinedButton(
-                            onClick = { konfirmasiTidakAda = true },
-                            enabled = !sibuk,
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                        ) { Text(stringResource(R.string.cek_mutasi_tidak_ditemukan)) }
+                        // "Tidak ditemukan" hanya Owner/Manager (kasir tidak menutup sendiri transaksinya).
+                        if (vm.bolehMenandai) {
+                            OutlinedButton(
+                                onClick = { konfirmasiTidakAda = true },
+                                enabled = !sibuk,
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            ) { Text(stringResource(R.string.cek_mutasi_tidak_ditemukan)) }
+                        }
                         Button(
                             onClick = { vm.tandaiTerpilih(HasilCekMutasi.SUDAH_DICEK) },
                             enabled = !sibuk,

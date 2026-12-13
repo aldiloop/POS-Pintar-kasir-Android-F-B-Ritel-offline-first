@@ -642,17 +642,20 @@ class PaymentUseCase(
     /**
      * Boleh [userId] mencocokkan Order ini dengan mutasi? Owner/Manager ([Permission.TANDAI_CEK_MUTASI]):
      * semua konfirmasi manual. Kasir ([Permission.REKONSILIASI_QRIS]): hanya bila semua pembayaran
-     * manual Order itu QRIS. Pengguna harus aktif dan berada di outlet Order (Owner boleh semua).
+     * manual Order itu QRIS, dan hanya hasil "cocok" (SUDAH_DICEK): "tidak ditemukan" butuh
+     * Owner/Manager agar kasir tidak bisa menghapus sendiri transaksinya dari daftar periksa.
+     * Pengguna harus aktif dan berada di outlet Order (Owner boleh semua).
      */
-    private suspend fun bolehRekonsiliasi(userId: String, order: com.pospintar.app.data.Order): Boolean {
+    private suspend fun bolehRekonsiliasi(userId: String, order: com.pospintar.app.data.Order, hasil: HasilCekMutasi): Boolean {
         val u = port.ambilUser(userId) ?: return false
         if (!u.aktif || u.deletedAt != null) return false
         if (u.peran != Peran.OWNER && u.outletId != null && u.outletId != order.outletId) return false
         if (RoleGuard.boleh(u.peran, com.pospintar.app.data.Permission.TANDAI_CEK_MUTASI)) return true
         if (!RoleGuard.boleh(u.peran, com.pospintar.app.data.Permission.REKONSILIASI_QRIS)) return false
-        return port.ambilPayment(order.id)
+        if (hasil != HasilCekMutasi.SUDAH_DICEK) return false
+        val manual = port.ambilPayment(order.id)
             .filter { it.status == StatusBayar.SUCCESS && (it.verifikasi == Verifikasi.MANUAL || it.verifikasi == Verifikasi.DEMO) }
-            .all { it.metode == MetodeBayar.QRIS }
+        return manual.isNotEmpty() && manual.all { it.metode == MetodeBayar.QRIS }
     }
 
     /**
@@ -708,7 +711,7 @@ class PaymentUseCase(
         port.transaksi {
             val order = port.ambilOrder(orderId) ?: return@transaksi false
             if (!order.perluCekMutasi) return@transaksi false
-            if (!bolehRekonsiliasi(userId, order)) return@transaksi false
+            if (!bolehRekonsiliasi(userId, order, hasil)) return@transaksi false
             val t = jam.sekarang()
             for (payment in port.ambilPayment(orderId)) {
                 if (payment.status != StatusBayar.SUCCESS) continue

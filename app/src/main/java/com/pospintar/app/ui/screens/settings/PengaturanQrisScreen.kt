@@ -74,6 +74,8 @@ fun PengaturanQrisScreen(
     val ocr by vm.ocr.collectAsStateWithLifecycle()
     val deteksi by vm.deteksiNotifikasi.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
+    val tepercaya by vm.sumberTepercaya.collectAsStateWithLifecycle()
+    val terlihat by vm.sumberTerlihat.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var ambangTeks by remember { mutableStateOf(ambang.toString()) }
@@ -168,6 +170,21 @@ fun PengaturanQrisScreen(
                     onClick = { bukaAksesNotifikasi(context) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.pengaturan_qris_notif_buka)) }
+                // Hanya aplikasi yang dicentang Owner yang dipakai (cegah notifikasi palsu dari chat/SMS).
+                Text(stringResource(R.string.pengaturan_qris_sumber_judul), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.pengaturan_qris_sumber_jelasan), style = MaterialTheme.typography.bodySmall)
+                val semua = (terlihat + tepercaya).sorted()
+                if (semua.isEmpty()) {
+                    Text(stringResource(R.string.pengaturan_qris_sumber_kosong), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                for (paket in semua) {
+                    BarisSakelar(
+                        judul = namaAplikasi(context, paket),
+                        jelasan = paket,
+                        aktif = paket in tepercaya,
+                        onUbah = { vm.setSumberTepercaya(paket, it) },
+                    )
+                }
             }
         }
     }
@@ -208,6 +225,11 @@ private fun labelRetensi(r: RetensiFotoBukti): Int = when (r) {
     RetensiFotoBukti.HARI_30 -> R.string.retensi_30_hari
     RetensiFotoBukti.JANGAN_HAPUS -> R.string.retensi_jangan_hapus
 }
+
+private fun namaAplikasi(context: android.content.Context, paket: String): String = runCatching {
+    val pm = context.packageManager
+    pm.getApplicationLabel(pm.getApplicationInfo(paket, 0)).toString()
+}.getOrDefault(paket)
 
 private fun punyaAksesNotifikasi(context: android.content.Context): Boolean =
     NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)

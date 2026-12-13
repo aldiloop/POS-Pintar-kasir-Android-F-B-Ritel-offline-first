@@ -71,9 +71,24 @@ object AturanSelfOrder {
         if (lokal == null || lokal == masuk) return true
         val mundur = MENUNGGU + setOf(StatusOrder.EXPIRED, StatusOrder.CANCELLED)
         if ((lokal == StatusOrder.PAID || lokal == StatusOrder.VOID) && masuk in mundur) return false
+        // OPEN lokal = uang self-order sudah dicatat kasir tetapi menunggu tinjauan (perluTinjauBayar).
+        if (lokal == StatusOrder.OPEN && masuk in mundur) return false
         if ((lokal == StatusOrder.EXPIRED || lokal == StatusOrder.CANCELLED) && masuk in MENUNGGU) return false
         return true
     }
+}
+
+/**
+ * Keputusan pull untuk satu Order (bagian 4). Aturan status didahulukan dari last-write-wins:
+ * PAID dari kasir menang atas pesanan menunggu/EXPIRED/CANCELLED lokal walau `updatedAt`-nya lebih
+ * lama (mis. tablet menandai EXPIRED beberapa detik setelah kasir menandai PAID tetapi sebelum
+ * menerima sync). Selain itu ikut [AturanSelfOrder.bolehTimpaStatus] lalu LWW biasa.
+ */
+fun bolehTerapkanOrderPull(lokal: StatusOrder?, lokalUpdatedAt: Long?, masuk: StatusOrder, masukUpdatedAt: Long): Boolean {
+    if (!AturanSelfOrder.bolehTimpaStatus(lokal, masuk)) return false
+    val lunasMenang = masuk == StatusOrder.PAID &&
+        lokal in AturanSelfOrder.MENUNGGU + setOf(StatusOrder.EXPIRED, StatusOrder.CANCELLED)
+    return lunasMenang || lokalUpdatedAt == null || masukUpdatedAt > lokalUpdatedAt
 }
 
 /** Nomor antrean yang mudah dibaca: prefiks 1 huruf per tablet + urutan harian 3 digit ("A-012"). */

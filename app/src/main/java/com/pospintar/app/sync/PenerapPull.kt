@@ -449,10 +449,10 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
         if (status == StatusOrder.OPEN || status == StatusOrder.HELD) return false
         val lokal = db.orderDao().ambilOrder(c.entityId)
         if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
-        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val statusFinal = status ?: lokal?.status ?: return false
-        // Self-order: status final lokal (PAID) tidak ditimpa status "mundur" dari tablet (bagian 4).
-        if (!com.pospintar.app.selforder.AturanSelfOrder.bolehTimpaStatus(lokal?.status, statusFinal)) return false
+        // LWW + aturan status self-order (bagian 4): PAID tidak ditimpa status mundur dari tablet,
+        // dan PAID dari kasir menang atas EXPIRED/CANCELLED tablet walau lebih lama.
+        if (!com.pospintar.app.selforder.bolehTerapkanOrderPull(lokal?.status, lokal?.updatedAt, statusFinal, c.updatedAt)) return false
         val order = (lokal ?: Order(id = c.entityId, outletId = c.outletId, createdAt = n(p, "createdAt") ?: c.updatedAt, updatedAt = c.updatedAt))
             .copy(
                 nomorStruk = s(p, "nomorStruk") ?: lokal?.nomorStruk,

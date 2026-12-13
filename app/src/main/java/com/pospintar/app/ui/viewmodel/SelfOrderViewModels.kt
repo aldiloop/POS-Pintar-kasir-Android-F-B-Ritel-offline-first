@@ -366,6 +366,7 @@ fun pesanKonfirmasiPesanan(h: HasilKonfirmasiPesanan?): Pesan = when (h) {
     is HasilKonfirmasiPesanan.StokKurang -> Pesan(R.string.so_stok_kurang, h.namaProduk)
     is HasilKonfirmasiPesanan.BahanKurang -> Pesan(R.string.so_stok_kurang, h.namaMenu)
     is HasilKonfirmasiPesanan.TotalBerubah -> Pesan(R.string.so_total_berubah, com.pospintar.app.util.RupiahFormatter.format(h.totalBaru))
+    is HasilKonfirmasiPesanan.PerluTinjau -> Pesan(R.string.so_perlu_tinjau)
 }
 
 /** Satu pesanan self-order di layar kasir. */

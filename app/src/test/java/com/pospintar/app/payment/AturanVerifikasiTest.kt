@@ -59,8 +59,9 @@ class AturanVerifikasiTest {
         // Pending → terverifikasi (direkonsiliasi): segera.
         assertTrue(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.VERIFIED_MANUAL, direkonsiliasi = t0 + 1), t0 + 2))
         assertTrue(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.VERIFIED_AUTO, direkonsiliasi = t0 + 1), t0 + 2))
-        // "Tidak ditemukan" juga sudah ditinjau → hapus.
-        assertTrue(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.PENDING_VERIFICATION, direkonsiliasi = t0 + 1), t0 + 2))
+        // "Tidak ditemukan": foto bukti disimpan 30 hari untuk ditindaklanjuti.
+        assertFalse(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.PENDING_VERIFICATION, direkonsiliasi = t0 + 1), t0 + 2))
+        assertTrue(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.PENDING_VERIFICATION, direkonsiliasi = t0 + 1), t0 + 30 * hari))
         // Langsung terverifikasi: setelah shift ditutup.
         assertFalse(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.VERIFIED_MANUAL, shiftDitutup = false), t0 + 30 * hari))
         assertTrue(AturanRetensiFoto.bolehHapus(mode, foto(StatusVerifikasi.VERIFIED_MANUAL, shiftDitutup = true), t0 + 1))
@@ -114,6 +115,16 @@ class AturanVerifikasiTest {
         // Di luar jendela waktu.
         assertNull(PencocokNotifikasi.pilih(listOf(a), 25_000, t0 + 600_001))
         assertNull(PencocokNotifikasi.pilih(listOf(a), 25_000, t0 - 1))
+    }
+
+    @Test
+    fun j_hanya_sumber_tepercaya_dan_sekali_per_notifikasi() {
+        val tepercaya = setOf("id.bank.mobile")
+        assertTrue(PencocokNotifikasi.bolehDiproses("id.bank.mobile", tepercaya, "k1@1", emptySet()))
+        // Aplikasi chat/SMS yang menulis "pembayaran berhasil Rp..." diabaikan.
+        assertFalse(PencocokNotifikasi.bolehDiproses("com.whatsapp", tepercaya, "k2@1", emptySet()))
+        // Notifikasi yang sama dikirim ulang Android → diabaikan.
+        assertFalse(PencocokNotifikasi.bolehDiproses("id.bank.mobile", tepercaya, "k1@1", setOf("k1@1")))
     }
 
     @Test

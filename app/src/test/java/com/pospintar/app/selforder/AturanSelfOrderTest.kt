@@ -94,6 +94,23 @@ class AturanSelfOrderTest {
     }
 
     @Test
+    fun g_pull_paid_menang_walau_lebih_lama_status_mundur_ditolak_walau_lebih_baru() {
+        // Kasir PAID pukul 10, tablet sudah EXPIRED pukul 11 sebelum menerima sync → PAID tetap diterapkan.
+        assertTrue(bolehTerapkanOrderPull(EXPIRED, 11, PAID, 10))
+        assertTrue(bolehTerapkanOrderPull(CANCELLED, 11, PAID, 10))
+        assertTrue(bolehTerapkanOrderPull(AWAITING_PAYMENT, 11, PAID, 10))
+        // PAID lokal tidak ditimpa EXPIRED yang lebih baru.
+        assertFalse(bolehTerapkanOrderPull(PAID, 10, EXPIRED, 11))
+        // Self-order yang sedang ditinjau (OPEN lokal) tidak ditimpa EXPIRED dari tablet.
+        assertFalse(bolehTerapkanOrderPull(StatusOrder.OPEN, 10, EXPIRED, 11))
+        // Selain itu last-write-wins biasa.
+        assertTrue(bolehTerapkanOrderPull(AWAITING_PAYMENT, 10, AWAITING_CASHIER_CONFIRM, 11))
+        assertFalse(bolehTerapkanOrderPull(AWAITING_CASHIER_CONFIRM, 11, AWAITING_PAYMENT, 10))
+        assertFalse(bolehTerapkanOrderPull(PAID, 11, VOID, 11))
+        assertTrue(bolehTerapkanOrderPull(null, null, AWAITING_PAYMENT, 1))
+    }
+
+    @Test
     fun f_sync_status_final_tidak_ditimpa_status_mundur() {
         assertFalse(AturanSelfOrder.bolehTimpaStatus(PAID, EXPIRED))
         assertFalse(AturanSelfOrder.bolehTimpaStatus(PAID, AWAITING_PAYMENT))

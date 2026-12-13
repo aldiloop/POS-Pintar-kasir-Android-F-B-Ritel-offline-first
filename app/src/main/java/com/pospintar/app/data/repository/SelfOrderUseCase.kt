@@ -40,8 +40,14 @@ sealed interface HasilKonfirmasiPesanan {
     data object TanpaShift : HasilKonfirmasiPesanan
     data class StokKurang(val namaProduk: String, val sisa: Int) : HasilKonfirmasiPesanan
     data class BahanKurang(val namaBahan: String, val namaMenu: String) : HasilKonfirmasiPesanan
-    /** Total dihitung ulang berbeda dari nominal QR (mis. promo berubah): tidak ada yang ditulis. */
+    /** Total dihitung ulang berbeda dari nominal QR (mis. promo berubah). */
     data class TotalBerubah(val totalBaru: Long) : HasilKonfirmasiPesanan
+    /**
+     * Uang sudah dicatat masuk, tetapi penjualan belum bisa diselesaikan (stok/bahan kurang, total
+     * naik). Order ditandai perluTinjauBayar → Cek Mutasi "Pembayaran perlu ditinjau": Owner/Manager
+     * memilih lanjutkan penjualan atau uang dikembalikan (jalur yang sama dengan QRIS gateway, H-03).
+     */
+    data class PerluTinjau(val alasan: String) : HasilKonfirmasiPesanan
 }
 
 /** Dilempar di dalam transaksi agar konfirmasi yang gagal di tandaiLunas dibatalkan seluruhnya. */
@@ -182,6 +188,10 @@ class SelfOrderUseCase(
         val o = port.ambilOrder(orderId)
         if (o == null || o.deletedAt != null || o.sumber != SumberPesanan.SELF_ORDER) return HasilKonfirmasiPesanan.TidakDitemukan
         if (!AturanSelfOrder.bolehTransisi(o.status, StatusOrder.PAID)) return HasilKonfirmasiPesanan.StatusTidakSah
+        // Sudah ada pembayaran tercatat (mis. dikonfirmasi di perangkat lain lalu tersinkron): jangan dobel.
+        if (port.ambilPayment(orderId).any { it.status == StatusBayar.SUCCESS && it.dikembalikanPada == null && it.deletedAt == null }) {
+            return HasilKonfirmasiPesanan.StatusTidakSah
+        }
         val kasir = port.ambilUser(kasirId)
         if (kasir == null || !kasir.aktif || kasir.deletedAt != null || !RoleGuard.boleh(kasir.peran, Permission.TRANSAKSI)) {
             return HasilKonfirmasiPesanan.TanpaWewenang
@@ -215,18 +225,16 @@ class SelfOrderUseCase(
         )
         port.tambahPayment(bayar)
         port.antrekanSync(PayloadSync.payment(bayar, t))
+        // Total turun (lebih bayar): tetap PAID + AuditLog LEBIH_BAYAR dari tandaiLunas (aturan A1).
         val nomor = when (val h = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
             is HasilCheckout.Berhasil -> h.nomorStruk
-            is HasilCheckout.StokKurang -> throw KonfirmasiGagal(HasilKonfirmasiPesanan.StokKurang(h.namaProduk, h.sisa))
-            is HasilCheckout.BahanKurang -> throw KonfirmasiGagal(HasilKonfirmasiPesanan.BahanKurang(h.namaBahan, h.namaMenu))
+            // Kasir bisa membuka shift lalu mencoba lagi: batalkan semuanya.
             HasilCheckout.TanpaShift -> throw KonfirmasiGagal(HasilKonfirmasiPesanan.TanpaShift)
-            is HasilCheckout.TotalBerubah -> throw KonfirmasiGagal(HasilKonfirmasiPesanan.TotalBerubah(h.totalBaru))
+            // Uang sudah masuk tetapi penjualan tertahan: jangan dibatalkan diam-diam, tandai tinjauan.
+            is HasilCheckout.StokKurang -> return tandaiPerluTinjau(orderId, kasirId, AlasanTinjauBayar.STOK_KURANG, "produk=${h.namaProduk}; sisa=${h.sisa}", t)
+            is HasilCheckout.BahanKurang -> return tandaiPerluTinjau(orderId, kasirId, AlasanTinjauBayar.BAHAN_KURANG, "bahan=${h.namaBahan}; menu=${h.namaMenu}", t)
+            is HasilCheckout.TotalBerubah -> return tandaiPerluTinjau(orderId, kasirId, AlasanTinjauBayar.LAINNYA, "totalBerubah=${h.totalBaru}", t)
             else -> throw KonfirmasiGagal(HasilKonfirmasiPesanan.TidakDitemukan)
-        }
-        // Nominal QR harus pas: total dihitung ulang turun (lebih bayar) juga dibatalkan.
-        val lunas = port.ambilOrder(orderId)
-        if (lunas == null || lunas.total != o.total) {
-            throw KonfirmasiGagal(HasilKonfirmasiPesanan.TotalBerubah(lunas?.total ?: o.total))
         }
         val log = AuditLog(
             id = idBaru(), outletId = o.outletId, userId = kasirId,
@@ -243,15 +251,32 @@ class SelfOrderUseCase(
         return HasilKonfirmasiPesanan.Berhasil(nomor)
     }
 
+    private suspend fun tandaiPerluTinjau(orderId: String, kasirId: String, alasan: String, detail: String, t: Long): HasilKonfirmasiPesanan {
+        val o = port.ambilOrder(orderId) ?: throw KonfirmasiGagal(HasilKonfirmasiPesanan.TidakDitemukan)
+        val baru = o.copy(perluTinjauBayar = true, alasanTinjauBayar = alasan, updatedAt = t, syncStatus = SyncStatus.PENDING)
+        port.simpanOrder(baru)
+        port.antrekanSync(PayloadSync.order(baru, t))
+        val log = AuditLog(
+            id = idBaru(), outletId = o.outletId, userId = kasirId, aksi = AksiAudit.BAYAR_PERLU_TINJAU, refId = o.id,
+            alasan = alasan, detail = "SELF_ORDER ${o.nomorAntrean}; $detail", waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+        return HasilKonfirmasiPesanan.PerluTinjau(alasan)
+    }
+
     /**
      * Tinjauan pesanan kedaluwarsa: uang tidak ditemukan di mutasi. Pesanan tetap EXPIRED (tidak
      * masuk omzet), ditandai sudah ditinjau dan hilang dari daftar tinjauan. Kasir/Owner.
      */
     suspend fun tandaiTidakAdaPembayaran(orderId: String, userId: String): Boolean = port.transaksi {
         val o = port.ambilOrder(orderId) ?: return@transaksi false
-        if (o.sumber != SumberPesanan.SELF_ORDER || o.status != StatusOrder.EXPIRED || o.direkonsiliasiPada != null) return@transaksi false
+        if (o.sumber != SumberPesanan.SELF_ORDER || o.status != StatusOrder.EXPIRED || o.direkonsiliasiPada != null || o.deletedAt != null) {
+            return@transaksi false
+        }
         val u = port.ambilUser(userId)
-        if (u == null || !u.aktif || !RoleGuard.boleh(u.peran, Permission.REKONSILIASI_QRIS)) return@transaksi false
+        if (u == null || !u.aktif || u.deletedAt != null || !RoleGuard.boleh(u.peran, Permission.REKONSILIASI_QRIS)) return@transaksi false
+        if (u.peran != Peran.OWNER && u.outletId != null && u.outletId != o.outletId) return@transaksi false
         val t = jam.sekarang()
         val baru = o.copy(direkonsiliasiPada = t, updatedAt = t, syncStatus = SyncStatus.PENDING)
         port.simpanOrder(baru)

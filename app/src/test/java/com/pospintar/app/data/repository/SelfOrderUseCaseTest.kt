@@ -241,6 +241,36 @@ class SelfOrderUseCaseTest {
     }
 
     @Test
+    fun n_tidak_dikonfirmasi_dua_kali_bila_pembayaran_sudah_tersinkron() = runBlocking {
+        isiKeranjang(tabletA)
+        val o = (pesan() as HasilBuatPesanan.Berhasil).order
+        // Payment dari perangkat kasir lain sudah tiba lewat sync, Order lokal masih menunggu.
+        port.payment["dari-kasir-lain"] = com.pospintar.app.data.Payment(
+            id = "dari-kasir-lain", outletId = "o1", orderId = o.id, metode = MetodeBayar.QRIS, jumlah = o.total,
+            status = com.pospintar.app.data.StatusBayar.SUCCESS, verifikasi = Verifikasi.MANUAL, createdAt = waktu, updatedAt = waktu,
+        )
+        assertEquals(HasilKonfirmasiPesanan.StatusTidakSah, so.konfirmasiKasir(o.id, kasir, false, 500_000))
+        assertEquals(1, port.payment.size)
+        assertEquals(10, port.produk.getValue("kopi").stok)
+    }
+
+    @Test
+    fun o_uang_masuk_tetapi_stok_kurang_masuk_tinjauan_bukan_dibuang() = runBlocking {
+        isiKeranjang(tabletA, 2)
+        val o = (pesan() as HasilBuatPesanan.Berhasil).order
+        port.produk["kopi"] = port.produk.getValue("kopi").copy(stok = 1) // terjual di kasir sementara itu
+        val h = so.konfirmasiKasir(o.id, kasir, izinkanStokMinus = false, batasManual = 500_000)
+        assertEquals(HasilKonfirmasiPesanan.PerluTinjau(AlasanTinjauBayar.STOK_KURANG), h)
+        val x = port.order.getValue(o.id)
+        assertTrue(x.perluTinjauBayar)
+        assertEquals(StatusOrder.OPEN, x.status)
+        assertEquals(1, port.payment.size)
+        assertEquals(1, port.produk.getValue("kopi").stok)
+        // Tidak bisa dikonfirmasi ulang (uang sudah tercatat).
+        assertEquals(HasilKonfirmasiPesanan.StatusTidakSah, so.konfirmasiKasir(o.id, kasir, false, 500_000))
+    }
+
+    @Test
     fun m_nomor_antrean_mulai_ulang_tiap_hari() = runBlocking {
         isiKeranjang(tabletA)
         val o = (pesan() as HasilBuatPesanan.Berhasil).order

@@ -445,6 +445,34 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[DETEKSI_NOTIFIKASI] = aktif }
     }
 
+    /**
+     * Paket aplikasi yang notifikasinya DIPERCAYA sebagai bukti uang masuk (dipilih Owner). Hanya
+     * nama paket yang disimpan, tidak pernah isi notifikasi.
+     */
+    val sumberNotifikasiTepercaya: Flow<Set<String>> = dataStore.data.map { daftarPaket(it[SUMBER_NOTIF_TEPERCAYA]) }
+
+    /** Paket aplikasi yang pernah mengirim notifikasi mirip uang masuk (calon sumber, maks. 20). */
+    val sumberNotifikasiTerlihat: Flow<Set<String>> = dataStore.data.map { daftarPaket(it[SUMBER_NOTIF_TERLIHAT]) }
+
+    suspend fun setSumberNotifikasiTepercaya(paket: String, percaya: Boolean) {
+        dataStore.edit {
+            val s = daftarPaket(it[SUMBER_NOTIF_TEPERCAYA]).toMutableSet()
+            if (percaya) s += paket else s -= paket
+            it[SUMBER_NOTIF_TEPERCAYA] = s.joinToString(",")
+        }
+    }
+
+    suspend fun catatSumberNotifikasiTerlihat(paket: String) {
+        if (!POLA_PAKET.matches(paket)) return
+        dataStore.edit {
+            val s = daftarPaket(it[SUMBER_NOTIF_TERLIHAT])
+            if (paket !in s) it[SUMBER_NOTIF_TERLIHAT] = (s.toList().takeLast(19) + paket).joinToString(",")
+        }
+    }
+
+    private fun daftarPaket(mentah: String?): Set<String> =
+        mentah?.split(",")?.map { it.trim() }?.filter { POLA_PAKET.matches(it) }?.toSet() ?: emptySet()
+
     // --- Mode self-order tablet (bagian 4) ---
     /** true = perangkat ini terkunci di mode self-order (layar pelanggan). */
     val modeSelfOrder: Flow<Boolean> = dataStore.data.map { it[MODE_SELF_ORDER] ?: false }
@@ -506,6 +534,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val OCR_FOTO_BUKTI = booleanPreferencesKey("ocr_foto_bukti_aktif")
         private val DETEKSI_NOTIFIKASI = booleanPreferencesKey("deteksi_notifikasi_aktif")
         private val MODE_SELF_ORDER = booleanPreferencesKey("mode_self_order")
+        private val SUMBER_NOTIF_TEPERCAYA = stringPreferencesKey("sumber_notifikasi_tepercaya")
+        private val SUMBER_NOTIF_TERLIHAT = stringPreferencesKey("sumber_notifikasi_terlihat")
+        private val POLA_PAKET = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
         private val PREFIKS_ANTREAN = stringPreferencesKey("prefiks_antrean")
         private val BATAS_BAYAR_SELF_ORDER = intPreferencesKey("batas_bayar_self_order_menit")
         private val ID_PERANGKAT_SELF_ORDER = stringPreferencesKey("id_perangkat_self_order")

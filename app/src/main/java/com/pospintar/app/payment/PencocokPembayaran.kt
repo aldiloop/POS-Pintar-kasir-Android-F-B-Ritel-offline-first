@@ -51,9 +51,25 @@ class PencocokPembayaran(
         qrAktif.remove(orderId)
     }
 
-    /** Dipanggil [NotifikasiBayarService] untuk notifikasi uang masuk yang nominalnya terbaca. */
-    suspend fun notifikasiMasuk(nominal: Long, waktu: Long, sumber: String) {
+    private val sudahDiproses = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+
+    /**
+     * Dipanggil [NotifikasiBayarService] untuk notifikasi uang masuk yang nominalnya terbaca.
+     * [kunci] = key notifikasi + waktu posting (penyaring kiriman ulang).
+     */
+    suspend fun notifikasiMasuk(nominal: Long, waktu: Long, sumber: String, kunci: String) {
         if (!settings.deteksiNotifikasiAktif.first()) return
+        val tepercaya = settings.sumberNotifikasiTepercaya.first()
+        if (sumber !in tepercaya) {
+            // Calon sumber dicatat (nama paket saja) agar Owner bisa memilih di Pengaturan.
+            settings.catatSumberNotifikasiTerlihat(sumber)
+            return
+        }
+        synchronized(sudahDiproses) {
+            if (!PencocokNotifikasi.bolehDiproses(sumber, tepercaya, kunci, sudahDiproses)) return
+            sudahDiproses += kunci
+            while (sudahDiproses.size > 200) sudahDiproses.remove(sudahDiproses.first())
+        }
         if (databaseManager.buka() !is DatabaseManager.Status.Siap) return
         val outletId = settings.outletAktifId.first() ?: return
         val repo = repositori()

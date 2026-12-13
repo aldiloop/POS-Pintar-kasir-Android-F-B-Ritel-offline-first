@@ -28,8 +28,9 @@ class NotifikasiBayarService : NotificationListenerService() {
         val container = (application as? PosPintarApp)?.container ?: return
         val waktu = n.postTime
         val paket = n.packageName
+        val kunci = n.key + "@" + waktu
         container.appScope.launch {
-            runCatching { container.pencocokPembayaran.notifikasiMasuk(nominal, waktu, paket) }
+            runCatching { container.pencocokPembayaran.notifikasiMasuk(nominal, waktu, paket, kunci) }
         }
     }
 }

@@ -59,7 +59,10 @@ object AturanRetensiFoto {
         RetensiFotoBukti.HARI_7 -> umur(foto, sekarang) >= 7 * SEHARI_MS
         RetensiFotoBukti.HARI_30 -> umur(foto, sekarang) >= 30 * SEHARI_MS
         RetensiFotoBukti.SETELAH_REKONSILIASI -> when {
-            // Sudah dicocokkan dengan mutasi (termasuk hasil "tidak ditemukan"): hapus segera.
+            // "Tidak ditemukan" di mutasi: foto adalah bukti untuk ditindaklanjuti, simpan 30 hari.
+            foto.direkonsiliasiPada != null && foto.statusVerifikasi == StatusVerifikasi.PENDING_VERIFICATION ->
+                umur(foto, sekarang) >= 30 * SEHARI_MS
+            // Sudah dicocokkan dengan mutasi (pending → terverifikasi): hapus segera.
             foto.direkonsiliasiPada != null -> true
             // Masih menunggu dicocokkan: foto dibutuhkan untuk rekonsiliasi.
             foto.statusVerifikasi == StatusVerifikasi.PENDING_VERIFICATION -> false
@@ -122,6 +125,14 @@ object PencocokNotifikasi {
         val nominal = NominalRupiah.semua(teks, wajibAwalan = true).distinct()
         return nominal.singleOrNull()?.takeIf { it > 0 }
     }
+
+    /**
+     * Notifikasi boleh dipakai? Hanya dari aplikasi yang dipercaya Owner (mencegah aplikasi lain,
+     * mis. chat/SMS, memalsukan "uang masuk") dan tiap notifikasi hanya sekali ([kunci] = key +
+     * waktu posting; Android bisa mengirim ulang notifikasi yang sama).
+     */
+    fun bolehDiproses(paket: String, tepercaya: Set<String>, kunci: String, sudahDiproses: Set<String>): Boolean =
+        paket in tepercaya && kunci !in sudahDiproses
 
     /** Kandidat tunggal yang cocok, atau null (tidak ada / lebih dari satu → biarkan manual). */
     fun pilih(kandidat: List<KandidatBayar>, nominal: Long, waktu: Long): KandidatBayar? =
