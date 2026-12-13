@@ -900,9 +900,14 @@
     <string name="laporan_top_qty">Urut: jumlah terjual</string>
     <string name="laporan_top_omzet">Urut: omzet</string>
     <string name="laporan_grafik">Omzet per hari</string>
-    <string name="laporan_grafik_kosong">Belum ada penjualan pada periode ini.</string>
     <string name="laporan_grafik_total">Total %1$d hari: %2$s</string>
     <string name="laporan_grafik_tertinggi">Tertinggi: %1$s</string>
+    <string name="laporan_grafik_belum_ada">Belum ada transaksi</string>
+    <string name="laporan_grafik_info_tertinggi">Tertinggi %1$s: %2$s</string>
+    <string name="laporan_grafik_info">%1$s: %2$s</string>
+    <string name="laporan_grafik_ketuk">ketuk batang untuk nominal</string>
+    <string name="laporan_grafik_n_hari">%1$d hari</string>
+    <string name="laporan_grafik_total_hari_ini">Total hari ini: %1$s</string>
     <string name="laporan_ekspor_csv">Ekspor CSV</string>
     <string name="laporan_csv_peringatan">File CSV tidak terenkripsi. Jangan dibagikan sembarangan.</string>
     <string name="laporan_csv_tersimpan">File CSV dibuat. Pilih lokasi penyimpanan.</string>

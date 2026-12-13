@@ -11,7 +11,9 @@ import com.pospintar.app.data.dao.ProdukTerlaris
 import com.pospintar.app.data.repository.ArusKas
 import com.pospintar.app.data.repository.RingkasanLaporan
 import com.pospintar.app.ui.screens.auth.Pesan
+import com.pospintar.app.util.DataGrafik
 import com.pospintar.app.util.EksporCsv
+import com.pospintar.app.util.TitikGrafik
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
 import com.pospintar.app.util.formatPersen
@@ -42,6 +44,12 @@ data class LaporanState(
     val omzetHarian: List<OmzetHarian> = emptyList(),
     /** Omzet per jam hari ini; hanya terisi saat periode HARI_INI (T16.6, R24-AC2). */
     val omzetPerJam: List<OmzetPerJam> = emptyList(),
+    /** Rentang grafik omzet per hari: [hariGrafik] hari terakhir sampai hari ini (7 atau 30). */
+    val hariGrafik: Int = 7,
+    /** Batang grafik omzet per hari: selalu [hariGrafik] hari, hari tanpa transaksi = 0. */
+    val grafikHarian: List<TitikGrafik> = emptyList(),
+    /** Batang grafik omzet per jam hari ini: jam operasional, jam kosong = 0. */
+    val grafikPerJam: List<TitikGrafik> = emptyList(),
     val pengeluaran: List<Expense> = emptyList(),
     /** Setoran barang titipan per penitip (R47-AC3). */
     val konsinyasi: List<com.pospintar.app.data.dao.SetoranKonsinyasi> = emptyList(),
@@ -116,6 +124,13 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
         muatUlang()
     }
 
+    /** Rentang grafik omzet per hari (7/30 hari terakhir); ringkasan periode tidak berubah. */
+    fun ubahHariGrafik(n: Int) {
+        if (n !in DataGrafik.PILIHAN_HARI || n == _state.value.hariGrafik) return
+        _state.value = _state.value.copy(hariGrafik = n)
+        muatUlang()
+    }
+
     fun ubahUrutQty(v: Boolean) {
         _state.value = _state.value.copy(urutQty = v)
         muatUlang()
@@ -152,7 +167,13 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
             var top = emptyList<ProdukTerlaris>()
             var harian = emptyList<OmzetHarian>()
             var perJam = emptyList<OmzetPerJam>()
+            // Grafik omzet per hari: N hari terakhir sampai hari ini, terpisah dari periode ringkasan.
+            val zona = ZoneId.systemDefault()
+            val hariIni = LocalDate.now(zona)
+            val (dariGrafik, sampaiGrafik) = rentangHariTerakhir(s.hariGrafik, hariIni, zona)
+            var grafik = emptyList<OmzetHarian>()
             for (id in ids) {
+                grafik = grafik + repo.laporan.omzetPerHari(id, dariGrafik, sampaiGrafik)
                 val a = repo.laporan.arusKas(id, dari, sampai)
                 kasMasuk = ArusKas(
                     perMetode = (kasMasuk.perMetode + a.perMetode).groupBy { it.metode }
@@ -187,6 +208,8 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
                 konsinyasi = konsinyasi,
                 ringkasan = ringkasan, arusKas = kasMasuk, topProduk = top,
                 omzetHarian = harian, omzetPerJam = perJam, pengeluaran = pengeluaran,
+                grafikHarian = DataGrafik.harian(grafik, hariIni, s.hariGrafik),
+                grafikPerJam = DataGrafik.perJam(perJam),
                 foodCostPersen = hitungFoodCostPersen(ringkasan.omzet, ringkasan.hpp),
             )
         }
@@ -300,6 +323,13 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
                 PeriodeLaporan.KUSTOM -> hariIni
             }
             val dari = awal.atStartOfDay(zona).toInstant().toEpochMilli()
+            val sampai = hariIni.plusDays(1).atStartOfDay(zona).toInstant().toEpochMilli() - 1
+            return dari to sampai
+        }
+
+        /** [n] hari terakhir sampai akhir [hariIni] (inklusif), epoch millis zona perangkat. */
+        fun rentangHariTerakhir(n: Int, hariIni: LocalDate, zona: ZoneId = ZoneId.systemDefault()): Pair<Long, Long> {
+            val dari = hariIni.minusDays((n.coerceAtLeast(1) - 1).toLong()).atStartOfDay(zona).toInstant().toEpochMilli()
             val sampai = hariIni.plusDays(1).atStartOfDay(zona).toInstant().toEpochMilli() - 1
             return dari to sampai
         }

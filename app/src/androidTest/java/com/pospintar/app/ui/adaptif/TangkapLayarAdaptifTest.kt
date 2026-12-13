@@ -20,6 +20,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
 import com.pospintar.app.ui.screens.kelola.KelolaScreen
+import com.pospintar.app.ui.screens.laporan.GrafikBatangOmzet
+import com.pospintar.app.util.DataGrafik
+import com.pospintar.app.data.dao.OmzetHarian
+import com.pospintar.app.data.dao.OmzetPerJam
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -118,6 +127,8 @@ class TangkapLayarAdaptifTest {
                 CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 1.3f)) { KelolaOwnerFnb() }
             })
             tangkap(Layar("laporan_$akhiran", w, h) { LaporanScreen(onKembali = {}) })
+            // Grafik Laporan: data 1 hari, 7 hari, 30 hari, per jam, dan kosong (data sintetis).
+            tangkap(Layar("grafik_$akhiran", w, h) { ContohGrafik() })
             tangkap(Layar("pengaturan_$akhiran", w, h) {
                 PengaturanScreen(
                     onKembali = {}, onBackup = {}, onKeamanan = {}, onGantiPin = {}, onSinkronisasi = {},
@@ -133,6 +144,29 @@ class TangkapLayarAdaptifTest {
                     onAngka = {}, onHapus = {}, onOk = {}, onBatal = {},
                 )
             })
+        }
+    }
+
+    @Composable
+    private fun ContohGrafik() {
+        val hariIni = java.time.LocalDate.now()
+        fun tgl(mundur: Long) = hariIni.minusDays(mundur).toString()
+        val satuHari = DataGrafik.harian(listOf(OmzetHarian(tgl(0), 24_000)), hariIni, 7)
+        val tujuhHari = DataGrafik.harian(
+            listOf(OmzetHarian(tgl(6), 120_000), OmzetHarian(tgl(4), 1_000), OmzetHarian(tgl(2), 845_000), OmzetHarian(tgl(0), 310_000)),
+            hariIni, 7,
+        )
+        val tigaPuluh = DataGrafik.harian((0L..29L step 3).map { OmzetHarian(tgl(it), 50_000 + it * 9_000) }, hariIni, 30)
+        val perJam = DataGrafik.perJam(listOf(OmzetPerJam(8, 36_000), OmzetPerJam(12, 152_000), OmzetPerJam(13, 98_000), OmzetPerJam(19, 64_000)))
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            GrafikBatangOmzet(satuHari, "1 hari")
+            GrafikBatangOmzet(tujuhHari, "7 hari")
+            GrafikBatangOmzet(tigaPuluh, "30 hari")
+            GrafikBatangOmzet(perJam, "per jam")
+            GrafikBatangOmzet(DataGrafik.harian(emptyList(), hariIni, 7), "kosong")
         }
     }
 

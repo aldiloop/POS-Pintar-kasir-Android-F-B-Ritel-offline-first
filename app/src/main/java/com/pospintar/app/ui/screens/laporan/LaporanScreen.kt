@@ -342,18 +342,48 @@ fun LaporanScreen(
             }
         }
         val bagianKanan: @Composable ColumnScope.() -> Unit = {
+            // Grafik omzet per hari: selalu N hari terakhir sampai hari ini (hari kosong = 0),
+            // terlepas dari periode ringkasan di atas. Pilihan 7/30 hari.
             KartuPos(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.laporan_grafik), style = MaterialTheme.typography.titleMedium)
-                    GrafikGarisOmzet(data = state.omzetHarian, modifier = Modifier.fillMaxWidth())
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.laporan_grafik),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        for (n in com.pospintar.app.util.DataGrafik.PILIHAN_HARI) {
+                            ChipPilihan(
+                                selected = state.hariGrafik == n,
+                                onClick = { vm.ubahHariGrafik(n) },
+                                label = { Text(stringResource(R.string.laporan_grafik_n_hari, n)) },
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
+                        }
+                    }
+                    GrafikBatangOmzet(
+                        titik = state.grafikHarian,
+                        judulTotal = stringResource(
+                            R.string.laporan_grafik_total, state.hariGrafik,
+                            RupiahFormatter.format(state.grafikHarian.sumOf { it.nilai }),
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
-            // Grafik per jam (T16.6): hanya periode hari ini.
+            // Grafik per jam (T16.6): hanya periode hari ini; jam operasional, jam kosong = 0.
             if (state.periode == PeriodeLaporan.HARI_INI) {
                 KartuPos(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.laporan_grafik_per_jam), style = MaterialTheme.typography.titleMedium)
-                        GrafikBatangPerJam(data = state.omzetPerJam, modifier = Modifier.fillMaxWidth())
+                        GrafikBatangOmzet(
+                            titik = state.grafikPerJam,
+                            judulTotal = stringResource(
+                                R.string.laporan_grafik_total_hari_ini,
+                                RupiahFormatter.format(state.grafikPerJam.sumOf { it.nilai }),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
