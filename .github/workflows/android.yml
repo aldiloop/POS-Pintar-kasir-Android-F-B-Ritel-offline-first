@@ -150,6 +150,17 @@ jobs:
               GAGAL=1
             fi
           done
+          # Play Protect memblokir APK sideload yang memakai izin/layanan ini (pencegahan penipuan).
+          for APK in app/build/outputs/apk/*/release/*.apk; do
+            if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -E "BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE|RECEIVE_SMS|READ_SMS"; then
+              echo "- \`$(basename "$APK")\`: memakai izin yang diblokir Play Protect untuk APK sideload" | tee -a "$GITHUB_STEP_SUMMARY"
+              GAGAL_IZIN=1
+            fi
+          done
+          if [ "${GAGAL_IZIN:-0}" = 1 ]; then
+            echo "APK rilis memakai izin yang membuat Play Protect memblokir pemasangan."
+            exit 1
+          fi
           if [ "$GAGAL" = 1 ] && [ "$ADA_KEYSTORE" = "true" ]; then
             echo "APK rilis gagal verifikasi tanda tangan padahal Secrets signing ada."
             exit 1

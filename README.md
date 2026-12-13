@@ -244,8 +244,10 @@ pengecekan visual:
   dihapus otomatis sesuai **Pengaturan → Konfirmasi QRIS & foto bukti** (setelah dicocokkan,
   7 hari, 30 hari, atau jangan hapus). Hanya berkas foto yang dihapus; catatan transaksi tetap.
 - Fitur lanjutan (default mati, diaktifkan di pengaturan yang sama): OCR nominal di foto bukti
-  (bantuan, bukan penentu) dan deteksi otomatis dari notifikasi pembayaran (ditandai otomatis
-  hanya bila tepat satu transaksi cocok; butuh izin "Akses notifikasi").
+  (bantuan, bukan penentu).
+- **Tidak ada** pembaca notifikasi, layanan aksesibilitas, atau izin SMS. Google Play Protect
+  memblokir pemasangan APK di luar Play Store yang memakainya ("Aplikasi diblokir untuk melindungi
+  perangkat Anda"). CI menggagalkan build bila salah satunya muncul di APK.
 
 ## Mode self-order tablet
 

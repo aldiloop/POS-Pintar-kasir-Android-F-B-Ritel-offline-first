@@ -52,18 +52,9 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Deteksi pembayaran lewat notifikasi (tahap lanjutan, opt-in, default mati). Hanya
-             tersambung bila pengguna memberi "Akses notifikasi" di pengaturan HP; exported wajib
-             agar sistem bisa bind, dan dilindungi izin BIND_NOTIFICATION_LISTENER_SERVICE. -->
-        <service
-            android:name=".payment.NotifikasiBayarService"
-            android:exported="true"
-            android:label="@string/notif_bayar_layanan"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <!-- SENGAJA tanpa NotificationListenerService / layanan aksesibilitas / izin SMS: Google
+             Play Protect memblokir pemasangan APK sideload yang memakainya ("Aplikasi diblokir
+             untuk melindungi perangkat Anda"). CI menggagalkan build bila izin itu muncul. -->
 
         <!-- Aksi "Tunda 1 hari" pada notifikasi pengingat backup (T4A.9). Tidak diekspor. -->
         <receiver

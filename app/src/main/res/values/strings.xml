@@ -620,7 +620,6 @@
     <string name="qris_checklist_kurang">Centang ketiga poin dulu untuk nominal ini.</string>
     <string name="qris_tercatat">Pembayaran QRIS tercatat.</string>
     <string name="qris_tersimpan_nanti">Transaksi tersimpan. Cocokkan dengan mutasi di Kelola → Cek Mutasi.</string>
-    <string name="notif_bayar_layanan">Deteksi pembayaran POS Pintar</string>
     <!-- Mode self-order tablet (bagian 4) -->
     <string name="kelola_self_order">Self-order</string>
     <string name="so_banner_kasir">%1$d pesanan self-order menunggu konfirmasi. Ketuk untuk melihat.</string>
@@ -717,16 +716,7 @@
     <string name="pengaturan_qris_ocr">Baca nominal di foto bukti (OCR)</string>
     <string name="pengaturan_qris_ocr_jelasan">Dibaca di HP ini. Bila nominal di foto berbeda, kasir diberi peringatan. Hanya bantuan, kasir tetap yang memutuskan. Butuh Google Play services.</string>
     <string name="pengaturan_qris_notif">Deteksi otomatis dari notifikasi</string>
-    <string name="pengaturan_qris_notif_jelasan">Mencocokkan notifikasi uang masuk dengan transaksi yang menunggu. Ditandai otomatis hanya bila tepat satu transaksi cocok. Tombol manual tetap ada.</string>
-    <string name="pengaturan_qris_notif_judul_izin">Izinkan membaca notifikasi pembayaran?</string>
-    <string name="pengaturan_qris_notif_penjelasan">POS Pintar akan membaca notifikasi yang masuk di HP ini (misalnya dari aplikasi bank atau merchant) hanya untuk mengambil nominal uang masuk dan mencocokkannya dengan transaksi yang menunggu. Isi notifikasi tidak disimpan dan tidak dikirim ke mana pun. Bila nominal sama dengan lebih dari satu transaksi, tidak ada yang ditandai otomatis. Di layar berikutnya, aktifkan POS Pintar di daftar \"Akses notifikasi\".</string>
-    <string name="pengaturan_qris_notif_setuju">Lanjut</string>
-    <string name="pengaturan_qris_notif_akses_ada">Akses notifikasi sudah diberikan.</string>
-    <string name="pengaturan_qris_notif_akses_belum">Akses notifikasi belum diberikan, deteksi otomatis belum berjalan.</string>
-    <string name="pengaturan_qris_notif_buka">Buka pengaturan akses notifikasi</string>
-    <string name="pengaturan_qris_sumber_judul">Aplikasi sumber notifikasi</string>
-    <string name="pengaturan_qris_sumber_jelasan">Hanya notifikasi dari aplikasi yang Anda nyalakan (bank atau aplikasi merchant) yang dipakai. Aplikasi muncul di sini setelah mengirim notifikasi yang mirip uang masuk.</string>
-    <string name="pengaturan_qris_sumber_kosong">Belum ada. Lakukan satu transaksi QRIS uji, lalu kembali ke sini.</string>
+    <string name="pengaturan_qris_notif_tidak_tersedia">Belum tersedia di APK ini. Google Play Protect memblokir pemasangan aplikasi di luar Play Store yang membaca notifikasi. Pakai tombol \"Sudah cek, uang masuk\" atau Cek Mutasi.</string>
     <string name="cek_mutasi_cocok_n">Cocok dengan mutasi (%1$d)</string>
     <string name="cek_mutasi_petunjuk">Cocokkan nominal dan jam dengan mutasi bank atau aplikasi merchant. Pilih yang sudah cocok, lalu tandai sekaligus.</string>
     <string name="cek_mutasi_shift">Shift %1$s · mulai %2$s</string>

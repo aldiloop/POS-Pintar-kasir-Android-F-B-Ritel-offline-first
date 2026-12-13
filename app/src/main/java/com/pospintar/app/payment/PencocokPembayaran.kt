@@ -15,7 +15,12 @@ import kotlinx.coroutines.flow.first
 data class KonfirmasiOtomatisQr(val orderId: String, val nominal: Long, val sumber: String)
 
 /**
- * Pencocok notifikasi pembayaran ↔ transaksi yang menunggu (tahap lanjutan, opt-in, default mati).
+ * Pencocok notifikasi pembayaran ↔ transaksi yang menunggu.
+ *
+ * NONAKTIF di APK ini: pembaca notifikasi (NotificationListenerService) dihapus karena Google Play
+ * Protect memblokir pemasangan APK sideload yang memakainya. Tanpa pemanggil [notifikasiMasuk],
+ * tidak ada yang ditandai otomatis; logika pencocokan dipertahankan untuk build distribusi lewat
+ * Play Store di masa depan.
  *
  * Kandidat: QR statis yang sedang tampil di layar kasir, transaksi kasir "Verifikasi nanti", dan
  * pesanan self-order yang menunggu ([sumberTambahan]). Penandaan otomatis hanya bila
@@ -54,7 +59,7 @@ class PencocokPembayaran(
     private val sudahDiproses = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
 
     /**
-     * Dipanggil [NotifikasiBayarService] untuk notifikasi uang masuk yang nominalnya terbaca.
+     * Dipanggil pembaca notifikasi (saat ini tidak ada) untuk notifikasi uang masuk yang nominalnya terbaca.
      * [kunci] = key notifikasi + waktu posting (penyaring kiriman ulang).
      */
     suspend fun notifikasiMasuk(nominal: Long, waktu: Long, sumber: String, kunci: String) {
