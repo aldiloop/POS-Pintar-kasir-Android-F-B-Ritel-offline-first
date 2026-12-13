@@ -864,6 +864,10 @@
     <string name="laporan_periode_minggu_ini">Minggu ini</string>
     <string name="laporan_periode_bulan_ini">Bulan ini</string>
     <string name="laporan_omzet">Omzet</string>
+    <string name="laporan_rata_rata">Rata-rata per transaksi</string>
+    <string name="laporan_terlaris_sorot">%1$s (%2$d terjual)</string>
+    <string name="laporan_terjual">%1$d terjual</string>
+    <string name="laporan_pengeluaran_judul">Pengeluaran</string>
     <string name="laporan_laba_kotor">Laba kotor</string>
     <string name="laporan_food_cost_judul">Rasio HPP (Food Cost)</string>
     <string name="laporan_food_cost_persen">Food cost: %1$s</string>

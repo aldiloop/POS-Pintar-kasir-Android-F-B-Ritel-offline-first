@@ -19,6 +19,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import com.pospintar.app.R
 import com.pospintar.app.data.dao.OmzetHarian
 import com.pospintar.app.data.dao.OmzetPerJam
@@ -168,5 +173,82 @@ fun GrafikBatangPerJam(
             color = Color.Gray,
             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
         )
+    }
+}
+
+
+/**
+ * Grafik garis + area omzet per hari (desain Stitch "Penjualan Harian"). Data sama dengan
+ * [GrafikBatangOmzet]; ≤ 7 titik berlabel nama hari, lebih dari itu berlabel tanggal.
+ */
+@Composable
+fun GrafikGarisOmzet(
+    data: List<OmzetHarian>,
+    modifier: Modifier = Modifier,
+) {
+    val pengukur = rememberTextMeasurer()
+    val warnaGaris = MaterialTheme.colorScheme.primary
+    val warnaArea = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+    val warnaKisi = MaterialTheme.colorScheme.outlineVariant
+    val warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant
+    val gayaLabel = MaterialTheme.typography.labelMedium.copy(color = warnaTeks)
+    val tampil = data.takeLast(14)
+    if (tampil.isEmpty()) {
+        Text(
+            text = stringResource(R.string.laporan_grafik_kosong),
+            style = MaterialTheme.typography.bodyMedium,
+            color = warnaTeks,
+            modifier = modifier.padding(8.dp),
+        )
+        return
+    }
+    val maks = tampil.maxOf { it.omzet }.coerceAtLeast(1L)
+    val total = tampil.sumOf { it.omzet }
+    val lokal = Locale("id", "ID")
+    val label = tampil.map { h ->
+        runCatching {
+            val t = LocalDate.parse(h.tanggal)
+            if (tampil.size <= 7) t.dayOfWeek.getDisplayName(TextStyle.SHORT, lokal) else t.dayOfMonth.toString()
+        }.getOrDefault(h.tanggal.takeLast(2))
+    }
+    val deskripsi = stringResource(R.string.laporan_grafik_total, tampil.size, RupiahFormatter.format(total))
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi }) {
+        Text(
+            text = stringResource(R.string.laporan_grafik_tertinggi, RupiahFormatter.ringkas(maks)),
+            style = MaterialTheme.typography.labelSmall,
+            color = warnaTeks,
+        )
+        Canvas(Modifier.fillMaxWidth().height(180.dp).padding(horizontal = 8.dp)) {
+            val bawahLabel = 24.dp.toPx()
+            val tinggi = size.height - bawahLabel
+            val atas = 8.dp.toPx()
+            val n = tampil.size
+            val jarak = if (n > 1) size.width / (n - 1) else 0f
+            fun x(i: Int) = if (n > 1) i * jarak else size.width / 2f
+            fun y(v: Long) = atas + (tinggi - atas) * (1f - v.toFloat() / maks.toFloat())
+            for (k in 0..2) {
+                val yy = atas + (tinggi - atas) * k / 2f
+                drawLine(warnaKisi, Offset(0f, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
+            }
+            val garis = Path()
+            tampil.forEachIndexed { i, h -> if (i == 0) garis.moveTo(x(i), y(h.omzet)) else garis.lineTo(x(i), y(h.omzet)) }
+            val area = Path().apply {
+                addPath(garis)
+                lineTo(x(n - 1), tinggi)
+                lineTo(x(0), tinggi)
+                close()
+            }
+            drawPath(area, warnaArea)
+            drawPath(garis, warnaGaris, style = Stroke(width = 3.dp.toPx()))
+            val langkahLabel = if (n <= 7) 1 else (n + 6) / 7
+            tampil.forEachIndexed { i, h ->
+                drawCircle(warnaGaris, radius = 4.dp.toPx(), center = Offset(x(i), y(h.omzet)))
+                if (i % langkahLabel == 0 || i == n - 1) {
+                    val hasil = pengukur.measure(label[i], style = gayaLabel)
+                    val lx = (x(i) - hasil.size.width / 2f).coerceIn(0f, (size.width - hasil.size.width).coerceAtLeast(0f))
+                    drawText(textMeasurer = pengukur, text = label[i], topLeft = Offset(lx, size.height - 18.dp.toPx()), style = gayaLabel)
+                }
+            }
+        }
     }
 }
