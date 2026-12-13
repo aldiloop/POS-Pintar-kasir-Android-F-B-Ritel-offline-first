@@ -31,6 +31,8 @@ import com.pospintar.app.ui.theme.PosPintarTheme
 import com.pospintar.app.ui.viewmodel.StartupViewModel
 import com.pospintar.app.ui.viewmodel.StatusAwal
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 
 /**
  * Satu-satunya Activity (T2.3). Seluruh UI Compose (R1-AC2).
@@ -52,6 +54,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val sessionManager = container.sessionManager
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                container.settingsStore.modeSelfOrder.collect { terapkanKiosk(it) }
+            }
+        }
         setContent {
             // Perbaikan force close rilis 2026-12-06: JANGAN pakai
             // collectAsStateWithLifecycle() di sini. Fungsi itu membaca
@@ -100,6 +107,14 @@ class MainActivity : ComponentActivity() {
                             onTombol = startupViewModel::buka,
                         )
                         is StatusAwal.Siap -> {
+                            // Mode self-order (bagian 4): tablet pelanggan dirender di luar NavHost,
+                            // tanpa sesi login dan tanpa layar kunci sesi.
+                            val kiosk by container.settingsStore.modeSelfOrder.collectAsState(initial = null)
+                            when (kiosk) {
+                                null -> { LayarMemuat(); return@Surface }
+                                true -> { com.pospintar.app.ui.screens.selforder.SelfOrderKiosk(); return@Surface }
+                                false -> Unit
+                            }
                             val sesi by sessionManager.sesi.collectAsState()
                             val terkunci by sessionManager.terkunci.collectAsState()
                             val aktif = sesi
@@ -116,6 +131,27 @@ class MainActivity : ComponentActivity() {
                 }
             }
             }
+        }
+    }
+
+    /**
+     * Kunci tablet ke mode self-order: layar tetap menyala, bilah sistem disembunyikan, dan
+     * lock task (layar disematkan; kiosk penuh bila aplikasi diizinkan sebagai lock task oleh
+     * device owner). Keluar mode → semua dikembalikan.
+     */
+    private fun terapkanKiosk(aktif: Boolean) {
+        val pengendali = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        val terkunci = am?.lockTaskModeState != android.app.ActivityManager.LOCK_TASK_MODE_NONE
+        if (aktif) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            pengendali.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            pengendali.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            if (!terkunci) runCatching { startLockTask() }
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            pengendali.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            if (terkunci) runCatching { stopLockTask() }
         }
     }
 

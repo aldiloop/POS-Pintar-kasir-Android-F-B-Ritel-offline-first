@@ -247,6 +247,30 @@ pengecekan visual:
   (bantuan, bukan penentu) dan deteksi otomatis dari notifikasi pembayaran (ditandai otomatis
   hanya bila tepat satu transaksi cocok; butuh izin "Akses notifikasi").
 
+## Mode self-order tablet
+
+Tablet bisa dikunci menjadi layar pemesanan pelanggan (Owner/Manager: **Kelola → Mode tablet
+self-order**). Pelanggan memilih menu, melihat ringkasan, lalu memindai QRIS dengan nominal
+tertanam (dari QRIS statis toko, tanpa gateway). Tidak ada nama atau nomor meja yang diminta.
+
+- Pesanan mendapat nomor antrean harian (huruf per tablet, mis. `A-012`) dan status
+  `AWAITING_PAYMENT`. Tombol **Saya sudah bayar** → `AWAITING_CASHIER_CONFIRM`.
+- Satu tablet hanya punya satu QR aktif. QR berikutnya baru dibuat setelah pesanan sebelumnya
+  `PAID`, `CANCELLED`, atau `EXPIRED`. Batas waktu bayar default 5 menit (1–30).
+- Kasir melihat pesanan di **Kelola → Self-order** (dan banner di layar Kasir), terlama dulu,
+  dengan peringatan bila ada nominal kembar. **Sudah masuk** → `PAID`, stok terpotong, tiket dapur
+  dicetak bila printer terpasang. Hanya `PAID` yang masuk omzet; Laporan menampilkan sumber
+  pesanan (kasir vs self-order).
+- Pesanan yang kedaluwarsa sebelum dikonfirmasi tidak dibuang: masuk **Cek Mutasi → Pesanan
+  self-order kedaluwarsa** (uang ternyata masuk / tidak ada pembayaran).
+- Pesanan dari tablet sampai ke perangkat kasir lewat **sinkronisasi antar perangkat** (backend
+  Owner). Tanpa sinkronisasi, Manager/Owner bisa mengonfirmasi langsung di tablet
+  (**Konfirmasi oleh petugas**, dengan PIN).
+- Keamanan: sesi login ditutup saat mode dimulai, layar tetap menyala, bilah sistem disembunyikan,
+  dan layar disematkan (lock task). Kiosk penuh tanpa bisa keluar lewat tombol sistem butuh
+  aplikasi diizinkan lock task oleh *device owner*. Keluar: tekan lama nama toko, lalu PIN
+  Manager/Owner. Keranjang yang ditinggalkan 60 detik dibuang otomatis.
+
 ## Backup & restore (`.posbak`)
 
 Backup adalah **satu file terenkripsi** (AES-256-GCM) berisi seluruh database:

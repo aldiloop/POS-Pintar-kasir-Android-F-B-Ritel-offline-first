@@ -50,6 +50,8 @@ data class LaporanState(
     val grafikHarian: List<TitikGrafik> = emptyList(),
     /** Batang grafik omzet per jam hari ini: jam operasional, jam kosong = 0. */
     val grafikPerJam: List<TitikGrafik> = emptyList(),
+    /** Omzet per sumber pesanan (kasir / self-order) periode ini (bagian 4). */
+    val perSumber: List<com.pospintar.app.data.dao.OmzetPerSumber> = emptyList(),
     val pengeluaran: List<Expense> = emptyList(),
     /** Setoran barang titipan per penitip (R47-AC3). */
     val konsinyasi: List<com.pospintar.app.data.dao.SetoranKonsinyasi> = emptyList(),
@@ -172,7 +174,10 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
             val hariIni = LocalDate.now(zona)
             val (dariGrafik, sampaiGrafik) = rentangHariTerakhir(s.hariGrafik, hariIni, zona)
             var grafik = emptyList<OmzetHarian>()
+            var sumber = emptyList<com.pospintar.app.data.dao.OmzetPerSumber>()
             for (id in ids) {
+                sumber = (sumber + repo.laporan.omzetPerSumber(id, dari, sampai)).groupBy { it.sumber }
+                    .map { (k, l) -> com.pospintar.app.data.dao.OmzetPerSumber(k, l.sumOf { it.jumlah }, l.sumOf { it.omzet }) }
                 grafik = grafik + repo.laporan.omzetPerHari(id, dariGrafik, sampaiGrafik)
                 val a = repo.laporan.arusKas(id, dari, sampai)
                 kasMasuk = ArusKas(
@@ -210,6 +215,7 @@ class LaporanViewModel(private val container: AppContainer) : ViewModel() {
                 omzetHarian = harian, omzetPerJam = perJam, pengeluaran = pengeluaran,
                 grafikHarian = DataGrafik.harian(grafik, hariIni, s.hariGrafik),
                 grafikPerJam = DataGrafik.perJam(perJam),
+                perSumber = sumber.sortedBy { it.sumber.ordinal },
                 foodCostPersen = hitungFoodCostPersen(ringkasan.omzet, ringkasan.hpp),
             )
         }

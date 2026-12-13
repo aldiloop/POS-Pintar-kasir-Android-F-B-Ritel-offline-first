@@ -19,6 +19,7 @@ import androidx.room.PrimaryKey
         Index(value = ["shiftId"]),
         Index(value = ["customerId"]),
         Index(value = ["outletId", "perluCekMutasi"]),
+        Index(value = ["outletId", "sumber", "status"]),
     ],
 )
 data class Order(
@@ -91,6 +92,15 @@ data class Order(
     val fotoBuktiPath: String? = null,
     /** Waktu pembayaran dicocokkan dengan mutasi (cek mutasi / otomatis setelah pending). v13. */
     val direkonsiliasiPada: Long? = null,
+    /** Asal pesanan: kasir atau tablet self-order (bagian 4). v14. */
+    @ColumnInfo(defaultValue = "'KASIR'")
+    val sumber: SumberPesanan = SumberPesanan.KASIR,
+    /** Nomor antrean self-order yang mudah dibaca, contoh "A-012" (unik per prefiks per hari). v14. */
+    val nomorAntrean: String? = null,
+    /** Batas waktu bayar QR self-order (epoch ms); lewat = EXPIRED. v14. */
+    val kedaluwarsaPada: Long? = null,
+    /** Id tablet self-order pembuat pesanan (satu QR aktif per tablet). v14. */
+    val perangkatSelfOrder: String? = null,
     /** Bill tujuan bila status MERGED (R13-AC2). */
     val digabungKeId: String? = null,
     /** Bill induk untuk sub-bill split per item (R14-AC1). */

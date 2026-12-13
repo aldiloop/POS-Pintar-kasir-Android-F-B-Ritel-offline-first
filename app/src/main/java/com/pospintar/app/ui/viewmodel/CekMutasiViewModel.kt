@@ -77,6 +77,53 @@ class CekMutasiViewModel(private val container: AppContainer) : ViewModel() {
         .flatMapLatest { id -> if (id == null || !bolehMenandai) flowOf(emptyList()) else repo.laporan.observePerluTinjauBayar(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Pesanan self-order kedaluwarsa yang belum ditinjau (pelanggan mungkin sudah membayar). */
+    val selfOrderKedaluwarsa: StateFlow<List<Order>> = settings.outletAktifId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.db.orderDao().observeSelfOrderKedaluwarsa(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _butuhPinSelfOrder = MutableStateFlow<String?>(null)
+    /** Pesanan kedaluwarsa di atas batas manual yang menunggu PIN Manager/Owner. */
+    val butuhPinSelfOrder: StateFlow<String?> = _butuhPinSelfOrder.asStateFlow()
+
+    /** Tinjauan self-order: uang ternyata masuk → PAID atas nama pengguna ini (stok terpotong). */
+    fun selfOrderUangMasuk(orderId: String, penyetujuId: String? = null) {
+        val userId = sesi.sesi.value?.userId ?: return
+        if (_sibuk.value) return
+        _sibuk.value = true
+        viewModelScope.launch {
+            val h = runCatching {
+                repo.selfOrder.konfirmasiKasir(orderId, userId, settings.izinkanStokMinus.first(), settings.batasManual.first(), penyetujuId)
+            }.getOrNull()
+            if (h == com.pospintar.app.data.repository.HasilKonfirmasiPesanan.ButuhPersetujuanManager && penyetujuId == null) {
+                _butuhPinSelfOrder.value = orderId
+            } else {
+                _pesan.value = pesanKonfirmasiPesanan(h)
+            }
+            _sibuk.value = false
+        }
+    }
+
+    fun pinSelfOrderDisetujui(penyetuju: com.pospintar.app.data.User) {
+        val id = _butuhPinSelfOrder.value ?: return
+        _butuhPinSelfOrder.value = null
+        selfOrderUangMasuk(id, penyetuju.id)
+    }
+
+    fun pinSelfOrderDibatalkan() { _butuhPinSelfOrder.value = null }
+
+    /** Tinjauan self-order: uang tidak ditemukan di mutasi → tetap EXPIRED, hilang dari daftar. */
+    fun selfOrderTidakAda(orderId: String) {
+        val userId = sesi.sesi.value?.userId ?: return
+        if (_sibuk.value) return
+        _sibuk.value = true
+        viewModelScope.launch {
+            val ok = runCatching { repo.selfOrder.tandaiTidakAdaPembayaran(orderId, userId) }.getOrDefault(false)
+            _pesan.value = if (ok) Pesan(R.string.cek_mutasi_tersimpan, galat = false) else Pesan(R.string.cek_mutasi_gagal)
+            _sibuk.value = false
+        }
+    }
+
     private val _terpilih = MutableStateFlow<Set<String>>(emptySet())
     /** Order yang dipilih untuk konfirmasi banyak sekaligus. */
     val terpilih: StateFlow<Set<String>> = _terpilih.asStateFlow()

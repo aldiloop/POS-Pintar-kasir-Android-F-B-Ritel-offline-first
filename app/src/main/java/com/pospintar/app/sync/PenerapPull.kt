@@ -451,6 +451,8 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
         if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
         if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val statusFinal = status ?: lokal?.status ?: return false
+        // Self-order: status final lokal (PAID) tidak ditimpa status "mundur" dari tablet (bagian 4).
+        if (!com.pospintar.app.selforder.AturanSelfOrder.bolehTimpaStatus(lokal?.status, statusFinal)) return false
         val order = (lokal ?: Order(id = c.entityId, outletId = c.outletId, createdAt = n(p, "createdAt") ?: c.updatedAt, updatedAt = c.updatedAt))
             .copy(
                 nomorStruk = s(p, "nomorStruk") ?: lokal?.nomorStruk,
@@ -486,6 +488,11 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
                 // Foto bukti hanya di perangkat yang memotret: tidak pernah dari pull.
                 fotoBuktiPath = lokal?.fotoBuktiPath,
                 direkonsiliasiPada = n(p, "direkonsiliasiPada") ?: lokal?.direkonsiliasiPada,
+                sumber = s(p, "sumber")?.let { runCatching { com.pospintar.app.data.SumberPesanan.valueOf(it) }.getOrNull() }
+                    ?: lokal?.sumber ?: com.pospintar.app.data.SumberPesanan.KASIR,
+                nomorAntrean = s(p, "nomorAntrean") ?: lokal?.nomorAntrean,
+                kedaluwarsaPada = n(p, "kedaluwarsaPada") ?: lokal?.kedaluwarsaPada,
+                perangkatSelfOrder = s(p, "perangkatSelfOrder") ?: lokal?.perangkatSelfOrder,
                 digabungKeId = s(p, "digabungKeId") ?: lokal?.digabungKeId,
                 splitDariId = s(p, "splitDariId") ?: lokal?.splitDariId,
                 dibayarPada = n(p, "dibayarPada") ?: lokal?.dibayarPada,

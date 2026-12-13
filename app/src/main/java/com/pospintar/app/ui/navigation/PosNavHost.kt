@@ -243,6 +243,7 @@ fun PosNavHost(
                         onDitahan = { navController.navigate(Rute.DITAHAN.path) },
                         onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
                         tampilBilahKeranjang = false,
+                        onSelfOrder = { navController.navigate(Rute.SELF_ORDER_PESANAN.path) },
                         modifier = Modifier.weight(0.62f).fillMaxHeight(),
                     )
                     VerticalDivider()
@@ -258,6 +259,7 @@ fun PosNavHost(
                     onScan = { navController.navigate(Rute.SCAN.path) },
                     onDitahan = { navController.navigate(Rute.DITAHAN.path) },
                     onRiwayat = { navController.navigate(Rute.RIWAYAT.path) },
+                    onSelfOrder = { navController.navigate(Rute.SELF_ORDER_PESANAN.path) },
                 )
             }
         }
@@ -463,7 +465,15 @@ fun PosNavHost(
                 onLaporanPajak = { navController.navigate(Rute.LAPORAN_PAJAK.path) },
                 onPaketBackup = { navController.navigate(Rute.PAKET_BACKUP.path) },
                 onCekMutasi = { navController.navigate(Rute.CEK_MUTASI.path) },
+                onSelfOrder = { navController.navigate(Rute.SELF_ORDER_PESANAN.path) },
+                onModeSelfOrder = { navController.navigate(Rute.SELF_ORDER_MULAI.path) },
             )
+        }
+        composableTerjaga(Rute.SELF_ORDER_PESANAN, sesi, { keAwal(Rute.LOGIN) }) {
+            com.pospintar.app.ui.screens.selforder.PesananSelfOrderScreen(onKembali = { navController.popBackStack() })
+        }
+        composableTerjaga(Rute.SELF_ORDER_MULAI, sesi, { keAwal(Rute.LOGIN) }) {
+            com.pospintar.app.ui.screens.selforder.MulaiSelfOrderScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.AKUN, sesi, { keAwal(Rute.LOGIN) }) {
             AkunScreen(

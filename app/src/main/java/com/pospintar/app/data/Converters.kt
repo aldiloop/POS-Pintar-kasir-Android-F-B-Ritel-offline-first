@@ -34,6 +34,11 @@ class Converters {
     @TypeConverter fun dariStatusOrder(v: StatusOrder?): String? = v?.name
     @TypeConverter fun keStatusOrder(v: String?): StatusOrder? = v?.let { StatusOrder.valueOf(it) }
 
+    @TypeConverter fun dariSumberPesanan(v: SumberPesanan?): String? = v?.name
+    /** Nilai tak dikenal → KASIR, jangan crash. */
+    @TypeConverter fun keSumberPesanan(v: String?): SumberPesanan? =
+        v?.let { runCatching { SumberPesanan.valueOf(it) }.getOrDefault(SumberPesanan.KASIR) }
+
     @TypeConverter fun dariMetodeBayar(v: MetodeBayar?): String? = v?.name
     @TypeConverter fun keMetodeBayar(v: String?): MetodeBayar? = v?.let { MetodeBayar.valueOf(it) }
 

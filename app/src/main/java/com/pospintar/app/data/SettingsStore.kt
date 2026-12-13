@@ -445,6 +445,42 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[DETEKSI_NOTIFIKASI] = aktif }
     }
 
+    // --- Mode self-order tablet (bagian 4) ---
+    /** true = perangkat ini terkunci di mode self-order (layar pelanggan). */
+    val modeSelfOrder: Flow<Boolean> = dataStore.data.map { it[MODE_SELF_ORDER] ?: false }
+
+    suspend fun setModeSelfOrder(aktif: Boolean) {
+        dataStore.edit { it[MODE_SELF_ORDER] = aktif }
+    }
+
+    /** Huruf prefiks nomor antrean tablet ini ("A" → A-012). Beda tiap tablet agar tidak bentrok. */
+    val prefiksAntrean: Flow<String> = dataStore.data.map { p ->
+        p[PREFIKS_ANTREAN]?.takeIf { com.pospintar.app.selforder.NomorAntrean.prefiksValid(it) } ?: "A"
+    }
+
+    suspend fun setPrefiksAntrean(prefiks: String) {
+        val p = prefiks.trim().uppercase()
+        if (com.pospintar.app.selforder.NomorAntrean.prefiksValid(p)) dataStore.edit { it[PREFIKS_ANTREAN] = p }
+    }
+
+    /** Batas waktu bayar QR self-order (menit), default 5. */
+    val batasBayarSelfOrderMenit: Flow<Int> = dataStore.data.map { p ->
+        (p[BATAS_BAYAR_SELF_ORDER] ?: com.pospintar.app.selforder.AturanSelfOrder.BATAS_MENIT_DEFAULT)
+            .coerceIn(com.pospintar.app.selforder.AturanSelfOrder.RENTANG_MENIT)
+    }
+
+    suspend fun setBatasBayarSelfOrderMenit(menit: Int) {
+        dataStore.edit { it[BATAS_BAYAR_SELF_ORDER] = menit.coerceIn(com.pospintar.app.selforder.AturanSelfOrder.RENTANG_MENIT) }
+    }
+
+    /** Id acak tablet self-order (dibuat sekali, tetap setelah restart). */
+    suspend fun idPerangkatSelfOrder(): String {
+        dataStore.data.first()[ID_PERANGKAT_SELF_ORDER]?.let { return it }
+        val baru = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        dataStore.edit { if (it[ID_PERANGKAT_SELF_ORDER] == null) it[ID_PERANGKAT_SELF_ORDER] = baru }
+        return dataStore.data.first()[ID_PERANGKAT_SELF_ORDER] ?: baru
+    }
+
     /** Metode bayar yang diaktifkan untuk satu outlet (T13.2); default semua aktif. */
     fun metodeAktif(outletId: String): Flow<Set<MetodeBayar>> = dataStore.data.map { p ->
         val mentah = p[stringPreferencesKey("metode_aktif_$outletId")]
@@ -469,6 +505,10 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val RETENSI_FOTO_BUKTI = stringPreferencesKey("retensi_foto_bukti")
         private val OCR_FOTO_BUKTI = booleanPreferencesKey("ocr_foto_bukti_aktif")
         private val DETEKSI_NOTIFIKASI = booleanPreferencesKey("deteksi_notifikasi_aktif")
+        private val MODE_SELF_ORDER = booleanPreferencesKey("mode_self_order")
+        private val PREFIKS_ANTREAN = stringPreferencesKey("prefiks_antrean")
+        private val BATAS_BAYAR_SELF_ORDER = intPreferencesKey("batas_bayar_self_order_menit")
+        private val ID_PERANGKAT_SELF_ORDER = stringPreferencesKey("id_perangkat_self_order")
         private val ONBOARDING_SELESAI = booleanPreferencesKey("onboarding_selesai")
         private val OUTLET_AKTIF = stringPreferencesKey("outlet_aktif_id")
         private val MODE = stringPreferencesKey("mode_usaha")

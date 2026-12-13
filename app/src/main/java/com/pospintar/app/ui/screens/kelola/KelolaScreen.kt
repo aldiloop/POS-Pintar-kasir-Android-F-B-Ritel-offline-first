@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TabletAndroid
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.TableRestaurant
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,9 +107,14 @@ fun KelolaScreen(
     onLaporanPajak: () -> Unit,
     onPaketBackup: () -> Unit,
     onCekMutasi: () -> Unit,
+    /** Pesanan self-order menunggu konfirmasi (bagian 4). */
+    onSelfOrder: () -> Unit = {},
+    /** Atur + mulai mode self-order di tablet ini (bagian 4). */
+    onModeSelfOrder: () -> Unit = {},
 ) {
     val skema = MaterialTheme.colorScheme
     val penjualan = buildList {
+        add(ItemMenuKelola(Icons.Filled.TabletAndroid, stringResource(R.string.kelola_self_order), onSelfOrder, skema.primary, skema.primaryContainer))
         if (RoleGuard.boleh(peran, Permission.REKONSILIASI_QRIS)) {
             add(ItemMenuKelola(Icons.Filled.Verified, stringResource(R.string.kelola_cek_mutasi), onCekMutasi, skema.tertiary, skema.tertiaryContainer))
         }
@@ -147,6 +154,9 @@ fun KelolaScreen(
         add(ItemMenuKelola(Icons.Filled.Sync, stringResource(R.string.kelola_sinkronisasi), onSinkronisasi, skema.tertiary, skema.tertiaryContainer))
         if (RoleGuard.boleh(peran, Permission.BACKUP_RESTORE)) {
             add(ItemMenuKelola(Icons.Filled.Backup, stringResource(R.string.paket_judul), onPaketBackup, skema.primary, skema.primaryContainer))
+        }
+        if (RoleGuard.boleh(peran, Permission.MODE_SELF_ORDER)) {
+            add(ItemMenuKelola(Icons.Filled.Lock, stringResource(R.string.kelola_mode_self_order), onModeSelfOrder, skema.secondary, skema.secondaryContainer))
         }
     }
     val seksi = listOf(

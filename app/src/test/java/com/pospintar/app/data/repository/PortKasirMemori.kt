@@ -175,6 +175,18 @@ class PortKasirMemori : PortKasir {
         voucher[id]?.let { voucher[id] = it.copy(terpakai = terpakai, updatedAt = waktu) }
     }
 
+    override suspend fun daftarSelfOrderMenunggu(outletId: String) = order.values
+        .filter {
+            it.outletId == outletId && it.sumber == com.pospintar.app.data.SumberPesanan.SELF_ORDER && it.deletedAt == null &&
+                it.status in setOf(StatusOrder.AWAITING_PAYMENT, StatusOrder.AWAITING_CASHIER_CONFIRM)
+        }
+        .sortedWith(compareBy({ it.createdAt }, { it.id }))
+
+    override suspend fun nomorAntreanTerakhir(outletId: String, prefiks: String, sejak: Long) = order.values
+        .filter { it.outletId == outletId && it.createdAt >= sejak && it.nomorAntrean?.startsWith(prefiks) == true }
+        .mapNotNull { it.nomorAntrean }
+        .maxWithOrNull(compareBy({ it.length }, { it }))
+
     override suspend fun antrekanSync(item: SyncQueue) { sync += item }
     override suspend fun catatAudit(log: AuditLog) { audit += log }
 }

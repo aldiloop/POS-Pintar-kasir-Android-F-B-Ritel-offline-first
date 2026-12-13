@@ -89,6 +89,12 @@ class KatalogViewModel(container: AppContainer) : ViewModel() {
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeKategori(id) }
         .stateIn(viewModelScope, BERBAGI, emptyList())
 
+    /** Jumlah pesanan self-order menunggu konfirmasi kasir (bagian 4): banner di katalog. */
+    val jumlahSelfOrder: StateFlow<Int> = outletId
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.db.orderDao().observeSelfOrderMenunggu(id) }
+        .map { it.size }
+        .stateIn(viewModelScope, BERBAGI, 0)
+
     private val kataTenang = _kata
         .debounce { if (it.isBlank()) 0L else DEBOUNCE_CARI_MS }
         .map { it.trim() }
@@ -148,7 +154,8 @@ internal suspend fun cetakTiketDapurUntuk(container: AppContainer, order: Order,
     val repo = container.repositori
     val outlet = repo.outlet.ambil(order.outletId)
     val meja = order.tableId?.let { repo.db.mejaDao().ambil(it)?.nomor }
-    val judul = listOfNotNull(meja?.let { "Meja $it" }, order.label, order.nomorStruk).joinToString(" • ").ifEmpty { null }
+    // Self-order: nomor antrean di depan agar dapur memanggil nomor yang sama dengan tablet.
+    val judul = listOfNotNull(order.nomorAntrean, meja?.let { "Meja $it" }, order.label, order.nomorStruk).joinToString(" • ").ifEmpty { null }
     val elemen = com.pospintar.app.printer.TiketDapur.elemen(
         outlet?.nama ?: "", judul, com.pospintar.app.util.TanggalFormatter.tanggalJam(System.currentTimeMillis()),
         com.pospintar.app.printer.TiketDapur.dariItem(item),

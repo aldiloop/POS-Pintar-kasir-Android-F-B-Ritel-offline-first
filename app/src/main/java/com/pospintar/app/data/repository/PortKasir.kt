@@ -108,6 +108,12 @@ interface PortKasir {
     suspend fun daftarLedgerOrder(orderId: String): List<PointLedger>
     suspend fun simpanTerpakaiVoucher(id: String, terpakai: Int, waktu: Long)
 
+    // --- Self-order (bagian 4) ---
+    /** Pesanan self-order yang menunggu (AWAITING_PAYMENT / AWAITING_CASHIER_CONFIRM) di outlet. */
+    suspend fun daftarSelfOrderMenunggu(outletId: String): List<Order>
+    /** Nomor antrean terbesar dengan [prefiks] ("A-") yang dibuat sejak [sejak] (awal hari). */
+    suspend fun nomorAntreanTerakhir(outletId: String, prefiks: String, sejak: Long): String?
+
     suspend fun antrekanSync(item: SyncQueue)
     suspend fun catatAudit(log: AuditLog)
 }
@@ -166,6 +172,11 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     override suspend fun daftarLedgerOrder(orderId: String) = db.pelangganDao().daftarLedgerOrder(orderId)
     override suspend fun simpanTerpakaiVoucher(id: String, terpakai: Int, waktu: Long) = db.promoDao().simpanTerpakai(id, terpakai, waktu)
 
+    override suspend fun daftarSelfOrderMenunggu(outletId: String) = db.orderDao().daftarSelfOrderMenunggu(outletId)
+    // Prefiks hanya huruf A–Z + '-' (AturanSelfOrder.prefiksValid) sehingga aman sebagai pola LIKE.
+    override suspend fun nomorAntreanTerakhir(outletId: String, prefiks: String, sejak: Long) =
+        db.orderDao().nomorAntreanTerakhir(outletId, "$prefiks%", sejak)
+
     override suspend fun antrekanSync(item: SyncQueue) {
         db.syncDao().antrekan(item)
     }
@@ -206,6 +217,9 @@ object PayloadSync {
             // v13: jejak konfirmasi pembayaran. fotoBuktiPath sengaja TIDAK dikirim (berkas lokal, privasi).
             .str("statusVerifikasi", o.statusVerifikasi?.name).num("dikonfirmasiPada", o.dikonfirmasiPada)
             .str("dikonfirmasiOleh", o.dikonfirmasiOleh).num("direkonsiliasiPada", o.direkonsiliasiPada)
+            // v14: self-order (pesanan menunggu dari tablet terlihat di perangkat kasir lewat sync).
+            .str("sumber", o.sumber.name).str("nomorAntrean", o.nomorAntrean).num("kedaluwarsaPada", o.kedaluwarsaPada)
+            .str("perangkatSelfOrder", o.perangkatSelfOrder).num("createdAt", o.createdAt)
             .str("alasanVoid", o.alasanVoid).num("updatedAt", o.updatedAt).selesai(),
         t,
     )

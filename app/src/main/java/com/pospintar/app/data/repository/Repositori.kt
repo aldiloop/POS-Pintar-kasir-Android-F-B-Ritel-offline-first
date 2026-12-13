@@ -609,6 +609,10 @@ class LaporanRepository(private val db: AppDatabase, private val jam: Jam = Jam.
     suspend fun omzetPerHari(outletId: String, dari: Long, sampai: Long): List<OmzetHarian> =
         db.laporanDao().omzetPerHari(outletId, dari, sampai)
 
+    /** Omzet + jumlah transaksi per sumber pesanan (kasir / self-order), bagian 4. */
+    suspend fun omzetPerSumber(outletId: String, dari: Long, sampai: Long) =
+        db.laporanDao().omzetPerSumber(outletId, dari, sampai)
+
     /** Omzet per jam periode untuk grafik per jam (T16.6, R24-AC2). */
     suspend fun omzetPerJam(outletId: String, dari: Long, sampai: Long): List<OmzetPerJam> =
         db.laporanDao().omzetPerJam(outletId, dari, sampai)

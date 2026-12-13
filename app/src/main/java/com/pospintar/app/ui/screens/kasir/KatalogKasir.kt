@@ -105,6 +105,8 @@ fun KatalogKasir(
     onRiwayat: () -> Unit,
     /** false di split-pane tablet: keranjang sudah selalu terlihat di panel kanan (R50-AC3). */
     tampilBilahKeranjang: Boolean = true,
+    /** Buka daftar pesanan self-order menunggu (bagian 4). */
+    onSelfOrder: () -> Unit = {},
     modifier: Modifier = Modifier,
     katalog: KatalogViewModel = viewModel(factory = KatalogViewModel.Factory),
     cart: CartViewModel = viewModel(factory = CartViewModel.Factory),
@@ -113,6 +115,7 @@ fun KatalogKasir(
     val kategori by katalog.kategori.collectAsStateWithLifecycle()
     val terpilih by katalog.kategoriTerpilih.collectAsStateWithLifecycle()
     val produk by katalog.produk.collectAsStateWithLifecycle()
+    val jumlahSelfOrder by katalog.jumlahSelfOrder.collectAsStateWithLifecycle()
     val b1g1 by katalog.produkB1g1.collectAsStateWithLifecycle()
     val keranjang by cart.keranjang.collectAsStateWithLifecycle()
     val item by cart.item.collectAsStateWithLifecycle()
@@ -271,6 +274,12 @@ fun KatalogKasir(
             }
         }
 
+        if (jumlahSelfOrder > 0) {
+            KartuInfo(
+                stringResource(R.string.so_banner_kasir, jumlahSelfOrder),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onSelfOrder),
+            )
+        }
         Box(Modifier.weight(1f)) {
             if (produk.isEmpty()) {
                 Text(

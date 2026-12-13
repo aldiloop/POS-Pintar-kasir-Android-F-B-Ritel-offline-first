@@ -145,7 +145,30 @@ class AppContainer(context: Context) {
     val mintaTutupShift = MutableStateFlow(false)
 
     /** Pencocok notifikasi pembayaran ↔ transaksi menunggu (tahap lanjutan, opt-in). */
-    val pencocokPembayaran = com.pospintar.app.payment.PencocokPembayaran(settingsStore, databaseManager) { repositori }
+    val pencocokPembayaran = com.pospintar.app.payment.PencocokPembayaran(settingsStore, databaseManager) { repositori }.also { p ->
+        // Self-order (bagian 4): pesanan menunggu jadi kandidat; tandai PAID otomatis hanya bila
+        // tepat satu kandidat cocok DAN ada kasir yang login di perangkat ini.
+        p.sumberTambahan = { outletId, waktu ->
+            repositori.db.orderDao().daftarSelfOrderMenunggu(outletId)
+                .filter { !com.pospintar.app.selforder.AturanSelfOrder.kedaluwarsa(it, waktu) }
+                .map {
+                    com.pospintar.app.payment.KandidatBayar(
+                        it.id, com.pospintar.app.payment.JenisKandidat.SELF_ORDER, it.total,
+                        it.createdAt - com.pospintar.app.payment.PencocokPembayaran.TOLERANSI_MS,
+                        (it.kedaluwarsaPada ?: it.createdAt) + com.pospintar.app.payment.PencocokPembayaran.TOLERANSI_MS,
+                    )
+                }
+        }
+        p.aksiTambahan = { k, sumber ->
+            val kasir = sessionManager.userIdTerautentikasi()
+            if (kasir != null) {
+                repositori.selfOrder.konfirmasiKasir(
+                    k.id, kasir, settingsStore.izinkanStokMinus.first(), settingsStore.batasManual.first(),
+                    otomatis = true, sumberOtomatis = sumber,
+                )
+            }
+        }
+    }
 
     /** Foto bukti bayar di penyimpanan privat aplikasi. */
     val penyimpanFotoBukti = com.pospintar.app.bukti.PenyimpanFotoBukti(appContext)
@@ -248,6 +271,8 @@ class Repositori(
     val billMeja = BillMejaUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
     val mergeSplit = MergeSplitUseCase(RoomPortKasir(db), RoomPortMeja(db), pembangunKalkulator = kasir.pembangunKalkulator)
     val payment = PaymentUseCase(RoomPortKasir(db), kasir.checkout, gatewayTerkonfigurasi = gatewayTerkonfigurasi)
+    /** Mode self-order tablet (bagian 4). */
+    val selfOrder = com.pospintar.app.data.repository.SelfOrderUseCase(RoomPortKasir(db), kasir.checkout, kasir.keranjang)
     val laporan = LaporanRepository(db)
     val crm = CrmRepository(db)
     val pembelian = PembelianRepository(db, audit)

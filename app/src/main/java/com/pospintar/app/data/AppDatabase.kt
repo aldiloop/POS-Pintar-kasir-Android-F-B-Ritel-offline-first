@@ -57,6 +57,9 @@ import com.pospintar.app.data.dao.UserDao
  *   (tinjauan pembayaran QRIS: H-03, M-08).
  * - v13: `orders.statusVerifikasi/dikonfirmasiPada/dikonfirmasiOleh/fotoBuktiPath/direkonsiliasiPada`
  *   (konfirmasi QRIS statis sederhana + foto bukti opsional). Data lama di-backfill dari payments.
+ * - v14: `orders.sumber/nomorAntrean/kedaluwarsaPada/perangkatSelfOrder` + indeks
+ *   `(outletId, sumber, status)` (mode self-order tablet). Status Order baru AWAITING_PAYMENT,
+ *   AWAITING_CASHIER_CONFIRM, EXPIRED, CANCELLED disimpan sebagai teks di kolom `status` lama.
  */
 @Database(
     entities = [
@@ -96,7 +99,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tokoDao(): TokoDao
 
     companion object {
-        const val VERSI = 13
+        const val VERSI = 14
         const val NAMA_FILE = "pospintar.db"
 
         /**
@@ -352,10 +355,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Mode self-order (v14). `sumber` NOT NULL DEFAULT 'KASIR' sehingga semua transaksi lama
+         * tercatat dari kasir; kolom lain nullable. Status Order baru tidak butuh perubahan skema.
+         */
+        val MIGRASI_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `sumber` TEXT NOT NULL DEFAULT 'KASIR'")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `nomorAntrean` TEXT")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `kedaluwarsaPada` INTEGER")
+                db.execSQL("ALTER TABLE `orders` ADD COLUMN `perangkatSelfOrder` TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_orders_outletId_sumber_status` ON `orders` (`outletId`, `sumber`, `status`)")
+            }
+        }
+
         /** Daftar migrasi eksplisit. */
         val MIGRASI = arrayOf(
             MIGRASI_1_2, MIGRASI_2_3, MIGRASI_3_4, MIGRASI_4_5, MIGRASI_5_6, MIGRASI_6_7, MIGRASI_7_8, MIGRASI_8_9,
-            MIGRASI_9_10, MIGRASI_10_11, MIGRASI_11_12, MIGRASI_12_13,
+            MIGRASI_9_10, MIGRASI_10_11, MIGRASI_11_12, MIGRASI_12_13, MIGRASI_13_14,
         )
 
         /** Bangun database dengan open helper SQLCipher dari [DatabaseManager]. */

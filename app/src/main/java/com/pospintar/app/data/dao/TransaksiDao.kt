@@ -33,6 +33,9 @@ data class ProdukTerlaris(val productId: String, val nama: String, val qty: Long
 data class OmzetHarian(val tanggal: String, val omzet: Long)
 
 /** Omzet satu jam untuk grafik per jam (T16.6, R24-AC2). Jam 0–23 waktu perangkat. */
+/** Omzet per sumber pesanan (bagian 4). */
+data class OmzetPerSumber(val sumber: com.pospintar.app.data.SumberPesanan, val jumlah: Int, val omzet: Long)
+
 data class OmzetPerJam(val jam: Int, val omzet: Long)
 
 @Dao
@@ -209,6 +212,33 @@ interface OrderDao {
      */
     @Query("UPDATE orders SET fotoBuktiPath = NULL WHERE id = :orderId AND fotoBuktiPath = :nama")
     suspend fun lepasFotoBukti(orderId: String, nama: String)
+
+    // --- Self-order (v14) ---
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND sumber = 'SELF_ORDER' " +
+            "AND status IN ('AWAITING_PAYMENT', 'AWAITING_CASHIER_CONFIRM') AND deletedAt IS NULL ORDER BY createdAt, id"
+    )
+    suspend fun daftarSelfOrderMenunggu(outletId: String): List<Order>
+
+    /** Pesanan self-order menunggu konfirmasi, terlama dulu (layar kasir). */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND sumber = 'SELF_ORDER' " +
+            "AND status IN ('AWAITING_PAYMENT', 'AWAITING_CASHIER_CONFIRM') AND deletedAt IS NULL ORDER BY createdAt, id"
+    )
+    fun observeSelfOrderMenunggu(outletId: String): Flow<List<Order>>
+
+    /** Self-order kedaluwarsa yang belum ditinjau (pelanggan mungkin sudah membayar). */
+    @Query(
+        "SELECT * FROM orders WHERE outletId = :outletId AND sumber = 'SELF_ORDER' AND status = 'EXPIRED' " +
+            "AND direkonsiliasiPada IS NULL AND deletedAt IS NULL ORDER BY createdAt"
+    )
+    fun observeSelfOrderKedaluwarsa(outletId: String): Flow<List<Order>>
+
+    @Query(
+        "SELECT nomorAntrean FROM orders WHERE outletId = :outletId AND nomorAntrean LIKE :pola AND createdAt >= :sejak " +
+            "ORDER BY LENGTH(nomorAntrean) DESC, nomorAntrean DESC LIMIT 1"
+    )
+    suspend fun nomorAntreanTerakhir(outletId: String, pola: String, sejak: Long): String?
 
     /** Kandidat deteksi notifikasi: transaksi "Verifikasi nanti" yang dikonfirmasi dalam rentang ini. */
     @Query(
@@ -506,6 +536,14 @@ interface LaporanDao {
             "AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai GROUP BY jam ORDER BY jam"
     )
     suspend fun omzetPerJam(outletId: String, dari: Long, sampai: Long): List<OmzetPerJam>
+
+    /** Omzet + jumlah transaksi PAID per sumber pesanan (kasir / self-order), bagian 4. */
+    @Query(
+        "SELECT sumber AS sumber, COUNT(*) AS jumlah, COALESCE(SUM(total - pajak), 0) AS omzet FROM orders " +
+            "WHERE outletId = :outletId AND status = 'PAID' AND deletedAt IS NULL AND dibayarPada BETWEEN :dari AND :sampai " +
+            "GROUP BY sumber"
+    )
+    suspend fun omzetPerSumber(outletId: String, dari: Long, sampai: Long): List<OmzetPerSumber>
 
     /** Daftar transaksi yang perlu dicek mutasinya (T13A.9). */
     @Query(

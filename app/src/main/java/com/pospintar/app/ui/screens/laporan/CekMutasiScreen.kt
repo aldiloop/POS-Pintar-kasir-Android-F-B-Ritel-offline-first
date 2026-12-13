@@ -85,6 +85,8 @@ fun CekMutasiScreen(
     val perluTinjau by vm.perluTinjau.collectAsStateWithLifecycle()
     val sibuk by vm.sibuk.collectAsStateWithLifecycle()
     val terpilih by vm.terpilih.collectAsStateWithLifecycle()
+    val selfOrderKedaluwarsa by vm.selfOrderKedaluwarsa.collectAsStateWithLifecycle()
+    val butuhPinSelfOrder by vm.butuhPinSelfOrder.collectAsStateWithLifecycle()
     var konfirmasi by remember { mutableStateOf<AksiTinjau?>(null) }
     var konfirmasiTidakAda by remember { mutableStateOf(false) }
     val pesan by vm.pesan.collectAsStateWithLifecycle()
@@ -135,7 +137,7 @@ fun CekMutasiScreen(
             }
         },
     ) { padding ->
-        if (kelompok.isEmpty() && perluTinjau.isEmpty()) {
+        if (kelompok.isEmpty() && perluTinjau.isEmpty() && selfOrderKedaluwarsa.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center,
@@ -187,6 +189,32 @@ fun CekMutasiScreen(
                     )
                 }
             }
+            // Bagian 4: pesanan self-order yang kedaluwarsa sebelum dikonfirmasi (jangan dibuang).
+            if (selfOrderKedaluwarsa.isNotEmpty()) {
+                item(key = "judul-selforder") { JudulBagianMutasi(stringResource(R.string.so_tinjau_judul)) }
+                item(key = "petunjuk-selforder") {
+                    Text(stringResource(R.string.so_tinjau_petunjuk), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(selfOrderKedaluwarsa, key = { "so-" + it.id }) { o ->
+                    KartuPos(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(o.nomorAntrean ?: "-", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                                Text(RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(TanggalFormatter.tanggalJam(o.createdAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { vm.selfOrderTidakAda(o.id) }, enabled = !sibuk, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                                    Text(stringResource(R.string.so_tinjau_tidak_ada))
+                                }
+                                Button(onClick = { vm.selfOrderUangMasuk(o.id) }, enabled = !sibuk, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                                    Text(stringResource(R.string.so_tinjau_masuk))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (kelompok.isNotEmpty()) {
                 item(key = "judul-mutasi") {
                     JudulBagianMutasi(stringResource(R.string.cek_mutasi_judul))
@@ -232,6 +260,14 @@ fun CekMutasiScreen(
                 }
             }
         }
+    }
+
+    if (butuhPinSelfOrder != null) {
+        com.pospintar.app.ui.screens.auth.DialogPersetujuanManager(
+            alasan = stringResource(R.string.manual_butuh_manager),
+            onDisetujui = vm::pinSelfOrderDisetujui,
+            onBatal = vm::pinSelfOrderDibatalkan,
+        )
     }
 
     if (konfirmasiTidakAda) {

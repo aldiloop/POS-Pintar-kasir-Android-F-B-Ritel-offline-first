@@ -18,7 +18,16 @@ enum class JenisMutasiStok { SALE, RETURN, PURCHASE, ADJUSTMENT }
 
 enum class StatusMeja { EMPTY, OCCUPIED }
 
-enum class StatusOrder { OPEN, HELD, PAID, VOID, MERGED }
+/**
+ * Status Order. Self-order (bagian 4): AWAITING_PAYMENT (QR tampil di tablet) →
+ * AWAITING_CASHIER_CONFIRM (pelanggan menekan "Saya sudah bayar") → PAID (kasir "Sudah masuk"),
+ * atau EXPIRED (batas waktu lewat; masuk daftar tinjauan) / CANCELLED (dibatalkan pelanggan).
+ * Hanya PAID yang masuk omzet dan memotong stok.
+ */
+enum class StatusOrder { OPEN, HELD, PAID, VOID, MERGED, AWAITING_PAYMENT, AWAITING_CASHIER_CONFIRM, EXPIRED, CANCELLED }
+
+/** Asal pesanan: kasir atau tablet self-order (bagian 4; ditampilkan di laporan). */
+enum class SumberPesanan { KASIR, SELF_ORDER }
 
 enum class MetodeBayar { CASH, CARD, EWALLET, QRIS }
 

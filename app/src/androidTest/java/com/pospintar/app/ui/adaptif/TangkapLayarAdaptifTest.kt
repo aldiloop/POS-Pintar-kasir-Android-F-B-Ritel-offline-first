@@ -141,6 +141,13 @@ class TangkapLayarAdaptifTest {
             tangkap(Layar("qris_besar_$akhiran", w, h) { ContohPanelQris(185_000) })
             tangkap(Layar("cekmutasi_$akhiran", w, h) { com.pospintar.app.ui.screens.laporan.CekMutasiScreen(onKembali = {}) })
             tangkap(Layar("pengaturan_qris_$akhiran", w, h) { com.pospintar.app.ui.screens.settings.PengaturanQrisScreen(onKembali = {}) })
+            // Bagian 4: layar kasir pesanan self-order, mulai mode, dan tablet pelanggan (awal → menu).
+            tangkap(Layar("selforder_kasir_$akhiran", w, h) { com.pospintar.app.ui.screens.selforder.PesananSelfOrderScreen(onKembali = {}) })
+            tangkap(Layar("selforder_mulai_$akhiran", w, h) { com.pospintar.app.ui.screens.selforder.MulaiSelfOrderScreen(onKembali = {}) })
+            tangkap(Layar("kiosk_awal_$akhiran", w, h) { com.pospintar.app.ui.screens.selforder.SelfOrderKiosk() })
+            tangkap(Layar("kiosk_menu_$akhiran", w, h) { com.pospintar.app.ui.screens.selforder.SelfOrderKiosk() }) {
+                rule.onNodeWithText("Mulai pesan").performClick()
+            }
             // Dialog/sheet: jendela terpisah; semua root ditangkap.
             tangkap(Layar("itemcepat_$akhiran", w, h) { DialogItemCepat(onSimpan = { _, _, _ -> }, onBatal = {}) })
             tangkap(Layar("pin_$akhiran", w, h) {
@@ -251,6 +258,15 @@ class TangkapLayarAdaptifTest {
             )
         }
         produk.take(3).forEach { p -> repo.kasir.keranjang.tambahProduk(outletId, owner.id, p.id, izinkanStokMinus = true) }
+        // Bagian 4: QRIS statis contoh (CRC valid) + dua pesanan self-order bernominal sama dari dua tablet.
+        val dasar = "00020101021153033605802ID5908TOKO UJI6007JAKARTA6304"
+        c.settingsStore.setQrisStatis(dasar + com.pospintar.app.payment.QrisPayloadBuilder.crc16(dasar))
+        for ((tablet, huruf) in listOf("ujiA" to "A", "ujiB" to "B")) {
+            repo.kasir.keranjang.tambahProduk(
+                outletId, com.pospintar.app.data.repository.SelfOrderUseCase.kasirKiosk(tablet), produk.first().id, izinkanStokMinus = true,
+            )
+            repo.selfOrder.buatPesanan(outletId, tablet, huruf, 5 * 60_000L, izinkanStokMinus = true)
+        }
         PRODUK_DIKLIK = produk.first().nama
         nomor
     }

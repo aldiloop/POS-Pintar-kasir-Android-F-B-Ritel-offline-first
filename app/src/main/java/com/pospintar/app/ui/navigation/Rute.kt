@@ -60,6 +60,10 @@ enum class Rute(
     PENGATURAN_QRIS("pengaturan/konfirmasi-qris", Permission.PENGATURAN_PEMBAYARAN),
     /** Tampilkan QRIS dinamis untuk satu Order. Argumen: orderId (path). */
     QRIS("kasir/qris/{orderId}", Permission.TRANSAKSI),
+    /** Kasir: pesanan self-order dari tablet yang menunggu konfirmasi (bagian 4). */
+    SELF_ORDER_PESANAN("kelola/self-order", Permission.TRANSAKSI),
+    /** Owner/Manager: atur lalu kunci tablet ini ke mode self-order (bagian 4). */
+    SELF_ORDER_MULAI("kelola/self-order/mulai", Permission.MODE_SELF_ORDER),
     /** Daftar transaksi yang perlu dicek mutasi (R39-AC11). */
     CEK_MUTASI("laporan/cek-mutasi", Permission.REKONSILIASI_QRIS),
     // --- Inventori (T14–T15) ---

@@ -264,6 +264,28 @@ fun LaporanScreen(
                 }
             }
 
+            // Sumber pesanan (bagian 4): tampil bila ada transaksi self-order di periode ini.
+            if (state.perSumber.any { it.sumber == com.pospintar.app.data.SumberPesanan.SELF_ORDER }) {
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(R.string.laporan_sumber_judul), style = MaterialTheme.typography.titleMedium)
+                        state.perSumber.forEach { s ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    stringResource(
+                                        if (s.sumber == com.pospintar.app.data.SumberPesanan.SELF_ORDER) R.string.laporan_sumber_self_order
+                                        else R.string.laporan_sumber_kasir,
+                                        s.jumlah,
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(RupiahFormatter.format(s.omzet), style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Kartu Food Cost: HPP tercatat / omzet periode ini (target 30%).
             state.ringkasan?.let { r ->
                 KartuPos(modifier = Modifier.fillMaxWidth()) {
