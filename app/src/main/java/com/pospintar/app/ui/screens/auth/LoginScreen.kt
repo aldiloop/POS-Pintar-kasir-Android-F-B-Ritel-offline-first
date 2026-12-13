@@ -187,6 +187,7 @@ fun LoginScreen(
                 val u = s.terpilih
                 if (u == null) {
                     Text(stringResource(R.string.login_pilih_pengguna), style = MaterialTheme.typography.titleMedium)
+                    IndikatorPin(0)
                 } else {
                     val judulPin = when (s.tahap) {
                         TahapLogin.PIN -> stringResource(R.string.login_pin_untuk_pengguna, u.nama, namaPeran(u.peran))
@@ -211,26 +212,23 @@ fun LoginScreen(
                 }
             },
             papan = { tinggi ->
-                if (s.terpilih != null) {
-                    PapanPin(
-                        onAngka = vm::tekan,
-                        onHapus = vm::hapus,
-                        onBersihkan = vm::bersihkan,
-                        aktif = !s.terkunci && !s.sedangProses,
-                        gayaLogin = true,
-                        tinggiTombol = tinggi,
-                    )
-                }
+                // Keypad selalu tampil (tata letak tidak melompat); aktif setelah pengguna dipilih.
+                PapanPin(
+                    onAngka = vm::tekan,
+                    onHapus = vm::hapus,
+                    onBersihkan = vm::bersihkan,
+                    aktif = s.terpilih != null && !s.terkunci && !s.sedangProses,
+                    gayaLogin = true,
+                    tinggiTombol = tinggi,
+                )
             },
             bawah = {
-                if (s.terpilih != null) {
-                    Button(
-                        onClick = vm::ok,
-                        enabled = !s.terkunci && !s.sedangProses && s.panjangPin >= 4,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) {
-                        Text(stringResource(if (s.tahap == TahapLogin.PIN) R.string.masuk else R.string.lanjut))
-                    }
+                Button(
+                    onClick = vm::ok,
+                    enabled = s.terpilih != null && !s.terkunci && !s.sedangProses && s.panjangPin >= 4,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(if (s.tahap == TahapLogin.PIN) R.string.masuk else R.string.lanjut))
                 }
                 TombolTeks(R.string.login_lupa_pin_owner, onLupaPin)
             },
