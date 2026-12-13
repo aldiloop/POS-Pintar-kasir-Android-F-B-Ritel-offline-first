@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
@@ -91,6 +92,8 @@ fun PengaturanScreen(
     onGantiPin: () -> Unit,
     onSinkronisasi: () -> Unit,
     onPembayaran: () -> Unit,
+    /** Konfirmasi QRIS & foto bukti (bagian 1). */
+    onKonfirmasiQris: () -> Unit = {},
     onBantuan: () -> Unit,
     onPrinter: () -> Unit,
     onResetDemoSelesai: () -> Unit,
@@ -295,6 +298,12 @@ fun PengaturanScreen(
                                 ikon = Icons.Filled.AccountBalanceWallet,
                                 judul = stringResource(R.string.pembayaran_judul),
                                 onKlik = onPembayaran,
+                            )
+                            HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
+                            BarisPengaturan(
+                                ikon = Icons.Filled.QrCode2,
+                                judul = stringResource(R.string.pengaturan_qris_judul),
+                                onKlik = onKonfirmasiQris,
                             )
                         }
                     }

@@ -37,6 +37,13 @@ enum class Permission {
     /** Konfirmasi manual pembayaran di atas batas nominal (R39). */
     KONFIRMASI_MANUAL_BESAR,
     TANDAI_CEK_MUTASI,
+    /**
+     * Mencocokkan transaksi QRIS "Verifikasi nanti" dengan mutasi (bagian 1: Owner/kasir). Hanya
+     * pembayaran QRIS; konfirmasi manual kartu/e-wallet dan tinjauan bayar tetap [TANDAI_CEK_MUTASI].
+     */
+    REKONSILIASI_QRIS,
+    /** Mengunci tablet ke mode self-order (Owner/Manager). Keluar selalu lewat PIN supervisor. */
+    MODE_SELF_ORDER,
     ATUR_PRINTER,
     CETAK_STRUK,
     RESET_DATA_DEMO,
@@ -87,6 +94,8 @@ object RoleGuard {
         Permission.KODE_PEMULIHAN -> Triple(SEMUA, TIDAK, TIDAK)
         Permission.KONFIRMASI_MANUAL_BESAR -> Triple(SEMUA, SEMUA, PIN_MANAGER)
         Permission.TANDAI_CEK_MUTASI -> Triple(SEMUA, SEMUA, TIDAK)
+        Permission.REKONSILIASI_QRIS -> Triple(SEMUA, SEMUA, SEMUA)
+        Permission.MODE_SELF_ORDER -> Triple(SEMUA, SEMUA, TIDAK)
         Permission.ATUR_PRINTER -> Triple(SEMUA, SEMUA, TIDAK)
         Permission.CETAK_STRUK -> Triple(SEMUA, SEMUA, SEMUA)
         Permission.RESET_DATA_DEMO -> Triple(SEMUA, TIDAK, TIDAK)

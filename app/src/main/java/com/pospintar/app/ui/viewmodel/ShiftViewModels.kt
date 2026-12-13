@@ -62,6 +62,11 @@ class ShiftViewModel(private val container: AppContainer) : ViewModel() {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Transaksi shift terbuka yang pembayarannya belum dicocokkan (peringatan tutup shift). */
+    val jumlahPerluCekMutasi: StateFlow<Int> = shiftTerbuka
+        .flatMapLatest { s -> if (s == null) flowOf(0) else repo.db.orderDao().observeJumlahPerluCekMutasiShift(s.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
     val riwayat: StateFlow<List<Shift>> = settings.outletAktifId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.shift.observeRiwayat(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -113,6 +118,8 @@ class ShiftViewModel(private val container: AppContainer) : ViewModel() {
                 _ringkasan.value = repo.shift.ringkasanShift(shift.id)
                 // Backup otomatis (R38-AC15) berjalan setelah transaksi tutup shift tersimpan,
                 // lewat WorkManager agar tetap selesai walau layar ditutup. Siapa pun yang menutup.
+                // Foto bukti transaksi yang langsung terverifikasi dihapus setelah shift ditutup.
+                runCatching { container.bersihkanFotoBuktiSekarang() }
                 val dijadwalkan = runCatching { container.jadwalkanBackupOtomatisBilaAktif() }.getOrDefault(false)
                 if (dijadwalkan) _pesan.value = Pesan(R.string.shift_tutup_selesai_backup, galat = false)
             }

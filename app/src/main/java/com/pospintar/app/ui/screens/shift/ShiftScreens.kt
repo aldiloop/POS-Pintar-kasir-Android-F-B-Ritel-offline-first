@@ -98,6 +98,7 @@ fun ShiftScreen(
     val shift by vm.shiftTerbuka.collectAsStateWithLifecycle()
     val riwayat by vm.riwayat.collectAsStateWithLifecycle()
     val ringkasan by vm.ringkasan.collectAsStateWithLifecycle()
+    val perluCekMutasi by vm.jumlahPerluCekMutasi.collectAsStateWithLifecycle()
     val pecahan by vm.pecahan.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
@@ -424,6 +425,7 @@ fun ShiftScreen(
     if (tutupDialog && shift != null) {
         SheetTutupKasir(
             ringkasan = ringkasan,
+            perluCekMutasi = perluCekMutasi,
             pecahan = pecahan,
             onPecahan = vm::ubahPecahan,
             onBagikan = { kasAkhir ->
@@ -567,6 +569,8 @@ fun ShiftScreen(
 @Composable
 private fun SheetTutupKasir(
     ringkasan: RingkasanShift?,
+    /** Transaksi shift ini yang belum dicocokkan dengan mutasi: peringatan, tidak memblokir. */
+    perluCekMutasi: Int,
     pecahan: Map<Long, Int>,
     onPecahan: (Long, Int) -> Unit,
     onBagikan: (Long?) -> Unit,
@@ -583,6 +587,16 @@ private fun SheetTutupKasir(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(stringResource(R.string.shift_tutup), style = MaterialTheme.typography.titleLarge)
+            if (perluCekMutasi > 0) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.shift_tutup_pending_qris, perluCekMutasi),
+                        modifier = Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
             if (ringkasan == null) {
                 CircularProgressIndicator()
             } else {

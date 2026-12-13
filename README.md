@@ -227,10 +227,51 @@ QRIS dinamis **tidak aktif** tanpa API key gateway. Kunci tidak pernah ditulis d
    risiko bila HP di-root/dicuri (lihat F8 di `spec.md`).
 
 Tanpa gateway aktif, pembayaran QRIS memakai jalur cadangan: QRIS statis merchant +
-nominal, lalu **konfirmasi manual** oleh kasir. Pembayaran di atas Rp500.000 butuh
-PIN Manager. **Jangan pernah percaya screenshot bukti bayar** — selalu cek mutasi
-bank; transaksi manual ditandai "BELUM TERVERIFIKASI GATEWAY — CEK MUTASI" dan masuk
-daftar "Perlu Cek Mutasi" di Laporan.
+nominal tertanam, lalu kasir mengonfirmasi setelah melihat layar bukti bayar di HP pelanggan.
+QRIS statis tidak punya pemberitahuan otomatis, jadi layar ini adalah jejak audit dan
+pengecekan visual:
+
+- **Nominal kecil** (sampai ambang, default Rp50.000): cukup satu tap **Sudah cek, uang masuk**.
+- **Nominal di atas ambang**: centang 3 poin (nama merchant benar, nominal sesuai, status
+  "Berhasil"), ada pintasan **Centang semua**. **Foto bukti** disarankan tetapi tetap opsional.
+- **Verifikasi nanti**: transaksi langsung tersimpan (antrean tidak tertahan) dengan status
+  menunggu verifikasi, lalu dicocokkan di **Kelola → Cek Mutasi** (per shift, bisa banyak
+  sekaligus). Saat tutup shift, aplikasi mengingatkan bila masih ada yang belum dicocokkan.
+- Waktu konfirmasi, kasir, dan shift tercatat otomatis. Total manual di atas batas
+  (default Rp500.000) tetap butuh PIN Manager/Owner.
+- Status pembayaran di transaksi: `VERIFIED_MANUAL`, `VERIFIED_AUTO`, `PENDING_VERIFICATION`.
+- Foto bukti disimpan di penyimpanan privat aplikasi (bukan galeri, tidak ikut backup/sync) dan
+  dihapus otomatis sesuai **Pengaturan → Konfirmasi QRIS & foto bukti** (setelah dicocokkan,
+  7 hari, 30 hari, atau jangan hapus). Hanya berkas foto yang dihapus; catatan transaksi tetap.
+- Fitur lanjutan (default mati, diaktifkan di pengaturan yang sama): OCR nominal di foto bukti
+  (bantuan, bukan penentu).
+- **Tidak ada** pembaca notifikasi, layanan aksesibilitas, atau izin SMS. Google Play Protect
+  memblokir pemasangan APK di luar Play Store yang memakainya ("Aplikasi diblokir untuk melindungi
+  perangkat Anda"). CI menggagalkan build bila salah satunya muncul di APK.
+
+## Mode self-order tablet
+
+Tablet bisa dikunci menjadi layar pemesanan pelanggan (Owner/Manager: **Kelola → Mode tablet
+self-order**). Pelanggan memilih menu, melihat ringkasan, lalu memindai QRIS dengan nominal
+tertanam (dari QRIS statis toko, tanpa gateway). Tidak ada nama atau nomor meja yang diminta.
+
+- Pesanan mendapat nomor antrean harian (huruf per tablet, mis. `A-012`) dan status
+  `AWAITING_PAYMENT`. Tombol **Saya sudah bayar** → `AWAITING_CASHIER_CONFIRM`.
+- Satu tablet hanya punya satu QR aktif. QR berikutnya baru dibuat setelah pesanan sebelumnya
+  `PAID`, `CANCELLED`, atau `EXPIRED`. Batas waktu bayar default 5 menit (1–30).
+- Kasir melihat pesanan di **Kelola → Self-order** (dan banner di layar Kasir), terlama dulu,
+  dengan peringatan bila ada nominal kembar. **Sudah masuk** → `PAID`, stok terpotong, tiket dapur
+  dicetak bila printer terpasang. Hanya `PAID` yang masuk omzet; Laporan menampilkan sumber
+  pesanan (kasir vs self-order).
+- Pesanan yang kedaluwarsa sebelum dikonfirmasi tidak dibuang: masuk **Cek Mutasi → Pesanan
+  self-order kedaluwarsa** (uang ternyata masuk / tidak ada pembayaran).
+- Pesanan dari tablet sampai ke perangkat kasir lewat **sinkronisasi antar perangkat** (backend
+  Owner). Tanpa sinkronisasi, Manager/Owner bisa mengonfirmasi langsung di tablet
+  (**Konfirmasi oleh petugas**, dengan PIN).
+- Keamanan: sesi login ditutup saat mode dimulai, layar tetap menyala, bilah sistem disembunyikan,
+  dan layar disematkan (lock task). Kiosk penuh tanpa bisa keluar lewat tombol sistem butuh
+  aplikasi diizinkan lock task oleh *device owner*. Keluar: tekan lama nama toko, lalu PIN
+  Manager/Owner. Keranjang yang ditinggalkan 60 detik dibuang otomatis.
 
 ## Backup & restore (`.posbak`)
 

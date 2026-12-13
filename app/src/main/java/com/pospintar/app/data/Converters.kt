@@ -34,6 +34,11 @@ class Converters {
     @TypeConverter fun dariStatusOrder(v: StatusOrder?): String? = v?.name
     @TypeConverter fun keStatusOrder(v: String?): StatusOrder? = v?.let { StatusOrder.valueOf(it) }
 
+    @TypeConverter fun dariSumberPesanan(v: SumberPesanan?): String? = v?.name
+    /** Nilai tak dikenal → KASIR, jangan crash. */
+    @TypeConverter fun keSumberPesanan(v: String?): SumberPesanan? =
+        v?.let { runCatching { SumberPesanan.valueOf(it) }.getOrDefault(SumberPesanan.KASIR) }
+
     @TypeConverter fun dariMetodeBayar(v: MetodeBayar?): String? = v?.name
     @TypeConverter fun keMetodeBayar(v: String?): MetodeBayar? = v?.let { MetodeBayar.valueOf(it) }
 
@@ -45,6 +50,11 @@ class Converters {
 
     @TypeConverter fun dariPenyedia(v: PenyediaGateway?): String? = v?.name
     @TypeConverter fun kePenyedia(v: String?): PenyediaGateway? = v?.let { PenyediaGateway.valueOf(it) }
+
+    @TypeConverter fun dariStatusVerifikasi(v: StatusVerifikasi?): String? = v?.name
+    /** Nilai tak dikenal (sync dari versi lebih baru) → null, jangan crash. */
+    @TypeConverter fun keStatusVerifikasi(v: String?): StatusVerifikasi? =
+        v?.let { runCatching { StatusVerifikasi.valueOf(it) }.getOrNull() }
 
     @TypeConverter fun dariHasilCekMutasi(v: HasilCekMutasi?): String? = v?.name
     @TypeConverter fun keHasilCekMutasi(v: String?): HasilCekMutasi? = v?.let { HasilCekMutasi.valueOf(it) }

@@ -39,6 +39,8 @@ class PosPintarApp : Application() {
         SyncWorker.jadwalkanPeriodik(this)
         // Verifikasi pembayaran gateway + rekonsiliasi manual (T13A.4, T13A.10).
         VerifikasiWorker.jadwalkanPeriodik(this)
+        // Hapus foto bukti bayar sesuai pengaturan retensi (privasi); jalan juga saat offline.
+        com.pospintar.app.bukti.HapusFotoBuktiWorker.jadwalkanPeriodik(this)
     }
 
     companion object {

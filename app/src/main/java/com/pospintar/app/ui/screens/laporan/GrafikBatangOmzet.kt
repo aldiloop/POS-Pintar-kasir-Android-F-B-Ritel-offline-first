@@ -1,254 +1,184 @@
 package com.pospintar.app.ui.screens.laporan
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 import com.pospintar.app.R
-import com.pospintar.app.data.dao.OmzetHarian
-import com.pospintar.app.data.dao.OmzetPerJam
+import com.pospintar.app.util.DataGrafik
 import com.pospintar.app.util.RupiahFormatter
+import com.pospintar.app.util.TitikGrafik
 
 /**
- * Grafik batang omzet per hari (T16.4, R24-AC2) — Compose Canvas murni, tanpa library.
- * Menampilkan maksimal 14 hari terakhir; bila data kosong, tampil pesan kosong.
+ * Grafik batang omzet (T16.4/T16.6, R24-AC2): Compose Canvas murni, tanpa library chart.
+ *
+ * - Sumbu X utuh: hari/jam tanpa transaksi tetap ada (nilai 0), jadi data 1 hari tidak menjadi
+ *   satu balok selebar grafik. Lebar batang dibatasi maks. 32 dp, jarak antarbatang rata, sudut
+ *   atas membulat.
+ * - Sumbu Y: garis bantu dari [DataGrafik.skalaY] dengan label ringkas (rb/jt).
+ * - Batang tertinggi diberi warna penuh; batang lain warna lebih muda. Ketuk batang untuk melihat
+ *   nominal lengkap (Rp24.000) di baris info atas.
+ * - Semua 0: empty state "Belum ada transaksi".
+ *
+ * [judulTotal] = teks ringkasan di bawah grafik (contoh "Total 7 hari: Rp…").
  */
 @Composable
 fun GrafikBatangOmzet(
-    data: List<OmzetHarian>,
+    titik: List<TitikGrafik>,
+    judulTotal: String,
     modifier: Modifier = Modifier,
 ) {
-    val pengukur = rememberTextMeasurer()
-    val warnaBatang = MaterialTheme.colorScheme.primary
     val warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant
-    // Gaya label dihitung di scope composable: MaterialTheme tidak bisa dipakai di dalam Canvas (DrawScope).
+    if (DataGrafik.kosong(titik)) {
+        Box(modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.laporan_grafik_belum_ada),
+                style = MaterialTheme.typography.bodyMedium,
+                color = warnaTeks,
+            )
+        }
+        return
+    }
+    val pengukur = rememberTextMeasurer()
+    val skema = MaterialTheme.colorScheme
+    val warnaTertinggi = skema.primary
+    val warnaBatang = skema.primary.copy(alpha = 0.45f)
+    val warnaTerpilih = skema.tertiary
+    val warnaKisi = skema.outlineVariant
+    // Gaya label dihitung di scope composable: MaterialTheme tidak bisa dipakai di dalam DrawScope.
     val gayaLabel = MaterialTheme.typography.labelSmall.copy(color = warnaTeks)
-    val tampil = data.takeLast(14)
-    if (tampil.isEmpty()) {
-        Text(
-            text = stringResource(R.string.laporan_grafik_kosong),
-            style = MaterialTheme.typography.bodyMedium,
-            color = warnaTeks,
-            modifier = modifier.padding(8.dp),
-        )
-        return
-    }
-    val maks = tampil.maxOf { it.omzet }.coerceAtLeast(1L)
-    val total = tampil.sumOf { it.omzet }
+    val tertinggi = DataGrafik.indeksTertinggi(titik)
+    val skala = DataGrafik.skalaY(titik.maxOf { it.nilai })
+    val atasSkala = skala.last().coerceAtLeast(1L)
+    var terpilih by remember(titik) { mutableStateOf<Int?>(null) }
+    val sorot = terpilih ?: tertinggi
     // Deskripsi aksesibilitas (T16.6, R24-AC3): ringkasan angka untuk pembaca layar.
-    val deskripsi = "Grafik omzet ${tampil.size} hari, total ${RupiahFormatter.format(total)}, " +
-        "tertinggi ${RupiahFormatter.ringkas(maks)}"
-    Column(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi },
-    ) {
-        Text(
-            text = stringResource(R.string.laporan_grafik_tertinggi, RupiahFormatter.ringkas(maks)),
-            style = MaterialTheme.typography.labelSmall,
-            color = warnaTeks,
-            modifier = Modifier.padding(start = 8.dp),
-        )
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .padding(horizontal = 8.dp),
-        ) {
-            val lebarBatang = size.width / tampil.size * 0.6f
-            val jarak = size.width / tampil.size
-            val tinggiGrafik = size.height - 28.dp.toPx()
-            tampil.forEachIndexed { i, h ->
-                val tinggi = (h.omzet.toFloat() / maks.toFloat()) * tinggiGrafik
-                val x = i * jarak + (jarak - lebarBatang) / 2f
-                drawRoundRect(
-                    color = warnaBatang,
-                    topLeft = Offset(x, tinggiGrafik - tinggi),
-                    size = Size(lebarBatang, tinggi.coerceAtLeast(2.dp.toPx())),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                )
-                val label = h.tanggal.substring(5) // "MM-dd"
-                val hasil = pengukur.measure(
-                    text = label,
-                    style = gayaLabel,
-                )
-                drawText(
-                    textMeasurer = pengukur,
-                    text = label,
-                    topLeft = Offset(i * jarak + (jarak - hasil.size.width) / 2f, size.height - 20.dp.toPx()),
-                    style = gayaLabel,
-                )
-            }
-        }
-        Text(
-            text = stringResource(R.string.laporan_grafik_total, tampil.size, RupiahFormatter.format(total)),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.Gray,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-        )
-    }
-}
+    val deskripsi = judulTotal + (tertinggi?.let { ", " + stringResource(R.string.laporan_grafik_tertinggi, titik[it].labelLengkap + " " + RupiahFormatter.format(titik[it].nilai)) } ?: "")
 
-/**
- * Grafik batang omzet per jam hari ini (T16.6, R24-AC2): dipakai saat periode HARI_INI.
- * Label jam "07" dst.; kosong bila belum ada transaksi hari ini.
- */
-@Composable
-fun GrafikBatangPerJam(
-    data: List<OmzetPerJam>,
-    modifier: Modifier = Modifier,
-) {
-    val warnaBatang = MaterialTheme.colorScheme.primary
-    val warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant
-    val tampil = data.filter { it.omzet > 0 }.sortedBy { it.jam }
-    if (tampil.isEmpty()) {
-        Text(
-            text = stringResource(R.string.laporan_grafik_kosong),
-            style = MaterialTheme.typography.bodyMedium,
-            color = warnaTeks,
-            modifier = modifier.padding(8.dp),
-        )
-        return
-    }
-    val maks = tampil.maxOf { it.omzet }.coerceAtLeast(1L)
-    val total = tampil.sumOf { it.omzet }
-    val deskripsi = "Grafik omzet per jam hari ini, total ${RupiahFormatter.format(total)}, " +
-        "tertinggi ${RupiahFormatter.ringkas(maks)}"
-    Column(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi },
-    ) {
-        Text(
-            text = stringResource(R.string.laporan_grafik_tertinggi, RupiahFormatter.ringkas(maks)),
-            style = MaterialTheme.typography.labelSmall,
-            color = warnaTeks,
-            modifier = Modifier.padding(start = 8.dp),
-        )
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .padding(horizontal = 8.dp),
-        ) {
-            val lebarBatang = size.width / tampil.size * 0.6f
-            val jarak = size.width / tampil.size
-            val tinggiGrafik = size.height - 28.dp.toPx()
-            tampil.forEachIndexed { i, h ->
-                val tinggi = (h.omzet.toFloat() / maks.toFloat()) * tinggiGrafik
-                val x = i * jarak + (jarak - lebarBatang) / 2f
-                drawRoundRect(
-                    color = warnaBatang,
-                    topLeft = Offset(x, tinggiGrafik - tinggi),
-                    size = Size(lebarBatang, tinggi.coerceAtLeast(2.dp.toPx())),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                )
-            }
-        }
-        Text(
-            text = tampil.joinToString("  ") { "%02d".format(it.jam) },
-            style = MaterialTheme.typography.labelSmall,
-            color = warnaTeks,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-        )
-        Text(
-            text = stringResource(R.string.laporan_grafik_total, tampil.size, RupiahFormatter.format(total)),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.Gray,
-            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-        )
-    }
-}
-
-
-/**
- * Grafik garis + area omzet per hari (desain Stitch "Penjualan Harian"). Data sama dengan
- * [GrafikBatangOmzet]; ≤ 7 titik berlabel nama hari, lebih dari itu berlabel tanggal.
- */
-@Composable
-fun GrafikGarisOmzet(
-    data: List<OmzetHarian>,
-    modifier: Modifier = Modifier,
-) {
-    val pengukur = rememberTextMeasurer()
-    val warnaGaris = MaterialTheme.colorScheme.primary
-    val warnaArea = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-    val warnaKisi = MaterialTheme.colorScheme.outlineVariant
-    val warnaTeks = MaterialTheme.colorScheme.onSurfaceVariant
-    val gayaLabel = MaterialTheme.typography.labelMedium.copy(color = warnaTeks)
-    val tampil = data.takeLast(14)
-    if (tampil.isEmpty()) {
-        Text(
-            text = stringResource(R.string.laporan_grafik_kosong),
-            style = MaterialTheme.typography.bodyMedium,
-            color = warnaTeks,
-            modifier = modifier.padding(8.dp),
-        )
-        return
-    }
-    val maks = tampil.maxOf { it.omzet }.coerceAtLeast(1L)
-    val total = tampil.sumOf { it.omzet }
-    val lokal = Locale("id", "ID")
-    val label = tampil.map { h ->
-        runCatching {
-            val t = LocalDate.parse(h.tanggal)
-            if (tampil.size <= 7) t.dayOfWeek.getDisplayName(TextStyle.SHORT, lokal) else t.dayOfMonth.toString()
-        }.getOrDefault(h.tanggal.takeLast(2))
-    }
-    val deskripsi = stringResource(R.string.laporan_grafik_total, tampil.size, RupiahFormatter.format(total))
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = deskripsi }) {
-        Text(
-            text = stringResource(R.string.laporan_grafik_tertinggi, RupiahFormatter.ringkas(maks)),
-            style = MaterialTheme.typography.labelSmall,
-            color = warnaTeks,
-        )
-        Canvas(Modifier.fillMaxWidth().height(180.dp).padding(horizontal = 8.dp)) {
-            val bawahLabel = 24.dp.toPx()
-            val tinggi = size.height - bawahLabel
-            val atas = 8.dp.toPx()
-            val n = tampil.size
-            val jarak = if (n > 1) size.width / (n - 1) else 0f
-            fun x(i: Int) = if (n > 1) i * jarak else size.width / 2f
-            fun y(v: Long) = atas + (tinggi - atas) * (1f - v.toFloat() / maks.toFloat())
-            for (k in 0..2) {
-                val yy = atas + (tinggi - atas) * k / 2f
-                drawLine(warnaKisi, Offset(0f, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
+        sorot?.let { i ->
+            val t = titik[i]
+            Text(
+                text = stringResource(
+                    if (terpilih == null) R.string.laporan_grafik_info_tertinggi else R.string.laporan_grafik_info,
+                    t.labelLengkap,
+                    RupiahFormatter.format(t.nilai),
+                ),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = if (terpilih == null) warnaTeks else skema.onSurface,
+            )
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(200.dp)
+                .padding(top = 8.dp)
+                .pointerInput(titik) {
+                    detectTapGestures { pos ->
+                        val kiri = lebarSumbuY(pengukur, skala, gayaLabel).toFloat() + 8.dp.toPx()
+                        val slot = (size.width - kiri) / titik.size
+                        if (slot > 0 && pos.x >= kiri) {
+                            val i = ((pos.x - kiri) / slot).toInt().coerceIn(0, titik.lastIndex)
+                            terpilih = if (terpilih == i) null else i
+                        }
+                    }
+                },
+        ) {
+            val kiri = lebarSumbuY(pengukur, skala, gayaLabel).toFloat() + 8.dp.toPx()
+            val bawah = 22.dp.toPx()
+            val atas = 6.dp.toPx()
+            val tinggiPlot = size.height - bawah - atas
+            val lebarPlot = size.width - kiri
+            fun y(v: Long) = atas + tinggiPlot * (1f - v.toFloat() / atasSkala.toFloat())
+
+            // Garis bantu + label nominal ringkas di kiri.
+            for (v in skala) {
+                val yy = y(v)
+                drawLine(warnaKisi, Offset(kiri, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
+                val teks = RupiahFormatter.ringkas(v)
+                val ukur = pengukur.measure(teks, gayaLabel)
+                drawText(ukur, topLeft = Offset(kiri - 8.dp.toPx() - ukur.size.width, yy - ukur.size.height / 2f))
             }
-            val garis = Path()
-            tampil.forEachIndexed { i, h -> if (i == 0) garis.moveTo(x(i), y(h.omzet)) else garis.lineTo(x(i), y(h.omzet)) }
-            val area = Path().apply {
-                addPath(garis)
-                lineTo(x(n - 1), tinggi)
-                lineTo(x(0), tinggi)
-                close()
-            }
-            drawPath(area, warnaArea)
-            drawPath(garis, warnaGaris, style = Stroke(width = 3.dp.toPx()))
-            val langkahLabel = if (n <= 7) 1 else (n + 6) / 7
-            tampil.forEachIndexed { i, h ->
-                drawCircle(warnaGaris, radius = 4.dp.toPx(), center = Offset(x(i), y(h.omzet)))
-                if (i % langkahLabel == 0 || i == n - 1) {
-                    val hasil = pengukur.measure(label[i], style = gayaLabel)
-                    val lx = (x(i) - hasil.size.width / 2f).coerceIn(0f, (size.width - hasil.size.width).coerceAtLeast(0f))
-                    drawText(textMeasurer = pengukur, text = label[i], topLeft = Offset(lx, size.height - 18.dp.toPx()), style = gayaLabel)
+
+            val slot = lebarPlot / titik.size
+            // Label berdempetan di layar sempit ("Kam 10Jum 11"): pakai bagian terakhir saja ("10").
+            val jarakLabel = 4.dp.toPx()
+            val langkahLabel = titik.indexOfFirst { it.tampilLabel }.let { awal ->
+                titik.withIndex().firstOrNull { it.index > awal && it.value.tampilLabel }?.index?.minus(awal) ?: 1
+            }.coerceAtLeast(1)
+            val labelPendek = titik.filter { it.tampilLabel }
+                .any { pengukur.measure(it.label, gayaLabel).size.width + jarakLabel > slot * langkahLabel }
+            val lebarBatang = (slot * 0.6f).coerceIn(minOf(20.dp.toPx(), slot * 0.8f), 32.dp.toPx())
+            val radius = minOf(6.dp.toPx(), lebarBatang / 2f)
+            titik.forEachIndexed { i, t ->
+                val tengah = kiri + slot * i + slot / 2f
+                if (t.nilai > 0) {
+                    // Nilai kecil tetap terlihat (min. 2 dp) tetapi proporsional terhadap skala.
+                    val atasBatang = minOf(y(t.nilai), y(0) - 2.dp.toPx())
+                    val warna = when (i) {
+                        terpilih -> warnaTerpilih
+                        tertinggi -> warnaTertinggi
+                        else -> warnaBatang
+                    }
+                    val jalur = Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                left = tengah - lebarBatang / 2f, top = atasBatang,
+                                right = tengah + lebarBatang / 2f, bottom = y(0),
+                                topLeftCornerRadius = CornerRadius(radius, radius),
+                                topRightCornerRadius = CornerRadius(radius, radius),
+                                bottomLeftCornerRadius = CornerRadius.Zero,
+                                bottomRightCornerRadius = CornerRadius.Zero,
+                            ),
+                        )
+                    }
+                    drawPath(jalur, warna)
+                }
+                if (t.tampilLabel) {
+                    val teks = if (labelPendek) t.label.substringAfterLast(' ') else t.label
+                    val ukur = pengukur.measure(teks, gayaLabel)
+                    val lx = (tengah - ukur.size.width / 2f).coerceIn(kiri, (size.width - ukur.size.width).coerceAtLeast(kiri))
+                    drawText(ukur, topLeft = Offset(lx, size.height - bawah + 4.dp.toPx()))
                 }
             }
         }
+        Text(
+            text = judulTotal + " · " + stringResource(R.string.laporan_grafik_ketuk),
+            style = MaterialTheme.typography.bodySmall,
+            color = warnaTeks,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
+
+/** Lebar kolom label sumbu Y (px) = label skala terlebar. */
+private fun lebarSumbuY(
+    pengukur: androidx.compose.ui.text.TextMeasurer,
+    skala: List<Long>,
+    gaya: androidx.compose.ui.text.TextStyle,
+): Int = skala.maxOf { pengukur.measure(RupiahFormatter.ringkas(it), gaya).size.width }

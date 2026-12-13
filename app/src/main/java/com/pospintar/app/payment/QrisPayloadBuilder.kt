@@ -31,6 +31,10 @@ object QrisPayloadBuilder {
         return hasil
     }
 
+    /** Nama merchant (tag 59) dari payload QRIS; null bila tidak ada. */
+    fun namaMerchant(payload: String): String? =
+        runCatching { parse(payload).firstOrNull { it.kode == "59" }?.nilai?.trim()?.ifEmpty { null } }.getOrNull()
+
     /** CRC16-CCITT atas [teks] (UTF-8/ASCII), hasil 4 hex huruf besar. */
     fun crc16(teks: String): String {
         var crc = 0xFFFF

@@ -10,9 +10,33 @@ import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
 import com.pospintar.app.data.SyncStatus
+import com.pospintar.app.data.StatusVerifikasi
 import com.pospintar.app.data.Verifikasi
+import com.pospintar.app.payment.AturanKonfirmasiQris
+import com.pospintar.app.payment.NamaFotoBukti
 import com.pospintar.app.util.Jam
 import com.pospintar.app.util.idBaru
+
+/** Cara konfirmasi QRIS statis di kasir (bagian 1). */
+enum class CaraKonfirmasiQris {
+    /** Kasir sudah cek layar bukti bayar pelanggan ("Sudah cek, uang masuk"). */
+    SUDAH_CEK,
+    /** Simpan transaksi sekarang, cocokkan dengan mutasi nanti. */
+    VERIFIKASI_NANTI,
+    /** Notifikasi pembayaran cocok dengan tepat satu QR (tahap lanjutan). */
+    OTOMATIS,
+}
+
+/**
+ * Input konfirmasi QRIS statis (pengganti nomor referensi/4 digit/alasan). [fotoBukti] = nama
+ * berkas di penyimpanan privat (opsional). [sumberOtomatis] = paket aplikasi notifikasi (OTOMATIS).
+ */
+data class KonfirmasiQris(
+    val cara: CaraKonfirmasiQris,
+    val checklistLengkap: Boolean = false,
+    val fotoBukti: String? = null,
+    val sumberOtomatis: String? = null,
+)
 
 /** Input form konfirmasi manual (T13A.6, R39-AC7). */
 data class ManualInput(
@@ -136,6 +160,8 @@ class PaymentUseCase(
     companion object {
         /** Alasan konfirmasi manual dari daftar (R39-AC7). */
         val ALASAN_MANUAL = listOf("Kartu EDC", "Transfer bank", "E-Wallet lain", "QRIS statis", "Lainnya")
+        /** Alasan tercatat untuk konfirmasi QRIS statis yang disederhanakan. */
+        const val ALASAN_QRIS_STATIS = "QRIS statis"
     }
 
     /** Buat Payment PENDING untuk QRIS gateway (T13A.4): QR ditampilkan, status dicek polling. */
@@ -478,7 +504,12 @@ class PaymentUseCase(
             )
             port.tambahPayment(bayar)
             port.antrekanSync(PayloadSync.payment(bayar, t))
-            val orderBaru = order.copy(perluCekMutasi = true, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            val orderBaru = order.copy(
+                perluCekMutasi = true,
+                statusVerifikasi = AturanKonfirmasiQris.gabung(order.statusVerifikasi, StatusVerifikasi.PENDING_VERIFICATION),
+                dikonfirmasiPada = t, dikonfirmasiOleh = kasirId,
+                updatedAt = t, syncStatus = SyncStatus.PENDING,
+            )
             port.simpanOrder(orderBaru)
             port.antrekanSync(PayloadSync.order(orderBaru, t))
             port.catatAudit(
@@ -505,14 +536,182 @@ class PaymentUseCase(
     }
 
     /**
+     * Konfirmasi QRIS statis / Mode Demo yang disederhanakan (bagian 1). QRIS statis tidak punya
+     * callback, jadi ini jejak audit + pengecekan visual, bukan penghalang antrean:
+     * - [CaraKonfirmasiQris.SUDAH_CEK]: kasir melihat layar bukti bayar pelanggan. Di atas
+     *   [ambangChecklist] wajib [KonfirmasiQris.checklistLengkap] (3 poin); sama/di bawahnya satu
+     *   tap. Status VERIFIED_MANUAL.
+     * - [CaraKonfirmasiQris.VERIFIKASI_NANTI]: transaksi langsung tersimpan (antrean tidak
+     *   tertahan), status PENDING_VERIFICATION + perluCekMutasi; dicocokkan di Cek Mutasi.
+     * - [CaraKonfirmasiQris.OTOMATIS]: dari notifikasi pembayaran yang cocok dengan tepat satu QR
+     *   (tahap lanjutan, opt-in). Status VERIFIED_AUTO.
+     * Waktu, kasir (dan shift lewat tandaiLunas) tercatat otomatis; foto bukti opsional.
+     * Aturan lain sama dengan [konfirmasiManual]: V11 (gateway tersedia → ditolak), demo hanya sah
+     * tanpa gateway, dan total manual di atas [batasManual] tetap butuh PIN Manager/Owner.
+     */
+    suspend fun konfirmasiQrisStatis(
+        orderId: String,
+        kasirId: String,
+        jumlah: Long,
+        input: KonfirmasiQris,
+        penyetujuId: String?,
+        gatewayTersedia: Boolean,
+        batasManual: Long,
+        ambangChecklist: Long,
+        demo: Boolean = false,
+        izinkanStokMinus: Boolean = false,
+    ): HasilManual {
+        val demoSah = demo && !gatewayTerkonfigurasi()
+        return port.transaksi {
+            val order = port.ambilOrder(orderId)
+            if (order == null || order.status != StatusOrder.OPEN || order.deletedAt != null || order.perluTinjauBayar) {
+                return@transaksi HasilManual.TidakDitemukan
+            }
+            if (port.ambilItem(orderId).isEmpty()) return@transaksi HasilManual.KeranjangKosong
+            if (jumlah <= 0) return@transaksi HasilManual.InputTidakLengkap
+            // Checklist 3 poin wajib di atas ambang (validasi di domain, bukan hanya tombol UI).
+            if (input.cara == CaraKonfirmasiQris.SUDAH_CEK &&
+                AturanKonfirmasiQris.perluChecklist(jumlah, ambangChecklist) && !input.checklistLengkap
+            ) {
+                return@transaksi HasilManual.InputTidakLengkap
+            }
+            if (demo && !demoSah) return@transaksi HasilManual.ManualDitolakGatewayTersedia
+            if (gatewayTersedia && !demoSah) return@transaksi HasilManual.ManualDitolakGatewayTersedia
+            val totalManualBaru = totalManual(orderId) + jumlah
+            var disetujuiOleh: String? = null
+            if (totalManualBaru > batasManual) {
+                val penyetuju = penyetujuId?.let { port.ambilUser(it) }
+                val sah = penyetuju != null && penyetuju.aktif && penyetuju.deletedAt == null &&
+                    RoleGuard.boleh(penyetuju.peran, com.pospintar.app.data.Permission.KONFIRMASI_MANUAL_BESAR) &&
+                    (penyetuju.peran == Peran.MANAGER || penyetuju.peran == Peran.OWNER)
+                if (!sah) return@transaksi HasilManual.ButuhPersetujuanManager
+                disetujuiOleh = penyetujuId
+            }
+            val t = jam.sekarang()
+            val bayar = Payment(
+                id = idBaru(), outletId = order.outletId, orderId = order.id, metode = MetodeBayar.QRIS,
+                jumlah = jumlah, kembalian = 0, status = StatusBayar.SUCCESS,
+                verifikasi = if (demoSah) Verifikasi.DEMO else Verifikasi.MANUAL,
+                alasanManual = ALASAN_QRIS_STATIS, disetujuiOleh = disetujuiOleh,
+                dibuatOleh = kasirId, createdAt = t, updatedAt = t,
+            )
+            port.tambahPayment(bayar)
+            port.antrekanSync(PayloadSync.payment(bayar, t))
+            val statusBaru = when (input.cara) {
+                CaraKonfirmasiQris.SUDAH_CEK -> StatusVerifikasi.VERIFIED_MANUAL
+                CaraKonfirmasiQris.VERIFIKASI_NANTI -> StatusVerifikasi.PENDING_VERIFICATION
+                CaraKonfirmasiQris.OTOMATIS -> StatusVerifikasi.VERIFIED_AUTO
+            }
+            val status = AturanKonfirmasiQris.gabung(order.statusVerifikasi, statusBaru)
+            val foto = input.fotoBukti?.takeIf { NamaFotoBukti.valid(it) } ?: order.fotoBuktiPath
+            val orderBaru = order.copy(
+                // Pembayaran manual lain (mis. kartu) yang belum dicek tetap ditandai.
+                perluCekMutasi = order.perluCekMutasi || status == StatusVerifikasi.PENDING_VERIFICATION,
+                statusVerifikasi = status, dikonfirmasiPada = t, dikonfirmasiOleh = kasirId, fotoBuktiPath = foto,
+                updatedAt = t, syncStatus = SyncStatus.PENDING,
+            )
+            port.simpanOrder(orderBaru)
+            port.antrekanSync(PayloadSync.order(orderBaru, t))
+            val log = AuditLog(
+                id = idBaru(), outletId = order.outletId, userId = kasirId,
+                aksi = if (input.cara == CaraKonfirmasiQris.OTOMATIS) AksiAudit.VERIFIKASI_OTOMATIS else AksiAudit.KONFIRMASI_MANUAL,
+                refId = order.id,
+                alasan = "QRIS ${input.cara.name}",
+                detail = listOfNotNull(
+                    "jumlah=$jumlah",
+                    "checklist=${input.checklistLengkap}",
+                    if (foto != null) "foto=ada" else null,
+                    input.sumberOtomatis?.let { "sumber=$it" },
+                ).joinToString("; "),
+                waktu = t, createdAt = t, updatedAt = t,
+            )
+            port.catatAudit(log)
+            port.antrekanSync(PayloadSync.audit(log, t))
+            if (sisaBayar(orderId) > 0) return@transaksi HasilManual.Berhasil(lunas = false)
+            when (val lunas = checkout.tandaiLunas(orderId, kasirId, izinkanStokMinus)) {
+                is HasilCheckout.Berhasil -> HasilManual.Berhasil(lunas = true)
+                is HasilCheckout.TotalBerubah -> HasilManual.TotalBerubah(lunas.totalBaru, lunas.sisa)
+                is HasilCheckout.StokKurang -> HasilManual.StokKurang(lunas.namaProduk, lunas.sisa)
+                is HasilCheckout.BahanKurang -> HasilManual.BahanKurang(lunas.namaBahan, lunas.namaMenu, lunas.sisa, lunas.satuan)
+                HasilCheckout.TanpaShift -> HasilManual.TanpaShift
+                else -> HasilManual.Berhasil(lunas = false)
+            }
+        }
+    }
+
+    /**
+     * Boleh [userId] mencocokkan Order ini dengan mutasi? Owner/Manager ([Permission.TANDAI_CEK_MUTASI]):
+     * semua konfirmasi manual. Kasir ([Permission.REKONSILIASI_QRIS]): hanya bila semua pembayaran
+     * manual Order itu QRIS, dan hanya hasil "cocok" (SUDAH_DICEK): "tidak ditemukan" butuh
+     * Owner/Manager agar kasir tidak bisa menghapus sendiri transaksinya dari daftar periksa.
+     * Pengguna harus aktif dan berada di outlet Order (Owner boleh semua).
+     */
+    private suspend fun bolehRekonsiliasi(userId: String, order: com.pospintar.app.data.Order, hasil: HasilCekMutasi): Boolean {
+        val u = port.ambilUser(userId) ?: return false
+        if (!u.aktif || u.deletedAt != null) return false
+        if (u.peran != Peran.OWNER && u.outletId != null && u.outletId != order.outletId) return false
+        if (RoleGuard.boleh(u.peran, com.pospintar.app.data.Permission.TANDAI_CEK_MUTASI)) return true
+        if (!RoleGuard.boleh(u.peran, com.pospintar.app.data.Permission.REKONSILIASI_QRIS)) return false
+        if (hasil != HasilCekMutasi.SUDAH_DICEK) return false
+        val manual = port.ambilPayment(order.id)
+            .filter { it.status == StatusBayar.SUCCESS && (it.verifikasi == Verifikasi.MANUAL || it.verifikasi == Verifikasi.DEMO) }
+        return manual.isNotEmpty() && manual.all { it.metode == MetodeBayar.QRIS }
+    }
+
+    /**
+     * Konfirmasi banyak sekaligus di Cek Mutasi (bulk confirm). Setiap Order diperiksa sendiri
+     * (wewenang + status) dan dicatat di AuditLog; hasil = jumlah Order yang berhasil ditandai.
+     */
+    suspend fun tandaiCekMutasiBanyak(orderIds: Collection<String>, userId: String, hasil: HasilCekMutasi): Int {
+        var berhasil = 0
+        for (id in orderIds.distinct()) if (tandaiCekMutasi(id, userId, hasil)) berhasil++
+        return berhasil
+    }
+
+    /**
+     * Deteksi otomatis (tahap lanjutan): transaksi "Verifikasi nanti" yang cocok dengan tepat satu
+     * notifikasi pembayaran → VERIFIED_AUTO. Hanya bila semua pembayaran manual Order itu QRIS;
+     * selain itu dibiarkan untuk dicek manual. [sumber] = nama paket aplikasi pengirim notifikasi
+     * (untuk jejak audit; isi notifikasi tidak disimpan).
+     */
+    suspend fun verifikasiOtomatis(orderId: String, nominal: Long, sumber: String): Boolean = port.transaksi {
+        val order = port.ambilOrder(orderId) ?: return@transaksi false
+        if (!order.perluCekMutasi || order.deletedAt != null) return@transaksi false
+        if (!AturanKonfirmasiQris.bolehTransisi(order.statusVerifikasi, StatusVerifikasi.VERIFIED_AUTO)) return@transaksi false
+        val manual = port.ambilPayment(orderId)
+            .filter { it.status == StatusBayar.SUCCESS && (it.verifikasi == Verifikasi.MANUAL || it.verifikasi == Verifikasi.DEMO) }
+        if (manual.isEmpty() || manual.any { it.metode != MetodeBayar.QRIS }) return@transaksi false
+        if (manual.sumOf { it.jumlah - it.kembalian } != nominal) return@transaksi false
+        val t = jam.sekarang()
+        val baru = order.copy(
+            perluCekMutasi = false, statusVerifikasi = StatusVerifikasi.VERIFIED_AUTO, direkonsiliasiPada = t,
+            updatedAt = t, syncStatus = SyncStatus.PENDING,
+        )
+        port.simpanOrder(baru)
+        port.antrekanSync(PayloadSync.order(baru, t))
+        val log = AuditLog(
+            id = idBaru(), outletId = order.outletId, userId = order.dikonfirmasiOleh ?: "sistem",
+            aksi = AksiAudit.VERIFIKASI_OTOMATIS, refId = orderId, alasan = "notifikasi", detail = "jumlah=$nominal; sumber=${sumber.take(80)}",
+            waktu = t, createdAt = t, updatedAt = t,
+        )
+        port.catatAudit(log)
+        port.antrekanSync(PayloadSync.audit(log, t))
+        true
+    }
+
+    /**
      * Tandai hasil cek mutasi (T13A.9, R39-AC11): Owner/Manager menandai pembayaran manual
-     * sudah dicek di mutasi / tidak ditemukan. Payment dicatat pemeriksa + waktu + hasil,
-     * flag perluCekMutasi pada Order dihapus.
+     * sudah dicek di mutasi / tidak ditemukan; kasir boleh untuk Order yang hanya berisi QRIS
+     * ([bolehRekonsiliasi]). Payment dicatat pemeriksa + waktu + hasil, flag perluCekMutasi pada
+     * Order dihapus, [com.pospintar.app.data.Order.direkonsiliasiPada] diisi (dasar retensi foto).
+     * SUDAH_DICEK → VERIFIED_MANUAL; TIDAK_DITEMUKAN → status tetap PENDING_VERIFICATION (sudah
+     * ditinjau, uang tidak ditemukan; jejaknya di Payment.hasilCekMutasi + AuditLog).
      */
     suspend fun tandaiCekMutasi(orderId: String, userId: String, hasil: HasilCekMutasi): Boolean =
         port.transaksi {
             val order = port.ambilOrder(orderId) ?: return@transaksi false
             if (!order.perluCekMutasi) return@transaksi false
+            if (!bolehRekonsiliasi(userId, order, hasil)) return@transaksi false
             val t = jam.sekarang()
             for (payment in port.ambilPayment(orderId)) {
                 if (payment.status != StatusBayar.SUCCESS) continue
@@ -524,7 +723,17 @@ class PaymentUseCase(
                 port.simpanPayment(baru)
                 port.antrekanSync(PayloadSync.payment(baru, t))
             }
-            val orderBaru = order.copy(perluCekMutasi = false, updatedAt = t, syncStatus = SyncStatus.PENDING)
+            val statusBaru = if (hasil == HasilCekMutasi.SUDAH_DICEK &&
+                AturanKonfirmasiQris.bolehTransisi(order.statusVerifikasi, StatusVerifikasi.VERIFIED_MANUAL)
+            ) {
+                StatusVerifikasi.VERIFIED_MANUAL
+            } else {
+                order.statusVerifikasi ?: StatusVerifikasi.PENDING_VERIFICATION
+            }
+            val orderBaru = order.copy(
+                perluCekMutasi = false, statusVerifikasi = statusBaru, direkonsiliasiPada = t,
+                updatedAt = t, syncStatus = SyncStatus.PENDING,
+            )
             port.simpanOrder(orderBaru)
             port.antrekanSync(PayloadSync.order(orderBaru, t))
             port.catatAudit(
@@ -568,7 +777,10 @@ class PaymentUseCase(
             port.antrekanSync(PayloadSync.payment(baru, t))
             val order = port.ambilOrder(payment.orderId)
             if (order != null && order.perluCekMutasi) {
-                val orderBaru = order.copy(perluCekMutasi = false, updatedAt = t, syncStatus = SyncStatus.PENDING)
+                val orderBaru = order.copy(
+                    perluCekMutasi = false, statusVerifikasi = StatusVerifikasi.VERIFIED_AUTO, direkonsiliasiPada = t,
+                    updatedAt = t, syncStatus = SyncStatus.PENDING,
+                )
                 port.simpanOrder(orderBaru)
                 port.antrekanSync(PayloadSync.order(orderBaru, t))
             }
@@ -649,6 +861,15 @@ class PaymentUseCase(
                         "payment=${payment.id}; jumlah=${payment.jumlah}; statusOrder=${order?.status}", t,
                     )
                     return@transaksi false
+                }
+                // Gateway = dipastikan otomatis. Pembayaran manual lain yang belum dicek tetap menang.
+                port.ambilOrder(payment.orderId)?.let { o ->
+                    val st = AturanKonfirmasiQris.gabung(o.statusVerifikasi, StatusVerifikasi.VERIFIED_AUTO)
+                    if (st != o.statusVerifikasi) {
+                        val ob = o.copy(statusVerifikasi = st, updatedAt = t, syncStatus = SyncStatus.PENDING)
+                        port.simpanOrder(ob)
+                        port.antrekanSync(PayloadSync.order(ob, t))
+                    }
                 }
                 if (sisaBayar(payment.orderId) > 0) return@transaksi true
                 val alasan = when (val h = checkout.tandaiLunas(payment.orderId, kasirId, izinkanStokMinus)) {

@@ -31,6 +31,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:resizeableActivity="true"
+            android:lockTaskMode="if_whitelisted"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -50,6 +51,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- SENGAJA tanpa NotificationListenerService / layanan aksesibilitas / izin SMS: Google
+             Play Protect memblokir pemasangan APK sideload yang memakainya ("Aplikasi diblokir
+             untuk melindungi perangkat Anda"). CI menggagalkan build bila izin itu muncul. -->
 
         <!-- Aksi "Tunda 1 hari" pada notifikasi pengingat backup (T4A.9). Tidak diekspor. -->
         <receiver

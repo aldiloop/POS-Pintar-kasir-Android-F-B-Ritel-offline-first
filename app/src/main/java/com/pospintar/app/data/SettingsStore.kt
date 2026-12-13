@@ -407,6 +407,108 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[BATAS_KASBON] = batas.coerceIn(0L, 100_000_000L) }
     }
 
+    // --- Konfirmasi QRIS statis + foto bukti (bagian 1) ---
+    /**
+     * Nominal QRIS statis di atas ambang ini wajib checklist 3 poin; sama atau di bawahnya cukup
+     * satu tap. Default [AMBANG_CHECKLIST_QRIS_DEFAULT].
+     */
+    val ambangChecklistQris: Flow<Long> = dataStore.data.map { it[AMBANG_CHECKLIST_QRIS] ?: AMBANG_CHECKLIST_QRIS_DEFAULT }
+
+    suspend fun setAmbangChecklistQris(nilai: Long) {
+        dataStore.edit { it[AMBANG_CHECKLIST_QRIS] = nilai.coerceIn(0L, 100_000_000L) }
+    }
+
+    /** Kapan berkas foto bukti bayar dihapus otomatis. Default setelah direkonsiliasi. */
+    val retensiFotoBukti: Flow<RetensiFotoBukti> = dataStore.data.map { p ->
+        p[RETENSI_FOTO_BUKTI]?.let { runCatching { RetensiFotoBukti.valueOf(it) }.getOrNull() }
+            ?: RetensiFotoBukti.SETELAH_REKONSILIASI
+    }
+
+    suspend fun setRetensiFotoBukti(r: RetensiFotoBukti) {
+        dataStore.edit { it[RETENSI_FOTO_BUKTI] = r.name }
+    }
+
+    /** Tahap lanjutan (opt-in, default mati): baca nominal di foto bukti dengan OCR di perangkat. */
+    val ocrFotoBuktiAktif: Flow<Boolean> = dataStore.data.map { it[OCR_FOTO_BUKTI] ?: false }
+
+    suspend fun setOcrFotoBuktiAktif(aktif: Boolean) {
+        dataStore.edit { it[OCR_FOTO_BUKTI] = aktif }
+    }
+
+    /**
+     * Tahap lanjutan (opt-in, default mati): cocokkan notifikasi pembayaran masuk dengan transaksi
+     * yang menunggu. Izin akses notifikasi tetap harus diberikan pengguna di pengaturan Android.
+     */
+    val deteksiNotifikasiAktif: Flow<Boolean> = dataStore.data.map { it[DETEKSI_NOTIFIKASI] ?: false }
+
+    suspend fun setDeteksiNotifikasiAktif(aktif: Boolean) {
+        dataStore.edit { it[DETEKSI_NOTIFIKASI] = aktif }
+    }
+
+    /**
+     * Paket aplikasi yang notifikasinya DIPERCAYA sebagai bukti uang masuk (dipilih Owner). Hanya
+     * nama paket yang disimpan, tidak pernah isi notifikasi.
+     */
+    val sumberNotifikasiTepercaya: Flow<Set<String>> = dataStore.data.map { daftarPaket(it[SUMBER_NOTIF_TEPERCAYA]) }
+
+    /** Paket aplikasi yang pernah mengirim notifikasi mirip uang masuk (calon sumber, maks. 20). */
+    val sumberNotifikasiTerlihat: Flow<Set<String>> = dataStore.data.map { daftarPaket(it[SUMBER_NOTIF_TERLIHAT]) }
+
+    suspend fun setSumberNotifikasiTepercaya(paket: String, percaya: Boolean) {
+        dataStore.edit {
+            val s = daftarPaket(it[SUMBER_NOTIF_TEPERCAYA]).toMutableSet()
+            if (percaya) s += paket else s -= paket
+            it[SUMBER_NOTIF_TEPERCAYA] = s.joinToString(",")
+        }
+    }
+
+    suspend fun catatSumberNotifikasiTerlihat(paket: String) {
+        if (!POLA_PAKET.matches(paket)) return
+        dataStore.edit {
+            val s = daftarPaket(it[SUMBER_NOTIF_TERLIHAT])
+            if (paket !in s) it[SUMBER_NOTIF_TERLIHAT] = (s.toList().takeLast(19) + paket).joinToString(",")
+        }
+    }
+
+    private fun daftarPaket(mentah: String?): Set<String> =
+        mentah?.split(",")?.map { it.trim() }?.filter { POLA_PAKET.matches(it) }?.toSet() ?: emptySet()
+
+    // --- Mode self-order tablet (bagian 4) ---
+    /** true = perangkat ini terkunci di mode self-order (layar pelanggan). */
+    val modeSelfOrder: Flow<Boolean> = dataStore.data.map { it[MODE_SELF_ORDER] ?: false }
+
+    suspend fun setModeSelfOrder(aktif: Boolean) {
+        dataStore.edit { it[MODE_SELF_ORDER] = aktif }
+    }
+
+    /** Huruf prefiks nomor antrean tablet ini ("A" → A-012). Beda tiap tablet agar tidak bentrok. */
+    val prefiksAntrean: Flow<String> = dataStore.data.map { p ->
+        p[PREFIKS_ANTREAN]?.takeIf { com.pospintar.app.selforder.NomorAntrean.prefiksValid(it) } ?: "A"
+    }
+
+    suspend fun setPrefiksAntrean(prefiks: String) {
+        val p = prefiks.trim().uppercase()
+        if (com.pospintar.app.selforder.NomorAntrean.prefiksValid(p)) dataStore.edit { it[PREFIKS_ANTREAN] = p }
+    }
+
+    /** Batas waktu bayar QR self-order (menit), default 5. */
+    val batasBayarSelfOrderMenit: Flow<Int> = dataStore.data.map { p ->
+        (p[BATAS_BAYAR_SELF_ORDER] ?: com.pospintar.app.selforder.AturanSelfOrder.BATAS_MENIT_DEFAULT)
+            .coerceIn(com.pospintar.app.selforder.AturanSelfOrder.RENTANG_MENIT)
+    }
+
+    suspend fun setBatasBayarSelfOrderMenit(menit: Int) {
+        dataStore.edit { it[BATAS_BAYAR_SELF_ORDER] = menit.coerceIn(com.pospintar.app.selforder.AturanSelfOrder.RENTANG_MENIT) }
+    }
+
+    /** Id acak tablet self-order (dibuat sekali, tetap setelah restart). */
+    suspend fun idPerangkatSelfOrder(): String {
+        dataStore.data.first()[ID_PERANGKAT_SELF_ORDER]?.let { return it }
+        val baru = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        dataStore.edit { if (it[ID_PERANGKAT_SELF_ORDER] == null) it[ID_PERANGKAT_SELF_ORDER] = baru }
+        return dataStore.data.first()[ID_PERANGKAT_SELF_ORDER] ?: baru
+    }
+
     /** Metode bayar yang diaktifkan untuk satu outlet (T13.2); default semua aktif. */
     fun metodeAktif(outletId: String): Flow<Set<MetodeBayar>> = dataStore.data.map { p ->
         val mentah = p[stringPreferencesKey("metode_aktif_$outletId")]
@@ -425,6 +527,19 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         const val BATAS_MANUAL_DEFAULT = 500_000L
         /** Keputusan Owner 3: total kasbon aktif per pelanggan tanpa persetujuan Manager. */
         const val BATAS_KASBON_DEFAULT = 100_000L
+        /** Ambang default checklist konfirmasi QRIS statis (bagian 1). */
+        const val AMBANG_CHECKLIST_QRIS_DEFAULT = 50_000L
+        private val AMBANG_CHECKLIST_QRIS = longPreferencesKey("ambang_checklist_qris")
+        private val RETENSI_FOTO_BUKTI = stringPreferencesKey("retensi_foto_bukti")
+        private val OCR_FOTO_BUKTI = booleanPreferencesKey("ocr_foto_bukti_aktif")
+        private val DETEKSI_NOTIFIKASI = booleanPreferencesKey("deteksi_notifikasi_aktif")
+        private val MODE_SELF_ORDER = booleanPreferencesKey("mode_self_order")
+        private val SUMBER_NOTIF_TEPERCAYA = stringPreferencesKey("sumber_notifikasi_tepercaya")
+        private val SUMBER_NOTIF_TERLIHAT = stringPreferencesKey("sumber_notifikasi_terlihat")
+        private val POLA_PAKET = Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")
+        private val PREFIKS_ANTREAN = stringPreferencesKey("prefiks_antrean")
+        private val BATAS_BAYAR_SELF_ORDER = intPreferencesKey("batas_bayar_self_order_menit")
+        private val ID_PERANGKAT_SELF_ORDER = stringPreferencesKey("id_perangkat_self_order")
         private val ONBOARDING_SELESAI = booleanPreferencesKey("onboarding_selesai")
         private val OUTLET_AKTIF = stringPreferencesKey("outlet_aktif_id")
         private val MODE = stringPreferencesKey("mode_usaha")

@@ -31,6 +31,7 @@ import com.pospintar.app.data.PurchaseOrderItem
 import com.pospintar.app.data.Shift
 import com.pospintar.app.data.StatusBayar
 import com.pospintar.app.data.StatusOrder
+import com.pospintar.app.data.StatusVerifikasi
 import com.pospintar.app.data.StatusPo
 import com.pospintar.app.data.StockMovement
 import com.pospintar.app.data.Supplier
@@ -448,8 +449,10 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
         if (status == StatusOrder.OPEN || status == StatusOrder.HELD) return false
         val lokal = db.orderDao().ambilOrder(c.entityId)
         if (!cocok(ditarik, c, lokal != null, lokal?.outletId)) return false
-        if (!AturanPull.bolehTimpa(lokal?.updatedAt, c.updatedAt)) return false
         val statusFinal = status ?: lokal?.status ?: return false
+        // LWW + aturan status self-order (bagian 4): PAID tidak ditimpa status mundur dari tablet,
+        // dan PAID dari kasir menang atas EXPIRED/CANCELLED tablet walau lebih lama.
+        if (!com.pospintar.app.selforder.bolehTerapkanOrderPull(lokal?.status, lokal?.updatedAt, statusFinal, c.updatedAt)) return false
         val order = (lokal ?: Order(id = c.entityId, outletId = c.outletId, createdAt = n(p, "createdAt") ?: c.updatedAt, updatedAt = c.updatedAt))
             .copy(
                 nomorStruk = s(p, "nomorStruk") ?: lokal?.nomorStruk,
@@ -478,6 +481,18 @@ class PenerapPull(private val db: AppDatabase) : PenyimpanPull {
                 perluCekMutasi = b(p, "perluCekMutasi") ?: lokal?.perluCekMutasi ?: false,
                 perluTinjauBayar = b(p, "perluTinjauBayar") ?: lokal?.perluTinjauBayar ?: false,
                 alasanTinjauBayar = s(p, "alasanTinjauBayar") ?: lokal?.alasanTinjauBayar,
+                statusVerifikasi = s(p, "statusVerifikasi")?.let { runCatching { StatusVerifikasi.valueOf(it) }.getOrNull() }
+                    ?: lokal?.statusVerifikasi,
+                dikonfirmasiPada = n(p, "dikonfirmasiPada") ?: lokal?.dikonfirmasiPada,
+                dikonfirmasiOleh = s(p, "dikonfirmasiOleh") ?: lokal?.dikonfirmasiOleh,
+                // Foto bukti hanya di perangkat yang memotret: tidak pernah dari pull.
+                fotoBuktiPath = lokal?.fotoBuktiPath,
+                direkonsiliasiPada = n(p, "direkonsiliasiPada") ?: lokal?.direkonsiliasiPada,
+                sumber = s(p, "sumber")?.let { runCatching { com.pospintar.app.data.SumberPesanan.valueOf(it) }.getOrNull() }
+                    ?: lokal?.sumber ?: com.pospintar.app.data.SumberPesanan.KASIR,
+                nomorAntrean = s(p, "nomorAntrean") ?: lokal?.nomorAntrean,
+                kedaluwarsaPada = n(p, "kedaluwarsaPada") ?: lokal?.kedaluwarsaPada,
+                perangkatSelfOrder = s(p, "perangkatSelfOrder") ?: lokal?.perangkatSelfOrder,
                 digabungKeId = s(p, "digabungKeId") ?: lokal?.digabungKeId,
                 splitDariId = s(p, "splitDariId") ?: lokal?.splitDariId,
                 dibayarPada = n(p, "dibayarPada") ?: lokal?.dibayarPada,

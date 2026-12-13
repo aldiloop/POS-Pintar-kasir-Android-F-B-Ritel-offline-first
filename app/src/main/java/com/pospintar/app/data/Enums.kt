@@ -18,7 +18,16 @@ enum class JenisMutasiStok { SALE, RETURN, PURCHASE, ADJUSTMENT }
 
 enum class StatusMeja { EMPTY, OCCUPIED }
 
-enum class StatusOrder { OPEN, HELD, PAID, VOID, MERGED }
+/**
+ * Status Order. Self-order (bagian 4): AWAITING_PAYMENT (QR tampil di tablet) →
+ * AWAITING_CASHIER_CONFIRM (pelanggan menekan "Saya sudah bayar") → PAID (kasir "Sudah masuk"),
+ * atau EXPIRED (batas waktu lewat; masuk daftar tinjauan) / CANCELLED (dibatalkan pelanggan).
+ * Hanya PAID yang masuk omzet dan memotong stok.
+ */
+enum class StatusOrder { OPEN, HELD, PAID, VOID, MERGED, AWAITING_PAYMENT, AWAITING_CASHIER_CONFIRM, EXPIRED, CANCELLED }
+
+/** Asal pesanan: kasir atau tablet self-order (bagian 4; ditampilkan di laporan). */
+enum class SumberPesanan { KASIR, SELF_ORDER }
 
 enum class MetodeBayar { CASH, CARD, EWALLET, QRIS }
 
@@ -28,6 +37,21 @@ enum class StatusBayar { PENDING, SUCCESS, FAILED, EXPIRED }
 enum class Verifikasi { TUNAI, GATEWAY, MANUAL, DEMO }
 
 enum class PenyediaGateway { MIDTRANS, XENDIT }
+
+/**
+ * Status verifikasi pembayaran non-tunai di Order (QRIS statis, kartu/e-wallet manual, gateway).
+ * - [PENDING_VERIFICATION]: uang belum dicocokkan (kasir memilih "Verifikasi nanti", atau
+ *   konfirmasi manual kartu/e-wallet). Order bertanda `perluCekMutasi`.
+ * - [VERIFIED_MANUAL]: kasir sudah mengecek layar bukti bayar pelanggan, atau Owner/kasir
+ *   mencocokkan dengan mutasi bank.
+ * - [VERIFIED_AUTO]: dipastikan otomatis (gateway, atau notifikasi pembayaran yang cocok dengan
+ *   tepat satu transaksi).
+ * null = tunai / data lama tanpa pembayaran non-tunai.
+ */
+enum class StatusVerifikasi { VERIFIED_MANUAL, VERIFIED_AUTO, PENDING_VERIFICATION }
+
+/** Pengaturan "Hapus foto bukti otomatis" (privasi). */
+enum class RetensiFotoBukti { SETELAH_REKONSILIASI, HARI_7, HARI_30, JANGAN_HAPUS }
 
 /** Hasil pengecekan mutasi untuk pembayaran manual (R39-AC11). */
 enum class HasilCekMutasi { SUDAH_DICEK, TIDAK_DITEMUKAN }
@@ -65,6 +89,10 @@ object AksiAudit {
     const val KONFIRMASI_MANUAL = "KONFIRMASI_MANUAL"
     const val NOMINAL_TIDAK_COCOK = "NOMINAL_TIDAK_COCOK"
     const val CEK_MUTASI = "CEK_MUTASI"
+    /** Pembayaran QRIS dipastikan otomatis dari notifikasi pembayaran yang cocok. */
+    const val VERIFIKASI_OTOMATIS = "VERIFIKASI_OTOMATIS"
+    /** Berkas foto bukti bayar dihapus sesuai pengaturan retensi (catatan transaksi tetap). */
+    const val FOTO_BUKTI_DIHAPUS = "FOTO_BUKTI_DIHAPUS"
     /** Uang gateway diterima tetapi penjualan belum bisa diselesaikan (H-03). */
     const val BAYAR_PERLU_TINJAU = "BAYAR_PERLU_TINJAU"
     /** Gateway SUCCESS untuk transaksi yang sudah lunas/batal atau sudah tertutup penuh (M-08). */
