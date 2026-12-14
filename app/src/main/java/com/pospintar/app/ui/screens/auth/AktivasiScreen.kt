@@ -155,7 +155,7 @@ fun AktivasiScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -165,7 +165,7 @@ fun AktivasiScreen(
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(if (perpanjang) R.string.aktivasi_perpanjang_penjelasan else R.string.aktivasi_penjelasan),
             style = MaterialTheme.typography.bodyMedium,
@@ -196,7 +196,7 @@ fun AktivasiScreen(
             Spacer(Modifier.height(16.dp))
             KartuInfo(stringResource(R.string.aktivasi_kunci_belum_ada), galat = true)
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
         KartuPos(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
@@ -207,6 +207,7 @@ fun AktivasiScreen(
                 Text(
                     text = vm.deviceId.ifBlank { "-" },
                     style = MaterialTheme.typography.bodyLarge,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -216,7 +217,7 @@ fun AktivasiScreen(
                         disalin = true
                     },
                     enabled = vm.deviceId.isNotBlank(),
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(
                         stringResource(
@@ -226,7 +227,7 @@ fun AktivasiScreen(
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
 
         // Cara cepat mengisi kode: tempel, pindai QR, atau gambar QR.
         OutlinedButton(
