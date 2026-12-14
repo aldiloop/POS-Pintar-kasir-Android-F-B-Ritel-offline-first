@@ -18,9 +18,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -49,9 +51,33 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
 
     private val outletId = settings.outletAktifId
 
-    val produk: StateFlow<List<Product>> = outletId
-        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeProdukAktif(id) }
+    private val _percobaanUlang = MutableStateFlow(0)
+
+    /**
+     * True bila daftar produk gagal dimuat (DB/IO). Layar Produk menampilkan keadaan galat
+     * dengan tombol "Coba lagi" (design fresh Produk "galat"), bukan daftar kosong yang menyesatkan.
+     */
+    private val _galat = MutableStateFlow(false)
+    val galat: StateFlow<Boolean> = _galat.asStateFlow()
+
+    val produk: StateFlow<List<Product>> = _percobaanUlang
+        .flatMapLatest {
+            outletId.flatMapLatest { id ->
+                if (id == null) flowOf(emptyList()) else repo.produk.observeProdukAktif(id)
+            }.onEach { _galat.value = false }
+                .catch { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    _galat.value = true
+                    emit(emptyList())
+                }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Tombol "Coba lagi" pada keadaan galat: mulai ulang aliran produk dari Room. */
+    fun cobaLagi() {
+        _galat.value = false
+        _percobaanUlang.value++
+    }
 
     val kategori: StateFlow<List<Category>> = outletId
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else repo.produk.observeKategori(id) }
@@ -68,6 +94,16 @@ class ProdukViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _riwayatStok = MutableStateFlow<List<StockMovement>>(emptyList())
     val riwayatStok: StateFlow<List<StockMovement>> = _riwayatStok.asStateFlow()
+
+    /**
+     * True sampai daftar produk pertama kali datang dari Room. Dipakai skeleton daftar Produk
+     * (design fresh Produk "loading skeleton") supaya layar tidak sempat tampil "kosong".
+     */
+    private val _dimuat = MutableStateFlow(false)
+    val dimuat: StateFlow<Boolean> = _dimuat.asStateFlow()
+    init {
+        viewModelScope.launch { produk.first(); _dimuat.value = true }
+    }
 
     private val _pesan = MutableStateFlow<Pesan?>(null)
     val pesan: StateFlow<Pesan?> = _pesan.asStateFlow()

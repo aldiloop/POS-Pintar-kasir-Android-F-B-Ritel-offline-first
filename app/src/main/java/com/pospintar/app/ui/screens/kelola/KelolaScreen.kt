@@ -1,22 +1,25 @@
 package com.pospintar.app.ui.screens.kelola
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Backup
@@ -31,7 +34,6 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TableRestaurant
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,14 +44,15 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pospintar.app.R
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Peran
@@ -91,8 +94,27 @@ private fun judul(m: MenuKelola): String = stringResource(
 )
 
 @Composable
-private fun judulSeksi(s: SeksiKelola): String = stringResource(
-    when (s) {
+private fun keterangan(m: MenuKelola): String = stringResource(
+    when (m) {
+        MenuKelola.CEK_MUTASI -> R.string.kelola_ket_cek_mutasi
+        MenuKelola.PIUTANG -> R.string.kelola_ket_piutang
+        MenuKelola.BILL_MEJA -> R.string.kelola_ket_bill_meja
+        MenuKelola.KELOLA_MEJA -> R.string.kelola_ket_kelola_meja
+        MenuKelola.LAPORAN -> R.string.kelola_ket_laporan
+        MenuKelola.LAPORAN_PAJAK -> R.string.kelola_ket_laporan_pajak
+        MenuKelola.SHIFT -> R.string.kelola_ket_shift
+        MenuKelola.PEMBELIAN -> R.string.kelola_ket_pembelian
+        MenuKelola.OUTLET -> R.string.kelola_ket_outlet
+        MenuKelola.PELANGGAN -> R.string.kelola_ket_pelanggan
+        MenuKelola.PROMO -> R.string.kelola_ket_promo
+        MenuKelola.SINKRONISASI -> R.string.kelola_ket_sinkronisasi
+        MenuKelola.BACKUP -> R.string.kelola_ket_backup
+    }
+)
+
+@Composable
+private fun judulSeksi(seksi: SeksiKelola): String = stringResource(
+    when (seksi) {
         SeksiKelola.PENJUALAN -> R.string.kelola_seksi_penjualan
         SeksiKelola.LAPORAN -> R.string.kelola_seksi_laporan
         SeksiKelola.OPERASIONAL -> R.string.kelola_seksi_operasional
@@ -102,9 +124,10 @@ private fun judulSeksi(s: SeksiKelola): String = stringResource(
 )
 
 /**
- * Layar Kelola (desain Stitch terbaru kelompok J): grid 3 kolom per seksi Penjualan, Laporan,
- * Operasional, Pelanggan, Data & sistem; kartu sama tinggi, label maks 2 baris, ikon satu warna
- * (primer), tanpa subjudul di top bar. Guard peran & mode usaha di [menuKelola].
+ * Layar Kelola (design fresh Stitch "Kelola"): header storefront + judul + chip outlet,
+ * grid 2 kolom dikelompokkan header seksi (label huruf besar 12sp), kartu kompak sama tinggi
+ * dengan lingkaran ikon; lingkaran warna aksen (primaryContainer) hanya Cek Mutasi & Piutang,
+ * sisanya netral. Guard peran & mode di [menuKelola].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,6 +146,7 @@ fun KelolaScreen(
     onLaporanPajak: () -> Unit,
     onPaketBackup: () -> Unit,
     onCekMutasi: () -> Unit,
+    namaOutlet: String? = null,
 ) {
     val aksi: (MenuKelola) -> Unit = { m ->
         when (m) {
@@ -140,42 +164,108 @@ fun KelolaScreen(
             MenuKelola.BACKUP -> onPaketBackup()
         }
     }
-    val seksi = menuKelola(mode, peran)
+    val menu = menuKelola(mode, peran)
+    KelolaIsi(
+        seksiMenu = menu,
+        namaOutlet = namaOutlet,
+        onMenu = aksi,
+    )
+}
 
+/** Isi layar Kelola tanpa state (param biasa) agar bisa dirender headless di screenshot test. */
+@Composable
+internal fun KelolaIsi(
+    seksiMenu: List<Pair<SeksiKelola, List<MenuKelola>>>,
+    namaOutlet: String?,
+    onMenu: (MenuKelola) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val skema = MaterialTheme.colorScheme
     Scaffold(
+        modifier = modifier,
         topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.nav_lainnya)) },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                    ),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Filled.Store,
+                    contentDescription = null,
+                    tint = skema.primary,
+                    modifier = Modifier.size(24.dp),
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Text(
+                    text = stringResource(R.string.nav_lainnya),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = skema.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .weight(1f)
+                        .semantics { heading() },
+                )
+                if (!namaOutlet.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(skema.surfaceContainerHigh)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(skema.primary),
+                        )
+                        Text(
+                            text = namaOutlet,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = skema.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = skema.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(start = 2.dp)
+                                .size(16.dp),
+                        )
+                    }
+                }
             }
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = skema.background,
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Fixed(2),
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            seksi.forEachIndexed { i, (s, isi) ->
-                item(key = "seksi-${s.name}", span = { GridItemSpan(maxLineSpan) }) {
+            seksiMenu.forEach { (seksi, isi) ->
+                item(key = "seksi-$seksi", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
                     Text(
-                        judulSeksi(s),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .padding(top = if (i == 0) 0.dp else 8.dp, bottom = 0.dp)
-                            .semantics { heading() },
+                        text = judulSeksi(seksi),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 12.sp,
+                        color = skema.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                     )
                 }
                 items(isi, key = { it.name }) { m ->
-                    KartuItemKelola(ikon(m), judul(m)) { aksi(m) }
+                    KartuItemKelola(
+                        ikon = ikon(m),
+                        judul = if (m == MenuKelola.CEK_MUTASI) stringResource(R.string.kelola_cek_mutasi) else judul(m),
+                        keterangan = keterangan(m),
+                        aksen = m == MenuKelola.CEK_MUTASI || m == MenuKelola.PIUTANG,
+                    ) { onMenu(m) }
                 }
             }
         }
@@ -183,38 +273,54 @@ fun KelolaScreen(
 }
 
 @Composable
-private fun KartuItemKelola(ikon: ImageVector, judul: String, onClick: () -> Unit) {
+private fun KartuItemKelola(
+    ikon: ImageVector,
+    judul: String,
+    keterangan: String,
+    aksen: Boolean,
+    onClick: () -> Unit,
+) {
     val skema = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 104.dp)
+            .heightIn(min = 96.dp)
             .clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(12.dp),
         color = LocalWarnaPos.current.kartu,
         border = BorderStroke(1.dp, skema.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = skema.primaryContainer,
+            Box(
+                Modifier
+                    .padding(bottom = 8.dp)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (aksen) skema.primaryContainer else skema.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(ikon, contentDescription = null, tint = skema.onPrimaryContainer, modifier = Modifier.size(24.dp))
-                }
+                Icon(
+                    ikon,
+                    contentDescription = null,
+                    tint = if (aksen) skema.onPrimaryContainer else skema.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Text(
                 text = judul,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = skema.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                minLines = 2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = keterangan,
+                style = MaterialTheme.typography.bodySmall,
+                color = skema.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }

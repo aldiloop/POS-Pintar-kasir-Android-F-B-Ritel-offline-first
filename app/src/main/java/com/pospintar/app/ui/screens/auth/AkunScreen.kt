@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +26,8 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
@@ -57,10 +58,10 @@ import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.ui.theme.LocalWarnaPos
 
 /**
- * Layar Akun utama (Stitch Screen 10: 10-akun_pos_pintar).
- * Profil pengguna, preferensi (mode gelap, bahasa), keamanan (PIN, kunci layar), bantuan, dan keluar.
+ * Layar Akun utama (design fresh Stitch "Akun"): header storefront + judul, kartu profil
+ * (avatar inisial, nama, pil peran, nama outlet), seksi Preferensi / Keamanan / Bantuan,
+ * tombol Keluar stadium bingkai merah. Warna hanya dari token tema sehingga mode gelap ikut.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AkunScreen(
     sesi: Sesi?,
@@ -73,31 +74,72 @@ fun AkunScreen(
     modifier: Modifier = Modifier,
     /** Status + perpanjang kode aktivasi (hanya prod; null di demo). */
     onKodeAktivasi: (() -> Unit)? = null,
+    namaOutlet: String? = null,
+) {
+    var modeGelap by remember { mutableStateOf(false) }
+    AkunIsi(
+        sesi = sesi,
+        peran = peran,
+        namaOutlet = namaOutlet,
+        modeGelap = modeGelap,
+        onModeGelap = { modeGelap = it },
+        onGantiPin = onGantiPin,
+        onBantuan = onBantuan,
+        onPengaturan = onPengaturan,
+        onKunciLayar = onKunciLayar,
+        onKeluar = onKeluar,
+        onKodeAktivasi = onKodeAktivasi,
+        modifier = modifier,
+    )
+}
+
+/** Isi layar Akun tanpa state (param biasa) agar bisa dirender headless di screenshot test. */
+@Composable
+internal fun AkunIsi(
+    sesi: Sesi?,
+    peran: Peran?,
+    namaOutlet: String?,
+    modeGelap: Boolean,
+    onModeGelap: (Boolean) -> Unit,
+    onGantiPin: () -> Unit,
+    onBantuan: () -> Unit,
+    onPengaturan: () -> Unit = {},
+    onKunciLayar: () -> Unit,
+    onKeluar: () -> Unit,
+    onKodeAktivasi: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val skema = MaterialTheme.colorScheme
-    var modeGelap by remember { mutableStateOf(false) }
-
     Scaffold(
+        modifier = modifier,
         topBar = {
             Column {
-                TopAppBar(
-                    title = {
-                        Text(
-                            stringResource(R.string.nav_akun),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = skema.background,
-                        titleContentColor = skema.onSurface,
-                    ),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.Store,
+                        contentDescription = null,
+                        tint = skema.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.nav_akun),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = skema.onSurface,
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .semantics { heading() },
+                    )
+                }
                 HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.6f))
             }
         },
         containerColor = skema.background,
-        modifier = modifier,
     ) { padding ->
         Column(
             modifier = Modifier
@@ -108,254 +150,180 @@ fun AkunScreen(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Profile Card (Screen 10 Stitch)
+            // Kartu profil
             KartuPos(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Column(
+                Row(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.size(72.dp),
+                        shape = CircleShape,
+                        color = skema.primary,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = (sesi?.nama ?: stringResource(R.string.akun_pengguna)).first().uppercase(),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = skema.onPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = sesi?.nama ?: stringResource(R.string.akun_pengguna),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = skema.primaryContainer,
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        when (peran) {
+                                            Peran.OWNER -> R.string.peran_owner
+                                            Peran.MANAGER -> R.string.peran_manager
+                                            Peran.CASHIER -> R.string.peran_kasir
+                                            null -> R.string.peran_kasir
+                                        }
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = skema.onPrimaryContainer,
+                                )
+                            }
+                        }
+                        Text(
+                            text = when {
+                                !namaOutlet.isNullOrBlank() -> namaOutlet
+                                sesi?.outletId != null -> stringResource(R.string.akun_outlet, sesi.outletId)
+                                else -> stringResource(R.string.app_name)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = skema.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // Seksi Preferensi
+            SeksiAkun(stringResource(R.string.akun_preferensi)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Surface(
-                            modifier = Modifier.size(64.dp),
-                            shape = CircleShape,
-                            color = skema.primary,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = (sesi?.nama ?: stringResource(R.string.akun_pengguna)).first().uppercase(),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = skema.onPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = sesi?.nama ?: stringResource(R.string.akun_pengguna),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = skema.primaryContainer,
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            when (peran) {
-                                                Peran.OWNER -> R.string.peran_owner
-                                                Peran.MANAGER -> R.string.peran_manager
-                                                Peran.CASHIER -> R.string.peran_kasir
-                                                null -> R.string.peran_kasir
-                                            }
-                                        ),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = skema.onPrimaryContainer,
-                                    )
-                                }
-                            }
-                            Text(
-                                text = sesi?.outletId?.let { stringResource(R.string.akun_outlet, it) } ?: stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = skema.onSurfaceVariant,
-                            )
-                        }
+                        LingkaranIkonAkun(Icons.Filled.DarkMode)
+                        Text(stringResource(R.string.akun_mode_gelap), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Switch(
+                        checked = modeGelap,
+                        onCheckedChange = onModeGelap,
+                    )
+                }
+                HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        LingkaranIkonAkun(Icons.Filled.Language)
+                        Text(stringResource(R.string.akun_bahasa), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(stringResource(R.string.akun_bahasa_indonesia), style = MaterialTheme.typography.labelMedium, color = skema.onSurfaceVariant)
+                        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = skema.onSurfaceVariant)
                     }
                 }
             }
 
-            // Preferensi Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.akun_preferensi),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = skema.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+            // Seksi Keamanan
+            SeksiAkun(stringResource(R.string.akun_keamanan)) {
+                BarisMenuAkun(
+                    ikon = Icons.Filled.Settings,
+                    judul = stringResource(R.string.pengaturan_judul),
+                    onKlik = onPengaturan,
                 )
-                KartuPos(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Column {
-                        // Mode Gelap
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = skema.surfaceContainer,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.DarkMode, contentDescription = null, tint = skema.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                                Text(stringResource(R.string.akun_mode_gelap), style = MaterialTheme.typography.bodyLarge)
-                            }
-                            Switch(
-                                checked = modeGelap,
-                                onCheckedChange = { modeGelap = it },
-                            )
-                        }
-                        HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
-                        // Bahasa
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = skema.primaryContainer,
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Filled.Language, contentDescription = null, tint = skema.onPrimaryContainer, modifier = Modifier.size(20.dp))
-                                    }
-                                }
-                                Text(stringResource(R.string.akun_bahasa), style = MaterialTheme.typography.bodyLarge)
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(stringResource(R.string.akun_bahasa_indonesia), style = MaterialTheme.typography.labelMedium, color = skema.onSurfaceVariant)
-                                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = skema.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Keamanan Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.akun_keamanan),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = skema.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
+                BarisMenuAkun(
+                    ikon = Icons.Filled.Key,
+                    judul = stringResource(R.string.ganti_pin_judul),
+                    onKlik = onGantiPin,
                 )
-                KartuPos(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Column {
-                        BarisMenuAkun(
-                            ikon = Icons.Filled.Settings,
-                            warnaWadah = skema.primaryContainer,
-                            warnaIkon = skema.onPrimaryContainer,
-                            judul = stringResource(R.string.pengaturan_judul),
-                            onKlik = onPengaturan,
-                        )
-                        HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
-                        BarisMenuAkun(
-                            ikon = Icons.Filled.Key,
-                            warnaWadah = skema.primaryContainer,
-                            warnaIkon = skema.onPrimaryContainer,
-                            judul = stringResource(R.string.ganti_pin_judul),
-                            onKlik = onGantiPin,
-                        )
-                        HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
-                        BarisMenuAkun(
-                            ikon = Icons.Filled.Lock,
-                            warnaWadah = skema.primaryContainer,
-                            warnaIkon = skema.onPrimaryContainer,
-                            judul = stringResource(R.string.kunci_layar),
-                            onKlik = onKunciLayar,
-                        )
-                        if (onKodeAktivasi != null) {
-                            HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
-                            BarisMenuAkun(
-                                ikon = Icons.Filled.Verified,
-                                warnaWadah = skema.primaryContainer,
-                                warnaIkon = skema.onPrimaryContainer,
-                                judul = stringResource(R.string.aktivasi_kode),
-                                onKlik = onKodeAktivasi,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Bantuan Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.akun_bantuan_dukungan),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = skema.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
+                BarisMenuAkun(
+                    ikon = Icons.Filled.Lock,
+                    judul = stringResource(R.string.kunci_layar),
+                    onKlik = onKunciLayar,
                 )
-                KartuPos(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
+                if (onKodeAktivasi != null) {
+                    HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
                     BarisMenuAkun(
-                        ikon = Icons.AutoMirrored.Filled.HelpOutline,
-                        warnaWadah = skema.primaryContainer,
-                        warnaIkon = skema.onPrimaryContainer,
-                        judul = stringResource(R.string.bantuan_judul),
-                        onKlik = onBantuan,
+                        ikon = Icons.Filled.Verified,
+                        judul = stringResource(R.string.aktivasi_kode),
+                        onKlik = onKodeAktivasi,
                     )
                 }
             }
 
+            // Seksi Bantuan
+            SeksiAkun(stringResource(R.string.akun_bantuan_dukungan)) {
+                BarisMenuAkun(
+                    ikon = Icons.AutoMirrored.Filled.HelpOutline,
+                    judul = stringResource(R.string.bantuan_judul),
+                    onKlik = onBantuan,
+                )
+            }
+
             Spacer(Modifier.height(8.dp))
 
-            // Tombol Keluar
+            // Tombol Keluar: stadium, bingkai error, teks merah
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = onKeluar),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(100),
                 color = LocalWarnaPos.current.kartu,
-                border = androidx.compose.foundation.BorderStroke(1.dp, skema.outlineVariant),
-                shadowElevation = 1.dp,
+                border = BorderStroke(1.dp, skema.error),
             ) {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Logout,
-                        contentDescription = null,
-                        tint = skema.error,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.size(8.dp))
                     Text(
                         stringResource(R.string.keluar),
                         style = MaterialTheme.typography.labelLarge,
@@ -369,10 +337,44 @@ fun AkunScreen(
 }
 
 @Composable
+private fun SeksiAkun(
+    judul: String,
+    isi: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = judul,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        KartuPos(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Column { isi() }
+        }
+    }
+}
+
+/** Lingkaran ikon netral abu (design fresh Akun: semua baris memakai lingkaran netral). */
+@Composable
+private fun LingkaranIkonAkun(ikon: ImageVector) {
+    val skema = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.size(36.dp),
+        shape = CircleShape,
+        color = skema.surfaceContainerHigh,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(ikon, contentDescription = null, tint = skema.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
 private fun BarisMenuAkun(
     ikon: ImageVector,
-    warnaWadah: Color,
-    warnaIkon: Color,
     judul: String,
     onKlik: () -> Unit,
 ) {
@@ -391,15 +393,7 @@ private fun BarisMenuAkun(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
         ) {
-            Surface(
-                modifier = Modifier.size(36.dp),
-                shape = CircleShape,
-                color = warnaWadah,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(ikon, contentDescription = null, tint = warnaIkon, modifier = Modifier.size(20.dp))
-                }
-            }
+            LingkaranIkonAkun(ikon)
             Text(judul, style = MaterialTheme.typography.bodyLarge)
         }
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = skema.onSurfaceVariant)

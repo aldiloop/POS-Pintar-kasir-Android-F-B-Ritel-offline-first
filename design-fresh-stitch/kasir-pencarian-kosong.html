@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+
+<html class="light" lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>POS Pintar — Kasir</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-variant": "#dbe5dc",
+            "on-tertiary-fixed-variant": "#753133",
+            "inverse-primary": "#89d6ad",
+            "on-error-container": "#93000a",
+            "on-tertiary-container": "#ffcecd",
+            "inverse-surface": "#29332c",
+            "on-primary-fixed-variant": "#005235",
+            "tertiary": "#763234",
+            "surface-tint": "#1a6b49",
+            "surface": "#f2fcf2",
+            "error": "#ba1a1a",
+            "background": "#f2fcf2",
+            "primary": "#005335",
+            "tertiary-container": "#93494a",
+            "inverse-on-surface": "#e9f3ea",
+            "on-surface": "#151e18",
+            "primary-fixed": "#a5f3c8",
+            "secondary-fixed-dim": "#ffb86e",
+            "on-tertiary": "#ffffff",
+            "on-primary-fixed": "#002113",
+            "on-surface-variant": "#3f4942",
+            "on-error": "#ffffff",
+            "primary-fixed-dim": "#89d6ad",
+            "tertiary-fixed-dim": "#ffb3b2",
+            "tertiary-fixed": "#ffdad9",
+            "on-tertiary-fixed": "#3c060b",
+            "on-background": "#151e18",
+            "primary-container": "#1b6c4a",
+            "secondary-fixed": "#ffdcbd",
+            "surface-container-highest": "#dbe5dc",
+            "on-secondary-fixed-variant": "#693c00",
+            "surface-container-high": "#e1ebe1",
+            "outline-variant": "#bfc9c0",
+            "on-primary": "#ffffff",
+            "on-secondary-fixed": "#2c1600",
+            "on-secondary": "#ffffff",
+            "surface-dim": "#d3ddd3",
+            "outline": "#6f7a72",
+            "error-container": "#ffdad6",
+            "surface-bright": "#f2fcf2",
+            "secondary-container": "#fdb15f",
+            "surface-container": "#e6f0e7",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#744300",
+            "on-primary-container": "#9ceabf",
+            "secondary": "#8a5100",
+            "surface-container-low": "#ecf6ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1rem",
+            "space-xl": "1.5rem",
+            "gutter": "0.75rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "0.75rem",
+            "margin": "1rem"
+          },
+          "fontFamily": {
+            "title-lg": ["Roboto Flex"],
+            "title-md": ["Roboto Flex"],
+            "label-sm": ["Roboto Flex"],
+            "headline-md": ["Roboto Flex"],
+            "body-md": ["Roboto Flex"],
+            "body-lg": ["Roboto Flex"],
+            "body-sm": ["Roboto Flex"],
+            "label-lg": ["Roboto Flex"],
+            "headline-lg": ["Roboto Flex"],
+            "headline-sm": ["Roboto Flex"],
+            "label-md": ["Roboto Flex"],
+            "headline-lg-mobile": ["Roboto Flex"]
+          },
+          "fontSize": {
+            "title-lg": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low text-on-surface flex justify-center min-h-screen antialiased">
+<div class="w-full max-w-[390px] bg-background min-h-screen flex flex-col relative">
+<!-- TopAppBar -->
+<header class="bg-surface-container-lowest sticky top-0 z-30 flex justify-between items-center w-full px-space-lg h-14 shadow-sm">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary" data-icon="storefront">storefront</span>
+<span class="font-title-lg text-title-lg font-bold tracking-tight text-on-surface">Kedai Kopi</span>
+</div>
+<div class="flex items-center">
+<span class="inline-flex items-center px-space-md py-space-xs rounded-full bg-surface-container-low border border-outline-variant font-label-md text-label-md text-on-surface-variant">
+          Shift pagi
+        </span>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 flex flex-col px-margin pt-space-md pb-36 gap-space-md">
+<!-- Action Row: Prominent Scan + Quieter Ditahan & Riwayat -->
+<section class="flex items-center gap-space-sm">
+<button class="flex-1 h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-space-sm active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="qr_code_scanner">qr_code_scanner</span>
+<span>Scan</span>
+</button>
+<button aria-label="Ditahan" class="h-12 px-space-lg rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label-md text-label-md flex items-center justify-center gap-space-xs hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="pause_circle">pause_circle</span>
+<span>Ditahan</span>
+</button>
+<button aria-label="Riwayat" class="h-12 px-space-lg rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label-md text-label-md flex items-center justify-center gap-space-xs hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="history">history</span>
+<span>Riwayat</span>
+</button>
+</section>
+<!-- Search Bar -->
+<section>
+<div class="relative flex items-center w-full h-12 rounded-full bg-surface-container-lowest border border-outline-variant focus-within:border-2 focus-within:border-primary-container px-space-lg gap-space-sm">
+<span class="material-symbols-outlined text-on-surface-variant text-xl" data-icon="search">search</span>
+<input aria-label="Cari produk" class="w-full bg-transparent border-0 p-0 focus:ring-0 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant" id="search-input" placeholder="Cari produk atau SKU..." type="text" value="Kopi Luwak"/>
+<button aria-label="Hapus pencarian" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low active:scale-95 transition-transform duration-150" id="clear-search-btn" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="close">close</span>
+</button>
+</div>
+</section>
+<!-- Category Chips -->
+<section class="flex items-center gap-space-sm overflow-x-auto no-scrollbar py-space-xs">
+<button class="shrink-0 h-9 px-space-lg rounded-full bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center active:scale-95 transition-transform duration-150" type="button">
+          Item cepat
+        </button>
+<button class="shrink-0 h-9 px-space-lg rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label-md text-label-md flex items-center justify-center hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          Semua
+        </button>
+<button class="shrink-0 h-9 px-space-lg rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label-md text-label-md flex items-center justify-center hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          Makanan
+        </button>
+<button class="shrink-0 h-9 px-space-lg rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label-md text-label-md flex items-center justify-center hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          Minuman
+        </button>
+</section>
+<!-- Empty Search State -->
+<section class="flex-1 flex flex-col items-center justify-center text-center px-space-lg py-space-xl">
+<div class="w-16 h-16 rounded-full bg-surface-container-lowest border border-outline-variant flex items-center justify-center mb-space-lg">
+<span class="material-symbols-outlined text-3xl text-on-surface-variant" data-icon="search_off">search_off</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-[260px] mb-space-lg">
+          Tidak ada produk yang cocok dengan pencarian Anda.
+        </p>
+<button class="h-12 px-space-xl rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center active:scale-95 transition-transform duration-150" id="empty-clear-btn" type="button">
+          Hapus pencarian
+        </button>
+</section>
+</main>
+<!-- Sticky Bottom Cart Bar -->
+<div class="fixed bottom-16 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-40 px-margin pb-space-sm">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-space-lg py-space-md flex items-center justify-between gap-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-on-surface-variant tabular-nums">3 item</span>
+<span class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface tabular-nums">Rp29.000</span>
+</div>
+<button class="h-12 px-space-xl rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-space-sm active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="shopping_cart">shopping_cart</span>
+<span>Keranjang</span>
+</button>
+</div>
+</div>
+<!-- BottomNavBar -->
+<nav class="bg-surface-container-lowest fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 flex justify-around items-center px-space-sm py-space-sm shadow-sm">
+<button class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-space-lg py-space-xs active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="point_of_sale">point_of_sale</span>
+<span class="font-label-sm text-label-sm">Kasir</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="pause_circle">pause_circle</span>
+<span class="font-label-sm text-label-sm">Ditahan</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="history">history</span>
+<span class="font-label-sm text-label-sm">Riwayat</span>
+</button>
+</nav>
+</div>
+<script>
+    const searchInput = document.getElementById('search-input');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+    const emptyClearBtn = document.getElementById('empty-clear-btn');
+
+    function clearSearch() {
+      searchInput.value = '';
+      searchInput.focus();
+    }
+
+    clearSearchBtn.addEventListener('click', clearSearch);
+    emptyClearBtn.addEventListener('click', clearSearch);
+  </script>
+</body></html>

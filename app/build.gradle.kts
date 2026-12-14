@@ -188,6 +188,9 @@ android {
 
     // T2.5: aturan lint (HardcodedText = error). Teks hardcode di Compose dicek scripts/cek-string-hardcode.sh
     lint { lintConfig = file("lint.xml") }
+
+    // Screenshot test Roborazzi (Robolectric): butuh resource Android asli (string, tema).
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -242,6 +245,14 @@ dependencies {
     // Unit test JVM (formatter, nomor struk, EAN-13, PinHasher, data demo)
     testImplementation("junit:junit:4.13.2")
 
+    // Screenshot test layar utama (Roborazzi + Robolectric, tanpa emulator).
+    // Rekam PNG: ./gradlew testDemoDebugUnitTest -PrekamScreenshot=true --tests '*ScreenshotTest'
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.16.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.16.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
@@ -283,4 +294,14 @@ tasks.withType<Test>().configureEach {
     inputs.dir(rootProject.file("tools/aktivasi"))
         .withPropertyName("alatAktivasi")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// Screenshot test: PNG hanya ditulis ke docs/screenshot/app bila -PrekamScreenshot=true.
+val rekamScreenshot = providers.gradleProperty("rekamScreenshot").orElse("false")
+val folderScreenshot = rootProject.layout.projectDirectory.dir("docs/screenshot/app").asFile.absolutePath
+tasks.withType<Test>().configureEach {
+    systemProperty("roborazzi.test.record", rekamScreenshot.get())
+    systemProperty("posPintar.folderScreenshot", folderScreenshot)
+    inputs.property("rekamScreenshot", rekamScreenshot)
+    if (rekamScreenshot.get() == "true") outputs.upToDateWhen { false }
 }

@@ -32,6 +32,12 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PointOfSale
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Store
@@ -90,35 +96,35 @@ fun BarNavigasiUtama(
         NavigationBarItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,
-            icon = { Icon(Icons.Filled.PointOfSale, contentDescription = null) },
+            icon = { Icon(if (ruteAktif == Rute.KASIR) Icons.Filled.PointOfSale else Icons.Outlined.PointOfSale, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_kasir)) },
             colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.PRODUK,
             onClick = onProduk,
-            icon = { Icon(Icons.Filled.Inventory2, contentDescription = null) },
+            icon = { Icon(if (ruteAktif == Rute.PRODUK) Icons.Filled.Inventory2 else Icons.Outlined.Inventory2, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_produk)) },
             colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.HITUNG_HPP,
             onClick = onHpp,
-            icon = { Icon(Icons.Filled.Calculate, contentDescription = null) },
+            icon = { Icon(if (ruteAktif == Rute.HITUNG_HPP) Icons.Filled.Calculate else Icons.Outlined.Calculate, contentDescription = null) },
             label = { Text(stringResource(R.string.hpp_tab_nav)) },
             colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.KELOLA,
             onClick = onLainnya,
-            icon = { Icon(Icons.Filled.Storefront, contentDescription = null) },
+            icon = { Icon(if (ruteAktif == Rute.KELOLA) Icons.Filled.Storefront else Icons.Outlined.Storefront, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_lainnya)) },
             colors = warnaItemBar(),
         )
         NavigationBarItem(
             selected = ruteAktif == Rute.AKUN,
             onClick = onAkun,
-            icon = { Icon(Icons.Filled.AccountCircle, contentDescription = null) },
+            icon = { Icon(if (ruteAktif == Rute.AKUN) Icons.Filled.Person else Icons.Outlined.Person, contentDescription = null) },
             label = { Text(stringResource(R.string.nav_akun)) },
             colors = warnaItemBar(),
         )

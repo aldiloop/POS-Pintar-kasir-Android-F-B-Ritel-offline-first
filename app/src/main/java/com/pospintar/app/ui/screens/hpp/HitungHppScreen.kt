@@ -1,6 +1,14 @@
 package com.pospintar.app.ui.screens.hpp
 
 import androidx.compose.foundation.clickable
+import com.pospintar.app.ui.theme.GayaUang
+import com.pospintar.app.ui.theme.LocalWarnaPos
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,10 +77,12 @@ import com.pospintar.app.R
 import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.CaraHitungHpp
 import com.pospintar.app.data.PembelianBahan
+import com.pospintar.app.data.Product
 import com.pospintar.app.data.faktorKonversiEfektif
 import com.pospintar.app.data.satuanBeliEfektif
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.BarisBiaya
+import com.pospintar.app.ui.viewmodel.DraftBaris
 import com.pospintar.app.ui.viewmodel.HitungHppViewModel
 import com.pospintar.app.util.BahanBelanjaInput
 import com.pospintar.app.util.BarisResep
@@ -131,16 +141,80 @@ fun HitungHppScreen(
     val biayaTenaga by vm.biayaTenaga.collectAsStateWithLifecycle()
     val biayaOverhead by vm.biayaOverhead.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(produkIdAwal) { produkIdAwal?.let { vm.pilihMenuAwal(it) } }
 
     // teksPesan adalah @Composable: hitung di scope composable, bukan di LaunchedEffect.
     val teksPesanSnackbar = pesan?.let { teksPesan(it) }
+    HitungHppIsi(
+        menu = menu,
+        bahan = bahan,
+        bahanAktif = bahanAktif,
+        riwayat = riwayat,
+        menuTerpilihId = menuTerpilihId,
+        produkTerpilih = produkTerpilih,
+        draftBaris = draftBaris,
+        draftHasilBatch = draftHasilBatch,
+        biayaTenaga = biayaTenaga,
+        biayaOverhead = biayaOverhead,
+        sedangMenyimpan = sedangMenyimpan,
+        pesan = teksPesanSnackbar,
+        onKembali = onKembali,
+        onPilihMenu = vm::pilihMenu,
+        onSetJumlahProduksi = vm::setJumlahProduksi,
+        onUbahDraftQty = vm::ubahDraftQty,
+        onHapusDraftBaris = vm::hapusDraftBaris,
+        onTambahDraftBaris = vm::tambahDraftBaris,
+        onTambahBiaya = vm::tambahBiaya,
+        onUbahBiaya = vm::ubahBiaya,
+        onHapusBiaya = vm::hapusBiaya,
+        onSimpan = vm::simpanKeProduk,
+        onSimpanBahan = vm::simpanBahan,
+        onBeliBahan = vm::beliBahan,
+        onNonaktifkanBahan = vm::nonaktifkanBahan,
+        onPesanDitampilkan = vm::pesanDitampilkan,
+    )
+}
+
+/**
+ * Isi layar HPP tanpa ViewModel (param biasa) agar bisa dirender headless di screenshot
+ * test (Robolectric tidak memuat .so SQLCipher, jadi VM sungguhan tidak bisa dibuat).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun HitungHppIsi(
+    menu: List<Product>,
+    bahan: List<BahanBaku>,
+    bahanAktif: List<BahanBaku>,
+    riwayat: List<PembelianBahan>,
+    menuTerpilihId: String?,
+    produkTerpilih: Product?,
+    draftBaris: List<DraftBaris>,
+    draftHasilBatch: Int,
+    biayaTenaga: List<BarisBiaya>,
+    biayaOverhead: List<BarisBiaya>,
+    sedangMenyimpan: Boolean,
+    pesan: String?,
+    onKembali: () -> Unit,
+    onPilihMenu: (String?) -> Unit,
+    onSetJumlahProduksi: (Int) -> Unit,
+    onUbahDraftQty: (String, Double) -> Unit,
+    onHapusDraftBaris: (String) -> Unit,
+    onTambahDraftBaris: (String, Double) -> Unit,
+    onTambahBiaya: (Boolean, String) -> Unit,
+    onUbahBiaya: (Boolean, Long, String, Long) -> Unit,
+    onHapusBiaya: (Boolean, Long) -> Unit,
+    onSimpan: (String, Long, Long, Long) -> Unit,
+    onSimpanBahan: (BahanBaku?, String, String, String, Double, Long, Double, Double) -> Unit,    onBeliBahan: (BahanBaku, Double, Long) -> Unit,
+    onNonaktifkanBahan: (BahanBaku) -> Unit,
+    onPesanDitampilkan: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(pesan) {
-        teksPesanSnackbar?.let {
+        pesan?.let {
             snackbar.showSnackbar(it)
-            vm.pesanDitampilkan()
+            onPesanDitampilkan()
         }
     }
 
@@ -214,30 +288,87 @@ fun HitungHppScreen(
         bottomBar = {
             if (tab == 0) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
-                    Column {
-                        HorizontalDivider()
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        // Kartu hasil (design hpp.png): HPP/porsi & harga jual di baris 1,
+                        // Untung tabular + chip margin di baris 2, tombol Simpan baris 3.
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.hpp_per_porsi_label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text(RupiahFormatter.format(hppPorsi), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                                teksLabaKotorHpp(hppPorsi, hargaFinal)?.let {
-                                    Text(
-                                        stringResource(R.string.hpp_laba_kotor_bilah, it),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (untungPorsi < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    stringResource(R.string.hpp_per_porsi_label),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    RupiahFormatter.format(hppPorsi),
+                                    style = GayaUang.nominal,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
                             }
-                            Button(
-                                onClick = { vm.simpanKeProduk(namaMenuBaru, tenagaPorsi, overheadPorsi, hargaFinal) },
-                                enabled = bisaSimpan && !sedangMenyimpan,
-                                modifier = Modifier.heightIn(min = 56.dp),
-                            ) { Text(stringResource(R.string.hpp_simpan)) }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    stringResource(R.string.hpp_ringkasan_harga_jual),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    RupiahFormatter.format(hargaFinal),
+                                    style = GayaUang.nominal,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
                         }
+                        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    stringResource(R.string.hpp_laba_per_porsi).removeSuffix(":"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    RupiahFormatter.format(untungPorsi),
+                                    style = GayaUang.nominal.copy(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+                                    color = if (untungPorsi < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                )
+                            }
+                            marginBersihDariHarga(hppPorsi, hargaFinal)?.let { m ->
+                                Text(
+                                    formatPersen(m),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondary,
+                                    modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondary)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        teksLabaKotorHpp(hppPorsi, hargaFinal)?.let {
+                            Text(
+                                stringResource(R.string.hpp_laba_kotor_bilah, it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (untungPorsi < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        Button(
+                            onClick = { onSimpan(namaMenuBaru, tenagaPorsi, overheadPorsi, hargaFinal) },
+                            enabled = bisaSimpan && !sedangMenyimpan,
+                            shape = CircleShape,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.hpp_simpan), maxLines = 1) }
                     }
                 }
             }
@@ -245,10 +376,7 @@ fun HitungHppScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            TabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.hpp_tab_hitung)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.hpp_tab_bahan)) })
-            }
+            SegmenTabHpp(tab, pilih = { tab = it })
             if (tab == 1) {
                 TabBahan(
                     bahan = bahan,
@@ -265,7 +393,7 @@ fun HitungHppScreen(
                 item { Box(Modifier.padding(top = 4.dp)) }
                 // 1) Data produk: menu tujuan + jumlah produksi.
                 item {
-                    KartuBagian(stringResource(R.string.hpp_s1)) {
+                    KartuBagian(stringResource(R.string.hpp_s1), nomor = 1) {
                         Box {
                             OutlinedButton(
                                 onClick = { pilihMenuBuka = true },
@@ -283,12 +411,12 @@ fun HitungHppScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.hpp_menu_baru_opsi)) },
                                     leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                                    onClick = { vm.pilihMenu(null); pilihMenuBuka = false },
+                                    onClick = { onPilihMenu(null); pilihMenuBuka = false },
                                 )
                                 menu.forEach { m ->
                                     DropdownMenuItem(
                                         text = { Text(m.nama) },
-                                        onClick = { vm.pilihMenu(m.id); pilihMenuBuka = false },
+                                        onClick = { onPilihMenu(m.id); pilihMenuBuka = false },
                                     )
                                 }
                             }
@@ -307,13 +435,13 @@ fun HitungHppScreen(
                             pilihan = JUMLAH_CEPAT,
                             terpilih = jumlahProduksi,
                             label = { it.toString() },
-                            onPilih = { jumlahTeks = it.toString(); vm.setJumlahProduksi(it) },
+                            onPilih = { jumlahTeks = it.toString(); onSetJumlahProduksi(it) },
                         )
                         OutlinedTextField(
                             value = jumlahTeks,
                             onValueChange = {
                                 jumlahTeks = it.filter(Char::isDigit).take(5)
-                                jumlahTeks.toIntOrNull()?.let { n -> vm.setJumlahProduksi(n) }
+                                jumlahTeks.toIntOrNull()?.let { n -> onSetJumlahProduksi(n) }
                             },
                             label = { Text(stringResource(R.string.hpp_jumlah_produksi_ketik)) },
                             singleLine = true,
@@ -325,7 +453,7 @@ fun HitungHppScreen(
                 }
                 // 2) Biaya bahan baku: tabel + chip bahan (ketuk untuk menambah).
                 item {
-                    KartuBagian(stringResource(R.string.hpp_s2)) {
+                    KartuBagian(stringResource(R.string.hpp_s2), nomor = 2) {
                         if (barisTampil.isEmpty()) {
                             Text(stringResource(R.string.resep_kosong), style = MaterialTheme.typography.bodyMedium)
                         } else {
@@ -334,8 +462,8 @@ fun HitungHppScreen(
                                     bahan = b,
                                     qtyTampil = d.qtyTampil,
                                     kunci = menuTerpilihId,
-                                    onQty = { qty -> vm.ubahDraftQty(b.id, qty) },
-                                    onHapus = { vm.hapusDraftBaris(b.id) },
+                                    onQty = { qty -> onUbahDraftQty(b.id, qty) },
+                                    onHapus = { onHapusDraftBaris(b.id) },
                                 )
                                 HorizontalDivider()
                             }
@@ -371,9 +499,9 @@ fun HitungHppScreen(
                         labelDefault = stringResource(R.string.hpp_tenaga_kerja_judul),
                         labelTotal = stringResource(R.string.hpp_total_tenaga),
                         total = totalTenaga,
-                        onTambah = { vm.tambahBiaya(true, it) },
-                        onUbah = { id, u, n -> vm.ubahBiaya(true, id, u, n) },
-                        onHapus = { vm.hapusBiaya(true, it) },
+                        onTambah = { onTambahBiaya(true, it) },
+                        onUbah = { id, u, n -> onUbahBiaya(true, id, u, n) },
+                        onHapus = { onHapusBiaya(true, it) },
                     )
                 }
                 item {
@@ -384,14 +512,14 @@ fun HitungHppScreen(
                         labelDefault = stringResource(R.string.hpp_overhead_judul),
                         labelTotal = stringResource(R.string.hpp_total_overhead),
                         total = totalOverhead,
-                        onTambah = { vm.tambahBiaya(false, it) },
-                        onUbah = { id, u, n -> vm.ubahBiaya(false, id, u, n) },
-                        onHapus = { vm.hapusBiaya(false, it) },
+                        onTambah = { onTambahBiaya(false, it) },
+                        onUbah = { id, u, n -> onUbahBiaya(false, id, u, n) },
+                        onHapus = { onHapusBiaya(false, it) },
                     )
                 }
                 // 5) HPP.
                 item {
-                    KartuBagian(stringResource(R.string.hpp_s5)) {
+                    KartuBagian(stringResource(R.string.hpp_s5), nomor = 5) {
                         BarisAngka(stringResource(R.string.hpp_total_produksi, jumlahProduksi), RupiahFormatter.format(totalProduksi))
                         HorizontalDivider()
                         Text(stringResource(R.string.hpp_per_porsi_label), style = MaterialTheme.typography.bodyMedium)
@@ -400,7 +528,7 @@ fun HitungHppScreen(
                 }
                 // 6) Penentuan harga jual: chip target untung + pembulatan.
                 item {
-                    KartuBagian(stringResource(R.string.hpp_s6)) {
+                    KartuBagian(stringResource(R.string.hpp_s6), nomor = 6) {
                         Text(stringResource(R.string.hpp_untung_dari), style = MaterialTheme.typography.labelLarge)
                         BarisChip(
                             pilihan = listOf(true, false),
@@ -443,9 +571,18 @@ fun HitungHppScreen(
                         )
                     }
                 }
+                // Catatan bahan (design fresh HPP): pengingat perbarui harga di tab Bahan.
+                item {
+                    Text(
+                        stringResource(R.string.hpp_catatan_bahan),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
                 // 7) Analisa margin: donat + grafik HPP vs harga jual.
                 item {
-                    KartuBagian(stringResource(R.string.hpp_s7)) {
+                    KartuBagian(stringResource(R.string.hpp_s7), nomor = 7) {
                         if (hargaFinal > 0 && hppPorsi > 0) {
                             DonatMargin(hppPorsi, hargaFinal)
                             BarisAngka(
@@ -468,7 +605,7 @@ fun HitungHppScreen(
                 }
                 // 8) Ringkasan.
                 item {
-                    KartuBagian(stringResource(R.string.hpp_s8)) {
+                    KartuBagian(stringResource(R.string.hpp_s8), nomor = 8) {
                         BarisAngka(stringResource(R.string.hpp_bahan_total), RupiahFormatter.format(totalBahan))
                         BarisAngka(stringResource(R.string.hpp_total_tenaga), RupiahFormatter.format(totalTenaga))
                         BarisAngka(stringResource(R.string.hpp_total_overhead), RupiahFormatter.format(totalOverhead))
@@ -531,7 +668,7 @@ fun HitungHppScreen(
     bahanUntukQty?.let { b ->
         DialogJumlahBahan(
             bahan = b,
-            onTambah = { qty -> vm.tambahDraftBaris(b.id, qty); bahanUntukQty = null; cariBahan = "" },
+            onTambah = { qty -> onTambahDraftBaris(b.id, qty); bahanUntukQty = null; cariBahan = "" },
             onBatal = { bahanUntukQty = null },
         )
     }
@@ -539,7 +676,7 @@ fun HitungHppScreen(
         DialogBahan(
             ada = editBahan,
             onSimpan = { nama, satuan, satuanBeli, faktor, harga, stok, stokMin ->
-                vm.simpanBahan(editBahan, nama, satuan, satuanBeli, faktor, harga, stok, stokMin)
+                onSimpanBahan(editBahan, nama, satuan, satuanBeli, faktor, harga, stok, stokMin)
                 tambahBaru = false
                 editBahan = null
             },
@@ -550,7 +687,7 @@ fun HitungHppScreen(
         DialogBeliBahan(
             bahan = b,
             onSimpan = { qty, harga ->
-                vm.beliBahan(b, qty, harga)
+                onBeliBahan(b, qty, harga)
                 beliBahan = null
             },
             onBatal = { beliBahan = null },
@@ -562,7 +699,7 @@ fun HitungHppScreen(
             title = { Text(stringResource(R.string.bahan_nonaktif_judul)) },
             text = { Text(stringResource(R.string.bahan_nonaktif_pesan, b.nama)) },
             confirmButton = {
-                TextButton(onClick = { vm.nonaktifkanBahan(b); nonaktifBahan = null }) {
+                TextButton(onClick = { onNonaktifkanBahan(b); nonaktifBahan = null }) {
                     Text(stringResource(R.string.ya))
                 }
             },
@@ -774,29 +911,68 @@ private fun HitungLainnya(
     }
 }
 
-/** Satu kartu bagian layar: judul + isi, padding rapi. */
+/** Segmented control 2 tab (design hpp.png): Hitung / Bahan, 40 dp, track radius penuh. */
+@Composable
+private fun SegmenTabHpp(tab: Int, pilih: (Int) -> Unit) {
+    val label = listOf(stringResource(R.string.hpp_tab_hitung), stringResource(R.string.hpp_tab_bahan))
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            label.forEachIndexed { i, teks ->
+                val aktif = tab == i
+                Surface(
+                    onClick = { pilih(i) },
+                    shape = CircleShape,
+                    color = if (aktif) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = if (aktif) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(3.dp).heightIn(min = 40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(teks, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Satu kartu bagian layar (design hpp.png): badge nomor + judul + isi, kartu putih radius 12 dp. */
 @Composable
 internal fun KartuBagian(
     judul: String,
+    nomor: Int = 0,
     isi: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 1.dp,
+        shape = MaterialTheme.shapes.medium,
+        color = LocalWarnaPos.current.kartu,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(
-                    judul,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (nomor > 0) {
+                    Box(
+                        modifier = Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            nomor.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+                Text(judul, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             }
             isi()
         }

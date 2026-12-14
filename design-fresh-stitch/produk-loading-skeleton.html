@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+
+<html lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Produk - POS Pintar</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "tertiary-fixed": "#ffdad9",
+            "surface-variant": "#dbe5dc",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#89d6ad",
+            "inverse-primary": "#89d6ad",
+            "on-primary-fixed": "#002113",
+            "inverse-surface": "#29332c",
+            "on-primary-container": "#9ceabf",
+            "on-tertiary-fixed": "#3c060b",
+            "surface-container-lowest": "#ffffff",
+            "on-surface-variant": "#3f4942",
+            "surface-container": "#e6f0e7",
+            "surface-tint": "#1a6b49",
+            "error-container": "#ffdad6",
+            "surface-dim": "#d3ddd3",
+            "secondary": "#8a5100",
+            "on-secondary-fixed-variant": "#693c00",
+            "primary-fixed": "#a5f3c8",
+            "primary-container": "#1b6c4a",
+            "on-primary-fixed-variant": "#005235",
+            "on-error": "#ffffff",
+            "surface": "#f2fcf2",
+            "on-tertiary-container": "#ffcecd",
+            "surface-container-highest": "#dbe5dc",
+            "on-primary": "#ffffff",
+            "background": "#f2fcf2",
+            "tertiary-fixed-dim": "#ffb3b2",
+            "on-secondary-fixed": "#2c1600",
+            "secondary-container": "#fdb15f",
+            "on-background": "#151e18",
+            "on-secondary-container": "#744300",
+            "on-tertiary-fixed-variant": "#753133",
+            "outline": "#6f7a72",
+            "primary": "#005335",
+            "tertiary": "#763234",
+            "secondary-fixed-dim": "#ffb86e",
+            "tertiary-container": "#93494a",
+            "surface-container-high": "#e1ebe1",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#f2fcf2",
+            "secondary-fixed": "#ffdcbd",
+            "inverse-on-surface": "#e9f3ea",
+            "outline-variant": "#bfc9c0",
+            "on-surface": "#151e18",
+            "surface-container-low": "#ecf6ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-md": "0.75rem",
+            "space-xl": "1.5rem",
+            "space-lg": "1rem",
+            "gutter": "0.75rem",
+            "margin": "1rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "body-md": ["Roboto Flex"],
+            "label-md": ["Roboto Flex"],
+            "headline-sm": ["Roboto Flex"],
+            "headline-lg": ["Roboto Flex"],
+            "body-lg": ["Roboto Flex"],
+            "label-lg": ["Roboto Flex"],
+            "body-sm": ["Roboto Flex"],
+            "headline-md": ["Roboto Flex"],
+            "title-lg": ["Roboto Flex"],
+            "headline-lg-mobile": ["Roboto Flex"],
+            "title-md": ["Roboto Flex"],
+            "label-sm": ["Roboto Flex"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-lg": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Roboto Flex', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container-low text-on-background flex justify-center min-h-screen">
+<div class="w-full max-w-[390px] min-h-[884px] bg-background flex flex-col relative pb-20">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 bg-surface-container-lowest flex justify-between items-center w-full px-space-lg h-14">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-primary" data-icon="inventory_2">inventory_2</span>
+<h1 class="font-title-lg text-title-lg font-bold tracking-tight text-on-surface">Produk</h1>
+</div>
+<button aria-label="Tambah produk" class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="add">add</span>
+</button>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-margin pt-space-md flex flex-col gap-space-md">
+<!-- Filter Strip Ringkas -->
+<section class="flex flex-col gap-space-sm">
+<div class="relative flex items-center w-full">
+<span class="material-symbols-outlined text-on-surface-variant text-[20px] absolute left-3.5 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-11 pl-10 pr-4 rounded-full bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" placeholder="Cari produk atau SKU" type="text"/>
+</div>
+<div class="flex items-center gap-space-sm overflow-x-auto">
+<button class="h-9 px-space-md rounded-full bg-surface-container-lowest border border-outline-variant font-label-md text-label-md text-on-surface flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-transform duration-150" type="button">
+<span>Semua kategori</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="expand_more">expand_more</span>
+</button>
+<button class="h-9 px-space-md rounded-full bg-surface-container-lowest border border-outline-variant font-label-md text-label-md text-on-surface flex items-center gap-1.5 whitespace-nowrap active:scale-95 transition-transform duration-150" type="button">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span>Stok menipis</span>
+</button>
+</div>
+</section>
+<!-- Segmented Control -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
+<button class="h-9 rounded-full bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center transition-colors" type="button">
+          Aktif
+        </button>
+<button class="h-9 rounded-full text-on-surface-variant font-label-md text-label-md flex items-center justify-center hover:bg-surface-container-low transition-colors" type="button">
+          Arsip
+        </button>
+<button class="h-9 rounded-full text-on-surface-variant font-label-md text-label-md flex items-center justify-center hover:bg-surface-container-low transition-colors" type="button">
+          Stok
+        </button>
+</section>
+<!-- Skeleton List (6 rows x 72dp with 1dp divider) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden divide-y divide-outline-variant">
+<!-- Row 1 -->
+<div class="h-[72px] px-space-md flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high animate-pulse shrink-0"></div>
+<div class="flex flex-col gap-1.5">
+<div class="h-3.5 w-32 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-20 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<div class="h-3.5 w-16 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-10 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="h-[72px] px-space-md flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high animate-pulse shrink-0"></div>
+<div class="flex flex-col gap-1.5">
+<div class="h-3.5 w-36 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-24 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<div class="h-3.5 w-20 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-12 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="h-[72px] px-space-md flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high animate-pulse shrink-0"></div>
+<div class="flex flex-col gap-1.5">
+<div class="h-3.5 w-28 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-16 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<div class="h-3.5 w-16 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-10 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="h-[72px] px-space-md flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high animate-pulse shrink-0"></div>
+<div class="flex flex-col gap-1.5">
+<div class="h-3.5 w-40 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-24 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<div class="h-3.5 w-20 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-12 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<!-- Row 5 -->
+<div class="h-[72px] px-space-md flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high animate-pulse shrink-0"></div>
+<div class="flex flex-col gap-1.5">
+<div class="h-3.5 w-32 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-20 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<div class="h-3.5 w-16 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-10 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<!-- Row 6 -->
+<div class="h-[72px] px-space-md flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md min-w-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high animate-pulse shrink-0"></div>
+<div class="flex flex-col gap-1.5">
+<div class="h-3.5 w-36 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-20 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+<div class="flex flex-col items-end gap-1.5 shrink-0">
+<div class="h-3.5 w-20 rounded-full bg-surface-container-high animate-pulse"></div>
+<div class="h-3 w-12 rounded-full bg-surface-container animate-pulse"></div>
+</div>
+</div>
+</section>
+<!-- Panel Anotasi Token Desain -->
+<aside class="bg-surface-container-low border border-outline-variant rounded-xl p-space-md flex flex-col gap-space-xs">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-primary" data-icon="palette">palette</span>
+<span class="font-label-md text-label-md text-on-surface">Token Desain Digunakan</span>
+</div>
+<div class="flex flex-wrap gap-1.5 pt-1">
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">surface (#f2fcf2)</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">surface-container-lowest (#ffffff)</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">surface-container-high (#e1ebe1)</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">primary-container (#1b6c4a)</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">outline-variant (#bfc9c0)</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label-sm text-label-sm text-on-surface-variant">font-title-lg / font-label-md</span>
+</div>
+</aside>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 bg-surface-container-lowest flex justify-around items-center px-space-sm py-space-sm">
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="point_of_sale">point_of_sale</span>
+<span class="font-label-sm text-label-sm mt-0.5">Kasir</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="pause_circle">pause_circle</span>
+<span class="font-label-sm text-label-sm mt-0.5">Ditahan</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="history">history</span>
+<span class="font-label-sm text-label-sm mt-0.5">Riwayat</span>
+</button>
+</nav>
+</div>
+</body></html>

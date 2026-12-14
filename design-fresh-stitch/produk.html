@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+
+<html class="light" lang="id"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>POS Pintar - Produk (Inventaris)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#93000a",
+            "error": "#ba1a1a",
+            "tertiary-fixed": "#ffdad9",
+            "surface-variant": "#dbe5dc",
+            "on-secondary": "#ffffff",
+            "primary-fixed-dim": "#89d6ad",
+            "inverse-primary": "#89d6ad",
+            "on-primary-fixed": "#002113",
+            "inverse-surface": "#29332c",
+            "on-primary-container": "#9ceabf",
+            "on-tertiary-fixed": "#3c060b",
+            "surface-container-lowest": "#ffffff",
+            "on-surface-variant": "#3f4942",
+            "surface-container": "#e6f0e7",
+            "surface-tint": "#1a6b49",
+            "error-container": "#ffdad6",
+            "surface-dim": "#d3ddd3",
+            "secondary": "#8a5100",
+            "on-secondary-fixed-variant": "#693c00",
+            "primary-fixed": "#a5f3c8",
+            "primary-container": "#1b6c4a",
+            "on-primary-fixed-variant": "#005235",
+            "on-error": "#ffffff",
+            "surface": "#f2fcf2",
+            "on-tertiary-container": "#ffcecd",
+            "surface-container-highest": "#dbe5dc",
+            "on-primary": "#ffffff",
+            "background": "#f2fcf2",
+            "tertiary-fixed-dim": "#ffb3b2",
+            "on-secondary-fixed": "#2c1600",
+            "secondary-container": "#fdb15f",
+            "on-background": "#151e18",
+            "on-secondary-container": "#744300",
+            "on-tertiary-fixed-variant": "#753133",
+            "outline": "#6f7a72",
+            "primary": "#005335",
+            "tertiary": "#763234",
+            "secondary-fixed-dim": "#ffb86e",
+            "tertiary-container": "#93494a",
+            "surface-container-high": "#e1ebe1",
+            "on-tertiary": "#ffffff",
+            "surface-bright": "#f2fcf2",
+            "secondary-fixed": "#ffdcbd",
+            "inverse-on-surface": "#e9f3ea",
+            "outline-variant": "#bfc9c0",
+            "on-surface": "#151e18",
+            "surface-container-low": "#ecf6ed"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-md": "0.75rem",
+            "space-xl": "1.5rem",
+            "space-lg": "1rem",
+            "gutter": "0.75rem",
+            "margin": "1rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "body-md": ["Roboto Flex"],
+            "label-md": ["Roboto Flex"],
+            "headline-sm": ["Roboto Flex"],
+            "headline-lg": ["Roboto Flex"],
+            "body-lg": ["Roboto Flex"],
+            "label-lg": ["Roboto Flex"],
+            "body-sm": ["Roboto Flex"],
+            "headline-md": ["Roboto Flex"],
+            "title-lg": ["Roboto Flex"],
+            "headline-lg-mobile": ["Roboto Flex"],
+            "title-md": ["Roboto Flex"],
+            "label-sm": ["Roboto Flex"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "fontWeight": "600" }],
+            "title-lg": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+            "title-md": ["14px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.02em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-container text-on-surface min-h-screen flex flex-col items-center justify-start py-space-xl px-space-lg font-body-md">
+<!-- Mobile Device Frame (390x884) -->
+<div class="w-[390px] h-[884px] bg-surface rounded-[28px] border border-outline-variant overflow-hidden flex flex-col relative shadow-sm">
+<!-- TopAppBar -->
+<header class="bg-surface-container-lowest w-full px-space-lg h-14 flex justify-between items-center shrink-0">
+<div class="flex items-center gap-space-md">
+<span class="material-symbols-outlined text-primary text-[24px]" data-icon="storefront">storefront</span>
+<h1 class="font-title-lg text-title-lg font-bold tracking-tight text-on-surface">Produk</h1>
+</div>
+<button aria-label="Tambah Produk" class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="add">add</span>
+</button>
+</header>
+<!-- Filter Strip Ringkas -->
+<section class="bg-surface-container-lowest px-space-lg pt-space-xs pb-space-md flex flex-col gap-space-sm shrink-0">
+<!-- Pill Search -->
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-on-surface-variant text-[20px] absolute left-3.5 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-11 pl-10 pr-4 bg-surface rounded-full border border-outline-variant font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-2 focus:border-primary-container transition-colors" placeholder="Cari produk atau SKU" type="text"/>
+</div>
+<!-- Two Filter Pills -->
+<div class="flex items-center gap-space-sm overflow-x-auto no-scrollbar">
+<button class="h-9 px-space-md rounded-full bg-surface-container-lowest border border-outline-variant flex items-center gap-1.5 font-label-md text-label-md text-on-surface whitespace-nowrap active:scale-95 transition-transform duration-150" type="button">
+<span>Semua kategori</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant" data-icon="expand_more">expand_more</span>
+</button>
+<button class="h-9 px-space-md rounded-full bg-surface-container-lowest border border-outline-variant flex items-center gap-2 font-label-md text-label-md text-on-surface whitespace-nowrap active:scale-95 transition-transform duration-150" type="button">
+<span class="w-2 h-2 rounded-full bg-secondary shrink-0"></span>
+<span>Stok menipis</span>
+</button>
+</div>
+</section>
+<!-- Segmented Control -->
+<section class="px-space-lg py-space-sm bg-surface shrink-0">
+<div class="grid grid-cols-3 p-1 bg-surface-container-high rounded-full border border-outline-variant">
+<button class="h-9 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center transition-all" type="button">
+          Aktif
+        </button>
+<button class="h-9 rounded-full text-on-surface-variant font-label-lg text-label-lg flex items-center justify-center hover:bg-surface-container-low transition-all" type="button">
+          Arsip
+        </button>
+<button class="h-9 rounded-full text-on-surface-variant font-label-lg text-label-lg flex items-center justify-center hover:bg-surface-container-low transition-all" type="button">
+          Stok
+        </button>
+</div>
+</section>
+<!-- Daftar Baris Produk (Scrollable Area) -->
+<main class="flex-1 overflow-y-auto no-scrollbar bg-surface-container-lowest pb-20">
+<div class="divide-y divide-outline-variant">
+<!-- Row 1: Kopi Susu Gula Aren -->
+<div class="min-h-[72px] px-space-lg py-space-sm flex items-center gap-space-md hover:bg-surface-container-low transition-colors">
+<img class="w-12 h-12 rounded-xl object-cover border border-outline-variant shrink-0 bg-surface-container" data-alt="A crisp, clean studio photograph of an iced Indonesian palm sugar milk coffee in a clear plastic cup with condensation droplets, placed on a bright white minimalist counter. Soft natural daylight illuminates the rich caramel swirl and espresso layers, matching a calm, modern light-mode POS aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBf4uS2FN7U0CBCzQCnZirpXJuC-hBZr10YbhYDBuJOublwVSfut9NZg5JkU3mypQitvwVjiEoM7CdvSGCwu31HvFnTjBg6WiX47LKZqPa2OUXW27dlbbl4t7rBsIvK1g0tlDN_rpsnCmOL9MUDZd5Jxt32hUko8wBTPgCrhpy4WPh9U7zopaw3yqOhZazqg32XU-293ggvYFbWHg3zMJqDxSSdu2VlcaYdmRGXk-fOv0lMrX7cJ5-MahyxoMeDFQ"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1">
+<p class="font-title-md text-title-md text-on-surface line-clamp-2 leading-tight">Kopi Susu Gula Aren</p>
+<span class="material-symbols-outlined text-[14px] text-secondary shrink-0" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">SKU: KPI-001</p>
+</div>
+<div class="flex flex-col items-end justify-center shrink-0 min-w-[84px]">
+<span class="font-title-md text-title-md text-on-surface tabular-nums">Rp18.000</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Stok 48</span>
+</div>
+<button aria-label="Opsi produk" class="w-6 h-6 flex items-center justify-center text-on-surface-variant shrink-0" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<!-- Row 2: Americano Dingin -->
+<div class="min-h-[72px] px-space-lg py-space-sm flex items-center gap-space-md hover:bg-surface-container-low transition-colors">
+<img class="w-12 h-12 rounded-xl object-cover border border-outline-variant shrink-0 bg-surface-container" data-alt="A minimalist product photo of an iced black Americano coffee in a clear cup with ice cubes, set against a clean off-white background. High-key bright lighting highlights the deep dark roast coffee tones, styled for a modern Indonesian coffee shop point-of-sale interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDgePTsnYJ39_cyF2HJIBPyOgmocmnxxL6C8QsnHdC_v126Ek3TpExgNGkeLsqUdi6O12TBlJxbWxFZy5_mzM4Z603ev6dYagPb43gKj7HCOgaCas8ubqLzjmy0LUrGwpFVrOJzaIv51H1uVQzpDFI6nJniTT7Ef2nDI6UiLOmLBqm4DqZ2QVTcRepTO6nBwcsspSKpxIGnWnAHvdyk9mHfYIJ4J-JtW7DmYKuoASLr6oMr90iLd126b3EQH8TAtA"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1">
+<p class="font-title-md text-title-md text-on-surface line-clamp-2 leading-tight">Americano Dingin</p>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">SKU: KPI-002</p>
+</div>
+<div class="flex flex-col items-end justify-center shrink-0 min-w-[84px]">
+<span class="font-title-md text-title-md text-on-surface tabular-nums">Rp15.000</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Stok 32</span>
+</div>
+<button aria-label="Opsi produk" class="w-6 h-6 flex items-center justify-center text-on-surface-variant shrink-0" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<!-- Row 3: Roti Bakar Cokelat Keju (Stok Menipis) -->
+<div class="min-h-[72px] px-space-lg py-space-sm flex items-center gap-space-md hover:bg-surface-container-low transition-colors">
+<img class="w-12 h-12 rounded-xl object-cover border border-outline-variant shrink-0 bg-surface-container" data-alt="A clean, appetizing studio shot of Indonesian toasted bread topped with chocolate sprinkles and grated cheddar cheese on a simple white ceramic plate. Bright, even lighting and a neutral light surface create a crisp, high-legibility look for a modern retail POS menu." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8vbyxW7GG2Rr7fP04fECmUzQ1MBMGnkSV1fSZGVPYHNrmroLi34F2egsVMIYwmyJMa2FPoFbABKHh_1xhocX9tY1SQsF8pSE-f9JJ7T0sv0ehSvYIt-jRq-BwX2mquaLGAY3gre3UzU3HfRdC-lzbjO7RnLC7BV4LTAHhoflLm4xMqRIuEwjMDGg-vnyHA1ztgF0rFbHA5IXXKSkuq9cxWWCpe44VtxU2BnFybYUpqaFOtHe7yAX2HgITmGWgnA"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1">
+<p class="font-title-md text-title-md text-on-surface line-clamp-2 leading-tight">Roti Bakar Cokelat Keju</p>
+<span class="material-symbols-outlined text-[14px] text-secondary shrink-0" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">SKU: MKN-014</p>
+</div>
+<div class="flex flex-col items-end justify-center shrink-0 min-w-[84px]">
+<span class="font-title-md text-title-md text-on-surface tabular-nums">Rp12.000</span>
+<span class="mt-0.5 px-2 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm tabular-nums">Stok 3</span>
+</div>
+<button aria-label="Opsi produk" class="w-6 h-6 flex items-center justify-center text-on-surface-variant shrink-0" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<!-- Row 4: Matcha Latte -->
+<div class="min-h-[72px] px-space-lg py-space-sm flex items-center gap-space-md hover:bg-surface-container-low transition-colors">
+<img class="w-12 h-12 rounded-xl object-cover border border-outline-variant shrink-0 bg-surface-container" data-alt="A bright, minimalist studio photograph of an iced green tea matcha latte in a clear glass, showing vibrant emerald green matcha layered over creamy white milk. Soft natural lighting on a clean white counter complements a calm, modern light-mode POS interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhlu_izN-tCYngrDeLxmgXHb7W_7Gk3hpZlTQafeWYIQ0uW05o9RdFlSnfa6piaYHZhLH9Czie3ThZL_xds-K10GZ02bJ9l9wpaghMcBJmMO4AzOmTNS6Fpyl_aSFC-_mIksvVL2kWvFMFO7ZzTMU9FT1OL4XW7RKDIkh2Rsxbmlu0XzbOpT9hE8W8cIuFKUae8hodO16I0j2PdJhmSO4hMqCVntcUvbJwhIL0Y8erLH6ia-50c87A-77c5uyGHw"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1">
+<p class="font-title-md text-title-md text-on-surface line-clamp-2 leading-tight">Matcha Latte</p>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">SKU: NKP-005</p>
+</div>
+<div class="flex flex-col items-end justify-center shrink-0 min-w-[84px]">
+<span class="font-title-md text-title-md text-on-surface tabular-nums">Rp22.000</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Stok 15</span>
+</div>
+<button aria-label="Opsi produk" class="w-6 h-6 flex items-center justify-center text-on-surface-variant shrink-0" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<!-- Row 5: Teh Manis Dingin -->
+<div class="min-h-[72px] px-space-lg py-space-sm flex items-center gap-space-md hover:bg-surface-container-low transition-colors">
+<img class="w-12 h-12 rounded-xl object-cover border border-outline-variant shrink-0 bg-surface-container" data-alt="A simple, refreshing studio photograph of Indonesian iced sweet tea in a clear glass with ice cubes, showing warm amber-brown tea tones. Crisp white background and bright natural lighting ensure high visual clarity for a warung and cafe POS system." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBNpz-k-irkGFhoZoUE6lz5AYWtlXIdtxxK-xHPKMHdQIVVSeEYj9iHkRiARjA5JC8UAgO__vZCLUJ8fW7RR03pbq6iXmVIJR6vADy_-fkQsM5sMi2Mhn97G7tPufL3S5IF07m-ZD6CsHlhAoXDlUfppA2prUY1tnifd4Xv0GR0VyrveuWuwFFsdYTlRcqF6uNbi74uXqmZ3TjzSivNFkXAdzO-Lw2YhY2QbgOChSCY9TcBtqUxFR-_1BgrcXsojQ"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1">
+<p class="font-title-md text-title-md text-on-surface line-clamp-2 leading-tight">Teh Manis Dingin</p>
+<span class="material-symbols-outlined text-[14px] text-secondary shrink-0" data-icon="star" data-weight="fill" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">SKU: NKP-001</p>
+</div>
+<div class="flex flex-col items-end justify-center shrink-0 min-w-[84px]">
+<span class="font-title-md text-title-md text-on-surface tabular-nums">Rp5.000</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums mt-0.5">Stok 64</span>
+</div>
+<button aria-label="Opsi produk" class="w-6 h-6 flex items-center justify-center text-on-surface-variant shrink-0" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+<!-- Row 6: Air Mineral 600ml (Stok Menipis) -->
+<div class="min-h-[72px] px-space-lg py-space-sm flex items-center gap-space-md hover:bg-surface-container-low transition-colors">
+<img class="w-12 h-12 rounded-xl object-cover border border-outline-variant shrink-0 bg-surface-container" data-alt="A clean, commercial product photograph of a chilled 600ml clear plastic mineral water bottle with subtle condensation, standing upright on a bright white surface. Minimalist high-key lighting gives a crisp, reliable look for a retail point-of-sale inventory list." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC_JaNfE948lGBr-W_EMdqUVTQIwfUBcBotKM5wuzB2EZmnsbgGyracIGBYiqQxknyVO6fml9lhN7IZmbfvXbBXBSNRsMHSUIV2JKorakdsrd7wMrViLTesWTeKFr_cDvp-iqQ2x-hq1xOiy7bBwENgL_i9hKwbCZ7BJCsKT2aCxRlKL_40P47HghzDmXT7PQY25CiCfnFd-ExNE0ZFaS2PW5cSYiKqPzMvmWQzjSTwgKk7QG6S3X4ihPibMfYnDQ"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-1">
+<p class="font-title-md text-title-md text-on-surface line-clamp-2 leading-tight">Air Mineral 600ml</p>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5 truncate">SKU: MNM-008</p>
+</div>
+<div class="flex flex-col items-end justify-center shrink-0 min-w-[84px]">
+<span class="font-title-md text-title-md text-on-surface tabular-nums">Rp4.000</span>
+<span class="mt-0.5 px-2 py-0.5 rounded-full bg-secondary text-on-secondary font-label-sm text-label-sm tabular-nums">Stok 2</span>
+</div>
+<button aria-label="Opsi produk" class="w-6 h-6 flex items-center justify-center text-on-surface-variant shrink-0" type="button">
+<span class="material-symbols-outlined text-[24px]" data-icon="more_vert">more_vert</span>
+</button>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="absolute bottom-0 left-0 w-full z-50 bg-surface-container-lowest flex justify-around items-center px-space-sm py-space-sm shadow-[0_-1px_4px_rgba(0,0,0,0.04)]">
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="point_of_sale">point_of_sale</span>
+<span class="font-label-sm text-label-sm mt-0.5">Kasir</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="pause_circle">pause_circle</span>
+<span class="font-label-sm text-label-sm mt-0.5">Ditahan</span>
+</button>
+<button class="flex flex-col items-center justify-center text-on-surface-variant px-space-lg py-space-xs hover:bg-surface-container-low rounded-full active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="history">history</span>
+<span class="font-label-sm text-label-sm mt-0.5">Riwayat</span>
+</button>
+</nav>
+</div>
+<!-- Panel Anotasi Token Desain (Di luar frame) -->
+<aside class="w-[390px] mt-space-lg bg-surface-container-lowest border border-outline-variant rounded-xl p-space-md">
+<p class="font-label-md text-label-md text-on-surface mb-space-xs">Token Desain Digunakan</p>
+<div class="grid grid-cols-2 gap-x-space-md gap-y-space-xs font-body-sm text-body-sm text-on-surface-variant">
+<div><span class="font-semibold text-on-surface">Surface:</span> #F6FBF5</div>
+<div><span class="font-semibold text-on-surface">Primary:</span> #1B6C4A</div>
+<div><span class="font-semibold text-on-surface">Amber:</span> #8A5100</div>
+<div><span class="font-semibold text-on-surface">Outline:</span> #BFC9C0</div>
+<div><span class="font-semibold text-on-surface">Radius:</span> 12dp / 999dp</div>
+<div><span class="font-semibold text-on-surface">Spacing:</span> 4/8/12/16/24/32</div>
+<div class="col-span-2"><span class="font-semibold text-on-surface">Tipografi:</span> Roboto Flex (tabular-nums untuk harga &amp; stok)</div>
+</div>
+</aside>
+</body></html>

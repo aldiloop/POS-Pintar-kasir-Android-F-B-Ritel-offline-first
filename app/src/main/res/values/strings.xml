@@ -453,6 +453,7 @@
     <string name="item_cepat_ditambah">%1$s ditambahkan.</string>
     <string name="item_cepat_tidak_valid">Isi nama dan harga item (harga lebih dari 0).</string>
     <string name="kasir_favorit">Favorit</string>
+    <string name="kasir_semua_produk">Semua Produk</string>
     <string name="produk_opsi">Opsi</string>
     <string name="produk_opsi_untuk">Opsi untuk %1$s</string>
     <string name="produk_favorit_jadikan">Jadikan favorit</string>
@@ -735,6 +736,8 @@
     <!-- T14: produk & kategori -->
     <string name="produk_judul">Produk</string>
     <string name="produk_kosong">Belum ada produk. Tambah produk pertama.</string>
+    <string name="produk_galat_judul">Gagal memuat produk</string>
+    <string name="produk_galat_pesan">Periksa koneksi atau coba beberapa saat lagi.</string>
     <string name="produk_tambah">Tambah Produk</string>
     <string name="produk_cari">Cari nama, barcode, atau SKU</string>
     <string name="produk_semua_kategori">Semua</string>
@@ -1081,11 +1084,25 @@
     <string name="akun_keamanan">Keamanan</string>
     <string name="akun_bantuan_dukungan">Bantuan &amp; Dukungan</string>
     <string name="pengaturan_tema_gelap">Tema Gelap</string>
-    <string name="kelola_seksi_penjualan">Penjualan</string>
-    <string name="kelola_seksi_laporan">Laporan</string>
-    <string name="kelola_seksi_operasional">Operasional</string>
-    <string name="kelola_seksi_pelanggan">Pelanggan</string>
-    <string name="kelola_seksi_data">Data &amp; sistem</string>
+    <string name="kelola_ket_cek_mutasi">QRIS &amp; transfer</string>
+    <string name="kelola_ket_piutang">Kasbon pelanggan</string>
+    <string name="kelola_ket_bill_meja">Pesanan per meja</string>
+    <string name="kelola_ket_kelola_meja">Nomor &amp; nama meja</string>
+    <string name="kelola_ket_laporan">Omzet &amp; laba</string>
+    <string name="kelola_ket_laporan_pajak">PPh final 0,5%</string>
+    <string name="kelola_ket_shift">Buka &amp; tutup kasir</string>
+    <string name="kelola_ket_pembelian">Stok masuk &amp; PO</string>
+    <string name="kelola_ket_outlet">Profil &amp; struk</string>
+    <string name="kelola_ket_pelanggan">Member &amp; poin</string>
+    <string name="kelola_ket_promo">Diskon &amp; voucher</string>
+    <string name="kelola_ket_sinkronisasi">Antar perangkat</string>
+    <string name="kelola_ket_backup">Backup &amp; pindah HP</string>
+    <string name="kelola_cek_mutasi">Cek Mutasi</string>
+    <string name="kelola_seksi_penjualan">PENJUALAN</string>
+    <string name="kelola_seksi_laporan">LAPORAN</string>
+    <string name="kelola_seksi_operasional">OPERASIONAL</string>
+    <string name="kelola_seksi_pelanggan">PELANGGAN</string>
+    <string name="kelola_seksi_data">DATA &amp; PERANGKAT</string>
     <string name="hpp_judul">HPP &amp; Bahan Baku</string>
     <string name="hpp_pilih_menu">Pilih menu</string>
     <string name="hpp_menu_kosong">Belum ada menu</string>
@@ -1202,6 +1219,7 @@
     <string name="hpp_jumlah_produksi">Jumlah produksi (porsi)</string>
     <string name="hpp_jumlah_produksi_ketik">Jumlah lain</string>
     <string name="hpp_jumlah_info">Isi jumlah bahan dan biaya untuk seluruh produksi ini. HPP per porsi = total biaya ÷ jumlah produksi.</string>
+    <string name="hpp_catatan_bahan">Harga bahan berubah? Perbarui di tab Bahan</string>
     <string name="hpp_tabel_jumlah">Jumlah</string>
     <string name="hpp_ketuk_bahan">Ketuk bahan untuk menambah:</string>
     <string name="hpp_bahan_baru_chip">+ Bahan baru</string>

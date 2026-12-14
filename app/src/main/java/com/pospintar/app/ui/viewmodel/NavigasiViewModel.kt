@@ -6,7 +6,11 @@ import com.pospintar.app.AppContainer
 import com.pospintar.app.data.ModeUsaha
 import com.pospintar.app.data.Peran
 import com.pospintar.app.util.Aktivasi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
@@ -31,6 +35,18 @@ class NavigasiViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Outlet sudah dibuat; dipakai layar aktivasi untuk memilih tujuan setelah aktivasi. */
     val outletAktifId: StateFlow<String?> = settings.outletAktifId
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Nama outlet aktif untuk chip di top bar Kelola (hanya tampilan). Repositori baru ada setelah
+     * database terbuka; bila belum, chip disembunyikan dan dicoba lagi saat layar dibuka ulang.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val namaOutlet: StateFlow<String?> = settings.outletAktifId
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else runCatching { container.repositori.outlet.observe(id).map { it?.nama } }.getOrDefault(flowOf(null))
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Pengguna yang sedang login (nama + peran untuk lembar Akun di bottom nav). */

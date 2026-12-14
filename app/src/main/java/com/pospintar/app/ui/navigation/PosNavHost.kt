@@ -444,9 +444,11 @@ fun PosNavHost(
             ChangelogScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.KELOLA, sesi, { keAwal(Rute.LOGIN) }) {
+            val namaOutlet by navVm.namaOutlet.collectAsStateWithLifecycle()
             KelolaScreen(
                 mode = mode,
                 peran = peran,
+                namaOutlet = namaOutlet,
                 onLaporan = { navController.navigate(Rute.LAPORAN.path) },
                 onPembelian = { navController.navigate(Rute.PEMBELIAN.path) },
                 onShift = { navController.navigate(Rute.SHIFT.path) },
@@ -462,6 +464,7 @@ fun PosNavHost(
             )
         }
         composableTerjaga(Rute.AKUN, sesi, { keAwal(Rute.LOGIN) }) {
+            val namaOutletAkun by navVm.namaOutlet.collectAsStateWithLifecycle()
             AkunScreen(
                 sesi = sesiAktif,
                 peran = peran,
@@ -471,6 +474,7 @@ fun PosNavHost(
                 onKunciLayar = { navVm.kunci() },
                 onKeluar = { tampilKonfirmasiKeluar = true },
                 onKodeAktivasi = bukaAktivasi,
+                namaOutlet = namaOutletAkun,
             )
         }
         composableTerjaga(Rute.PERPANJANG_AKTIVASI, sesi, { keAwal(Rute.LOGIN) }) {

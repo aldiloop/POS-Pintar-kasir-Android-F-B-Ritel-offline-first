@@ -5,17 +5,22 @@ import com.pospintar.app.ui.screens.KartuPosDefaults
 import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.ui.screens.ChipPilihan
 import com.pospintar.app.data.ModeUsaha
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
@@ -27,13 +32,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.pospintar.app.ui.screens.kasir.inisialProduk
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import androidx.compose.foundation.layout.ColumnScope
 import com.pospintar.app.ui.adaptif.DaftarDetail
 import com.pospintar.app.ui.adaptif.DetailKosong
@@ -66,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -127,6 +142,8 @@ fun ProdukScreen(
     vmBahan: BahanBakuViewModel = viewModel(factory = BahanBakuViewModel.Factory),
 ) {
     val produk by vm.produk.collectAsStateWithLifecycle()
+    val dimuat by vm.dimuat.collectAsStateWithLifecycle()
+    val galatProduk by vm.galat.collectAsStateWithLifecycle()
     val kategori by vm.kategori.collectAsStateWithLifecycle()
     val menipis by vm.stokMenipis.collectAsStateWithLifecycle()
     val supplier by vm.supplier.collectAsStateWithLifecycle()
@@ -185,254 +202,45 @@ fun ProdukScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.produk_judul)) },
-                navigationIcon = {
-                    IconButton(onClick = onKembali) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
-                    }
-                },
-                actions = {
-                    if (onImpor != null) {
-                        var opsiBuka by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { opsiBuka = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi))
-                            }
-                            DropdownMenu(expanded = opsiBuka, onDismissRequest = { opsiBuka = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.impor_judul)) },
-                                    onClick = { opsiBuka = false; onImpor() },
-                                )
-                                if (onOpname != null) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.opname_judul)) },
-                                        onClick = { opsiBuka = false; onOpname() },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-            )
+            ProdukBilahAtas(onKembali = onKembali, onImpor = onImpor, onOpname = onOpname)
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.inventori_tab_produk)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.inventori_tab_kategori)) })
-                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.inventori_tab_stok)) })
-            }
+            SegmenTabProduk(tab, pilih = { tab = it })
             when (tab) {
                 0 -> {
                     // Tablet landscape (R50-AC4): daftar produk di kiri, form detail di kanan.
                     val isiDaftarProduk: @Composable ColumnScope.() -> Unit = {
-                        OutlinedTextField(
-                            value = pencarianProduk,
-                            onValueChange = { pencarianProduk = it },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            label = { Text(stringResource(R.string.produk_cari)) },
-                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            singleLine = true,
+                        ProdukDaftarIsi(
+                            kata = pencarianProduk,
+                            ubahKata = { pencarianProduk = it },
+                            kategori = kategori,
+                            terpilihKategori = kategoriTerpilih,
+                            pilihKategori = { kategoriTerpilih = if (kategoriTerpilih == it) null else it },
+                            produkDitampilkan = produkDitampilkan,
+                            memuat = !dimuat,
+                            galat = galatProduk,
+                            onCobaLagi = { vm.cobaLagi() },
+                            mode = mode,
+                            duaPanel = duaPanel,
+                            terpilihId = editProduk?.id,
+                            onBuka = { tambahBaru = false; editProduk = it },
+                            onFavorit = { p -> vm.aturFavorit(p, !p.isFavorit) },
+                            onGrosir = if (mode == ModeUsaha.RETAIL) ({ grosirProduk = it }) else null,
+                            onKonsinyasi = { konsinyasiProduk = it },
+                            onModifier = if (mode == ModeUsaha.FNB) ({ modifierProduk = it }) else null,
+                            onFoto = { fotoProduk = it; pilihFoto.launch("image/*") },
+                            onFotoHapus = { p ->
+                                com.pospintar.app.ui.screens.kasir.PenyimpanFoto.hapus(konteks, p.fotoPath ?: "")
+                                vm.aturFoto(p, null)
+                            },
+                            onSesuaikan = { sesuaikanProduk = it },
+                            onRiwayat = { riwayatProduk = it; vm.muatRiwayatStok(it.id) },
+                            onArsip = { arsipProduk = it },
+                            onHapus = { hapusProduk = it },
+                            onTambahBaru = { editProduk = null; tambahBaru = true },
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ChipPilihan(
-                                selected = kategoriTerpilih == null,
-                                onClick = { kategoriTerpilih = null },
-                                label = { Text(stringResource(R.string.produk_semua_kategori)) },
-                            )
-                            kategori.forEach { k ->
-                                ChipPilihan(
-                                    selected = kategoriTerpilih == k.id,
-                                    onClick = { kategoriTerpilih = if (kategoriTerpilih == k.id) null else k.id },
-                                    label = { Text(k.nama) },
-                                )
-                            }
-                        }
-                        if (produkDitampilkan.isEmpty()) {
-                            Text(
-                                stringResource(if (produk.isEmpty()) R.string.produk_kosong else R.string.produk_tidak_ditemukan),
-                                modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 12.dp),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(produkDitampilkan, key = { it.id }) { p ->
-                                    var menuBuka by remember { mutableStateOf(false) }
-                                    val statusStok = statusStokProduk(p.lacakStok, p.stok, p.stokMinimum)
-                                    KartuPos(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = { tambahBaru = false; editProduk = p },
-                                        colors = if (duaPanel && editProduk?.id == p.id) {
-                                            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                                        } else {
-                                            KartuPosDefaults.warna()
-                                        },
-                                    ) {
-                                        Column(
-                                            Modifier.fillMaxWidth().padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier.size(56.dp)
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        p.nama.firstOrNull()?.uppercase() ?: "?",
-                                                        style = MaterialTheme.typography.titleLarge,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                    FotoProduk(p.fotoPath, Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
-                                                }
-                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                    Text(
-                                                        (if (p.isFavorit) "★ " else "") + p.nama,
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                    kategori.firstOrNull { it.id == p.categoryId }?.let { k ->
-                                                        Text(
-                                                            k.nama,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                        )
-                                                    }
-                                                }
-                                                Box {
-                                                    IconButton(onClick = { menuBuka = true }) {
-                                                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi_untuk, p.nama))
-                                                    }
-                                                    DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.edit)) },
-                                                            onClick = { menuBuka = false; editProduk = p },
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = {
-                                                                Text(stringResource(if (p.isFavorit) R.string.produk_favorit_lepas else R.string.produk_favorit_jadikan))
-                                                            },
-                                                            onClick = { menuBuka = false; vm.aturFavorit(p, !p.isFavorit) },
-                                                        )
-                                                        if (mode == ModeUsaha.RETAIL) {
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(R.string.grosir_menu)) },
-                                                                onClick = { menuBuka = false; grosirProduk = p },
-                                                            )
-                                                        }
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.konsinyasi_menu)) },
-                                                            onClick = { menuBuka = false; konsinyasiProduk = p },
-                                                        )
-                                                        if (mode == ModeUsaha.FNB) {
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(R.string.modifier_menu)) },
-                                                                onClick = { menuBuka = false; modifierProduk = p },
-                                                            )
-                                                        }
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(if (p.fotoPath == null) R.string.foto_pilih else R.string.foto_ganti)) },
-                                                            onClick = { menuBuka = false; fotoProduk = p; pilihFoto.launch("image/*") },
-                                                        )
-                                                        if (p.fotoPath != null) {
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(R.string.foto_hapus)) },
-                                                                onClick = {
-                                                                    menuBuka = false
-                                                                    com.pospintar.app.ui.screens.kasir.PenyimpanFoto.hapus(konteks, p.fotoPath)
-                                                                    vm.aturFoto(p, null)
-                                                                },
-                                                            )
-                                                        }
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.produk_sesuaikan_stok)) },
-                                                            onClick = { menuBuka = false; sesuaikanProduk = p },
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.produk_riwayat_stok)) },
-                                                            onClick = { menuBuka = false; riwayatProduk = p; vm.muatRiwayatStok(p.id) },
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.produk_arsip)) },
-                                                            onClick = { menuBuka = false; arsipProduk = p },
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text(stringResource(R.string.hapus)) },
-                                                            onClick = { menuBuka = false; hapusProduk = p },
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            // Stitch terbaru: badge stok berwarna sesuai status di kiri, harga tabular rata kanan.
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                val teksStok = stringResource(R.string.produk_stok) + " " + p.stok + (p.satuan?.let { " $it" } ?: "")
-                                                val (wadah, isi, teks) = when (statusStok) {
-                                                    StatusStokProduk.TIDAK_DILACAK -> Triple(
-                                                        MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        stringResource(R.string.produk_stok_tidak_dilacak),
-                                                    )
-                                                    StatusStokProduk.AMAN -> Triple(
-                                                        MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, teksStok,
-                                                    )
-                                                    StatusStokProduk.MENIPIS -> Triple(
-                                                        MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
-                                                        teksStok + " • " + stringResource(R.string.produk_stok_menipis),
-                                                    )
-                                                    StatusStokProduk.HABIS -> Triple(
-                                                        MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer,
-                                                        stringResource(R.string.kasir_habis),
-                                                    )
-                                                }
-                                                Surface(shape = RoundedCornerShape(50), color = wadah, modifier = Modifier.weight(1f, fill = false)) {
-                                                    Text(
-                                                        teks,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = isi,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                }
-                                                Text(
-                                                    RupiahFormatter.format(p.hargaJual),
-                                                    style = GayaUang.nominal,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    maxLines = 1,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Button(
-                            onClick = { editProduk = null; tambahBaru = true },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 52.dp),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Text(stringResource(R.string.produk_tambah), modifier = Modifier.padding(start = 8.dp))
-                        }
                     }
                     if (duaPanel) {
                         DaftarDetail(
@@ -778,4 +586,457 @@ internal fun statusStokProduk(lacakStok: Boolean, stok: Int, stokMinimum: Int): 
     stok <= 0 -> StatusStokProduk.HABIS
     stok <= stokMinimum -> StatusStokProduk.MENIPIS
     else -> StatusStokProduk.AMAN
+}
+
+/** Segmented control 3 tab (design produk.png): Aktif / Kategori / Stok Menipis. */
+@Composable
+internal fun SegmenTabProduk(tab: Int, pilih: (Int) -> Unit) {
+    val label = listOf(
+        stringResource(R.string.inventori_tab_produk),
+        stringResource(R.string.inventori_tab_kategori),
+        stringResource(R.string.inventori_tab_stok),
+    )
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            label.forEachIndexed { i, teks ->
+                val aktif = tab == i
+                Surface(
+                    onClick = { pilih(i) },
+                    shape = RoundedCornerShape(50),
+                    color = if (aktif) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = if (aktif) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(3.dp).heightIn(min = 36.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(teks, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Strip kontrol produk (design produk.png): pil cari + pil filter kategori & stok menipis. */
+@Composable
+private fun KolomCariFilter(
+    kata: String,
+    ubahKata: (String) -> Unit,
+    kategori: List<Category>,
+    terpilih: String?,
+    pilih: (String?) -> Unit,
+) {
+    OutlinedTextField(
+        value = kata,
+        onValueChange = ubahKata,
+        singleLine = true,
+        shape = RoundedCornerShape(50),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = LocalWarnaPos.current.kartu,
+            unfocusedContainerColor = LocalWarnaPos.current.kartu,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        ),
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        placeholder = { Text(stringResource(R.string.produk_cari), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+    )
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ChipPilihan(selected = terpilih == null, onClick = { pilih(null) }, label = { Text(stringResource(R.string.produk_semua_kategori)) })
+        kategori.forEach { k ->
+            ChipPilihan(selected = terpilih == k.id, onClick = { pilih(k.id) }, label = { Text(k.nama) })
+        }
+        ChipPilihan(selected = false, onClick = { pilih("") }, label = { Text(stringResource(R.string.produk_stok_menipis)) })
+    }
+}
+
+/** Keadaan kosong daftar produk: ikon + pesan + aksi berikutnya (design produk-kosong.png). */
+@Composable
+private fun KeadaanProdukKosong(semuaKosong: Boolean, kata: String, onHapusCari: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            Icons.Filled.Search,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(if (semuaKosong) R.string.produk_kosong else R.string.produk_tidak_ditemukan),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 12.dp),
+        )
+        if (!semuaKosong && kata.isNotBlank()) {
+            OutlinedButton(onClick = onHapusCari, shape = RoundedCornerShape(50), modifier = Modifier.heightIn(min = 44.dp)) {
+                Text(stringResource(R.string.kasir_hapus_cari))
+            }
+        }
+    }
+}
+
+/**
+ * Keadaan galat daftar produk (design fresh "produk-error"): kartu bergaris, ikon dalam lingkaran
+ * errorContainer, judul, penjelasan, dan tombol "Coba lagi" selebar isi kartu.
+ */
+@Composable
+private fun KeadaanProdukGalat(onCobaLagi: () -> Unit, modifier: Modifier = Modifier) {
+    val skema = MaterialTheme.colorScheme
+    Box(modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(skema.surface)
+                .border(1.dp, skema.outlineVariant, RoundedCornerShape(12.dp))
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp).clip(CircleShape).background(skema.errorContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = skema.error,
+                )
+            }
+            Text(
+                stringResource(R.string.produk_galat_judul),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                stringResource(R.string.produk_galat_pesan),
+                style = MaterialTheme.typography.bodyMedium,
+                color = skema.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Button(
+                onClick = onCobaLagi,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.padding(top = 20.dp).heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.coba_lagi), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+}
+
+/** Baris produk 72 dp (design produk.png): divider antar baris, harga rata kanan sejajar. */
+@Composable
+private fun BarisProduk(
+    p: Product,
+    kategoriNama: String?,
+    terpilih: Boolean,
+    onBuka: () -> Unit,
+    onFavorit: () -> Unit,
+    onGrosir: (() -> Unit)?,
+    onKonsinyasi: () -> Unit,
+    onModifier: (() -> Unit)?,
+    onFoto: () -> Unit,
+    onFotoHapus: () -> Unit,
+    onSesuaikan: () -> Unit,
+    onRiwayat: () -> Unit,
+    onArsip: () -> Unit,
+    onHapus: () -> Unit,
+) {
+    var menuBuka by remember { mutableStateOf(false) }
+    val skema = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().background(if (terpilih) skema.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = Role.Button, onClick = onBuka)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Kotak tanpa foto satu nada netral (sama dengan kartu kasir), radius 12 dp.
+            Box(
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(skema.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    inisialProduk(p.nama),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = skema.onSurfaceVariant,
+                )
+                FotoProduk(p.fotoPath, Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        p.nama,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (p.isFavorit) {
+                        // Favorit jadi ikon terpisah, bukan awalan "★ " di nama (design produk.png).
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = stringResource(R.string.produk_favorit_lepas),
+                            modifier = Modifier.size(14.dp).padding(start = 2.dp).clickable(onClick = onFavorit),
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+                Text(
+                    kategoriNama ?: (p.sku ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = skema.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 88.dp)) {
+                Text(
+                    RupiahFormatter.format(p.hargaJual),
+                    style = GayaUang.nominal.copy(fontWeight = FontWeight.SemiBold),
+                    color = skema.onSurface,
+                    maxLines = 1,
+                )
+                val status = statusStokProduk(p.lacakStok, p.stok, p.stokMinimum)
+                if (status == StatusStokProduk.MENIPIS) {
+                    Text(
+                        stringResource(R.string.produk_stok) + " " + p.stok,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = skema.onSecondary,
+                        modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50)).background(skema.secondary)
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.produk_stok) + " " + p.stok,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = skema.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { menuBuka = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi_untuk, p.nama))
+                }
+                DropdownMenu(expanded = menuBuka, onDismissRequest = { menuBuka = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = { menuBuka = false; onBuka() })
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (p.isFavorit) R.string.produk_favorit_lepas else R.string.produk_favorit_jadikan)) },
+                        onClick = { menuBuka = false; onFavorit() },
+                    )
+                    if (onGrosir != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.grosir_menu)) }, onClick = { menuBuka = false; onGrosir() })
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.konsinyasi_menu)) }, onClick = { menuBuka = false; onKonsinyasi() })
+                    if (onModifier != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.modifier_menu)) }, onClick = { menuBuka = false; onModifier() })
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (p.fotoPath == null) R.string.foto_pilih else R.string.foto_ganti)) },
+                        onClick = { menuBuka = false; onFoto() },
+                    )
+                    if (p.fotoPath != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.foto_hapus)) }, onClick = { menuBuka = false; onFotoHapus() })
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.produk_sesuaikan_stok)) }, onClick = { menuBuka = false; onSesuaikan() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.produk_riwayat_stok)) }, onClick = { menuBuka = false; onRiwayat() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.produk_arsip)) }, onClick = { menuBuka = false; onArsip() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.hapus)) }, onClick = { menuBuka = false; onHapus() })
+                }
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = skema.outlineVariant)
+    }
+}
+
+/**
+ * Isi tab daftar Produk tanpa state/ViewModel (param biasa) agar bisa dirender headless di
+ * screenshot test: kolom cari + chip kategori, baris produk, keadaan kosong, tombol tambah.
+ */
+@Composable
+internal fun ProdukDaftarIsi(
+    kata: String,
+    ubahKata: (String) -> Unit,
+    kategori: List<Category>,
+    terpilihKategori: String?,
+    pilihKategori: (String?) -> Unit,
+    produkDitampilkan: List<Product>,
+    memuat: Boolean = false,
+    galat: Boolean = false,
+    onCobaLagi: () -> Unit = {},
+    mode: ModeUsaha,
+    duaPanel: Boolean,
+    terpilihId: String?,
+    onBuka: (Product) -> Unit,
+    onFavorit: (Product) -> Unit,
+    onGrosir: ((Product) -> Unit)?,
+    onKonsinyasi: (Product) -> Unit,
+    onModifier: ((Product) -> Unit)?,
+    onFoto: (Product) -> Unit,
+    onFotoHapus: (Product) -> Unit,
+    onSesuaikan: (Product) -> Unit,
+    onRiwayat: (Product) -> Unit,
+    onArsip: (Product) -> Unit,
+    onHapus: (Product) -> Unit,
+    onTambahBaru: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize()) {
+        KolomCariFilter(
+            kata = kata,
+            ubahKata = ubahKata,
+            kategori = kategori,
+            terpilih = terpilihKategori,
+            pilih = pilihKategori,
+        )
+        if (galat) {
+            KeadaanProdukGalat(onCobaLagi = onCobaLagi, modifier = Modifier.weight(1f))
+        } else if (memuat) {
+            KeadaanProdukMemuat(modifier = Modifier.weight(1f))
+        } else if (produkDitampilkan.isEmpty()) {
+            KeadaanProdukKosong(
+                semuaKosong = produkDitampilkan.isEmpty() && kategori.isEmpty(),
+                kata = kata,
+                onHapusCari = { ubahKata("") },
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(produkDitampilkan, key = { it.id }) { p ->
+                    BarisProduk(
+                        p,
+                        kategoriNama = kategori.firstOrNull { it.id == p.categoryId }?.nama,
+                        terpilih = duaPanel && terpilihId == p.id,
+                        onBuka = { onBuka(p) },
+                        onFavorit = { onFavorit(p) },
+                        onGrosir = onGrosir?.let { g -> { g(p) } },
+                        onKonsinyasi = { onKonsinyasi(p) },
+                        onModifier = onModifier?.let { m -> { m(p) } },
+                        onFoto = { onFoto(p) },
+                        onFotoHapus = { onFotoHapus(p) },
+                        onSesuaikan = { onSesuaikan(p) },
+                        onRiwayat = { onRiwayat(p) },
+                        onArsip = { onArsip(p) },
+                        onHapus = { onHapus(p) },
+                    )
+                }
+            }
+        }
+        Button(
+            onClick = onTambahBaru,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 52.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Text(stringResource(R.string.produk_tambah), modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+/** Skeleton daftar Produk (design fresh "produk-loading-skeleton"): baris abu tanpa teks. */
+@Composable
+private fun KeadaanProdukMemuat(modifier: Modifier = Modifier) {
+    val skema = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        repeat(6) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(72.dp).padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(skema.surfaceContainerHigh),
+                )
+                Column(
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.6f)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(skema.surfaceContainerHigh),
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.35f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(skema.surfaceContainerHigh),
+                    )
+                }
+                Box(
+                    Modifier
+                        .size(width = 56.dp, height = 14.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(skema.surfaceContainerHigh),
+                )
+            }
+            HorizontalDivider(thickness = 1.dp, color = skema.outlineVariant)
+        }
+    }
+}
+
+/** Bilah atas layar Produk (judul + opsi impor/opname). Dipakai juga oleh screenshot test. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProdukBilahAtas(
+    onKembali: () -> Unit,
+    onImpor: (() -> Unit)? = null,
+    onOpname: (() -> Unit)? = null,
+) {
+    TopAppBar(
+        title = { Text(stringResource(R.string.produk_judul)) },
+        navigationIcon = {
+            IconButton(onClick = onKembali) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+            }
+        },
+        actions = {
+            if (onImpor != null) {
+                var opsiBuka by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { opsiBuka = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.produk_opsi))
+                    }
+                    DropdownMenu(expanded = opsiBuka, onDismissRequest = { opsiBuka = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.impor_judul)) },
+                            onClick = { opsiBuka = false; onImpor() },
+                        )
+                        if (onOpname != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.opname_judul)) },
+                                onClick = { opsiBuka = false; onOpname() },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

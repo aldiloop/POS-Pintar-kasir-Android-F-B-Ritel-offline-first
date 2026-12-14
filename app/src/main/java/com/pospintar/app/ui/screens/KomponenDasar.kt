@@ -97,10 +97,10 @@ object ChipPilihanDefaults {
         return FilterChipDefaults.filterChipColors(
             containerColor = LocalWarnaPos.current.kartu,
             labelColor = skema.onSurface,
-            selectedContainerColor = skema.primaryContainer,
-            selectedLabelColor = skema.onPrimaryContainer,
-            selectedLeadingIconColor = skema.onPrimaryContainer,
-            selectedTrailingIconColor = skema.onPrimaryContainer,
+            selectedContainerColor = skema.primary,
+            selectedLabelColor = skema.onPrimary,
+            selectedLeadingIconColor = skema.onPrimary,
+            selectedTrailingIconColor = skema.onPrimary,
         )
     }
 
