@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -153,7 +154,12 @@ fun CheckoutScreen(
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(RupiahFormatter.format(total), style = GayaUang.totalSedang, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            RupiahFormatter.format(total),
+                            style = GayaUang.totalBesar,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.End,
+                        )
                     }
                 }
             }
@@ -222,6 +228,11 @@ fun CheckoutScreen(
                             }
                         }
                     }
+                    // Checklist Stitch Checkout: keypad nominal besar 3×4 (56 dp).
+                    PapanNominal(
+                        onTekan = { t -> vm.ubahDiterima(ketikNominal(diterima, t)) },
+                        aktif = !s.sedangProses,
+                    )
                 }
                 MetodeBayar.QRIS -> {
                     Text(stringResource(R.string.checkout_qris_jelasan), style = MaterialTheme.typography.bodyMedium)

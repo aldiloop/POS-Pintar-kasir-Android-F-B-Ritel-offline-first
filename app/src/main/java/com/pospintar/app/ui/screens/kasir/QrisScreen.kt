@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
@@ -103,8 +104,11 @@ fun QrisScreen(
             )
         },
     ) { padding ->
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+        // Checklist Stitch QRIS: QR 220–280 dp mengikuti sisa tinggi layar.
+        val sisiQr = ukuranQrDp(maxHeight.value).dp
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -125,7 +129,7 @@ fun QrisScreen(
                 // Kartu putih selalu (juga di tema gelap) agar QR kontras dan terbaca pemindai.
                 KartuPos(colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Box(Modifier.padding(16.dp)) {
-                        Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(280.dp))
+                        Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.qris_judul), modifier = Modifier.size(sisiQr))
                     }
                 }
             }
@@ -193,6 +197,7 @@ fun QrisScreen(
                 }
             }
         }
+        }
     }
 
     if (tampilManual && s.bolehKonfirmasiManual) {
@@ -209,3 +214,13 @@ fun QrisScreen(
         )
     }
 }
+
+const val QR_MIN_DP = 220f
+const val QR_MAKS_DP = 280f
+
+/** Perkiraan tinggi isi layar QRIS di luar gambar QR (nominal, nama toko, sumber, sisa waktu, tombol). */
+const val TINGGI_ISI_QRIS_LAIN_DP = 420f
+
+/** Sisi QR (dp) dari tinggi area konten: mengisi sisa tinggi, dibatasi 220–280 dp (checklist Stitch). */
+fun ukuranQrDp(tinggiTersediaDp: Float, tinggiLainDp: Float = TINGGI_ISI_QRIS_LAIN_DP): Float =
+    (tinggiTersediaDp - tinggiLainDp).coerceIn(QR_MIN_DP, QR_MAKS_DP)
