@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import com.pospintar.app.ui.screens.KartuPos
+import com.pospintar.app.ui.theme.GayaUang
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,20 +52,14 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
 
     KerangkaLayar(stringResource(R.string.pajak_judul), onKembali) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(stringResource(R.string.pajak_tahun, vm.tahun), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
+            // Stitch terbaru: tahun sebagai label seksi, isian dalam kartu netral (tanpa kotak berwarna).
+            Text(
+                stringResource(R.string.pajak_tahun, vm.tahun),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            KartuPos(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.pajak_jenis_wp), style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,6 +82,7 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
                         prefix = { Text(stringResource(R.string.rp)) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -92,72 +91,68 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
             if (h == null) {
                 CircularProgressIndicator()
             } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.pajak_omzet_total), style = MaterialTheme.typography.titleMedium)
-                        Text(RupiahFormatter.format(h.totalOmzet), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                val lewat = batasTerlampaui(h.rasioBatas, h.bulanLewatBatas)
+                // Perkiraan pajak = angka utama layar: label kecil + nominal besar tabular, lalu rincian omzet.
+                KartuPos(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.pajak_perkiraan_total),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(RupiahFormatter.format(h.totalPajak), style = GayaUang.totalSedang, color = MaterialTheme.colorScheme.primary)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        BarisPajak(stringResource(R.string.pajak_omzet_total), RupiahFormatter.format(h.totalOmzet), tebal = true)
                         BarisPajak(stringResource(R.string.pajak_omzet_aplikasi), RupiahFormatter.format(h.omzetAplikasi))
                         BarisPajak(stringResource(R.string.pajak_omzet_lain_singkat), RupiahFormatter.format(h.omzetLain))
                         if (jenis == SimulasiPph.JenisWp.ORANG_PRIBADI) {
                             LinearProgressIndicator(
                                 progress = { h.rasioBatas },
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                color = if (h.rasioBatas >= 1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                color = if (lewat) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             )
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (h.bulanLewatBatas != null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-                            ) {
-                                Text(
-                                    h.bulanLewatBatas?.let { stringResource(R.string.pajak_batas_lewat, namaBulan(it)) }
-                                        ?: stringResource(R.string.pajak_sisa_bebas, RupiahFormatter.format(h.sisaBebas)),
-                                    modifier = Modifier.padding(12.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (h.bulanLewatBatas != null) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                            }
+                            Text(
+                                h.bulanLewatBatas?.let { stringResource(R.string.pajak_batas_lewat, namaBulan(it)) }
+                                    ?: stringResource(R.string.pajak_sisa_bebas, RupiahFormatter.format(h.sisaBebas)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (lewat) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         } else {
                             Text(stringResource(R.string.pajak_badan_ket), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.pajak_perkiraan_total), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(RupiahFormatter.format(h.totalPajak), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                }
                 // Disclaimer wajib tepat di bawah angka (R49-AC1).
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                 ) {
                     Text(
                         stringResource(R.string.pajak_disclaimer),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
-                Text(stringResource(R.string.pajak_per_bulan), style = MaterialTheme.typography.titleLarge)
-                h.perBulan.forEach { b ->
-                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(namaBulan(b.bulan), style = MaterialTheme.typography.titleSmall)
-                            BarisPajak(stringResource(R.string.pajak_omzet_bulan), RupiahFormatter.format(b.omzet))
-                            BarisPajak(
-                                stringResource(R.string.pajak_kolom_nilai),
-                                if (b.pajak > 0) RupiahFormatter.format(b.pajak) else stringResource(R.string.pajak_nol),
-                            )
+                Text(
+                    stringResource(R.string.pajak_per_bulan),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                if (h.perBulan.isNotEmpty()) {
+                    KartuPos(Modifier.fillMaxWidth()) {
+                        h.perBulan.forEachIndexed { i, b ->
+                            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(namaBulan(b.bulan), style = MaterialTheme.typography.titleSmall)
+                                BarisPajak(stringResource(R.string.pajak_omzet_bulan), RupiahFormatter.format(b.omzet))
+                                BarisPajak(
+                                    stringResource(R.string.pajak_kolom_nilai),
+                                    if (b.pajak > 0) RupiahFormatter.format(b.pajak) else stringResource(R.string.pajak_nol),
+                                )
+                            }
                         }
                     }
                 }
@@ -167,11 +162,23 @@ fun LaporanPajakScreen(onKembali: () -> Unit, vm: LaporanPajakViewModel = viewMo
     }
 }
 
+/** Batas omzet bebas pajak terlampaui: progres penuh atau sudah ada bulan yang melewati batas. */
+internal fun batasTerlampaui(rasio: Float, bulanLewatBatas: Int?): Boolean = rasio >= 1f || bulanLewatBatas != null
+
+/** Baris label-nilai Stitch terbaru: label abu kiri, angka rata kanan tabular. */
 @Composable
 private fun BarisPajak(kiri: String, kanan: String, tebal: Boolean = false) {
-    Row(Modifier.fillMaxWidth()) {
-        val gaya = if (tebal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
-        Text(kiri, style = gaya, modifier = Modifier.weight(1f))
-        Text(kanan, style = gaya)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            kiri,
+            style = if (tebal) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+            color = if (tebal) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            kanan,
+            style = if (tebal) GayaUang.nominal else MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.End,
+        )
     }
 }
