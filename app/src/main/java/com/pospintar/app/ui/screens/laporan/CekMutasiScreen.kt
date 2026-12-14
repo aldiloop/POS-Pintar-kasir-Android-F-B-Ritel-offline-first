@@ -1,5 +1,6 @@
 package com.pospintar.app.ui.screens.laporan
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import com.pospintar.app.ui.screens.KartuPos
@@ -19,7 +20,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +52,7 @@ import com.pospintar.app.data.HasilCekMutasi
 import com.pospintar.app.data.Order
 import com.pospintar.app.data.repository.AlasanTinjauBayar
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.theme.GayaUang
 import com.pospintar.app.ui.viewmodel.CekMutasiViewModel
 import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.TanggalFormatter
@@ -105,30 +109,24 @@ fun CekMutasiScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Surface(
-                    modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                // Stitch terbaru: state kosong polos tanpa kotak dan tanpa judul ganda.
+                Column(
+                    Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(
-                        Modifier.padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(stringResource(R.string.cek_mutasi_judul), style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            stringResource(R.string.cek_mutasi_kosong),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        stringResource(R.string.cek_mutasi_kosong),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
             return@Scaffold
@@ -152,54 +150,52 @@ fun CekMutasiScreen(
                     )
                 }
             }
-            if (daftar.isNotEmpty() && perluTinjau.isNotEmpty()) {
+            if (tampilkanJudulMutasi(adaTinjau = perluTinjau.isNotEmpty(), adaMutasi = daftar.isNotEmpty())) {
                 item(key = "judul-mutasi") {
                     JudulBagianMutasi(stringResource(R.string.cek_mutasi_judul))
                 }
             }
             items(daftar, key = { it.id }) { order ->
                 KartuPos(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                order.nomorStruk ?: order.id,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Stitch terbaru: nomor + jam kiri, nominal rata kanan tabular.
+                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(order.nomorStruk ?: order.id, style = MaterialTheme.typography.titleMedium)
+                                order.dibayarPada?.let {
+                                    Text(
+                                        TanggalFormatter.tanggalJam(it),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                             Text(
                                 RupiahFormatter.format(order.total),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = GayaUang.nominal,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        order.dibayarPada?.let {
-                            Text(
-                                TanggalFormatter.tanggalJam(it),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
-                            Text(
-                                stringResource(R.string.cek_mutasi_label),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
+                        Text(
+                            stringResource(R.string.cek_mutasi_label),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
                         if (vm.bolehMenandai) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { vm.tandai(order.id, HasilCekMutasi.SUDAH_DICEK) },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                ) {
-                                    Text(stringResource(R.string.cek_mutasi_sudah_dicek))
-                                }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = { vm.tandai(order.id, HasilCekMutasi.TIDAK_DITEMUKAN) },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 ) {
-                                    Text(stringResource(R.string.cek_mutasi_tidak_ditemukan))
+                                    Text(stringResource(R.string.cek_mutasi_tidak_ditemukan), textAlign = TextAlign.Center)
+                                }
+                                FilledTonalButton(
+                                    onClick = { vm.tandai(order.id, HasilCekMutasi.SUDAH_DICEK) },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                ) {
+                                    Text(stringResource(R.string.cek_mutasi_sudah_dicek), textAlign = TextAlign.Center)
                                 }
                             }
                         }
@@ -263,13 +259,15 @@ private fun KartuTinjau(
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
+            Text(TanggalFormatter.tanggalJam(order.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 stringResource(R.string.tinjau_bayar_dibayar, RupiahFormatter.format(diterima)),
-                style = MaterialTheme.typography.titleLarge,
+                style = GayaUang.nominal,
                 color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Text(TanggalFormatter.tanggalJam(order.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+            Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
                 Text(
                     stringResource(alasan),
                     modifier = Modifier.padding(12.dp),
@@ -295,18 +293,16 @@ private fun KartuTinjau(
     }
 }
 
+/** Judul bagian Stitch terbaru: label abu polos, pengelompokan dengan jarak (bukan kotak hijau). */
 @Composable
 private fun JudulBagianMutasi(teks: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-    ) {
-        Text(
-            teks,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
-    }
+    Text(
+        teks,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
+
+/** Judul "Perlu Cek Mutasi" hanya perlu bila daftar tinjauan juga tampil (top bar sudah berjudul sama). */
+internal fun tampilkanJudulMutasi(adaTinjau: Boolean, adaMutasi: Boolean): Boolean = adaTinjau && adaMutasi

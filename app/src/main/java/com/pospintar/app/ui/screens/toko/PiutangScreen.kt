@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,8 +30,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -45,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import com.pospintar.app.ui.theme.GayaUang
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -113,46 +114,44 @@ fun PiutangScreen(onKembali: () -> Unit, vm: PiutangViewModel = viewModel(factor
     ) { padding ->
         val isiDaftar: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
-                KartuPos(
-                    Modifier.fillMaxWidth().padding(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                ) {
+                // Stitch terbaru: ringkasan netral (label kecil + nominal besar tabular), bukan kartu berwarna.
+                KartuPos(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             stringResource(R.string.piutang_uang_di_luar),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             RupiahFormatter.format(total),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = GayaUang.totalSedang,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
-                TabRow(selectedTabIndex = if (aktif) 0 else 1) {
-                    Tab(selected = aktif, onClick = { vm.pilihTab(true) }, text = { Text(stringResource(R.string.piutang_tab_aktif)) })
-                    Tab(selected = !aktif, onClick = { vm.pilihTab(false) }, text = { Text(stringResource(R.string.piutang_tab_lunas)) })
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ChipPilihan(selected = aktif, onClick = { vm.pilihTab(true) }, label = { Text(stringResource(R.string.piutang_tab_aktif)) })
+                    ChipPilihan(selected = !aktif, onClick = { vm.pilihTab(false) }, label = { Text(stringResource(R.string.piutang_tab_lunas)) })
                 }
                 if (daftar.isEmpty()) {
-                    Surface(
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(12.dp),
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                stringResource(R.string.piutang_kosong),
-                                modifier = Modifier.padding(24.dp),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            stringResource(R.string.piutang_kosong),
+                            modifier = Modifier.padding(24.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(daftar, key = { it.id }) { b ->
@@ -222,54 +221,82 @@ private fun KartuPiutang(
     dipilih: Boolean = false,
     onPilih: (() -> Unit)? = null,
 ) {
-    val lewat = b.sisaHutang > 0 && b.jatuhTempo != null && b.jatuhTempo < System.currentTimeMillis()
+    val status = statusTempo(b.sisaHutang, b.jatuhTempo, System.currentTimeMillis())
     KartuPos(
         Modifier.fillMaxWidth().then(if (onPilih != null) Modifier.clickable(onClick = onPilih) else Modifier),
         colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else KartuPosDefaults.warna(),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.namaPelanggan ?: "-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(RupiahFormatter.format(b.sisaHutang), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Stitch terbaru: nama + ringkasan kiri, badge tempo kanan; nominal sisa di bawah.
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(b.namaPelanggan ?: "-", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(R.string.piutang_ringkas, b.nomorStruk ?: "-", TanggalFormatter.tanggal(b.createdAt), RupiahFormatter.format(b.totalTagihan)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                when (status) {
+                    StatusTempo.LUNAS -> BadgeTempo(
+                        stringResource(R.string.piutang_lunas_pada, b.lunasPada?.let { TanggalFormatter.tanggal(it) } ?: "-"),
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    StatusTempo.LEWAT -> BadgeTempo(
+                        stringResource(R.string.piutang_lewat_tempo, TanggalFormatter.tanggal(b.jatuhTempo ?: 0L)),
+                        MaterialTheme.colorScheme.errorContainer,
+                        MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    StatusTempo.TEMPO -> BadgeTempo(
+                        stringResource(R.string.piutang_tempo, TanggalFormatter.tanggal(b.jatuhTempo ?: 0L)),
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    StatusTempo.TANPA -> Unit
+                }
             }
             Text(
-                stringResource(R.string.piutang_ringkas, b.nomorStruk ?: "-", TanggalFormatter.tanggal(b.createdAt), RupiahFormatter.format(b.totalTagihan)),
-                style = MaterialTheme.typography.bodySmall,
+                RupiahFormatter.format(b.sisaHutang),
+                style = GayaUang.nominal.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize),
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth(),
             )
-            when {
-                b.sisaHutang == 0L -> Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text(
-                        stringResource(R.string.piutang_lunas_pada, b.lunasPada?.let { TanggalFormatter.tanggal(it) } ?: "-"),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-                b.jatuhTempo != null -> Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (lewat) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Text(
-                        stringResource(if (lewat) R.string.piutang_lewat_tempo else R.string.piutang_tempo, TanggalFormatter.tanggal(b.jatuhTempo)),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (lewat) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
             if (b.sisaHutang > 0) {
-                HorizontalDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onCicil, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                        Text(stringResource(R.string.piutang_cicil))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onTagih, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.piutang_tagih_wa), textAlign = TextAlign.Center)
                     }
-                    OutlinedButton(onClick = onTagih, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                        Text(stringResource(R.string.piutang_tagih_wa))
+                    FilledTonalButton(onClick = onCicil, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.piutang_cicil))
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BadgeTempo(teks: String, wadah: androidx.compose.ui.graphics.Color, isi: androidx.compose.ui.graphics.Color) {
+    Surface(shape = RoundedCornerShape(50), color = wadah) {
+        Text(
+            teks,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = isi,
+        )
+    }
+}
+
+/** Badge kartu kasbon (Stitch terbaru): lunas, lewat jatuh tempo, jatuh tempo, atau tanpa badge. */
+internal enum class StatusTempo { LUNAS, LEWAT, TEMPO, TANPA }
+
+internal fun statusTempo(sisaHutang: Long, jatuhTempo: Long?, sekarang: Long): StatusTempo = when {
+    sisaHutang == 0L -> StatusTempo.LUNAS
+    jatuhTempo == null -> StatusTempo.TANPA
+    sisaHutang > 0 && jatuhTempo < sekarang -> StatusTempo.LEWAT
+    else -> StatusTempo.TEMPO
 }
 
 /** Input cicilan + riwayat (R47-AC1): bottom sheet di HP, dialog di tablet potret (R50-AC4). */
@@ -297,19 +324,14 @@ private fun ColumnScope.IsiCicilan(
     var tunai by remember { mutableStateOf(true) }
     var catatan by remember { mutableStateOf("") }
     val angka = jumlah.toLongOrNull() ?: 0L
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
+    // Stitch terbaru: judul + sisa hutang tanpa kotak berwarna (kelompok dengan jarak).
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.piutang_cicil_judul, b.namaPelanggan ?: "-"), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.piutang_sisa, RupiahFormatter.format(b.sisaHutang)),
+            style = GayaUang.nominal.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize),
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
     // Kasbon lunas (tab Lunas di panel tablet): hanya riwayat, tanpa isian.
     if (b.sisaHutang > 0) {
