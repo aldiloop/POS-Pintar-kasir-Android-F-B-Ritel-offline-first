@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -297,11 +301,15 @@ fun OutletScreen(
         val serviceAngka = service.toIntOrNull() ?: 0
         val pajakAngka = pajak.toIntOrNull() ?: 0
         val biayaValid = serviceAngka in 0..BiayaTambahan.PERSEN_MAKS && pajakAngka in 0..BiayaTambahan.PERSEN_MAKS
-        AlertDialog(
-            onDismissRequest = { editOutlet = null },
-            title = { Text(stringResource(R.string.outlet_edit)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Stitch Outlet: form layar penuh, tombol Simpan sticky di bawah.
+        Dialog(onDismissRequest = { editOutlet = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.outlet_edit), style = MaterialTheme.typography.titleLarge)
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                     OutlinedTextField(value = nama, onValueChange = { nama = it }, label = { Text(stringResource(R.string.outlet_nama)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = alamat, onValueChange = { alamat = it }, label = { Text(stringResource(R.string.outlet_alamat)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = kodeStruk, onValueChange = { kodeStruk = it }, label = { Text(stringResource(R.string.outlet_kode_struk)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -348,10 +356,13 @@ fun OutletScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (biayaValid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { editOutlet = null }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.batal))
                 }
-            },
-            confirmButton = {
-                TextButton(
+                Button(
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     onClick = {
                         vm.ubahOutlet(
                             lama.id, nama, alamat, kodeStruk, if (modeFnb) ModeUsaha.FNB else ModeUsaha.RETAIL,
@@ -361,10 +372,9 @@ fun OutletScreen(
                     },
                     enabled = nama.isNotBlank() && kodeStruk.isNotBlank() && biayaValid,
                 ) { Text(stringResource(R.string.simpan)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editOutlet = null }) { Text(stringResource(R.string.batal)) }
-            },
-        )
+            }
+        }
+        }
+        }
     }
 }
