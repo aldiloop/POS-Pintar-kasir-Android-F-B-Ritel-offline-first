@@ -19,7 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -183,7 +186,7 @@ private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Uni
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(p.nama, style = MaterialTheme.typography.titleMedium)
+                    Text(p.nama, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Text(
                             stringResource(R.string.opname_sistem, p.stok, p.satuan ?: ""),
@@ -193,14 +196,25 @@ private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Uni
                         )
                     }
                 }
+                // Stitch terbaru Opname: stepper − / stok fisik / +; kolom tetap bisa diketik langsung.
+                IconButton(
+                    onClick = { onFisik(langkahFisik(isian.fisik, p.stok, -1).toString()) },
+                    enabled = (isian.fisik ?: p.stok) > 0,
+                ) {
+                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.keranjang_kurangi))
+                }
                 OutlinedTextField(
                     value = isian.fisik?.toString() ?: "",
                     onValueChange = onFisik,
                     label = { Text(stringResource(R.string.opname_fisik)) },
                     singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(110.dp),
+                    modifier = Modifier.width(88.dp),
                 )
+                IconButton(onClick = { onFisik(langkahFisik(isian.fisik, p.stok, 1).toString()) }) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.keranjang_tambah))
+                }
             }
             if (selisih != null && selisih != 0) {
                 val besar = StockOpname.besar(selisih, p.hpp)
@@ -241,3 +255,10 @@ private fun BarisOpname(p: Product, isian: IsianOpname, onFisik: (String) -> Uni
         }
     }
 }
+
+/**
+ * Stepper stok fisik: mulai dari isian yang ada, atau dari stok sistem bila belum diisi,
+ * lalu tambah/kurang [delta]. Tidak pernah negatif.
+ */
+internal fun langkahFisik(fisik: Int?, stokSistem: Int, delta: Int): Int =
+    ((fisik ?: stokSistem.coerceAtLeast(0)) + delta).coerceAtLeast(0)
