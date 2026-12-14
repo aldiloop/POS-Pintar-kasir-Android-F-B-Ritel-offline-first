@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,6 +18,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
 import com.pospintar.app.data.Customer
 import com.pospintar.app.ui.screens.crm.PersetujuanDataPelanggan
+import com.pospintar.app.ui.screens.inisialNama
 import kotlinx.coroutines.delay
 
 /**
@@ -95,89 +98,73 @@ fun SheetPelanggan(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                hasil.take(8).forEach { c ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onPilih(c) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                hasil.take(8).forEachIndexed { i, c ->
+                    if (i > 0) HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { onPilih(c) }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Surface(modifier = Modifier.size(44.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        c.nama.firstOrNull()?.uppercase() ?: "?",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
+                        Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    inisialNama(c.nama),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
                             }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(c.nama, style = MaterialTheme.typography.titleMedium)
-                                c.telepon?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(c.nama, style = MaterialTheme.typography.titleMedium)
+                            c.telepon?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
                 if (hasil.isEmpty() && kata.isNotBlank()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Text(
-                            stringResource(R.string.kasbon_pelanggan_tidak_ada),
-                            modifier = Modifier.padding(20.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        stringResource(R.string.kasbon_pelanggan_tidak_ada),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                Button(
+                OutlinedButton(
                     onClick = { modeTambah = true; nama = kata.trim() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Text(stringResource(R.string.kasbon_tambah_pelanggan))
                 }
             } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = nama,
-                            onValueChange = { nama = it.take(60) },
-                            label = { Text(stringResource(R.string.kasbon_nama_pelanggan)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = telepon,
-                            onValueChange = { v -> telepon = v.filter { it.isDigit() }.take(15) },
-                            label = { Text(stringResource(R.string.kasbon_telepon_pelanggan)) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Text(stringResource(R.string.kasbon_telepon_saran), style = MaterialTheme.typography.bodySmall)
-                        PersetujuanDataPelanggan(setuju = setuju, onUbah = { setuju = it })
-                        Button(
-                            onClick = { onTambah(nama, telepon) },
-                            enabled = nama.isNotBlank() && setuju,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        ) { Text(stringResource(R.string.kasbon_simpan_dan_pilih)) }
-                        TextButton(onClick = { modeTambah = false }, modifier = Modifier.align(Alignment.End)) {
-                            Text(stringResource(R.string.batal))
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = nama,
+                        onValueChange = { nama = it.take(60) },
+                        label = { Text(stringResource(R.string.kasbon_nama_pelanggan)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = telepon,
+                        onValueChange = { v -> telepon = v.filter { it.isDigit() }.take(15) },
+                        label = { Text(stringResource(R.string.kasbon_telepon_pelanggan)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(stringResource(R.string.kasbon_telepon_saran), style = MaterialTheme.typography.bodySmall)
+                    PersetujuanDataPelanggan(setuju = setuju, onUbah = { setuju = it })
+                    Button(
+                        onClick = { onTambah(nama, telepon) },
+                        enabled = nama.isNotBlank() && setuju,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.kasbon_simpan_dan_pilih)) }
+                    TextButton(onClick = { modeTambah = false }, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(R.string.batal))
                     }
                 }
             }

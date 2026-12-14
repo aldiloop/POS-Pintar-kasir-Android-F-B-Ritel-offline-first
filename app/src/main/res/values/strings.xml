@@ -445,8 +445,9 @@
     <string name="item_cepat_chip">Item Cepat</string>
     <string name="item_cepat_judul">Item cepat</string>
     <string name="item_cepat_nama">Nama item</string>
-    <string name="item_cepat_harga">Harga (Rp)</string>
+    <string name="item_cepat_harga">Harga</string>
     <string name="item_cepat_qty">Jumlah</string>
+    <string name="item_cepat_awalan_rp">Rp</string>
     <string name="item_cepat_keterangan">Untuk barang/jasa yang belum ada di daftar produk. Tidak disimpan sebagai produk dan stok tidak dihitung.</string>
     <string name="item_cepat_tambah">Tambah</string>
     <string name="item_cepat_ditambah">%1$s ditambahkan.</string>
@@ -1403,8 +1404,14 @@
     <string name="modifier_tambah_grup">+ Tambah grup</string>
     <string name="modifier_tersimpan">Modifier disimpan.</string>
     <string name="modifier_tidak_valid">Periksa isian: maks 5 grup, 10 pilihan per grup, harga tambahan 0–1.000.000.</string>
-    <string name="modifier_maks">(maks %1$d)</string>
     <string name="modifier_wajib">Lengkapi pilihan bertanda *.</string>
+    <string name="modifier_harga_dasar">Harga dasar</string>
+    <string name="modifier_wajib_pilih_satu">Wajib pilih 1</string>
+    <string name="modifier_wajib_maks">Wajib, maks %1$d</string>
+    <string name="modifier_opsional">Opsional</string>
+    <string name="modifier_opsional_maks">Opsional, maks %1$d</string>
+    <string name="modifier_kurangi_jumlah">Kurangi jumlah</string>
+    <string name="modifier_tambah_jumlah">Tambah jumlah</string>
     <string name="modifier_tambah">Tambah • %1$s</string>
     <string name="outlet_pembulatan">Pembulatan total</string>
     <string name="outlet_pembulatan_mati">Nonaktif</string>

@@ -1,10 +1,19 @@
 package com.pospintar.app.ui.screens.kasir
 
 import androidx.compose.foundation.layout.Arrangement
-import com.pospintar.app.ui.screens.ChipPilihan
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.text.style.TextAlign
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +46,7 @@ import com.pospintar.app.util.RupiahFormatter
  * Bottom sheet pilihan modifier/topping saat produk diketuk di kasir (R48-AC1, mode F&B).
  * Harga per porsi = harga produk + Σ tambahan opsi terpilih.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SheetModifier(
     p: Product,
@@ -61,25 +69,67 @@ fun SheetModifier(
         if (g == null) {
             CircularProgressIndicator()
         } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.modifier_harga_dasar),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    RupiahFormatter.format(p.hargaJual),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             g.forEach { grp ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            grp.nama + (if (grp.wajib) " *" else "") +
-                                (if (grp.maks > 1) " " + stringResource(R.string.modifier_maks, grp.maks) else ""),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            grp.opsi.forEach { o ->
-                                val dipilih = o.id in pilihan[grp.id].orEmpty()
-                                ChipPilihan(
-                                    selected = dipilih,
-                                    onClick = { pilihan = pilihan + (grp.id to PilihModifier.ketuk(grp, pilihan[grp.id].orEmpty(), o.id)) },
-                                    label = { Text(o.nama + if (o.harga > 0) " +" + RupiahFormatter.format(o.harga) else "") },
+                KartuPos(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                grp.nama + if (grp.wajib) " *" else "",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            val aturan = aturanGrupModifier(grp)
+                            Text(
+                                when (aturan) {
+                                    AturanGrupModifier.WAJIB_SATU -> stringResource(R.string.modifier_wajib_pilih_satu)
+                                    AturanGrupModifier.WAJIB_MAKS -> stringResource(R.string.modifier_wajib_maks, grp.maks)
+                                    AturanGrupModifier.OPSIONAL_SATU -> stringResource(R.string.modifier_opsional)
+                                    AturanGrupModifier.OPSIONAL_MAKS -> stringResource(R.string.modifier_opsional_maks, grp.maks)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (grp.wajib) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        grp.opsi.forEach { o ->
+                            val dipilih = o.id in pilihan[grp.id].orEmpty()
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable { pilihan = pilihan + (grp.id to PilihModifier.ketuk(grp, pilihan[grp.id].orEmpty(), o.id)) }
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (grp.maks <= 1) {
+                                    RadioButton(selected = dipilih, onClick = null, modifier = Modifier.padding(8.dp))
+                                } else {
+                                    Checkbox(checked = dipilih, onCheckedChange = null, modifier = Modifier.padding(8.dp))
+                                }
+                                Text(o.nama, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    teksHargaOpsi(o.harga),
+                                    modifier = Modifier.padding(end = 8.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -88,28 +138,6 @@ fun SheetModifier(
             }
             val hasil = PilihModifier.ringkas(g, pilihan)
             val valid = PilihModifier.valid(g, pilihan)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(stringResource(R.string.item_cepat_qty), style = MaterialTheme.typography.titleSmall)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { if (qty > 1) qty-- }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.tombol_kurang))
-                        }
-                        Text(qty.toString(), style = MaterialTheme.typography.titleMedium)
-                        OutlinedButton(onClick = { if (qty < 99) qty++ }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.tombol_tambah))
-                        }
-                    }
-                }
-            }
             if (!valid) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -124,13 +152,44 @@ fun SheetModifier(
                     )
                 }
             }
-            Button(
-                onClick = { onTambah(hasil, qty) },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.modifier_tambah, RupiahFormatter.format((p.hargaJual + (hasil?.tambahan ?: 0)) * qty)))
+                OutlinedIconButton(onClick = { if (qty > 1) qty-- }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.modifier_kurangi_jumlah))
+                }
+                Text(
+                    qty.toString(),
+                    modifier = Modifier.widthIn(min = 32.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+                OutlinedIconButton(onClick = { if (qty < 99) qty++ }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.modifier_tambah_jumlah))
+                }
+                Button(
+                    onClick = { onTambah(hasil, qty) },
+                    enabled = valid,
+                    modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                ) {
+                    Text(stringResource(R.string.modifier_tambah, RupiahFormatter.format((p.hargaJual + (hasil?.tambahan ?: 0)) * qty)))
+                }
             }
         }
     }
 }
+
+/** Aturan grup modifier untuk label kanan judul grup (Stitch: "Wajib pilih 1" / "Opsional"). */
+internal enum class AturanGrupModifier { WAJIB_SATU, WAJIB_MAKS, OPSIONAL_SATU, OPSIONAL_MAKS }
+
+internal fun aturanGrupModifier(g: PilihModifier.Grup): AturanGrupModifier = when {
+    g.wajib && g.maks <= 1 -> AturanGrupModifier.WAJIB_SATU
+    g.wajib -> AturanGrupModifier.WAJIB_MAKS
+    g.maks <= 1 -> AturanGrupModifier.OPSIONAL_SATU
+    else -> AturanGrupModifier.OPSIONAL_MAKS
+}
+
+/** Harga tambahan opsi rata kanan: "+Rp4.000"; opsi gratis tanpa angka. */
+internal fun teksHargaOpsi(harga: Long): String = if (harga > 0) "+" + RupiahFormatter.format(harga) else ""
