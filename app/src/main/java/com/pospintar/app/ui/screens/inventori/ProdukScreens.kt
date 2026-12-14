@@ -74,6 +74,8 @@ import com.pospintar.app.R
 import com.pospintar.app.data.BahanBaku
 import com.pospintar.app.data.Category
 import com.pospintar.app.data.JenisMutasiStok
+import com.pospintar.app.ui.theme.GayaUang
+import androidx.compose.material3.Surface
 import com.pospintar.app.data.Product
 import com.pospintar.app.data.TipeProduk
 import com.pospintar.app.ui.screens.auth.teksPesan
@@ -265,7 +267,7 @@ fun ProdukScreen(
                             ) {
                                 items(produkDitampilkan, key = { it.id }) { p ->
                                     var menuBuka by remember { mutableStateOf(false) }
-                                    val menipis = p.lacakStok && p.stok <= p.stokMinimum
+                                    val statusStok = statusStokProduk(p.lacakStok, p.stok, p.stokMinimum)
                                     KartuPos(
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = { tambahBaru = false; editProduk = p },
@@ -378,30 +380,43 @@ fun ProdukScreen(
                                                     }
                                                 }
                                             }
+                                            // Stitch terbaru: badge stok berwarna sesuai status di kiri, harga tabular rata kanan.
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                             ) {
-                                                if (p.lacakStok) {
+                                                val teksStok = stringResource(R.string.produk_stok) + " " + p.stok + (p.satuan?.let { " $it" } ?: "")
+                                                val (wadah, isi, teks) = when (statusStok) {
+                                                    StatusStokProduk.TIDAK_DILACAK -> Triple(
+                                                        MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        stringResource(R.string.produk_stok_tidak_dilacak),
+                                                    )
+                                                    StatusStokProduk.AMAN -> Triple(
+                                                        MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, teksStok,
+                                                    )
+                                                    StatusStokProduk.MENIPIS -> Triple(
+                                                        MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        teksStok + " • " + stringResource(R.string.produk_stok_menipis),
+                                                    )
+                                                    StatusStokProduk.HABIS -> Triple(
+                                                        MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer,
+                                                        stringResource(R.string.kasir_habis),
+                                                    )
+                                                }
+                                                Surface(shape = RoundedCornerShape(50), color = wadah, modifier = Modifier.weight(1f, fill = false)) {
                                                     Text(
-                                                        stringResource(R.string.produk_stok) + ": " + p.stok + (p.satuan?.let { " $it" } ?: "") +
-                                                            if (menipis) " — " + stringResource(R.string.produk_stok_menipis) else "",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = if (menipis) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        teks,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = isi,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
-                                                    )
-                                                } else {
-                                                    Text(
-                                                        stringResource(R.string.produk_stok_tidak_dilacak),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
                                                 }
                                                 Text(
                                                     RupiahFormatter.format(p.hargaJual),
-                                                    style = MaterialTheme.typography.titleMedium,
+                                                    style = GayaUang.nominal,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     maxLines = 1,
                                                 )
@@ -753,4 +768,14 @@ private fun FormProdukTerhubung(
     } else {
         FormProduk(ada = ada, kategori = kategori, barcodeAwal = barcodeAwal, modalResep = modalResep, onSimpan = onSimpan, onBatal = onSelesai, sedangMenyimpan = sedangMenyimpan)
     }
+}
+
+/** Status badge stok di daftar produk (Stitch terbaru). Menipis = stok di bawah/sama dengan minimum. */
+internal enum class StatusStokProduk { TIDAK_DILACAK, AMAN, MENIPIS, HABIS }
+
+internal fun statusStokProduk(lacakStok: Boolean, stok: Int, stokMinimum: Int): StatusStokProduk = when {
+    !lacakStok -> StatusStokProduk.TIDAK_DILACAK
+    stok <= 0 -> StatusStokProduk.HABIS
+    stok <= stokMinimum -> StatusStokProduk.MENIPIS
+    else -> StatusStokProduk.AMAN
 }

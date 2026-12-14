@@ -5,6 +5,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -56,31 +67,34 @@ fun ImporProdukScreen(
     val namaTemplate = stringResource(R.string.impor_nama_template)
 
     KerangkaLayar(stringResource(R.string.impor_judul), onKembali) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.impor_penjelasan), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Stitch terbaru: langkah template dan pilih file dalam kartu netral, tanpa kotak berwarna.
+            KartuPos(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.impor_penjelasan), style = MaterialTheme.typography.bodyMedium)
                     Text(
                         stringResource(R.string.impor_kolom, ImporProduk.KOLOM.joinToString(", ")),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    FilledTonalButton(
+                        onClick = { simpanTemplate.launch(namaTemplate) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.impor_unduh_template))
+                    }
                 }
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = { simpanTemplate.launch(namaTemplate) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) { Text(stringResource(R.string.impor_unduh_template)) }
+            KartuPos(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    s.namaFile?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(it, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        }
+                    }
                     Button(
                         onClick = { pilihFile.launch(MIME_IMPOR) },
                         enabled = !s.sedangProses,
@@ -90,22 +104,23 @@ fun ImporProdukScreen(
             }
             TeksPesan(s.pesan)
             if (s.sedangProses) {
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CircularProgressIndicator(Modifier.padding(4.dp))
-                        Text(stringResource(R.string.impor_memproses), style = MaterialTheme.typography.bodyMedium)
-                    }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Text(stringResource(R.string.impor_memproses), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             s.tersimpan?.let { n ->
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(stringResource(R.string.impor_selesai, n), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        OutlinedButton(onClick = vm::ulang, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                KartuPos(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.impor_selesai, n), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        }
+                        OutlinedButton(onClick = vm::ulang, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.impor_lagi))
                         }
                     }
@@ -113,16 +128,11 @@ fun ImporProdukScreen(
             }
 
             s.pratinjau?.let { p ->
-                s.namaFile?.let {
-                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Text(it, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.titleSmall)
-                    }
-                }
                 if (p.kolomHilang.isNotEmpty()) {
-                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
                         Text(
                             stringResource(R.string.impor_kolom_hilang, p.kolomHilang.joinToString(", ")),
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(12.dp),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -138,61 +148,54 @@ fun ImporProdukScreen(
 @Composable
 private fun PratinjauImpor(p: HasilValidasiImpor, sedangProses: Boolean, onSimpan: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Text(
-                        stringResource(R.string.impor_ringkas_valid, p.valid.size),
-                        modifier = Modifier.padding(14.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-                Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = if (p.galat.isEmpty()) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer) {
-                    Text(
-                        stringResource(R.string.impor_ringkas_galat, p.galat.size),
-                        modifier = Modifier.padding(14.dp),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (p.galat.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
+        // Ringkasan pemeriksaan: satu kartu, baris valid (hijau) dan bermasalah (merah bila ada).
+        KartuPos(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.impor_ringkas_valid, p.valid.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    stringResource(R.string.impor_ringkas_galat, p.galat.size),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (p.galat.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
             }
         }
         if (p.valid.isNotEmpty()) {
-            Text(stringResource(R.string.impor_contoh), style = MaterialTheme.typography.titleSmall)
-            p.valid.take(CONTOH_DITAMPILKAN).forEach { b ->
-                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            JudulSeksiImpor(stringResource(R.string.impor_contoh))
+            KartuPos(Modifier.fillMaxWidth()) {
+                p.valid.take(CONTOH_DITAMPILKAN).forEachIndexed { i, b ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
                         stringResource(
                             R.string.impor_contoh_baris, b.nama, b.kategori, RupiahFormatter.format(b.hargaJual),
                             b.stok?.toString() ?: "-",
                         ),
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
         }
         if (p.galat.isNotEmpty()) {
-            Text(stringResource(R.string.impor_daftar_galat), style = MaterialTheme.typography.titleSmall)
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            JudulSeksiImpor(stringResource(R.string.impor_daftar_galat))
+            KartuPos(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     p.galat.take(GALAT_DITAMPILKAN).forEach { g ->
                         Text(
                             stringResource(R.string.impor_galat_baris, g.nomorBaris, stringResource(teksAlasan(g.alasan))),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    if (p.galat.size > GALAT_DITAMPILKAN) {
+                    val sisa = galatTersembunyi(p.galat.size)
+                    if (sisa > 0) {
                         Text(
-                            stringResource(R.string.impor_galat_lainnya, p.galat.size - GALAT_DITAMPILKAN),
+                            stringResource(R.string.impor_galat_lainnya, sisa),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -205,6 +208,19 @@ private fun PratinjauImpor(p: HasilValidasiImpor, sedangProses: Boolean, onSimpa
         ) { Text(stringResource(R.string.impor_simpan, p.valid.size)) }
     }
 }
+
+@Composable
+private fun JudulSeksiImpor(teks: String) {
+    Text(
+        teks,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    )
+}
+
+/** Jumlah baris bermasalah yang tidak ditampilkan (hanya [GALAT_DITAMPILKAN] pertama yang dirinci). */
+internal fun galatTersembunyi(jumlahGalat: Int): Int = (jumlahGalat - GALAT_DITAMPILKAN).coerceAtLeast(0)
 
 private fun teksAlasan(a: AlasanGalatImpor): Int = when (a) {
     AlasanGalatImpor.NAMA_KOSONG -> R.string.impor_galat_nama_kosong
