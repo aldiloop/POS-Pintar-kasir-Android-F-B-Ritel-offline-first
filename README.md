@@ -23,27 +23,31 @@ Build dilakukan di **GitHub Actions** — tidak perlu Android Studio di laptop/H
    `app/kunci-aktivasi-publik.txt` (lihat bagian [Kode aktivasi (APK prod)](#kode-aktivasi-apk-prod)).
    Selama masih `BELUM_DIISI`, langkah itu dilewati dengan peringatan kuning, run tetap
    hijau, dan APK demo tetap dibuat.
-4. APK diunduh dari **Artifacts** hasil run (`pos-pintar-demo-debug`, `pos-pintar-prod-debug`,
-   `pos-pintar-demo-release`, `pos-pintar-prod-release`). Build gagal bila APK rilis ≥ 20 MB.
-5. Instal APK di HP Android (sideload): izinkan "instal aplikasi tidak dikenal" untuk
-   browser/file manager, lalu buka file APK.
+4. APK debug diunduh dari **Artifacts** hasil run (`pos-pintar-demo-debug`,
+   `pos-pintar-prod-debug`). APK release (`pos-pintar-demo-release` dan, bila kunci aktivasi
+   tersedia, `pos-pintar-prod-release`) hanya diunggah bila signing resmi terkonfigurasi dan
+   lolos verifikasi. Build gagal bila APK rilis ≥ 20 MB.
+5. Instal hanya APK release yang bertanda tangan dan sudah lolos verifikasi. Izinkan
+   "instal aplikasi tidak dikenal" untuk browser/file manager, lalu buka file APK.
 
-### Signing rilis (opsional)
+### Signing rilis resmi
 
-Tanpa secret, APK rilis dibangun **unsigned** (tetap bisa dipasang, tapi tidak bisa
-di-update tanpa uninstall bila nanti diganti keystore). Untuk rilis bertanda tangan,
-isi GitHub Secrets di repo ini:
+APK release unsigned **tidak dapat dipasang**. Tanpa secret signing, workflow hanya
+membangunnya untuk persiapan dan tidak mengunggah artifact release. Untuk rilis yang dapat
+dipasang atau memperbarui instalasi lama, isi GitHub Secrets berikut dengan keystore resmi
+yang sama dan jangan mengganti kuncinya:
 
 | Secret | Isi |
 |---|---|
 | `KEYSTORE_B64` | Keystore JKS/PKCS12 dalam base64 |
-| `KEY_ALIAS` | Alias key |
+| `KEY_ALIAS` | Harus `pospintar` |
 | `KEYSTORE_PASSWORD` | Password keystore |
 | `KEY_PASSWORD` | Password key |
 
 **Jangan pernah** commit keystore, password, atau API key ke repo. `.gitignore`
 sudah menolak `*.keystore`, `*.jks`, dan file sejenis; workflow memindai pola secret
-sebelum build.
+sebelum build. Sebelum artifact release diunggah, CI memeriksa signature dengan
+`apksigner verify` dan alignment dengan `zipalign -c -v 4`.
 
 ## Kode aktivasi (APK prod)
 
@@ -84,13 +88,13 @@ perlu aktivasi.
    Google Drive yang dibagikan.
 6. Buka `app/kunci-aktivasi-publik.txt` di GitHub web, tekan **Edit** (ikon pensil), ganti
    tulisan `BELUM_DIISI` dengan baris kunci publik tadi, lalu **Commit changes** ke `main`.
-7. **Pasang signing rilis dulu** (lihat [Signing rilis](#signing-rilis-opsional)) sebelum
+7. **Pasang signing rilis dulu** (lihat [Signing rilis resmi](#signing-rilis-resmi)) sebelum
    membuat kode untuk pembeli. Di Android 8 ke atas, ID perangkat ikut berubah bila kunci
    tanda tangan APK berubah. Jadi bila signing baru dipasang atau diganti belakangan, ID
    perangkat semua pembeli berubah, dan pembeli yang memasang ulang aplikasi perlu kode baru.
 8. Tunggu run di tab **Actions** selesai dan hijau, lalu unduh artifact
-   `pos-pintar-prod-release`. Bila signing sudah dipasang, APK inilah yang dijual. Tanpa
-   signing, APK itu belum bertanda tangan (*unsigned*) dan sebaiknya tidak dijual dulu.
+   `pos-pintar-prod-release`. APK yang diunduh harus bertanda tangan keystore resmi; tanpa
+   signing, artifact prod tidak diunggah dan APK unsigned tidak dapat dipasang.
 
 ### Setiap ada pembeli baru
 

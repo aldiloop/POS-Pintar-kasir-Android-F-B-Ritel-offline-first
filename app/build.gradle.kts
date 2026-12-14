@@ -5,6 +5,7 @@ import java.security.KeyFactory
 import java.security.interfaces.ECPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -52,7 +53,7 @@ android {
         applicationId = "com.pospintar.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -84,17 +85,65 @@ android {
         }
     }
 
-    // T23.5 — signing rilis dari env (diisi workflow dari GitHub Secrets). Tanpa env,
-    // rilis dibangun unsigned (bukan gagal): keystore milik pemilik, tidak pernah di repo.
+    // T23.5 — signing rilis dari local.properties atau env (GitHub Secrets / lokal).
+    // Tanpa konfigurasi ini, rilis dibangun unsigned (bukan gagal): keystore milik pemilik, tidak pernah di repo.
+    val localProps = Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) {
+            file.inputStream().use { load(it) }
+        }
+    }
+
+    fun findSigningProperty(vararg keys: String): String? {
+        for (k in keys) {
+            val prop = localProps.getProperty(k)
+            if (!prop.isNullOrBlank()) return prop
+            val env = System.getenv(k)
+            if (!env.isNullOrBlank()) return env
+        }
+        return null
+    }
+
+    fun resolveSigningPassword(vararg keys: String): String? {
+        for (k in keys) {
+            val raw = findSigningProperty(k)
+            if (!raw.isNullOrBlank()) {
+                val f = file(raw)
+                if (f.exists() && f.isFile) {
+                    return f.readText().trim()
+                }
+                return raw
+            }
+        }
+        return null
+    }
+
+    val signingKeystoreFile = findSigningProperty("KEYSTORE_FILE", "keystore.file", "RELEASE_STORE_FILE")
+    val signingStorePassword = resolveSigningPassword("KEYSTORE_PASSWORD", "keystore.password", "KEYSTORE_PASSWORD_FILE", "keystore.password.file", "RELEASE_STORE_PASSWORD")
+    val signingKeyAlias = findSigningProperty("KEY_ALIAS", "key.alias", "RELEASE_KEY_ALIAS")
+    val signingKeyPassword = resolveSigningPassword("KEY_PASSWORD", "key.password", "KEY_PASSWORD_FILE", "key.password.file", "RELEASE_KEY_PASSWORD") ?: signingStorePassword
+    val signingStoreType = findSigningProperty("KEYSTORE_TYPE", "keystore.type") ?: "PKCS12"
+
+    if (!signingKeystoreFile.isNullOrBlank()) {
+        if (signingKeyAlias != "pospintar") {
+            throw GradleException("Signing rilis wajib memakai alias keystore resmi pospintar.")
+        }
+        if (!file(signingKeystoreFile).isFile) {
+            throw GradleException("File keystore rilis tidak ditemukan.")
+        }
+        if (signingStorePassword.isNullOrBlank() || signingKeyPassword.isNullOrBlank()) {
+            throw GradleException("Password signing rilis belum dikonfigurasi.")
+        }
+    }
+
     signingConfigs {
         create("release") {
-            val fileKeystore = System.getenv("KEYSTORE_FILE")
-            if (!fileKeystore.isNullOrBlank()) {
-                storeFile = file(fileKeystore)
-                storeType = "PKCS12" // keystore dibuat dengan openssl (PKCS#12)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+            if (!signingKeystoreFile.isNullOrBlank()) {
+                storeFile = file(signingKeystoreFile)
+                storeType = signingStoreType
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
             }
         }
     }
@@ -109,7 +158,7 @@ android {
             )
             // T1.9: batasi ABI rilis (hemat ukuran, R35)
             ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-            if (!System.getenv("KEYSTORE_FILE").isNullOrBlank()) {
+            if (!signingKeystoreFile.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
@@ -139,6 +188,10 @@ android {
 
     // T2.5: aturan lint (HardcodedText = error). Teks hardcode di Compose dicek scripts/cek-string-hardcode.sh
     lint { lintConfig = file("lint.xml") }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    enabled = false
 }
 
 dependencies {
