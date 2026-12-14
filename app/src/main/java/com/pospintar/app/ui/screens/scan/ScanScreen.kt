@@ -13,7 +13,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +72,7 @@ import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.ui.screens.auth.Pesan
 import com.pospintar.app.ui.screens.auth.cariActivity
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.ui.screens.kasir.KartuInfo
 import com.pospintar.app.ui.viewmodel.CartViewModel
 import com.pospintar.app.ui.viewmodel.HasilScan
@@ -103,7 +107,6 @@ fun ScanScreen(
     var hasil by remember { mutableStateOf<Pesan?>(null) }
     var tidakDikenal by rememberSaveable { mutableStateOf<String?>(null) }
     var manual by rememberSaveable { mutableStateOf("") }
-    var manualBuka by rememberSaveable { mutableStateOf(false) }
     val nada = remember { runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70) }.getOrNull() }
     DisposableEffect(Unit) { onDispose { nada?.release() } }
 
@@ -155,50 +158,33 @@ fun ScanScreen(
         }
     }
 
+    fun prosesManual() {
+        proses(manual, dariManual = true)
+        manual = ""
+    }
+
+    // Stitch terbaru: top bar terang, kamera di kartu gelap mengisi sisa tinggi, input manual sebaris di bawahnya.
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.inverseSurface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.scan_judul)) },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.kembali),
-                            tint = MaterialTheme.colorScheme.inverseOnSurface,
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    titleContentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                ),
             )
-        },
-        bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                shadowElevation = 8.dp,
-            ) {
-                OutlinedButton(
-                    onClick = { manualBuka = true },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp).heightIn(min = 56.dp),
-                ) {
-                    Text(stringResource(R.string.scan_manual_judul))
-                }
-            }
         },
     ) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(padding).fillMaxSize().imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (status) {
                 StatusIzin.DIBERIKAN -> Box(
                     modifier = Modifier.weight(1f).fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -222,7 +208,7 @@ fun ScanScreen(
                     ) {
                         Box(
                             modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(1.7f)
-                                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp)),
+                                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
                         )
                         Text(
                             stringResource(R.string.scan_arah_kamera),
@@ -232,92 +218,51 @@ fun ScanScreen(
                         )
                     }
                 }
-                StatusIzin.PERLU_RASIONAL -> {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Surface(
-                            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                            shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            Column(
-                                Modifier.padding(24.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(stringResource(R.string.scan_izin_diperlukan), style = MaterialTheme.typography.titleLarge)
-                                Text(
-                                    stringResource(R.string.scan_rasional),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                                    Text(stringResource(R.string.scan_izinkan_kamera))
-                                }
-                            }
-                        }
-                    }
-                }
-                StatusIzin.DITOLAK -> {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Surface(
-                            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                            shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                        ) {
-                            Column(
-                                Modifier.padding(24.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(stringResource(R.string.scan_akses_ditolak), style = MaterialTheme.typography.titleLarge)
-                                Text(
-                                    stringResource(R.string.scan_izin_ditolak),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Button(
-                                    onClick = {
-                                        val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                                        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                ) { Text(stringResource(R.string.scan_buka_pengaturan)) }
-                            }
-                        }
-                    }
-                }
+                StatusIzin.PERLU_RASIONAL -> KartuIzin(
+                    judul = stringResource(R.string.scan_izin_diperlukan),
+                    pesan = stringResource(R.string.scan_rasional),
+                    tombol = stringResource(R.string.scan_izinkan_kamera),
+                    onTombol = { launcher.launch(Manifest.permission.CAMERA) },
+                    modifier = Modifier.weight(1f),
+                )
+                StatusIzin.DITOLAK -> KartuIzin(
+                    judul = stringResource(R.string.scan_akses_ditolak),
+                    pesan = stringResource(R.string.scan_izin_ditolak),
+                    tombol = stringResource(R.string.scan_buka_pengaturan),
+                    onTombol = {
+                        val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
                 StatusIzin.BELUM_DICEK -> Box(Modifier.weight(1f).fillMaxWidth())
             }
 
             hasil?.let { KartuInfo(teksPesan(it), galat = it.galat) }
-        }
-    }
 
-    if (manualBuka) {
-        AlertDialog(
-            onDismissRequest = { manualBuka = false },
-            title = { Text(stringResource(R.string.scan_manual_label)) },
-            text = {
-                OutlinedTextField(
-                    value = manual,
-                    onValueChange = { v -> manual = v.filter { !it.isWhitespace() }.take(64) },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.scan_manual_label)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { proses(manual, dariManual = true); manual = ""; manualBuka = false }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { proses(manual, dariManual = true); manual = ""; manualBuka = false },
-                    enabled = manual.isNotBlank(),
-                ) { Text(stringResource(R.string.scan_cari_produk)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { manualBuka = false }) { Text(stringResource(R.string.batal)) }
-            },
-        )
+            // Input barcode manual selalu tersedia sebagai cadangan (R32-AC2), sebaris dengan tombol cari.
+            KartuPos(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.scan_manual_judul), style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = manual,
+                            onValueChange = { v -> manual = kodeManualBersih(v) },
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.scan_manual_label)) },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { if (manual.isNotBlank()) prosesManual() }),
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledTonalButton(
+                            onClick = ::prosesManual,
+                            enabled = manual.isNotBlank(),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.scan_cari_produk)) }
+                    }
+                }
+            }
+        }
     }
 
     tidakDikenal?.let { kode ->
@@ -338,3 +283,26 @@ fun ScanScreen(
         )
     }
 }
+
+/** Kartu status izin kamera (Stitch terbaru): kartu netral di tengah sisa tinggi, satu tombol utama. */
+@Composable
+private fun KartuIzin(judul: String, pesan: String, tombol: String, onTombol: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        KartuPos(Modifier.widthIn(max = 440.dp).fillMaxWidth()) {
+            Column(
+                Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(judul, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Text(pesan, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                Button(onClick = onTombol, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(tombol, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+/** Isian barcode manual: tanpa spasi, maksimal 64 karakter. */
+internal fun kodeManualBersih(teks: String): String = teks.filter { !it.isWhitespace() }.take(64)
