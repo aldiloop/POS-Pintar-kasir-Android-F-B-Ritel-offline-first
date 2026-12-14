@@ -213,24 +213,31 @@ fun HitungHppScreen(
         },
         bottomBar = {
             if (tab == 0) {
-                Surface(
-                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 8.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.hpp_per_porsi_label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(RupiahFormatter.format(hppPorsi), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Column {
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.hpp_per_porsi_label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(RupiahFormatter.format(hppPorsi), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                                teksLabaKotorHpp(hppPorsi, hargaFinal)?.let {
+                                    Text(
+                                        stringResource(R.string.hpp_laba_kotor_bilah, it),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (untungPorsi < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = { vm.simpanKeProduk(namaMenuBaru, tenagaPorsi, overheadPorsi, hargaFinal) },
+                                enabled = bisaSimpan && !sedangMenyimpan,
+                                modifier = Modifier.heightIn(min = 56.dp),
+                            ) { Text(stringResource(R.string.hpp_simpan)) }
                         }
-                        Button(
-                            onClick = { vm.simpanKeProduk(namaMenuBaru, tenagaPorsi, overheadPorsi, hargaFinal) },
-                            enabled = bisaSimpan && !sedangMenyimpan,
-                            modifier = Modifier.heightIn(min = 56.dp),
-                        ) { Text(stringResource(R.string.hpp_simpan)) }
                     }
                 }
             }
@@ -982,4 +989,10 @@ private fun DialogBeliBahan(
             TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
         },
     )
+}
+
+/** Baris laba kotor di bilah bawah (Stitch: "Rp8.500 (47%)"); null bila harga jual belum diisi. */
+internal fun teksLabaKotorHpp(hppPorsi: Long, hargaJual: Long): String? {
+    val margin = marginBersihDariHarga(hppPorsi, hargaJual) ?: return null
+    return RupiahFormatter.format(hargaJual - hppPorsi) + " (" + formatPersen(margin) + ")"
 }
