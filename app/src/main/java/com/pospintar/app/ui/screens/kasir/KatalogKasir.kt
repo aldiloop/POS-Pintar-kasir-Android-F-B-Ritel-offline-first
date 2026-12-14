@@ -347,10 +347,11 @@ private fun KartuProduk(
             // Kotak gambar persegi: foto produk lokal (R48-AC1), atau inisial bila belum ada foto.
             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.small)) {
                 Box(
-                    Modifier.fillMaxSize().background(if (habis) skema.surfaceContainerHigh else nadaProduk(p.nama)),
+                    // Stitch terbaru: kotak tanpa foto satu nada netral (tanpa pastel beda warna).
+                    Modifier.fillMaxSize().background(skema.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(inisialProduk(p.nama), style = MaterialTheme.typography.headlineSmall, color = skema.onSurface)
+                    Text(inisialProduk(p.nama), style = MaterialTheme.typography.headlineSmall, color = skema.onSurfaceVariant)
                 }
                 FotoProduk(p.fotoPath, Modifier.fillMaxSize())
                 // Slot badge B1G1 (T6.4).
@@ -416,15 +417,19 @@ private fun KartuProduk(
             Text(
                 text = teksStok.ifEmpty { " " },
                 style = MaterialTheme.typography.labelSmall,
-                color = if (habis || (p.stokMinimum > 0 && p.stok <= p.stokMinimum)) skema.error else skema.onSurfaceVariant,
+                color = if (stokPerluPerhatian(p.lacakStok, p.stok, p.stokMinimum)) skema.error else skema.onSurfaceVariant,
                 maxLines = 1,
             )
         }
     }
 }
 
+/** Teks stok merah: habis, atau di bawah/sama dengan stok minimum (hanya bila stok dilacak). */
+internal fun stokPerluPerhatian(lacakStok: Boolean, stok: Int, stokMinimum: Int): Boolean =
+    lacakStok && (stok <= 0 || (stokMinimum > 0 && stok <= stokMinimum))
+
 /** Dua huruf awal nama produk, untuk kotak gambar tanpa foto. */
-private fun inisialProduk(nama: String): String {
+internal fun inisialProduk(nama: String): String {
     val kata = nama.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     return when (kata.size) {
         0 -> "?"
@@ -432,11 +437,6 @@ private fun inisialProduk(nama: String): String {
         else -> "" + kata[0].first() + kata[1].first()
     }.uppercase()
 }
-
-/** Dua nada hijau/biru lembut (bukan oranye) yang dipilih stabil dari nama produk. */
-@Composable
-private fun nadaProduk(nama: String) =
-    if ((nama.hashCode() and 1) == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
 
 /** Tombol aksi kecil berlabel di header kasir (min 56 dp), dengan lencana opsional. */
 @Composable
@@ -488,30 +488,43 @@ private fun ChipShift(terbuka: Boolean) {
     }
 }
 
-/** Bilah keranjang melayang: jumlah item, total, dan ajakan membuka keranjang (seluruh bilah dapat diketuk). */
+/**
+ * Bilah keranjang melayang (Stitch 048): kartu netral bergaris, jumlah item + total tabular di
+ * kiri, tombol pill "Lihat keranjang" di kanan. Seluruh bilah tetap dapat diketuk.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BilahKeranjang(jumlah: Int, total: Long, onKeranjang: () -> Unit) {
     Surface(
         onClick = onKeranjang,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = LocalWarnaPos.current.kartu,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 3.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 64.dp),
     ) {
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(Icons.Filled.ShoppingCart, contentDescription = null)
+            Icon(Icons.Filled.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.kasir_jumlah_item, jumlah), style = MaterialTheme.typography.labelMedium)
-                Text(RupiahFormatter.format(total), style = GayaUang.nominal)
+                Text(
+                    stringResource(R.string.kasir_jumlah_item, jumlah),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(RupiahFormatter.format(total), style = GayaUang.nominal, color = MaterialTheme.colorScheme.primary, maxLines = 1)
             }
-            Text(stringResource(R.string.kasir_lihat_keranjang), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+            Button(onClick = onKeranjang, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.kasir_lihat_keranjang), fontWeight = FontWeight.Bold, maxLines = 1)
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 4.dp).size(18.dp),
+                )
+            }
         }
     }
 }
