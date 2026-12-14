@@ -52,7 +52,9 @@ android {
         applicationId = "com.pospintar.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
+        // versionCode naik di setiap build CI (nomor run GitHub Actions, env VERSION_CODE) supaya HP
+        // yang sudah punya versi sebelumnya menerima build baru sebagai UPDATE. Lokal tanpa env = 1.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull()?.takeIf { it >= 1 } ?: 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -95,6 +97,9 @@ android {
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
+                // v2 (wajib Android 7+) + v3 (rotasi kunci). v1 tidak perlu: minSdk 26.
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -220,8 +225,30 @@ val cekKunciAktivasiRilis = tasks.register("cekKunciAktivasiRilis") {
         }
     }
 }
+// APK prod rilis TANPA tanda tangan tidak bisa dipasang ("paket tampaknya tidak valid").
+// Gagalkan build dengan pesan jelas bila keystore tidak diberikan, daripada diam-diam
+// menghasilkan app-prod-release-unsigned.apk. Demo rilis tetap boleh unsigned (uji ukuran di CI).
+val cekKeystoreRilisProd = tasks.register("cekKeystoreRilisProd") {
+    group = "verification"
+    description = "Gagalkan build prod rilis bila KEYSTORE_FILE tidak diisi (APK unsigned tidak bisa dipasang)."
+    val fileKeystore = System.getenv("KEYSTORE_FILE").orEmpty()
+    val adaFile = fileKeystore.isNotBlank() && File(fileKeystore).isFile
+    doLast {
+        if (!adaFile) {
+            throw GradleException(
+                "APK prod rilis butuh keystore: set KEYSTORE_FILE, KEY_ALIAS, KEYSTORE_PASSWORD, KEY_PASSWORD.\n" +
+                    "Tanpa itu hasilnya APK tanpa tanda tangan yang ditolak Android " +
+                    "(\"Aplikasi tidak diinstal karena paket tampaknya tidak valid\").\n" +
+                    "Build rilis prod lewat GitHub Actions (Secrets KEYSTORE_B64 dkk.), atau isi env di atas.",
+            )
+        }
+    }
+}
 tasks.configureEach {
-    if (name == "preProdReleaseBuild") dependsOn(cekKunciAktivasiRilis)
+    if (name == "preProdReleaseBuild") {
+        dependsOn(cekKunciAktivasiRilis)
+        dependsOn(cekKeystoreRilisProd)
+    }
 }
 
 // Test generator pemilik (AktivasiAlatTest) menjalankan tools/aktivasi: ikut jadi input

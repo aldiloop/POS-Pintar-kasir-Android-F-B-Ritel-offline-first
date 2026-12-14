@@ -20,6 +20,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # versionCode naik tiap run: HP yang sudah punya versi lama menerima build ini sebagai update.
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -87,7 +90,7 @@ jobs:
         run: ./gradlew assembleDemoRelease --no-daemon
 
       - name: Build APK rilis prod
-        if: steps.kunci.outputs.ada == 'true'
+        if: steps.kunci.outputs.ada == 'true' && steps.keystore.outputs.ada == 'true'
         run: ./gradlew assembleProdRelease --no-daemon
 
       # T23.6 — gagalkan bila APK rilis >= 20 MB; laporkan libsqlcipher.so per ABI.
@@ -123,6 +126,30 @@ jobs:
               exit 1
             fi
           done
+
+      # APK rilis prod wajib bertanda tangan sah; cetak package/versionCode/sidik jari sertifikat.
+      - name: Verifikasi tanda tangan APK rilis
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          echo "## Tanda tangan APK rilis" >> "$GITHUB_STEP_SUMMARY"
+          GAGAL=0
+          for APK in app/build/outputs/apk/*/release/*.apk; do
+            PKG=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^package: name='\([^']*\)' versionCode='\([^']*\)'.*/\1 versionCode=\2/p")
+            if "$BT/apksigner" verify --print-certs "$APK" > /tmp/sig.txt 2>&1; then
+              SHA=$(grep -m1 'SHA-256 digest' /tmp/sig.txt | sed 's/.*: //')
+              echo "- \`$(basename "$APK")\`: $PKG, SHA-256 \`$SHA\`" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- \`$(basename "$APK")\`: $PKG, TIDAK BERTANDA TANGAN" | tee -a "$GITHUB_STEP_SUMMARY"
+              case "$APK" in */prod/*) GAGAL=1;; esac
+            fi
+            if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -qE "BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE|RECEIVE_SMS|READ_SMS"; then
+              echo "- \`$(basename "$APK")\`: memakai izin yang diblokir Play Protect" | tee -a "$GITHUB_STEP_SUMMARY"
+              GAGAL=1
+            fi
+          done
+          exit $GAGAL
 
       - name: Unggah APK debug demo
         uses: actions/upload-artifact@v4
