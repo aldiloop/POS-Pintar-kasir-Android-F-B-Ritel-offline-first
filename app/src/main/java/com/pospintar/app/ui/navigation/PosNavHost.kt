@@ -470,6 +470,7 @@ fun PosNavHost(
                 onPengaturan = { navController.navigate(Rute.PENGATURAN.path) },
                 onKunciLayar = { navVm.kunci() },
                 onKeluar = { tampilKonfirmasiKeluar = true },
+                onKodeAktivasi = bukaAktivasi,
             )
         }
         composableTerjaga(Rute.PERPANJANG_AKTIVASI, sesi, { keAwal(Rute.LOGIN) }) {

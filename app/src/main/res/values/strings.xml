@@ -1066,6 +1066,15 @@
     <string name="menu_outlet">Outlet</string>
     <string name="menu_pelanggan">Pelanggan</string>
     <string name="menu_promo">Promo &amp; Voucher</string>
+    <string name="akun_pengguna">Pengguna</string>
+    <string name="akun_outlet">Outlet: %1$s</string>
+    <string name="akun_preferensi">Preferensi</string>
+    <string name="akun_mode_gelap">Mode Gelap</string>
+    <string name="akun_bahasa">Bahasa</string>
+    <string name="akun_bahasa_indonesia">Indonesia</string>
+    <string name="akun_keamanan">Keamanan</string>
+    <string name="akun_bantuan_dukungan">Bantuan &amp; Dukungan</string>
+    <string name="pengaturan_tema_gelap">Tema Gelap</string>
     <string name="kelola_seksi_penjualan">Penjualan</string>
     <string name="kelola_seksi_laporan">Laporan</string>
     <string name="kelola_seksi_operasional">Operasional</string>

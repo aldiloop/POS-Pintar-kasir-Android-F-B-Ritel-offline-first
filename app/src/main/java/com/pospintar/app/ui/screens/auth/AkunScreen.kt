@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +71,8 @@ fun AkunScreen(
     onKunciLayar: () -> Unit,
     onKeluar: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Status + perpanjang kode aktivasi (hanya prod; null di demo). */
+    onKodeAktivasi: (() -> Unit)? = null,
 ) {
     val skema = MaterialTheme.colorScheme
     var modeGelap by remember { mutableStateOf(false) }
@@ -126,7 +129,7 @@ fun AkunScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = sesi?.nama?.firstOrNull()?.uppercase() ?: "A",
+                                    text = (sesi?.nama ?: stringResource(R.string.akun_pengguna)).first().uppercase(),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = skema.onPrimary,
                                     fontWeight = FontWeight.Bold,
@@ -142,7 +145,7 @@ fun AkunScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = sesi?.nama ?: "Pengguna",
+                                    text = sesi?.nama ?: stringResource(R.string.akun_pengguna),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -166,7 +169,7 @@ fun AkunScreen(
                                 }
                             }
                             Text(
-                                text = sesi?.outletId?.let { "Outlet: $it" } ?: "POS Pintar",
+                                text = sesi?.outletId?.let { stringResource(R.string.akun_outlet, it) } ?: stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = skema.onSurfaceVariant,
                             )
@@ -178,7 +181,7 @@ fun AkunScreen(
             // Preferensi Section
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Preferensi",
+                    text = stringResource(R.string.akun_preferensi),
                     style = MaterialTheme.typography.labelLarge,
                     color = skema.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -210,7 +213,7 @@ fun AkunScreen(
                                         Icon(Icons.Filled.DarkMode, contentDescription = null, tint = skema.onSurfaceVariant, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                                Text("Mode Gelap", style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.akun_mode_gelap), style = MaterialTheme.typography.bodyLarge)
                             }
                             Switch(
                                 checked = modeGelap,
@@ -240,13 +243,13 @@ fun AkunScreen(
                                         Icon(Icons.Filled.Language, contentDescription = null, tint = skema.onPrimaryContainer, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                                Text("Bahasa", style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.akun_bahasa), style = MaterialTheme.typography.bodyLarge)
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Text("Indonesia", style = MaterialTheme.typography.labelMedium, color = skema.onSurfaceVariant)
+                                Text(stringResource(R.string.akun_bahasa_indonesia), style = MaterialTheme.typography.labelMedium, color = skema.onSurfaceVariant)
                                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = skema.onSurfaceVariant)
                             }
                         }
@@ -257,7 +260,7 @@ fun AkunScreen(
             // Keamanan Section
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Keamanan",
+                    text = stringResource(R.string.akun_keamanan),
                     style = MaterialTheme.typography.labelLarge,
                     color = skema.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -277,19 +280,29 @@ fun AkunScreen(
                         HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
                         BarisMenuAkun(
                             ikon = Icons.Filled.Key,
-                            warnaWadah = skema.tertiaryContainer,
-                            warnaIkon = skema.onTertiaryContainer,
+                            warnaWadah = skema.primaryContainer,
+                            warnaIkon = skema.onPrimaryContainer,
                             judul = stringResource(R.string.ganti_pin_judul),
                             onKlik = onGantiPin,
                         )
                         HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
                         BarisMenuAkun(
                             ikon = Icons.Filled.Lock,
-                            warnaWadah = skema.tertiaryContainer,
-                            warnaIkon = skema.onTertiaryContainer,
+                            warnaWadah = skema.primaryContainer,
+                            warnaIkon = skema.onPrimaryContainer,
                             judul = stringResource(R.string.kunci_layar),
                             onKlik = onKunciLayar,
                         )
+                        if (onKodeAktivasi != null) {
+                            HorizontalDivider(color = skema.outlineVariant.copy(alpha = 0.5f))
+                            BarisMenuAkun(
+                                ikon = Icons.Filled.Verified,
+                                warnaWadah = skema.primaryContainer,
+                                warnaIkon = skema.onPrimaryContainer,
+                                judul = stringResource(R.string.aktivasi_kode),
+                                onKlik = onKodeAktivasi,
+                            )
+                        }
                     }
                 }
             }
@@ -297,7 +310,7 @@ fun AkunScreen(
             // Bantuan Section
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Bantuan & Dukungan",
+                    text = stringResource(R.string.akun_bantuan_dukungan),
                     style = MaterialTheme.typography.labelLarge,
                     color = skema.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
