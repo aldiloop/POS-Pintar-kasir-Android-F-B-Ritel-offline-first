@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Surface
+import com.pospintar.app.ui.theme.LocalWarnaPos
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -82,17 +88,26 @@ fun MejaKelolaScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
                     }
                 },
-                actions = {
-                    IconButton(onClick = { tampilTambah = true }) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.meja_tambah))
-                    }
-                },
             )
+        },
+        // Stitch terbaru Kelola meja: satu tombol utama "Tambah Meja" sticky di bawah.
+        bottomBar = {
+            Surface(color = LocalWarnaPos.current.kartu, shadowElevation = 8.dp) {
+                Button(
+                    onClick = { tampilTambah = true },
+                    modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.meja_tambah))
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(meja, key = { it.id }) { m ->
@@ -102,19 +117,29 @@ fun MejaKelolaScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(m.nama, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 stringResource(R.string.meja_nomor_label) + " " + m.nomor,
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        // Ikon satu warna (abu), sesuai aturan global checklist.
                         Row {
                             IconButton(onClick = { editTarget = m }) {
-                                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.meja_nama_label))
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = stringResource(R.string.meja_nama_label),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             IconButton(onClick = { hapusTarget = m }) {
-                                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.hapus))
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = stringResource(R.string.hapus),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }

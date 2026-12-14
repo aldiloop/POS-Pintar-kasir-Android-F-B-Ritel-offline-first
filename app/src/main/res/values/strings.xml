@@ -214,7 +214,6 @@
     <string name="beranda_meja_kosong">Belum ada meja. Tambahkan meja di menu Meja.</string>
     <string name="beranda_stok">Stok %1$d</string>
     <string name="meja_terisi">Terisi</string>
-    <string name="meja_daftar_bantuan">Pilih meja untuk melihat bill</string>
 
     <!-- Pengaturan -->
     <string name="pengaturan_judul">Pengaturan</string>

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.theme.GayaUang
 import com.pospintar.app.data.StatusMeja
 import com.pospintar.app.data.dao.RingkasanMeja
 import com.pospintar.app.ui.viewmodel.MejaDaftarViewModel
@@ -69,16 +70,8 @@ fun MejaDaftarScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.meja_daftar_judul), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.meja_daftar_bantuan),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                // Stitch terbaru: judul saja, tanpa subjudul di bawah judul top bar.
+                title = { Text(stringResource(R.string.meja_daftar_judul)) },
                 navigationIcon = {
                     IconButton(onClick = onKembali) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
@@ -173,12 +166,12 @@ private fun GridMeja(
                             if (terisi) {
                                 Text(
                                     RupiahFormatter.format(m.total),
-                                    style = MaterialTheme.typography.titleLarge,
+                                    style = GayaUang.nominal,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                                 m.dibukaPada?.let { dibuka ->
                                     Text(
-                                        durasiMeja(sekarang - dibuka),
+                                        durasi(sekarang - dibuka),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -207,9 +200,4 @@ private fun LegendaStatusMeja(label: String, warna: androidx.compose.ui.graphics
             Text(label, style = MaterialTheme.typography.labelMedium, color = warnaTeks)
         }
     }
-}
-
-private fun durasiMeja(ms: Long): String {
-    val menit = (ms / 60_000).toInt().coerceAtLeast(0)
-    return if (menit < 60) "$menit mnt" else "${menit / 60} jam ${menit % 60} mnt"
 }

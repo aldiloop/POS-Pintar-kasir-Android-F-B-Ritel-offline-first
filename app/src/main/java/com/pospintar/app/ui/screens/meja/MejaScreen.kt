@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
+import com.pospintar.app.ui.theme.GayaUang
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Permission
 import com.pospintar.app.data.repository.PindahItem
@@ -123,36 +124,26 @@ fun MejaScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                // Stitch terbaru: tanpa subjudul di top bar; waktu dibuka pindah ke kepala isi.
                 title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(stringResource(R.string.meja_judul), style = MaterialTheme.typography.titleMedium)
-                            meja?.let {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                ) {
-                                    Text(
-                                        it.nama,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 1,
-                                    )
-                                }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(R.string.meja_judul), style = MaterialTheme.typography.titleMedium)
+                        meja?.let {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    it.nama,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                )
                             }
-                        }
-                        order?.let {
-                            Text(
-                                stringResource(R.string.meja_dibuka_pada, TanggalFormatter.tanggalJam(it.createdAt)) +
-                                    " • " + durasi(sekarang - it.createdAt),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                            )
                         }
                     }
                 },
@@ -207,14 +198,14 @@ fun MejaScreen(
                                 )
                                 Text(
                                     RupiahFormatter.format(o.total),
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = GayaUang.totalSedang,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                             Button(
                                 onClick = { onBayar(o.id) },
                                 enabled = item.isNotEmpty(),
-                                modifier = Modifier.heightIn(min = 48.dp),
+                                modifier = Modifier.heightIn(min = 56.dp),
                             ) { Text(stringResource(R.string.meja_bayar)) }
                         }
                     }
@@ -232,6 +223,15 @@ fun MejaScreen(
                 if (order == null) {
                     item { Text(stringResource(R.string.meja_bill_tidak_ditemukan), style = MaterialTheme.typography.bodyMedium) }
                 } else {
+                    val dibuka = order?.createdAt ?: sekarang
+                    item {
+                        Text(
+                            stringResource(R.string.meja_dibuka_pada, TanggalFormatter.tanggalJam(dibuka)) +
+                                " • " + durasi(sekarang - dibuka),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     item {
                         Button(
                             onClick = { tampilTambah = true },
@@ -450,9 +450,13 @@ fun MejaScreen(
     }
 }
 
+/** Menit berjalan sejak bill dibuka; tidak pernah negatif (jam perangkat mundur). */
+internal fun menitBerjalan(ms: Long): Int = (ms / 60_000).toInt().coerceAtLeast(0)
+
+/** Durasi meja dari strings.xml, dipakai Bill meja dan Daftar meja. */
 @Composable
-private fun durasi(ms: Long): String {
-    val menit = (ms / 60_000).toInt().coerceAtLeast(0)
+internal fun durasi(ms: Long): String {
+    val menit = menitBerjalan(ms)
     return if (menit < 60) {
         stringResource(R.string.meja_durasi_menit, menit)
     } else {
