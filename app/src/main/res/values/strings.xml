@@ -893,6 +893,7 @@
     <string name="laporan_kas_bersih">Kas bersih</string>
     <string name="laporan_top_produk">Produk terlaris</string>
     <string name="laporan_top_qty">Urut: jumlah terjual</string>
+    <string name="laporan_terjual">%1$d terjual</string>
     <string name="laporan_top_omzet">Urut: omzet</string>
     <string name="laporan_grafik">Omzet per hari</string>
     <string name="laporan_grafik_kosong">Belum ada penjualan pada periode ini.</string>

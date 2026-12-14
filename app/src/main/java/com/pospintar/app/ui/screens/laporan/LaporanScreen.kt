@@ -66,6 +66,10 @@ import com.pospintar.app.util.RupiahFormatter
 import com.pospintar.app.util.StatusFoodCost
 import com.pospintar.app.util.TanggalFormatter
 import com.pospintar.app.util.formatPersen
+import com.pospintar.app.ui.theme.GayaUang
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.pospintar.app.util.statusFoodCost
 
 /**
@@ -200,20 +204,22 @@ fun LaporanScreen(
 
             state.ringkasan?.let { r ->
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.laporan_omzet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(RupiahFormatter.format(r.omzet), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
-                        Text(stringResource(R.string.laporan_laba_kotor) + ": " + RupiahFormatter.format(r.labaKotor), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(stringResource(R.string.laporan_laba_bersih) + ": " + RupiahFormatter.format(r.labaBersih), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(stringResource(R.string.laporan_laba_bersih_catatan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(stringResource(R.string.laporan_jumlah_transaksi) + ": " + r.jumlahTransaksi, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    // Stitch terbaru Laporan: omzet besar tabular, angka lain baris label kiri – nilai kanan.
+                    val warna = MaterialTheme.colorScheme.onPrimaryContainer
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.laporan_omzet), style = MaterialTheme.typography.bodyMedium, color = warna)
+                        Text(RupiahFormatter.format(r.omzet), style = GayaUang.totalBesar, color = warna)
+                        HorizontalDivider(color = warna.copy(alpha = 0.18f))
+                        BarisLaporan(stringResource(R.string.laporan_jumlah_transaksi), r.jumlahTransaksi.toString(), warna)
+                        BarisLaporan(stringResource(R.string.laporan_laba_kotor), RupiahFormatter.format(r.labaKotor), warna)
+                        BarisLaporan(stringResource(R.string.laporan_laba_bersih), RupiahFormatter.format(r.labaBersih), warna)
+                        Text(stringResource(R.string.laporan_laba_bersih_catatan), style = MaterialTheme.typography.bodySmall, color = warna)
                         if (r.service != 0L) {
-                            Text(stringResource(R.string.laporan_service) + ": " + RupiahFormatter.format(r.service), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            BarisLaporan(stringResource(R.string.laporan_service), RupiahFormatter.format(r.service), warna)
                         }
                         if (r.pajak != 0L) {
-                            Text(stringResource(R.string.laporan_pajak) + ": " + RupiahFormatter.format(r.pajak), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(stringResource(R.string.laporan_pajak_keterangan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            BarisLaporan(stringResource(R.string.laporan_pajak), RupiahFormatter.format(r.pajak), warna)
+                            Text(stringResource(R.string.laporan_pajak_keterangan), style = MaterialTheme.typography.bodySmall, color = warna)
                         }
                     }
                 }
@@ -248,7 +254,7 @@ fun LaporanScreen(
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            Text(stringResource(R.string.laporan_food_cost_hpp) + ": " + RupiahFormatter.format(r.hpp))
+                            BarisLaporan(stringResource(R.string.laporan_food_cost_hpp), RupiahFormatter.format(r.hpp))
                         }
                         Text(
                             stringResource(R.string.laporan_food_cost_catatan),
@@ -281,11 +287,12 @@ fun LaporanScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.laporan_arus_kas), style = MaterialTheme.typography.titleMedium)
                         a.perMetode.forEach { baris ->
-                            Text(stringResource(metodeLabel(baris.metode)) + ": " + RupiahFormatter.format(baris.total))
+                            BarisLaporan(stringResource(metodeLabel(baris.metode)), RupiahFormatter.format(baris.total))
                         }
-                        Text(stringResource(R.string.laporan_kas_masuk) + ": " + RupiahFormatter.format(a.totalMasuk))
-                        Text(stringResource(R.string.laporan_kas_keluar) + ": " + RupiahFormatter.format(a.totalKeluar))
-                        Text(stringResource(R.string.laporan_kas_bersih) + ": " + RupiahFormatter.format(a.bersih))
+                        HorizontalDivider()
+                        BarisLaporan(stringResource(R.string.laporan_kas_masuk), RupiahFormatter.format(a.totalMasuk))
+                        BarisLaporan(stringResource(R.string.laporan_kas_keluar), RupiahFormatter.format(a.totalKeluar))
+                        BarisLaporan(stringResource(R.string.laporan_kas_bersih), RupiahFormatter.format(a.bersih), tebal = true)
                     }
                 }
             }
@@ -319,10 +326,22 @@ fun LaporanScreen(
                         Text(stringResource(R.string.produk_kosong))
                     } else {
                         state.topProduk.forEachIndexed { i, p ->
-                            Text(
-                                "${i + 1}. ${p.nama} — ${p.qty} × ${RupiahFormatter.format(p.omzet)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        labelPeringkat(i, p.nama),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        stringResource(R.string.laporan_terjual, p.qty),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Text(RupiahFormatter.format(p.omzet), style = GayaUang.nominal, modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                 }
@@ -342,7 +361,8 @@ fun LaporanScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(e.kategori + ": " + RupiahFormatter.format(e.jumlah), style = MaterialTheme.typography.bodyMedium)
+                        Text(e.kategori, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(RupiahFormatter.format(e.jumlah), style = GayaUang.nominal)
                         Row {
                             TextButton(onClick = { editPengeluaran = e }) { Text(stringResource(R.string.edit)) }
                             TextButton(onClick = { hapusPengeluaran = e }) { Text(stringResource(R.string.hapus)) }
@@ -479,6 +499,34 @@ fun LaporanScreen(
             dismissButton = {
                 TextButton(onClick = { hapusPengeluaran = null }) { Text(stringResource(R.string.batal)) }
             },
+        )
+    }
+}
+
+/** Label peringkat produk terlaris: "1. Es Kopi Susu" (indeks mulai 0). */
+internal fun labelPeringkat(indeks: Int, nama: String): String = "${indeks + 1}. $nama"
+
+/** Baris angka laporan (Stitch terbaru): label kiri, nilai kanan tabular. */
+@Composable
+private fun BarisLaporan(
+    label: String,
+    nilai: String,
+    warna: Color = MaterialTheme.colorScheme.onSurface,
+    tebal: Boolean = false,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = warna,
+            fontWeight = if (tebal) FontWeight.SemiBold else null,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            nilai,
+            style = if (tebal) GayaUang.nominal else MaterialTheme.typography.bodyMedium,
+            color = warna,
+            modifier = Modifier.padding(start = 8.dp),
         )
     }
 }
