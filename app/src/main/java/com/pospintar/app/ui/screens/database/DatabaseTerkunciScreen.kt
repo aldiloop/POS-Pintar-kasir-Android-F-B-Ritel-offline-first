@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -42,33 +46,47 @@ fun DatabaseTerkunciScreen(
     var tampilKonfirmasi by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(
-                stringResource(R.string.db_terkunci_judul),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(stringResource(R.string.db_terkunci_pesan), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.db_terkunci_kode_pemulihan), style = MaterialTheme.typography.bodyMedium)
-            Button(
-                onClick = onPulihkan,
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.db_terkunci_pulihkan)) }
-            OutlinedButton(
-                onClick = { tampilKonfirmasi = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.db_terkunci_mulai_kosong)) }
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(40.dp),
+                )
+                Text(
+                    stringResource(R.string.db_terkunci_judul),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(stringResource(R.string.db_terkunci_pesan), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.db_terkunci_kode_pemulihan), style = MaterialTheme.typography.bodyMedium)
+            }
+            // Stitch: tombol tetap di bawah, isi di atas boleh digulir saat huruf besar.
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onPulihkan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.db_terkunci_pulihkan)) }
+                OutlinedButton(
+                    onClick = { tampilKonfirmasi = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) { Text(stringResource(R.string.db_terkunci_mulai_kosong)) }
+            }
         }
     }
 

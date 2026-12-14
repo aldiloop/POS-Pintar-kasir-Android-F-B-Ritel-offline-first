@@ -62,10 +62,10 @@ fun PaketBackupScreen(
         }
         TeksPesan(s.pesan)
         if (s.sedangProses) CircularProgressIndicator()
-        Button(onClick = vm::bukaDialog, enabled = !s.sedangProses, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Button(onClick = vm::bukaDialog, enabled = !s.sedangProses, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(stringResource(R.string.paket_buat))
         }
-        OutlinedButton(onClick = onPulihkan, enabled = !s.sedangProses, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = onPulihkan, enabled = !s.sedangProses, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(stringResource(R.string.paket_pulihkan))
         }
         Text(stringResource(R.string.paket_pulihkan_ket), style = MaterialTheme.typography.bodySmall)

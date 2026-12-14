@@ -243,7 +243,7 @@
     <string name="backup_judul">Backup &amp; Pulihkan</string>
     <string name="backup_terakhir">Backup terakhir: %1$s</string>
     <string name="backup_belum_pernah">Belum pernah backup</string>
-    <string name="backup_transaksi_sejak">Transaksi sejak backup terakhir: %1$d</string>
+    <string name="backup_label_transaksi_sejak">Transaksi sejak backup terakhir</string>
     <string name="backup_info_tidak_cloud">Backup tersimpan sebagai file di tempat yang Anda pilih. Aplikasi tidak mengunggah backup ke cloud secara otomatis.</string>
     <string name="backup_buat">Buat Backup</string>
     <string name="backup_peringatan_password">Password tidak disimpan dan tidak bisa dipulihkan. Tanpa password ini file backup tidak bisa dibuka.</string>
@@ -309,10 +309,10 @@
     <string name="pulihkan_perbarui_aplikasi">Perbarui aplikasi dulu. File backup ini dibuat oleh versi aplikasi yang lebih baru.</string>
     <string name="pulihkan_ringkasan_backup">Isi backup (dibuat %1$s)</string>
     <string name="pulihkan_ringkasan_saat_ini">Data saat ini di HP (akan diganti)</string>
-    <string name="pulihkan_outlet">Outlet: %1$s</string>
-    <string name="pulihkan_jumlah_transaksi">Transaksi: %1$d</string>
-    <string name="pulihkan_jumlah_produk">Produk: %1$d</string>
-    <string name="pulihkan_jumlah_pelanggan">Pelanggan: %1$d</string>
+    <string name="pulihkan_label_outlet">Outlet</string>
+    <string name="pulihkan_label_transaksi">Transaksi</string>
+    <string name="pulihkan_label_produk">Produk</string>
+    <string name="pulihkan_label_pelanggan">Pelanggan</string>
     <string name="pulihkan_tidak_terbaca">Ringkasan tidak tersedia.</string>
     <string name="pulihkan_data_saat_ini_terkunci">Data lama di HP ini tidak dapat dibaca. File lama dipindahkan ke folder terpisah, tidak dihapus.</string>
     <string name="pulihkan_peringatan_timpa">Semua data saat ini di HP akan diganti dengan isi backup. Semua pengguna keluar dan login memakai PIN dari backup.</string>

@@ -12,7 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +100,7 @@ fun DialogKetikKonfirmasi(
     var isian by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onBatal,
+        icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(judul) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -110,9 +116,15 @@ fun DialogKetikKonfirmasi(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onKonfirmasi(isian) }, enabled = isian == kataKunci) {
-                Text(teksTombol, color = MaterialTheme.colorScheme.error)
-            }
+            Button(
+                onClick = { onKonfirmasi(isian) },
+                enabled = ketikanCocok(isian, kataKunci),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(teksTombol) }
         },
         dismissButton = {
             TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) }
@@ -155,3 +167,6 @@ fun inisialNama(nama: String): String {
     if (kata.isEmpty()) return "?"
     return kata.take(2).joinToString("") { it.first().uppercase() }
 }
+
+/** Tombol bahaya [DialogKetikKonfirmasi] aktif hanya bila isian persis sama dengan kata kunci. */
+internal fun ketikanCocok(isian: String, kataKunci: String): Boolean = isian == kataKunci

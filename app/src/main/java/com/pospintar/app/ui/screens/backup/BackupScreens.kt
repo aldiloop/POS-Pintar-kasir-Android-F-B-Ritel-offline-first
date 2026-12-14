@@ -14,19 +14,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -128,25 +131,36 @@ fun BackupScreen(
     }
 
     KerangkaLayar(stringResource(R.string.backup_judul), onKembali) {
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    terakhir?.let { stringResource(R.string.backup_terakhir, TanggalFormatter.tanggalJam(it)) }
-                        ?: stringResource(R.string.backup_belum_pernah),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+        KartuPos(modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val sudah = statusCadangan(terakhir) == StatusCadangan.SUDAH
+                Icon(
+                    if (sudah) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                    contentDescription = null,
+                    tint = if (sudah) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
-                Text(stringResource(R.string.backup_transaksi_sejak, sejak), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(stringResource(R.string.backup_info_tidak_cloud), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        terakhir?.let { stringResource(R.string.backup_terakhir, TanggalFormatter.tanggalJam(it)) }
+                            ?: stringResource(R.string.backup_belum_pernah),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            stringResource(R.string.backup_label_transaksi_sejak),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(sejak.toString(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                    }
+                    Text(stringResource(R.string.backup_info_tidak_cloud), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if (s.sedangProses) {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.backup_sedang_dibuat), style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(progress = { s.progres }, modifier = Modifier.fillMaxWidth())
-                }
-            }
+            Text(stringResource(R.string.backup_sedang_dibuat), style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(progress = { s.progres }, modifier = Modifier.fillMaxWidth())
         }
         TeksPesan(s.pesan)
         Button(
@@ -157,7 +171,7 @@ fun BackupScreen(
         OutlinedButton(
             onClick = onPulihkan,
             enabled = !s.sedangProses,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         ) { Text(stringResource(R.string.db_terkunci_pulihkan)) }
 
         HorizontalDivider()
@@ -252,7 +266,7 @@ private fun BagianPengingat(
     onIzinkanNotif: () -> Unit,
 ) {
     var isianTransaksi by rememberSaveable(aturan.transaksi) { mutableStateOf(aturan.transaksi.toString()) }
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.pengingat_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -352,7 +366,7 @@ private fun BagianBackupOtomatis(
     onUbah: () -> Unit,
     onSekarang: () -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.backup_otomatis_judul), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -361,26 +375,17 @@ private fun BagianBackupOtomatis(
             Text(stringResource(R.string.backup_otomatis_keterangan), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.backup_otomatis_saran_folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!aktif) return@Column
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(
-                    stringResource(R.string.backup_otomatis_folder, namaFolder?.ifEmpty { null } ?: stringResource(R.string.backup_otomatis_folder_tanpa_nama)),
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
+            HorizontalDivider()
+            Text(
+                stringResource(R.string.backup_otomatis_folder, namaFolder?.ifEmpty { null } ?: stringResource(R.string.backup_otomatis_folder_tanpa_nama)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
             status?.let {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (statusGagal) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Text(
-                        it,
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (statusGagal) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (statusGagal) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             OutlinedButton(onClick = onSekarang, enabled = !sibuk, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.backup_otomatis_sekarang))
@@ -478,7 +483,7 @@ fun PulihkanScreen(
                 Text(stringResource(R.string.pulihkan_penjelasan), style = MaterialTheme.typography.bodyMedium)
                 Button(
                     onClick = { pilihFile.launch(arrayOf(MIME_POSBAK, "*/*")) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 ) { Text(stringResource(R.string.pulihkan_pilih_file)) }
             }
             TahapPulihkan.PASSWORD -> LangkahPassword(s.namaFile, vm::periksa, vm::pilihUlang)
@@ -528,20 +533,24 @@ private fun LangkahPassword(namaFile: String?, onPeriksa: (CharArray) -> Unit, o
 
 @Composable
 private fun KartuRingkasan(judul: String, r: RingkasanData?, kosong: Int) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    KartuPos(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(judul, style = MaterialTheme.typography.titleSmall)
             if (r == null) {
                 Text(stringResource(kosong), style = MaterialTheme.typography.bodyMedium)
                 return@Column
             }
-            Text(
-                stringResource(R.string.pulihkan_outlet, r.outlet.joinToString(", ").ifEmpty { "-" }),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(stringResource(R.string.pulihkan_jumlah_transaksi, r.jumlahTransaksi.toInt()), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.pulihkan_jumlah_produk, r.jumlahProduk.toInt()), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.pulihkan_jumlah_pelanggan, r.jumlahPelanggan.toInt()), style = MaterialTheme.typography.bodyMedium)
+            barisRingkasanPulihkan(r).forEach { (label, nilai) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        stringResource(label),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(nilai, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+                }
+            }
         }
     }
 }
@@ -591,7 +600,24 @@ private fun LangkahKonfirmasi(
     Button(
         onClick = { onPulihkan(isian) },
         enabled = isian == BackupRestorer.KONFIRMASI,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+        ),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) { Text(stringResource(R.string.pulihkan_tombol)) }
     TombolTeks(R.string.batal, onBatal)
 }
+
+/** Status kartu cadangan teratas (Stitch "Cadangan terakhir"): ikon centang bila pernah backup. */
+internal enum class StatusCadangan { SUDAH, BELUM }
+
+internal fun statusCadangan(terakhir: Long?): StatusCadangan = if (terakhir != null) StatusCadangan.SUDAH else StatusCadangan.BELUM
+
+/** Baris label-nilai ringkasan backup/data saat ini: label kiri, angka rata kanan. */
+internal fun barisRingkasanPulihkan(r: RingkasanData): List<Pair<Int, String>> = listOf(
+    R.string.pulihkan_label_outlet to r.outlet.joinToString(", ").ifEmpty { "-" },
+    R.string.pulihkan_label_transaksi to r.jumlahTransaksi.toString(),
+    R.string.pulihkan_label_produk to r.jumlahProduk.toString(),
+    R.string.pulihkan_label_pelanggan to r.jumlahPelanggan.toString(),
+)
