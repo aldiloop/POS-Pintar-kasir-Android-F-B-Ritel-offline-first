@@ -39,6 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -69,6 +72,15 @@ internal data class IsianProduk(
 )
 
 private val UNTUNG_CEPAT = listOf(10, 20, 30, 40, 50)
+
+/** Baris "Perkiraan margin" Stitch: selisih harga jual − modal dan margin (% dari harga jual). */
+internal data class PerkiraanMargin(val selisih: Long, val persen: Double)
+
+/** Null bila modal atau harga jual belum diisi (baris tidak ditampilkan). Selisih negatif = rugi. */
+internal fun perkiraanMarginProduk(modal: Long, hargaJual: Long): PerkiraanMargin? {
+    if (modal <= 0 || hargaJual <= 0) return null
+    return PerkiraanMargin(hargaJual - modal, marginBersihDariHarga(modal, hargaJual) ?: 0.0)
+}
 
 /**
  * Form tambah/ubah produk layar penuh (pengganti dialog padat). Urutan: jenis
@@ -128,6 +140,7 @@ internal fun IsiFormProduk(
     val pakaiResep = menu && modalResep != null
     val modalVal = if (pakaiResep) modalResep ?: 0 else modal.toLongOrNull() ?: 0
     val hargaVal = hargaJual.toLongOrNull() ?: 0
+    val margin = perkiraanMarginProduk(modalVal, hargaVal)
 
     fun isian() = IsianProduk(
         nama = nama,
@@ -157,12 +170,15 @@ internal fun IsiFormProduk(
                     )
                 },
                 bottomBar = {
-                    Surface(tonalElevation = 3.dp) {
-                        Button(
-                            onClick = { onSimpan(isian(), false) },
-                            enabled = nama.isNotBlank() && !sedangMenyimpan,
-                            modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp),
-                        ) { Text(stringResource(R.string.simpan)) }
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        Column {
+                            HorizontalDivider()
+                            Button(
+                                onClick = { onSimpan(isian(), false) },
+                                enabled = nama.isNotBlank() && !sedangMenyimpan,
+                                modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp),
+                            ) { Text(stringResource(R.string.simpan)) }
+                        }
                     }
                 },
             ) { padding ->
@@ -224,15 +240,27 @@ internal fun IsiFormProduk(
                                     stringResource(R.string.produk_modal_resep, RupiahFormatter.format(modalVal)),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
-                            } else {
-                                OutlinedTextField(
-                                    value = modal,
-                                    onValueChange = { modal = it.filter(Char::isDigit) },
-                                    label = { Text(stringResource(if (menu) R.string.produk_modal_porsi else R.string.produk_harga_beli)) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.fillMaxWidth(),
+                            }
+                            // Stitch 069: Harga jual dan modal sebaris, label di atas kolom (boleh dua baris).
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                KolomAngka(
+                                    label = stringResource(R.string.produk_harga_jual),
+                                    value = hargaJual,
+                                    onValueChange = { hargaJual = it },
+                                    modifier = Modifier.weight(1f),
+                                    warnaTeks = MaterialTheme.colorScheme.primary,
                                 )
+                                if (!pakaiResep) {
+                                    KolomAngka(
+                                        label = stringResource(if (menu) R.string.produk_modal_porsi else R.string.produk_harga_beli),
+                                        value = modal,
+                                        onValueChange = { modal = it },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                            if (margin != null) {
+                                BarisPerkiraanMargin(margin, menu)
                             }
                             if (menu) {
                                 Text(stringResource(R.string.produk_resep_info), style = MaterialTheme.typography.bodySmall)
@@ -260,63 +288,35 @@ internal fun IsiFormProduk(
                                     }
                                 }
                             }
-                            OutlinedTextField(
-                                value = hargaJual,
-                                onValueChange = { hargaJual = it.filter(Char::isDigit) },
-                                label = { Text(stringResource(R.string.produk_harga_jual)) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.fillMaxWidth(),
-                                supportingText = if (modalVal > 0 && hargaVal > 0) {
-                                    {
-                                        val untung = hargaVal - modalVal
-                                        if (untung >= 0) {
-                                            Text(
-                                                stringResource(
-                                                    if (menu) R.string.produk_untung_ringkas_porsi else R.string.produk_untung_ringkas,
-                                                    RupiahFormatter.format(untung),
-                                                    formatPersen(marginBersihDariHarga(modalVal, hargaVal) ?: 0.0),
-                                                ),
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                        } else {
-                                            Text(
-                                                stringResource(if (menu) R.string.produk_rugi_ringkas_porsi else R.string.produk_rugi_ringkas, RupiahFormatter.format(-untung)),
-                                                color = MaterialTheme.colorScheme.error,
-                                            )
-                                        }
-                                    }
-                                } else null,
-                            )
                         }
                     }
 
                     KartuPos(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(stringResource(R.string.produk_pengaturan_stok), style = MaterialTheme.typography.titleMedium)
+                            // Stitch 069: judul kartu = sakelar Lacak stok (tanpa judul ganda).
                             Row(
-                                modifier = Modifier.fillMaxWidth().clickable { lacak = !lacak },
+                                modifier = Modifier.fillMaxWidth().clickable { lacak = !lacak }.heightIn(min = 48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(stringResource(R.string.produk_lacak_stok), modifier = Modifier.weight(1f))
+                                Text(
+                                    stringResource(R.string.produk_lacak_stok),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
                                 Switch(checked = lacak, onCheckedChange = { lacak = it })
                             }
                             if (lacak) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(
+                                    KolomAngka(
+                                        label = stringResource(R.string.produk_stok_awal),
                                         value = stok,
-                                        onValueChange = { stok = it.filter(Char::isDigit) },
-                                        label = { Text(stringResource(R.string.produk_stok_awal)) },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        onValueChange = { stok = it },
                                         modifier = Modifier.weight(1f),
                                     )
-                                    OutlinedTextField(
+                                    KolomAngka(
+                                        label = stringResource(R.string.produk_stok_minimum),
                                         value = stokMin,
-                                        onValueChange = { stokMin = it.filter(Char::isDigit) },
-                                        label = { Text(stringResource(R.string.produk_stok_minimum)) },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        onValueChange = { stokMin = it },
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -337,5 +337,62 @@ internal fun IsiFormProduk(
                 }
             }
         }
+    }
+}
+
+/** Kolom angka Stitch: label di atas (boleh membungkus saat huruf besar), isi hanya digit. */
+@Composable
+private fun KolomAngka(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    warnaTeks: Color = Color.Unspecified,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it.filter(Char::isDigit)) },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.titleMedium.copy(color = if (warnaTeks == Color.Unspecified) MaterialTheme.colorScheme.onSurface else warnaTeks),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Baris label-nilai "Perkiraan margin" (nominal tabular rata kanan) di bawah kolom harga. */
+@Composable
+private fun BarisPerkiraanMargin(margin: PerkiraanMargin, menu: Boolean) {
+    val rugi = margin.selisih < 0
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(
+                when {
+                    rugi && menu -> R.string.produk_perkiraan_rugi_porsi
+                    rugi -> R.string.produk_perkiraan_rugi_pcs
+                    menu -> R.string.produk_perkiraan_margin_porsi
+                    else -> R.string.produk_perkiraan_margin_pcs
+                },
+            ),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            if (rugi) {
+                RupiahFormatter.format(-margin.selisih)
+            } else {
+                stringResource(R.string.produk_margin_nilai, RupiahFormatter.format(margin.selisih), formatPersen(margin.persen))
+            },
+            style = MaterialTheme.typography.titleSmall,
+            color = if (rugi) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.End,
+        )
     }
 }

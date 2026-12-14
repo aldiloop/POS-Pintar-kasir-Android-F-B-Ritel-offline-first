@@ -742,7 +742,6 @@
     <string name="produk_stok_tidak_dilacak">Stok tidak dilacak</string>
     <string name="produk_informasi_umum">Informasi produk</string>
     <string name="produk_harga_dan_modal">Modal dan harga jual</string>
-    <string name="produk_pengaturan_stok">Pengaturan stok</string>
     <string name="produk_informasi_tambahan">Informasi tambahan</string>
     <string name="produk_edit_judul">Ubah Produk</string>
     <string name="produk_nama">Nama produk</string>
@@ -1266,10 +1265,11 @@
     <string name="produk_simpan_atur_resep">Simpan &amp; atur resep</string>
     <string name="produk_resep_info">Modal menu bisa dihitung otomatis dari resep, tenaga kerja, dan overhead.</string>
     <string name="produk_harga_dari_untung">Hitung harga jual dari untung:</string>
-    <string name="produk_untung_ringkas">Untung %1$s per pcs • margin %2$s</string>
-    <string name="produk_rugi_ringkas">Rugi %1$s per pcs</string>
-    <string name="produk_untung_ringkas_porsi">Untung %1$s per porsi • margin %2$s</string>
-    <string name="produk_rugi_ringkas_porsi">Rugi %1$s per porsi</string>
+    <string name="produk_perkiraan_margin_pcs">Perkiraan margin per pcs</string>
+    <string name="produk_perkiraan_margin_porsi">Perkiraan margin per porsi</string>
+    <string name="produk_perkiraan_rugi_pcs">Perkiraan rugi per pcs</string>
+    <string name="produk_perkiraan_rugi_porsi">Perkiraan rugi per porsi</string>
+    <string name="produk_margin_nilai">%1$s (%2$s)</string>
     <string name="produk_lainnya">Barcode &amp; SKU</string>
     <string name="produk_stok_awal">Stok sekarang</string>
     <!-- Tahap 2 (R47): kasbon, grosir, konsinyasi, opname, tutup kasir -->
