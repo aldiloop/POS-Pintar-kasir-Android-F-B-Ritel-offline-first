@@ -678,6 +678,7 @@
     <string name="riwayat_judul">Riwayat transaksi</string>
     <string name="riwayat_kosong">Belum ada transaksi.</string>
     <string name="riwayat_void">Dibatalkan</string>
+    <string name="riwayat_lunas">Lunas</string>
     <string name="scan_judul">Scan barcode</string>
     <string name="scan_aktif">Scan aktif</string>
     <string name="scan_arah_kamera">Arahkan kamera ke barcode produk</string>

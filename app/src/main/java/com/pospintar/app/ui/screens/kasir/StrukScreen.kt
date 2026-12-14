@@ -41,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
@@ -514,15 +515,40 @@ fun RiwayatScreen(
                             colors = if (dipilih) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                             else KartuPosDefaults.warna(),
                         ) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(o.nomorStruk.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt), style = MaterialTheme.typography.bodySmall)
-                                    if (o.status == StatusOrder.VOID) {
-                                        Text(stringResource(R.string.riwayat_void), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                            // Stitch terbaru Riwayat: nomor + badge status, waktu di bawah, total rata kanan, chevron.
+                            val label = labelRiwayat(o.status)
+                            Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            o.nomorStruk.orEmpty(),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        if (label != LabelRiwayat.LAIN) BadgeRiwayat(label)
                                     }
+                                    Text(
+                                        TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                Text(RupiahFormatter.format(o.total), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 8.dp))
+                                Text(
+                                    RupiahFormatter.format(o.total),
+                                    style = GayaUang.nominal,
+                                    color = if (label == LabelRiwayat.DIBATALKAN) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                                if (!duaPanel) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -604,6 +630,31 @@ private fun DialogKirimWa(onTeks: (String?) -> Unit, onGambar: (String?) -> Unit
         confirmButton = {},
         dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
     )
+}
+
+/** Badge status baris Riwayat (Stitch terbaru): Lunas hijau, Dibatalkan merah. */
+internal enum class LabelRiwayat { LUNAS, DIBATALKAN, LAIN }
+
+internal fun labelRiwayat(status: StatusOrder): LabelRiwayat = when (status) {
+    StatusOrder.PAID -> LabelRiwayat.LUNAS
+    StatusOrder.VOID -> LabelRiwayat.DIBATALKAN
+    else -> LabelRiwayat.LAIN
+}
+
+@Composable
+private fun BadgeRiwayat(label: LabelRiwayat) {
+    val batal = label == LabelRiwayat.DIBATALKAN
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = if (batal) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Text(
+            stringResource(if (batal) R.string.riwayat_void else R.string.riwayat_lunas),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (batal) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
 }
 
 /** Tombol aksi struk berukuran sama (min 48 dp) untuk grid 2 kolom. */

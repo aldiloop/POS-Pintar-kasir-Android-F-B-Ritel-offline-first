@@ -615,19 +615,30 @@ fun DitahanScreen(
             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(tampil, key = { it.id }) { d ->
                     KartuPos(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(d.label ?: stringResource(R.string.ditahan_tanpa_label), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(R.string.ditahan_ringkas, TanggalFormatter.tanggalJam(d.updatedAt), d.jumlahItem),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(RupiahFormatter.format(d.total), style = MaterialTheme.typography.titleSmall)
-                            HorizontalDivider()
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { vm.lanjutkan(d.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                    Text(stringResource(R.string.ditahan_lanjutkan))
+                        // Stitch terbaru Ditahan: label + waktu di kiri, total rata kanan; dua tombol sama lebar.
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        d.label ?: stringResource(R.string.ditahan_tanpa_label),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        stringResource(R.string.ditahan_ringkas, TanggalFormatter.tanggalJam(d.updatedAt), d.jumlahItem),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
-                                TextButton(
+                                Text(
+                                    RupiahFormatter.format(d.total),
+                                    style = GayaUang.nominal,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
                                     onClick = {
                                         // C3: pesanan yang sudah ada pembayarannya langsung ditolak
                                         // dengan pesan galat, tanpa snackbar "dibatalkan".
@@ -637,9 +648,12 @@ fun DitahanScreen(
                                             menungguBatal = d.id
                                         }
                                     },
-                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 ) {
                                     Text(stringResource(R.string.ditahan_batalkan), color = MaterialTheme.colorScheme.error)
+                                }
+                                Button(onClick = { vm.lanjutkan(d.id) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                                    Text(stringResource(R.string.ditahan_lanjutkan))
                                 }
                             }
                         }
