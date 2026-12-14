@@ -1066,6 +1066,11 @@
     <string name="menu_outlet">Outlet</string>
     <string name="menu_pelanggan">Pelanggan</string>
     <string name="menu_promo">Promo &amp; Voucher</string>
+    <string name="kelola_seksi_penjualan">Penjualan</string>
+    <string name="kelola_seksi_laporan">Laporan</string>
+    <string name="kelola_seksi_operasional">Operasional</string>
+    <string name="kelola_seksi_pelanggan">Pelanggan</string>
+    <string name="kelola_seksi_data">Data &amp; sistem</string>
     <string name="hpp_judul">HPP &amp; Bahan Baku</string>
     <string name="hpp_pilih_menu">Pilih menu</string>
     <string name="hpp_menu_kosong">Belum ada menu</string>
