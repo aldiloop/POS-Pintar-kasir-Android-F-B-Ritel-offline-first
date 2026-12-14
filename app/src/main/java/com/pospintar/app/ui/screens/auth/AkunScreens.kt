@@ -1,11 +1,14 @@
 package com.pospintar.app.ui.screens.auth
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,7 +34,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,48 +79,92 @@ fun KerangkaLayar(judul: String, onKembali: () -> Unit, isi: @Composable () -> U
     }
 }
 
-/** Ganti PIN sendiri (T5.8): PIN lama → PIN baru → ulangi. */
+/**
+ * Kerangka layar PIN dengan top bar (Ganti PIN): isi memakai [KolomPin] sehingga muat satu
+ * layar tanpa gulir di 360×640 huruf 1,3× (syarat desain Stitch terbaru).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KerangkaLayarPin(judul: String, onKembali: () -> Unit, isi: @Composable () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(judul) },
+                navigationIcon = {
+                    IconButton(onClick = onKembali) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kembali))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            KolomPin(
+                Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 480.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) { isi() }
+        }
+    }
+}
+
+/** Ganti PIN sendiri (T5.8): PIN lama → PIN baru → ulangi. Muat satu layar tanpa gulir. */
 @Composable
 fun GantiPinScreen(
     onSelesai: () -> Unit,
     vm: GantiPinViewModel = viewModel(factory = GantiPinViewModel.Factory),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
-    KerangkaLayar(stringResource(R.string.ganti_pin_judul), onSelesai) {
-        if (s.tahap == TahapGantiPin.SELESAI) {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TeksPesan(s.pesan)
-                    Button(onClick = onSelesai, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                        Text(stringResource(R.string.selesai))
+    if (s.tahap != TahapGantiPin.SELESAI) {
+        KerangkaLayarPin(stringResource(R.string.ganti_pin_judul), onSelesai) {
+            Text(
+                stringResource(
+                    when (s.tahap) {
+                        TahapGantiPin.LAMA -> R.string.ganti_pin_lama
+                        TahapGantiPin.BARU -> R.string.ganti_pin_baru
+                        else -> R.string.ganti_pin_ulangi
                     }
-                }
-            }
-            return@KerangkaLayar
-        }
-        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (s.tahap != TahapGantiPin.LAMA) {
                 Text(
-                    stringResource(
-                        when (s.tahap) {
-                            TahapGantiPin.LAMA -> R.string.ganti_pin_lama
-                            TahapGantiPin.BARU -> R.string.ganti_pin_baru
-                            else -> R.string.ganti_pin_ulangi
-                        }
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
+                    stringResource(R.string.pin_aturan_baru),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().opsionalPin(),
                 )
-                if (s.tahap != TahapGantiPin.LAMA) {
-                    Text(stringResource(R.string.pin_aturan_baru), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IndikatorPin(s.panjangPin)
+            }
+            TitikDanPesan(s.panjangPin, s.pesan)
+            PapanPin(
+                vm::tekan,
+                vm::hapus,
+                vm::bersihkan,
+                aktif = !s.sedangProses,
+                modifier = Modifier.keypadPin(),
+                isiTinggi = true,
+            )
+            Button(
+                onClick = vm::ok,
+                enabled = !s.sedangProses && s.panjangPin >= 4,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) { Text(stringResource(R.string.lanjut)) }
+        }
+        return
+    }
+    KerangkaLayar(stringResource(R.string.ganti_pin_judul), onSelesai) {
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TeksPesan(s.pesan)
-                PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
-                Button(
-                    onClick = vm::ok,
-                    enabled = !s.sedangProses && s.panjangPin >= 4,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(R.string.lanjut)) }
+                Button(onClick = onSelesai, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.selesai))
+                }
             }
         }
     }
@@ -278,7 +327,7 @@ fun DialogPersetujuanManager(
             if (s.penyetuju.isEmpty()) {
                 Text(stringResource(R.string.persetujuan_tidak_ada), style = MaterialTheme.typography.bodyMedium)
             } else {
-                PilihPengguna(s.penyetuju, s.terpilih, vm::pilih)
+                PilihPenggunaRingkas(s.penyetuju, s.terpilih, vm::pilih)
             }
         },
     )

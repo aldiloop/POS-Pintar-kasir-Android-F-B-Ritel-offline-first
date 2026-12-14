@@ -94,6 +94,8 @@
     <string name="login_belum_ada_pin">PIN akun ini belum dibuat. Minta Owner mengatur PIN Anda.</string>
     <string name="login_tidak_aktif">Akun ini tidak aktif.</string>
     <string name="login_lupa_pin_owner">Lupa PIN Owner?</string>
+    <string name="login_masukkan_pin">Masukkan PIN</string>
+    <string name="login_nama_peran">%1$s · %2$s</string>
     <string name="pin_terisi">%1$d digit PIN terisi</string>
     <string name="pin_bersihkan">Clear</string>
     <string name="hapus_digit">Hapus satu digit</string>
