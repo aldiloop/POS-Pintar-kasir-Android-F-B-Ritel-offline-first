@@ -407,6 +407,12 @@
     <string name="keranjang_tahan">Tahan / Hold</string>
     <string name="keranjang_subtotal">Subtotal</string>
     <string name="keranjang_total_diskon">Total diskon</string>
+    <string name="keranjang_voucher">Voucher</string>
+    <string name="keranjang_voucher_lepas">Lepas voucher %1$s</string>
+    <string name="keranjang_voucher_tidak_ditemukan">Kode voucher tidak ditemukan.</string>
+    <string name="keranjang_tukar_poin">Tukar poin</string>
+    <string name="keranjang_tukar_poin_judul">Tukar poin (saldo %1$d)</string>
+    <string name="keranjang_poin_ditukar">Tukar %1$d poin</string>
     <string name="keranjang_total">Total</string>
     <!-- Service charge + pajak (R45) -->
     <string name="keranjang_service">Service %1$d%%</string>

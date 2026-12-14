@@ -356,6 +356,39 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
         repo.kasir.keranjang.aturPelanggan(id, customerId)
     }
 
+    /**
+     * Kode voucher yang terpasang di keranjang aktif (T20.4); null = tanpa voucher. Validasi
+     * (masa berlaku, minimal belanja, kuota) tetap di langkahVoucher kalkulator transaksi.
+     */
+    val kodeVoucherAktif: StateFlow<String?> = keranjang.map { it?.voucherId }.distinctUntilChanged()
+        .flatMapLatest { id ->
+            if (id == null) flowOf<String?>(null) else flow { emit(runCatching { repo.crm.ambilVoucherById(id)?.kode }.getOrNull()) }
+        }
+        .stateIn(viewModelScope, BERBAGI, null)
+
+    /** Pasang voucher dari kode (Stitch Keranjang: Voucher); kode tidak dikenal → pesan galat. */
+    fun pakaiVoucher(kode: String) = jalankan {
+        val id = keranjang.value?.id ?: return@jalankan
+        val o = settings.outletAktifId.first() ?: return@jalankan
+        val v = kode.trim().takeIf { it.isNotEmpty() }?.let { repo.crm.ambilVoucher(o, it) }
+        if (v == null) {
+            _pesan.value = Pesan(R.string.keranjang_voucher_tidak_ditemukan)
+            return@jalankan
+        }
+        repo.kasir.keranjang.aturVoucher(id, v.id)
+    }
+
+    fun lepasVoucher() = jalankan {
+        val id = keranjang.value?.id ?: return@jalankan
+        repo.kasir.keranjang.aturVoucher(id, null)
+    }
+
+    /** Tukar poin pelanggan (T19.3); 0 = batal tukar. Batas saldo & persen di LangkahPoin. */
+    fun tukarPoin(jumlah: Long) = jalankan {
+        val id = keranjang.value?.id ?: return@jalankan
+        repo.kasir.keranjang.aturPoinDitukar(id, jumlah)
+    }
+
     /** Cari pelanggan (nama/HP) untuk pemilih pelanggan di keranjang (T19.1). */
     suspend fun cariPelanggan(kata: String): List<Customer> {
         val o = settings.outletAktifId.first() ?: return emptyList()
@@ -368,6 +401,10 @@ class CartViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         val Factory = pabrikVm { CartViewModel(it) }
+
+        /** Jumlah poin dari isian kasir, dibatasi 0..[saldo]. */
+        fun jumlahPoinDariIsian(teks: String, saldo: Long): Long =
+            teks.filter { it.isDigit() }.take(12).toLongOrNull()?.coerceIn(0L, saldo.coerceAtLeast(0L)) ?: 0L
 
         fun pesanKeranjang(h: HasilKeranjang): Pesan? = when (h) {
             is HasilKeranjang.Berhasil -> null

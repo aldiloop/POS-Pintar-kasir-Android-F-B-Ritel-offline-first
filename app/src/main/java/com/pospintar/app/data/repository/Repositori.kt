@@ -691,6 +691,9 @@ class CrmRepository(private val db: AppDatabase, private val jam: Jam = Jam.SIST
     /** Cari voucher tanpa peka huruf besar/kecil (R31-AC1). Validasi lengkap di T20. */
     suspend fun ambilVoucher(outletId: String, kode: String): Voucher? = db.promoDao().ambilVoucher(outletId, kode.trim())
 
+    /** Voucher yang terpasang di keranjang (Order.voucherId) untuk ditampilkan kodenya. */
+    suspend fun ambilVoucherById(id: String): Voucher? = db.promoDao().ambilVoucherById(id)
+
     // --- T19: CRUD pelanggan (R28) ---
     /** Simpan pelanggan; telepon unik per outlet (R28-AC1) — duplikat ditolak. */
     suspend fun simpanPelanggan(customer: Customer): HasilSimpan = db.withTransaction {

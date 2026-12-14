@@ -171,7 +171,10 @@ private fun IsiKeranjang(
     val order by vm.keranjang.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
     val pelangganAktif by vm.pelangganAktif.collectAsStateWithLifecycle()
+    val kodeVoucher by vm.kodeVoucherAktif.collectAsStateWithLifecycle()
     val pesan by vm.pesan.collectAsStateWithLifecycle()
+    var dialogVoucher by rememberSaveable { mutableStateOf(false) }
+    var dialogPoin by rememberSaveable { mutableStateOf(false) }
     var ketikQty by rememberSaveable { mutableStateOf<String?>(null) }
     var ubahCatatan by rememberSaveable { mutableStateOf<String?>(null) }
     var dialogTahan by rememberSaveable { mutableStateOf(false) }
@@ -236,6 +239,37 @@ private fun IsiKeranjang(
                         }
                     }
                 }
+                // Checklist Stitch Keranjang: Voucher (T20.4) dan Tukar poin (T19.3).
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val kode = kodeVoucher
+                    OutlinedButton(
+                        onClick = { if (kode == null) dialogVoucher = true else vm.lepasVoucher() },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            if (kode == null) stringResource(R.string.keranjang_voucher)
+                            else stringResource(R.string.keranjang_voucher_lepas, kode),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val poinDitukar = order?.poinDitukar ?: 0L
+                    OutlinedButton(
+                        onClick = { dialogPoin = true },
+                        enabled = (pelangganAktif?.poin ?: 0L) > 0 || poinDitukar > 0,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            if (poinDitukar > 0) stringResource(R.string.keranjang_poin_ditukar, poinDitukar)
+                            else stringResource(R.string.keranjang_tukar_poin),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 LazyColumn(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -262,6 +296,12 @@ private fun IsiKeranjang(
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BarisRingkas(stringResource(R.string.keranjang_subtotal), RupiahFormatter.format(o.subtotal))
                     BarisRingkas(stringResource(R.string.keranjang_total_diskon), RupiahFormatter.format(o.diskon))
+                    if (o.diskonVoucher > 0) {
+                        BarisRingkas(stringResource(R.string.potongan_voucher), RupiahFormatter.format(o.diskonVoucher))
+                    }
+                    if (o.potonganPoin > 0) {
+                        BarisRingkas(stringResource(R.string.potongan_poin), RupiahFormatter.format(o.potonganPoin))
+                    }
                     BarisBiaya(o)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +312,7 @@ private fun IsiKeranjang(
                         )
                         Text(
                             RupiahFormatter.format(o.total),
-                            style = GayaUang.totalSedang,
+                            style = GayaUang.totalBesar,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -288,6 +328,33 @@ private fun IsiKeranjang(
                 }
             }
         }
+    }
+
+    if (dialogVoucher) {
+        DialogIsian(
+            judul = stringResource(R.string.voucher_kode),
+            awal = "",
+            angka = false,
+            onSimpan = { teks ->
+                dialogVoucher = false
+                vm.pakaiVoucher(teks)
+            },
+            onBatal = { dialogVoucher = false },
+        )
+    }
+
+    if (dialogPoin) {
+        val saldo = pelangganAktif?.poin ?: 0L
+        DialogIsian(
+            judul = stringResource(R.string.keranjang_tukar_poin_judul, saldo),
+            awal = (order?.poinDitukar ?: 0L).takeIf { it > 0 }?.toString().orEmpty(),
+            angka = true,
+            onSimpan = { teks ->
+                dialogPoin = false
+                vm.tukarPoin(CartViewModel.jumlahPoinDariIsian(teks, saldo))
+            },
+            onBatal = { dialogPoin = false },
+        )
     }
 
     ketikQty?.let { id ->
