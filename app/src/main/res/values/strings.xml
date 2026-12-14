@@ -970,6 +970,7 @@
     <string name="karyawan_akun_sendiri">Akun sendiri tidak bisa diubah di sini. Untuk PIN sendiri, pakai menu Ganti PIN.</string>
     <string name="karyawan_nonaktif">Nonaktif</string>
     <string name="karyawan_kosong">Belum ada karyawan.</string>
+    <string name="karyawan_jumlah">%1$d akun</string>
 
     <!-- T18: outlet -->
     <string name="outlet_judul">Outlet</string>
@@ -1001,6 +1002,7 @@
     <string name="pelanggan_nonaktifkan">Nonaktifkan pelanggan</string>
     <string name="pelanggan_riwayat_poin">Riwayat poin</string>
     <string name="pelanggan_poin_baris">%1$s: %2$d</string>
+    <string name="pelanggan_poin_jumlah">%1$d poin</string>
 
     <!-- T20: promo & voucher -->
     <string name="promo_judul">Promo &amp; Voucher</string>

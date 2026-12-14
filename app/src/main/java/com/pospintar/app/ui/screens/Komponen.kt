@@ -148,3 +148,10 @@ fun LayarPesan(
         }
     }
 }
+
+/** Inisial avatar (Stitch terbaru Karyawan, Pelanggan): huruf pertama dua kata pertama, huruf besar. */
+fun inisialNama(nama: String): String {
+    val kata = nama.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (kata.isEmpty()) return "?"
+    return kata.take(2).joinToString("") { it.first().uppercase() }
+}

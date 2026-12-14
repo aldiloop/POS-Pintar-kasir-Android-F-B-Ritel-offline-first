@@ -71,6 +71,7 @@ import com.pospintar.app.data.Customer
 import com.pospintar.app.data.JenisPoin
 import com.pospintar.app.data.JenisVoucher
 import com.pospintar.app.ui.screens.auth.teksPesan
+import com.pospintar.app.ui.screens.inisialNama
 import com.pospintar.app.ui.viewmodel.CrmViewModel
 import com.pospintar.app.ui.viewmodel.ProdukViewModel
 import com.pospintar.app.util.RupiahFormatter
@@ -152,13 +153,6 @@ fun CrmScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Button(
-                            onClick = { tambahPelanggan = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Text(stringResource(R.string.pelanggan_tambah))
-                        }
                         if (pelanggan.isEmpty()) {
                             Surface(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -180,29 +174,32 @@ fun CrmScreen(
                                     KartuPos(modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                Surface(modifier = Modifier.size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                                                Surface(modifier = Modifier.size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                                                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                                                         Text(
-                                                            c.nama.firstOrNull()?.uppercase() ?: "?",
+                                                            inisialNama(c.nama),
                                                             style = MaterialTheme.typography.titleMedium,
-                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            color = MaterialTheme.colorScheme.primary,
                                                         )
                                                     }
                                                 }
                                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text(c.nama, style = MaterialTheme.typography.titleMedium)
+                                                    Text(
+                                                        c.nama,
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        maxLines = 1,
+                                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                    )
                                                     c.telepon?.let {
                                                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
                                                 }
-                                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-                                                    Text(
-                                                        stringResource(R.string.pelanggan_poin) + ": " + c.poin,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    )
-                                                }
+                                                // Stitch terbaru: poin di kanan, angka tabular.
+                                                Text(
+                                                    stringResource(R.string.pelanggan_poin_jumlah, c.poin),
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 OutlinedButton(
@@ -223,18 +220,18 @@ fun CrmScreen(
                                 }
                             }
                         }
+                        // Stitch terbaru: tombol tambah sticky di bawah tiap tab.
+                        Button(
+                            onClick = { tambahPelanggan = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.pelanggan_tambah))
+                        }
                     }
                 }
                 1 -> {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = { tambahPromo = true },
-                            enabled = produk.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Text(stringResource(R.string.promo_tambah))
-                        }
                         if (promo.isEmpty()) {
                             Surface(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -285,17 +282,18 @@ fun CrmScreen(
                                 }
                             }
                         }
+                        Button(
+                            onClick = { tambahPromo = true },
+                            enabled = produk.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.promo_tambah))
+                        }
                     }
                 }
                 else -> {
                     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = { tambahVoucher = true },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Text(stringResource(R.string.voucher_tambah))
-                        }
                         if (voucher.isEmpty()) {
                             Surface(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -344,6 +342,13 @@ fun CrmScreen(
                                     }
                                 }
                             }
+                        }
+                        Button(
+                            onClick = { tambahVoucher = true },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Text(stringResource(R.string.voucher_tambah))
                         }
                     }
                 }

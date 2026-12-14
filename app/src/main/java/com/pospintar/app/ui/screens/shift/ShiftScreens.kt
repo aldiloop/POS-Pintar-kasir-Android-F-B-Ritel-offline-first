@@ -81,6 +81,7 @@ import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.User
 import com.pospintar.app.shift.EvaluasiTutupShift
 import com.pospintar.app.ui.screens.auth.namaPeran
+import com.pospintar.app.ui.screens.inisialNama
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.viewmodel.KaryawanViewModel
 import com.pospintar.app.ui.viewmodel.ShiftViewModel
@@ -284,11 +285,15 @@ fun ShiftScreen(
                     }
                 }
             } else {
+                // Stitch terbaru Karyawan: jumlah akun di atas, daftar, Tambah Karyawan sticky di bawah.
                 Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { tambahKaryawan = true },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) { Text(stringResource(R.string.karyawan_tambah)) }
+                    if (karyawan.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.karyawan_jumlah, karyawan.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (karyawan.isEmpty()) {
                         Surface(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -310,16 +315,37 @@ fun ShiftScreen(
                                 KartuPos(modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Surface(modifier = Modifier.size(44.dp), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                            Surface(modifier = Modifier.size(44.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                                                 androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                                                    Text(u.nama.firstOrNull()?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
+                                                    Text(
+                                                        inisialNama(u.nama),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        color = if (u.aktif) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    )
                                                 }
                                             }
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Text(u.nama, style = MaterialTheme.typography.titleMedium)
-                                                Text(namaPeran(u.peran), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(
+                                                    u.nama,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                )
+                                                // Akun aktif: peran di chip kanan; nonaktif: chip Nonaktif, peran di sini.
+                                                if (!u.aktif) {
+                                                    Text(namaPeran(u.peran), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
                                             }
-                                            if (!u.aktif) {
+                                            if (u.aktif) {
+                                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                                    Text(
+                                                        namaPeran(u.peran),
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
+                                                }
+                                            } else {
                                                 Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.errorContainer) {
                                                     Text(
                                                         stringResource(R.string.karyawan_nonaktif),
@@ -353,6 +379,10 @@ fun ShiftScreen(
                             }
                         }
                     }
+                    Button(
+                        onClick = { tambahKaryawan = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.karyawan_tambah)) }
                 }
             }
         }
