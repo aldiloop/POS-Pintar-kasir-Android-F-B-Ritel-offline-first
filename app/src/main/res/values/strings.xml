@@ -327,6 +327,9 @@
     <string name="sync_menunggu">Menunggu dikirim: %1$d</string>
     <string name="sync_terakhir">Terakhir terkirim: %1$s</string>
     <string name="sync_belum_pernah">Belum pernah terkirim</string>
+    <string name="sync_label_menunggu">Menunggu dikirim</string>
+    <string name="sync_label_terakhir">Terakhir terkirim</string>
+    <string name="sync_ditolak_jumlah">%1$d data</string>
     <!-- Layar Sinkronisasi (T10A.10–T10A.11, R44) -->
     <string name="sync_layar_judul">Sinkronisasi antar perangkat</string>
     <string name="sync_url_label">URL server (https://)</string>

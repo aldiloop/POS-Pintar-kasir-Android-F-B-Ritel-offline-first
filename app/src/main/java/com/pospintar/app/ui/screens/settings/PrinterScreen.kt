@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,6 +55,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
@@ -61,6 +65,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pospintar.app.R
 import com.pospintar.app.printer.OpsiCetak
 import com.pospintar.app.printer.PerangkatBluetooth
+import com.pospintar.app.ui.screens.KartuPos
 import com.pospintar.app.ui.screens.auth.teksPesan
 import com.pospintar.app.ui.screens.kasir.KartuInfo
 import com.pospintar.app.ui.viewmodel.PrinterViewModel
@@ -141,6 +146,27 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
                 },
             )
         },
+        // Stitch terbaru Printer: tombol uji cetak sticky di bawah.
+        bottomBar = {
+            Surface(tonalElevation = 2.dp) {
+                Row(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val bolehUji = bolehTesCetak(p.dipilih, status)
+                    OutlinedButton(
+                        onClick = vm::tesCetak,
+                        enabled = bolehUji,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.printer_tes_cetak), textAlign = TextAlign.Center) }
+                    Button(
+                        onClick = vm::tesCetakStruk,
+                        enabled = bolehUji,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    ) { Text(stringResource(R.string.printer_tes_cetak_struk), textAlign = TextAlign.Center) }
+                }
+            }
+        },
     ) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -161,23 +187,30 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
                 !vm.bluetoothAktif() -> KartuInfo(stringResource(R.string.printer_bluetooth_mati), galat = true)
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = if (p.dipilih) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(R.string.printer_terpilih, p.nama ?: p.alamat ?: stringResource(R.string.printer_belum_dipilih)),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (p.dipilih) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            // Stitch terbaru: kartu printer terpilih netral, ikon satu warna, alamat MAC monospace.
+            KartuPos(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Filled.Print,
+                        contentDescription = null,
+                        tint = if (p.dipilih) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    p.alamat?.let {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (p.dipilih) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            stringResource(R.string.printer_terpilih, p.nama ?: p.alamat ?: stringResource(R.string.printer_belum_dipilih)),
+                            style = MaterialTheme.typography.titleMedium,
                         )
+                        p.alamat?.let {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -223,16 +256,22 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
             Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.printer_lebar_kertas), style = MaterialTheme.typography.titleMedium)
-                    PilihanRadio(
-                        stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM,
-                        onPilih = { vm.setKolom(OpsiCetak.KOLOM_58MM) },
-                        keterangan = stringResource(R.string.printer_profil_58),
-                    )
-                    PilihanRadio(
-                        stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM,
-                        onPilih = { vm.setKolom(OpsiCetak.KOLOM_80MM) },
-                        keterangan = stringResource(R.string.printer_profil_80),
-                    )
+                    // Stitch terbaru: 58 mm / 80 mm berdampingan; keterangan profil terpilih di bawahnya.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PilihanRadio(
+                            stringResource(R.string.printer_58mm), p.kolom == OpsiCetak.KOLOM_58MM,
+                            onPilih = { vm.setKolom(OpsiCetak.KOLOM_58MM) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        PilihanRadio(
+                            stringResource(R.string.printer_80mm), p.kolom == OpsiCetak.KOLOM_80MM,
+                            onPilih = { vm.setKolom(OpsiCetak.KOLOM_80MM) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    keteranganProfil(p.kolom)?.let {
+                        Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
+                    }
                     Text(stringResource(R.string.printer_profil_saran), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     HorizontalDivider()
                     BarisSakelar(stringResource(R.string.printer_potong), p.potong, vm::setPotong)
@@ -242,18 +281,6 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = vm::tesCetak,
-                    enabled = p.dipilih && status != StatusCetak.Mencetak,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) { Text(stringResource(R.string.printer_tes_cetak)) }
-                OutlinedButton(
-                    onClick = vm::tesCetakStruk,
-                    enabled = p.dipilih && status != StatusCetak.Mencetak,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) { Text(stringResource(R.string.printer_tes_cetak_struk)) }
-            }
             if (p.dipilih) {
                 TextButton(onClick = vm::lupakan, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.printer_lupakan))
@@ -298,15 +325,32 @@ fun PrinterScreen(onKembali: () -> Unit, vm: PrinterViewModel = viewModel(factor
     }
 }
 
+/** Tes cetak hanya bila printer sudah dipilih dan tidak sedang mencetak. */
+internal fun bolehTesCetak(dipilih: Boolean, status: StatusCetak): Boolean =
+    dipilih && status != StatusCetak.Mencetak
+
+/** Keterangan profil kertas untuk jumlah kolom terpilih; null bila kolom tidak dikenal. */
+internal fun keteranganProfil(kolom: Int): Int? = when (kolom) {
+    OpsiCetak.KOLOM_58MM -> R.string.printer_profil_58
+    OpsiCetak.KOLOM_80MM -> R.string.printer_profil_80
+    else -> null
+}
+
 @Composable
 private fun BarisPerangkat(d: PerangkatBluetooth, terpilih: Boolean, onPilih: () -> Unit) {
     PilihanRadio(d.nama ?: d.alamat, terpilih, onPilih, keterangan = d.alamat)
 }
 
 @Composable
-private fun PilihanRadio(judul: String, terpilih: Boolean, onPilih: () -> Unit, keterangan: String? = null) {
+private fun PilihanRadio(
+    judul: String,
+    terpilih: Boolean,
+    onPilih: () -> Unit,
+    keterangan: String? = null,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = RoundedCornerShape(18.dp),
         color = if (terpilih) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
     ) {

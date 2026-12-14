@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,12 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -86,6 +90,26 @@ fun SinkronisasiScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        // Stitch terbaru Sinkronisasi: satu tombol utama sticky di bawah (Aktifkan / Sinkronkan Sekarang).
+        bottomBar = {
+            Surface(tonalElevation = 2.dp) {
+                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    when (aksiUtamaSync(state.aktif)) {
+                        AksiUtamaSync.AKTIFKAN -> Button(
+                            onClick = vm::aktifkan,
+                            enabled = state.tesOk && !state.sedangAktifkan,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) {
+                            if (state.sedangAktifkan) CircularProgressIndicator() else Text(stringResource(R.string.sync_aktifkan))
+                        }
+                        AksiUtamaSync.SINKRONKAN -> Button(
+                            onClick = vm::sinkronkanSekarang,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) { Text(stringResource(R.string.sync_sinkronkan)) }
+                    }
+                }
+            }
+        },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -113,22 +137,20 @@ fun SinkronisasiScreen(
                         status.statusTerakhir ?: stringResource(R.string.sync_belum_pernah_label),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text(
-                            stringResource(R.string.sync_menunggu, status.jumlahPending),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
+                    // Stitch terbaru: baris label kiri, nilai kanan tabular.
+                    BarisStatus(stringResource(R.string.sync_label_menunggu), status.jumlahPending.toString())
+                    BarisStatus(
+                        stringResource(R.string.sync_label_terakhir),
+                        status.syncTerakhir?.let { TanggalFormatter.tanggalJam(it) } ?: stringResource(R.string.sync_belum_pernah_label),
+                    )
                     if (status.jumlahDitolak > 0) {
+                        BarisStatus(
+                            stringResource(R.string.sync_ditolak_label),
+                            stringResource(R.string.sync_ditolak_jumlah, status.jumlahDitolak),
+                            galat = true,
+                        )
                         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.errorContainer) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    stringResource(R.string.sync_ditolak_label) + ": " + status.jumlahDitolak,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                )
                                 status.alasanDitolak?.let { alasan ->
                                     Text(stringResource(R.string.sync_ditolak_alasan, alasan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                                 }
@@ -143,12 +165,6 @@ fun SinkronisasiScreen(
                             }
                         }
                     }
-                    Text(
-                        status.syncTerakhir?.let { stringResource(R.string.sync_terakhir, TanggalFormatter.tanggalJam(it)) }
-                            ?: stringResource(R.string.sync_belum_pernah),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 
@@ -191,10 +207,10 @@ fun SinkronisasiScreen(
                 }
             }
 
-            Button(
+            OutlinedButton(
                 onClick = vm::tesKoneksi,
                 enabled = !state.sedangTes && !state.sedangAktifkan,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 if (state.sedangTes) CircularProgressIndicator() else Text(stringResource(R.string.sync_tes_koneksi))
             }
@@ -213,13 +229,6 @@ fun SinkronisasiScreen(
             }
 
             if (!state.aktif) {
-                Button(
-                    onClick = vm::aktifkan,
-                    enabled = state.tesOk && !state.sedangAktifkan,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) {
-                    if (state.sedangAktifkan) CircularProgressIndicator() else Text(stringResource(R.string.sync_aktifkan))
-                }
                 // T10A.10: indikator progres push awal — proses berjalan dalam satu transaksi,
                 // jadi tampilkan progres tak tentu + jumlah entri yang didaftarkan setelah selesai.
                 if (state.sedangAktifkan) {
@@ -235,10 +244,6 @@ fun SinkronisasiScreen(
                     )
                 }
             } else {
-                Button(
-                    onClick = vm::sinkronkanSekarang,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                ) { Text(stringResource(R.string.sync_sinkronkan)) }
                 OutlinedButton(
                     onClick = { vm.tampilHapus(true) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -258,6 +263,30 @@ fun SinkronisasiScreen(
             dismissButton = {
                 TextButton(onClick = { vm.tampilHapus(false) }) { Text(stringResource(R.string.batal)) }
             },
+        )
+    }
+}
+
+/** Tombol utama sticky Sinkronisasi: Aktifkan saat belum aktif, Sinkronkan Sekarang saat aktif. */
+internal enum class AksiUtamaSync { AKTIFKAN, SINKRONKAN }
+
+internal fun aksiUtamaSync(aktif: Boolean): AksiUtamaSync =
+    if (aktif) AksiUtamaSync.SINKRONKAN else AksiUtamaSync.AKTIFKAN
+
+@Composable
+private fun BarisStatus(label: String, nilai: String, galat: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            nilai,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            color = if (galat) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
         )
     }
 }
