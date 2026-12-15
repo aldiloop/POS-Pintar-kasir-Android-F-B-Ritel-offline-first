@@ -28,8 +28,16 @@
     public static *** getLocalLifecycleOwner();
 }
 
-# --- Room (T1.4) ---
+# --- Room (T1.4; vc7) ---
 -keep class * extends androidx.room.RoomDatabase
+# Room mencari implementasi database lewat refleksi
+# Class.forName(<nama database> + "_Impl"), jadi nama class dan konstruktornya
+# wajib utuh di rilis (tidak boleh dihapus atau di-rename R8).
+-keep class com.pospintar.app.**_Impl {
+    <init>(...);
+    *;
+}
+-keepnames class com.pospintar.app.**_Impl
 -keep @androidx.room.Entity class *
 -keepclassmembers @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao class *

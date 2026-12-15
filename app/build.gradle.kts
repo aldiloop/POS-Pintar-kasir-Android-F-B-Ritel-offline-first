@@ -53,7 +53,7 @@ android {
         applicationId = "com.pospintar.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
+        versionCode = 7
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -193,9 +193,10 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
-tasks.withType<JavaCompile>().configureEach {
-    enabled = false
-}
+// vc7: task javac TIDAK boleh dimatikan. Semua sumber Java di modul ini hasil
+// generate KSP (Room AppDatabase_Impl + 20 DAO *_Impl); kalau javac diskip,
+// class _Impl tidak pernah masuk dex dan Room mental di rilis:
+// "Cannot find implementation for com.pospintar.app.data.AppDatabase".
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
