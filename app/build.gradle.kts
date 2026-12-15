@@ -45,6 +45,10 @@ val kunciAktivasiPublik: String = run {
     nilai
 }
 
+// Build khusus emulator cloud x86_64: jalankan dengan -PemulatorX86=true.
+// Tanpa property itu, build rilis HP tetap armeabi-v7a + arm64-v8a (tidak berubah).
+val emulatorX86: Boolean = (project.findProperty("emulatorX86") as String?)?.toBoolean() ?: false
+
 android {
     namespace = "com.pospintar.app"
     compileSdk = 34
@@ -156,8 +160,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // T1.9: batasi ABI rilis (hemat ukuran, R35)
-            ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+            // T1.9: batasi ABI rilis (hemat ukuran, R35). x86_64 hanya bila -PemulatorX86=true
+            // (APK emulator, bukan APK HP).
+            ndk {
+                abiFilters += if (emulatorX86) {
+                    listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+                } else {
+                    listOf("armeabi-v7a", "arm64-v8a")
+                }
+            }
             if (!signingKeystoreFile.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }
