@@ -38,6 +38,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Layar jejak crash (diagnosis rilis): dibuka PerekamCrash saat ada crash yang tidak
+             tertangkap, supaya penyebabnya bisa dipotret tanpa ADB. Tidak diekspor. -->
+        <activity
+            android:name=".diagnosa.LayarCrashActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="${appLabel}"
+            android:theme="@style/Theme.PosPintar" />
+
         <!-- Bagikan file .posbak terenkripsi lewat share sheet tanpa izin penyimpanan (T4A.4, R32-AC4).
              Hanya folder cache/berbagi/ yang dibuka; authorities harus sama dengan
              BackupViewModel.OTORITAS_BERKAS. -->

@@ -15,6 +15,7 @@ import com.pospintar.app.backup.PengingatBackupAndroid
 import com.pospintar.app.backup.PengingatStokMenipisWorker
 import com.pospintar.app.shift.PengingatTutupShiftAndroid
 import com.pospintar.app.data.crypto.DatabaseManager
+import com.pospintar.app.diagnosa.PerekamCrash
 import com.pospintar.app.ui.navigation.Rute
 import com.pospintar.app.util.Aktivasi
 import kotlinx.coroutines.Dispatchers
@@ -70,31 +71,41 @@ class StartupViewModel(private val container: AppContainer, private val app: App
     fun buka() {
         viewModelScope.launch {
             _status.value = StatusAwal.Memuat
-            if (!sisaDibersihkan) {
-                sisaDibersihkan = true
-                // Sisa restore yang terhenti + file bagikan backup lama (keduanya terenkripsi).
-                withContext(Dispatchers.IO) {
-                    try {
-                        container.backupRestorer.bersihkanSisa()
-                        BackupExporter.bersihkanFolderBagikan(app)
-                    } catch (diabaikan: Exception) {
-                    }
-                }
+            try {
+                jalankanStartup()
+            } catch (e: Throwable) {
+                // Startup tidak boleh mematikan proses: layar gagal + jejak tersimpan.
+                PerekamCrash.catat(e, "startup")
+                _status.value = StatusAwal.Gagal
             }
-            val hasil = container.databaseManager.buka()
-            // Masa aktivasi (prod): catat jam tertinggi untuk deteksi jam mundur. Masa habis
-            // TIDAK mengubah rute awal: login, laporan, dan backup tetap bisa dibuka.
-            if (hasil is DatabaseManager.Status.Siap) container.penjagaAktivasi.catatWaktuTertinggi()
-            _status.value = keStatusAwal(hasil)
-            // Keputusan Owner 1: HPP menu ber-resep lama (hanya bahan) → HPP lengkap, sekali saja.
-            if (hasil is DatabaseManager.Status.Siap) container.hitungUlangHppSekali()
-            if (hasil is DatabaseManager.Status.Siap && container.settingsStore.onboardingSelesai.first()) {
+        }
+    }
+
+    private suspend fun jalankanStartup() {
+        if (!sisaDibersihkan) {
+            sisaDibersihkan = true
+            // Sisa restore yang terhenti + file bagikan backup lama (keduanya terenkripsi).
+            withContext(Dispatchers.IO) {
                 try {
-                    PengingatBackupAndroid.jadwalkanHarian(app)
-                    PengingatStokMenipisWorker.jadwalkanHarian(app)
-                    PengingatTutupShiftAndroid.jadwalkan(app, container.settingsStore.jamTutupShift.first())
+                    container.backupRestorer.bersihkanSisa()
+                    BackupExporter.bersihkanFolderBagikan(app)
                 } catch (diabaikan: Exception) {
                 }
+            }
+        }
+        val hasil = container.databaseManager.buka()
+        // Masa aktivasi (prod): catat jam tertinggi untuk deteksi jam mundur. Masa habis
+        // TIDAK mengubah rute awal: login, laporan, dan backup tetap bisa dibuka.
+        if (hasil is DatabaseManager.Status.Siap) container.penjagaAktivasi.catatWaktuTertinggi()
+        _status.value = keStatusAwal(hasil)
+        // Keputusan Owner 1: HPP menu ber-resep lama (hanya bahan) → HPP lengkap, sekali saja.
+        if (hasil is DatabaseManager.Status.Siap) container.hitungUlangHppSekali()
+        if (hasil is DatabaseManager.Status.Siap && container.settingsStore.onboardingSelesai.first()) {
+            try {
+                PengingatBackupAndroid.jadwalkanHarian(app)
+                PengingatStokMenipisWorker.jadwalkanHarian(app)
+                PengingatTutupShiftAndroid.jadwalkan(app, container.settingsStore.jamTutupShift.first())
+            } catch (diabaikan: Exception) {
             }
         }
     }
@@ -104,7 +115,12 @@ class StartupViewModel(private val container: AppContainer, private val app: App
         if (konfirmasi != KONFIRMASI_HAPUS) return false
         viewModelScope.launch {
             _status.value = StatusAwal.Memuat
-            val hasil = container.databaseManager.mulaiDariKosong()
+            val hasil = try {
+                container.databaseManager.mulaiDariKosong()
+            } catch (e: Throwable) {
+                PerekamCrash.catat(e, "mulaiDariKosong")
+                DatabaseManager.Status.Gagal
+            }
             if (hasil is DatabaseManager.Status.Siap) container.settingsStore.resetSemua()
             _status.value = keStatusAwal(hasil)
         }

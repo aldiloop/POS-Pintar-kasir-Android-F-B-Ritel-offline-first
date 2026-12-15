@@ -1,7 +1,8 @@
 package com.pospintar.app
 
 import android.app.Application
-import android.util.Log
+import android.content.Context
+import com.pospintar.app.diagnosa.PerekamCrash
 import com.pospintar.app.payment.VerifikasiWorker
 import com.pospintar.app.sync.SyncWorker
 import java.io.File
@@ -14,21 +15,18 @@ class PosPintarApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    /**
+     * Perekam crash dipasang di sini — hook paling awal sebelum `onCreate`, WorkManager, dan
+     * Compose. Crash yang tidak tertangkap ditulis ke `filesDir/crash-pos-pintar.txt` dan
+     * ditampilkan penuh di layar supaya bisa dipotret tanpa ADB (lihat [PerekamCrash]).
+     */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        PerekamCrash.pasang(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
-        // Perekam crash (diagnosis force close rilis): jejak error ditulis ke penyimpanan
-        // internal aplikasi (filesDir, tidak bisa dibaca aplikasi lain dan dikecualikan dari
-        // backup). Pengguna mengirimnya ke pengembang lewat tombol di layar Bantuan.
-        // Handler lama tetap dipanggil supaya dialog crash sistem muncul.
-        val handlerLama = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                val berkas = File(filesDir, NAMA_BERKAS_CRASH)
-                berkas.writeText("Waktu: ${java.util.Date()}\n${Log.getStackTraceString(error)}")
-            } catch (_: Exception) {
-            }
-            handlerLama?.uncaughtException(thread, error)
-        }
         // Versi lama menulis log crash ke Android/data (penyimpanan eksternal); hapus sisanya.
         // Dijalankan di thread latar agar cold start tidak menunggu akses disk.
         Thread { runCatching { getExternalFilesDir(null)?.let { File(it, NAMA_BERKAS_CRASH).delete() } } }.start()

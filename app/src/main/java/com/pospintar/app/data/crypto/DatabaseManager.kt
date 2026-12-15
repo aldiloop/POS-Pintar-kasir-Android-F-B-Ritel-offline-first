@@ -2,6 +2,7 @@ package com.pospintar.app.data.crypto
 
 import android.content.Context
 import com.pospintar.app.data.AppDatabase
+import com.pospintar.app.diagnosa.PerekamCrash
 import com.pospintar.app.util.EncryptedPrefsSecureStore
 import com.pospintar.app.util.SecureStore
 import com.pospintar.app.util.SecureStoreTidakTerbacaException
@@ -50,7 +51,7 @@ class DatabaseManager(
     suspend fun buka(): Status = mutex.withLock {
         withContext(Dispatchers.IO) {
             database?.let { return@withContext Status.Siap(it) }
-            bukaInternal()
+            bukaAman()
         }
     }
 
@@ -66,7 +67,7 @@ class DatabaseManager(
             val akhiran = System.currentTimeMillis().toString()
             if (!pindahkanFileTerkunci(akhiran)) return@withContext Status.Gagal
             resetPenyimpananAman(akhiran)
-            bukaInternal()
+            bukaAman()
         }
     }
 
@@ -85,7 +86,7 @@ class DatabaseManager(
             } catch (e: Exception) {
                 e
             }
-            val status = bukaInternal()
+            val status = bukaAman()
             if (galat != null) throw galat
             status
         }
@@ -121,8 +122,29 @@ class DatabaseManager(
         }
     }
 
+    /**
+     * Net terakhir: galat apa pun — termasuk `Error` seperti [UnsatisfiedLinkError] saat pustaka
+     * native SQLCipher tidak bisa dimuat — diubah menjadi [Status.Gagal] dan dicatat ke berkas
+     * crash. Tanpa ini `Error` lolos dari `catch (e: Exception)`, keluar dari coroutine startup,
+     * lalu mematikan proses sebelum layar pertama tampil.
+     */
+    private fun bukaAman(): Status = try {
+        bukaInternal()
+    } catch (e: Throwable) {
+        gagal("bukaInternal", e)
+    }
+
+    private fun gagal(asal: String, e: Throwable): Status {
+        PerekamCrash.catat(e, asal)
+        return Status.Gagal
+    }
+
     private fun bukaInternal(): Status {
-        muatLibraryNative()
+        try {
+            muatLibraryNative()
+        } catch (e: Throwable) {
+            return gagal("muatLibraryNative", e)
+        }
         val file = fileDb
         if (file.isFile && file.length() == 0L) file.delete()
 
@@ -146,22 +168,26 @@ class DatabaseManager(
             else keyProvider.ambilAtauBuatKunci()
         } catch (e: SecureStoreTidakTerbacaException) {
             return Status.KunciTidakTerbaca
-        } catch (e: Exception) {
-            return if (adaFile) Status.KunciTidakTerbaca else Status.Gagal
+        } catch (e: Throwable) {
+            return if (adaFile) Status.KunciTidakTerbaca else gagal("kunciBaru", e)
         }
 
         // Passphrase dipegang factory selama proses hidup karena Room dapat membuka ulang koneksi.
         val passphrase = DatabaseKeyProvider.keSqlCipherPassphrase(kunci)
         kunci.fill(0)
-        val db = AppDatabase.bangun(context, SupportOpenHelperFactory(passphrase))
+        val db = try {
+            AppDatabase.bangun(context, SupportOpenHelperFactory(passphrase))
+        } catch (e: Throwable) {
+            return gagal("bangunDatabase", e)
+        }
         return try {
             // Paksa buka sekarang (di IO) agar kunci salah terdeteksi di sini, bukan di layar UI.
             db.openHelper.writableDatabase
             database = db
             Status.Siap(db)
-        } catch (e: Exception) {
-            try { db.close() } catch (diabaikan: Exception) { }
-            if (adaFile) Status.KunciTidakTerbaca else Status.Gagal
+        } catch (e: Throwable) {
+            try { db.close() } catch (diabaikan: Throwable) { }
+            if (adaFile) Status.KunciTidakTerbaca else gagal("bukaKoneksi", e)
         }
     }
 

@@ -1543,4 +1543,10 @@
     <string name="riwayat_pilih">Pilih transaksi di kiri untuk melihat struk.</string>
     <string name="produk_pilih_detail">Pilih produk di kiri untuk mengubah, atau ketuk Tambah Produk.</string>
     <string name="piutang_pilih">Pilih kasbon di kiri untuk mencatat cicilan atau menagih.</string>
+    <!-- Layar jejak crash (diagnosis rilis tanpa ADB) -->
+    <string name="crash_judul">POS Pintar berhenti</string>
+    <string name="crash_petunjuk">Potret layar ini lalu kirim ke tim support. Jejak yang sama tersimpan di berkas crash-pos-pintar.txt (menu Bantuan).</string>
+    <string name="crash_salin">Salin</string>
+    <string name="crash_tersalin">Jejak crash disalin</string>
+    <string name="crash_tutup">Tutup</string>
 </resources>
