@@ -34,8 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import com.pospintar.app.R
 
@@ -140,6 +143,7 @@ fun LayarPesan(
     teksTombol: String?,
     onTombol: () -> Unit,
     modifier: Modifier = Modifier,
+    detail: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -150,6 +154,21 @@ fun LayarPesan(
     ) {
         Text(judul, style = MaterialTheme.typography.headlineSmall)
         Text(pesan, style = MaterialTheme.typography.bodyLarge)
+        if (detail != null) {
+            // vc6: detail galat teknis (class + pesan + Caused by) agar sebab di HP pengguna
+            // bisa di-screenshot; scrollable + monospace agar rantai panjang tetap terbaca.
+            val arahGulir = rememberScrollState()
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall
+                    .copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .heightIn(max = 280.dp)
+                    .verticalScroll(arahGulir),
+            )
+        }
         if (teksTombol != null) {
             androidx.compose.material3.Button(
                 onClick = onTombol,

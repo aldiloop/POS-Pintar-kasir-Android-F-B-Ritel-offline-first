@@ -69,8 +69,13 @@ class EncryptedPrefsSecureStore(private val context: Context) : SecureStore {
     override fun ambilString(kunci: String): String? = baca { prefs().getString(kunci, null) }
 
     override fun simpanString(kunci: String, nilai: String) {
-        val ok = baca { prefs().edit().putString(kunci, nilai).commit() }
-        check(ok) { "Gagal menyimpan ke penyimpanan aman" }
+        // check() di dalam baca{} supaya commit() gagal ikut terklasifikasi sebagai
+        // penyimpanan aman bermasalah (vc6), bukan IllegalStateException mentah.
+        baca {
+            check(prefs().edit().putString(kunci, nilai).commit()) {
+                "Gagal menyimpan ke penyimpanan aman"
+            }
+        }
     }
 
     override fun ambilBytes(kunci: String): ByteArray? =
@@ -123,6 +128,13 @@ class EncryptedPrefsSecureStore(private val context: Context) : SecureStore {
     } catch (e: SecurityException) {
         throw SecureStoreTidakTerbacaException(e)
     } catch (e: java.security.GeneralSecurityException) {
+        throw SecureStoreTidakTerbacaException(e)
+    } catch (e: IllegalStateException) {
+        // commit() gagal (check(ok)) / Keystore Android menolak operasi → diklasifikasi
+        // supaya penelepon membedakan "penyimpanan aman bermasalah" dari galat tak terduga.
+        throw SecureStoreTidakTerbacaException(e)
+    } catch (e: java.io.IOException) {
+        // Disk penuh / berkas pref tidak bisa ditulis saat fresh install.
         throw SecureStoreTidakTerbacaException(e)
     }
 

@@ -37,7 +37,12 @@ class DatabaseManager(
         data object KunciTidakTerbaca : Status
         /** Migrasi DB tanpa enkripsi gagal; file lama tetap ada, dicoba lagi saat start berikutnya. */
         data object MigrasiGagal : Status
-        data object Gagal : Status
+        /**
+         * Gagal membuka DB karena sebab teknis (pustaka native, kunci baru, Room, koneksi).
+         * [detail] = rantai galat (class + pesan + caused by) untuk ditampilkan di layar gagal
+         * supaya sebab di HP pengguna tidak lagi tersembunyi di berkas crash internal.
+         */
+        data class Gagal(val detail: String? = null) : Status
     }
 
     private val mutex = Mutex()
@@ -65,7 +70,9 @@ class DatabaseManager(
             database?.close()
             database = null
             val akhiran = System.currentTimeMillis().toString()
-            if (!pindahkanFileTerkunci(akhiran)) return@withContext Status.Gagal
+            if (!pindahkanFileTerkunci(akhiran)) {
+                return@withContext Status.Gagal("pindahkanFileTerkunci: folder databases tidak dapat ditulis")
+            }
             resetPenyimpananAman(akhiran)
             bukaAman()
         }
@@ -136,7 +143,7 @@ class DatabaseManager(
 
     private fun gagal(asal: String, e: Throwable): Status {
         PerekamCrash.catat(e, asal)
-        return Status.Gagal
+        return Status.Gagal("${asal}: " + PerekamCrash.rantaiGalat(e))
     }
 
     private fun bukaInternal(): Status {
@@ -167,7 +174,10 @@ class DatabaseManager(
             if (adaFile) (keyProvider.ambilKunci() ?: return Status.KunciTidakTerbaca)
             else keyProvider.ambilAtauBuatKunci()
         } catch (e: SecureStoreTidakTerbacaException) {
-            return Status.KunciTidakTerbaca
+            // vc6: layar "Database terkunci" hanya bermakna bila ADA file DB lama yang butuh
+            // kunci lama. Fresh install (demo) tidak punya kunci lama — tampilkan layar gagal
+            // dengan detail galat, jangan layar terkunci.
+            return if (adaFile) Status.KunciTidakTerbaca else gagal("kunciBaru", e)
         } catch (e: Throwable) {
             return if (adaFile) Status.KunciTidakTerbaca else gagal("kunciBaru", e)
         }

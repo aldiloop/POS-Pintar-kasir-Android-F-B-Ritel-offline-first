@@ -90,4 +90,34 @@ class PerekamCrashTest {
         PerekamCrash.pasang(app)
         assertEquals("pasang harus idempoten", pertama, Thread.getDefaultUncaughtExceptionHandler())
     }
+
+    /**
+     * Regresi vc6: layar gagal harus menampilkan detail exception (class + pesan + caused by)
+     * agar sebab gagal buka DB di HP pengguna bisa di-screenshot, bukan pesan generik saja.
+     */
+    @Test
+    fun `rantaiGalat memuat kelas pesan dan caused by tanpa jejak tumpukan`() {
+        val galat = IllegalStateException("check(ok) gagal: MASTER_KEY")
+        galat.initCause(java.security.KeyStoreException("Keystore dikosongkan sistem"))
+
+        val teks = PerekamCrash.rantaiGalat(galat)
+
+        assertTrue("kelas galat", teks.contains("java.lang.IllegalStateException"))
+        assertTrue("pesan galat", teks.contains("check(ok) gagal"))
+        assertTrue("penanda penyebab", teks.contains("Caused by:"))
+        assertTrue("kelas penyebab", teks.contains("java.security.KeyStoreException"))
+        assertTrue("tanpa jejak tumpukan", !teks.contains("\tat "))
+    }
+
+    @Test
+    fun `rantaiGalat berhenti pada siklus penyebab`() {
+        val a = IllegalStateException("a")
+        val b = IllegalStateException("b", a)
+        a.initCause(b)
+
+        val teks = PerekamCrash.rantaiGalat(a, maksKedalaman = 8)
+
+        assertTrue(teks.contains("a"))
+        assertTrue(teks.contains("b"))
+    }
 }

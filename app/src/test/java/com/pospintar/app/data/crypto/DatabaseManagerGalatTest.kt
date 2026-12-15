@@ -47,8 +47,17 @@ class DatabaseManagerGalatTest {
 
         val status = manager.buka()
 
-        assertEquals(DatabaseManager.Status.Gagal, status)
-        assertNotNull("status tidak boleh lolos sebagai exception", status)
+        assertEquals(DatabaseManager.Status.Gagal::class, status::class)
+        val gagal = status as DatabaseManager.Status.Gagal
+        assertNotNull(
+            "layar gagal vc6 harus memuat rantai galat (class + pesan)",
+            gagal.detail,
+        )
+        org.junit.Assert.assertTrue(
+            "detail harus menyebut asal (muatLibraryNative) dan class galat",
+            gagal.detail!!.contains("muatLibraryNative") &&
+                gagal.detail!!.contains("UnsatisfiedLinkError"),
+        )
     }
 
     @Test
@@ -59,6 +68,7 @@ class DatabaseManagerGalatTest {
 
         manager.buka()
 
-        assertEquals(DatabaseManager.Status.Gagal, manager.buka())
+        val ulang = manager.buka()
+        assertEquals(DatabaseManager.Status.Gagal::class, ulang::class)
     }
 }

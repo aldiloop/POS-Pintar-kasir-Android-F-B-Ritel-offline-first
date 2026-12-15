@@ -48,7 +48,8 @@ sealed interface StatusAwal {
     data object Memuat : StatusAwal
     data object KunciTidakTerbaca : StatusAwal
     data object MigrasiGagal : StatusAwal
-    data object Gagal : StatusAwal
+    /** Gagal teknis; [detail] = rantai galat (class + pesan + caused by) untuk layar gagal (vc6). */
+    data class Gagal(val detail: String? = null) : StatusAwal
     data class Siap(val ruteAwal: Rute) : StatusAwal
 }
 
@@ -76,7 +77,7 @@ class StartupViewModel(private val container: AppContainer, private val app: App
             } catch (e: Throwable) {
                 // Startup tidak boleh mematikan proses: layar gagal + jejak tersimpan.
                 PerekamCrash.catat(e, "startup")
-                _status.value = StatusAwal.Gagal
+                _status.value = StatusAwal.Gagal(PerekamCrash.rantaiGalat(e))
             }
         }
     }
@@ -119,7 +120,7 @@ class StartupViewModel(private val container: AppContainer, private val app: App
                 container.databaseManager.mulaiDariKosong()
             } catch (e: Throwable) {
                 PerekamCrash.catat(e, "mulaiDariKosong")
-                DatabaseManager.Status.Gagal
+                DatabaseManager.Status.Gagal(PerekamCrash.rantaiGalat(e))
             }
             if (hasil is DatabaseManager.Status.Siap) container.settingsStore.resetSemua()
             _status.value = keStatusAwal(hasil)
@@ -131,7 +132,7 @@ class StartupViewModel(private val container: AppContainer, private val app: App
         is DatabaseManager.Status.Siap -> StatusAwal.Siap(ruteAwal())
         DatabaseManager.Status.KunciTidakTerbaca -> StatusAwal.KunciTidakTerbaca
         DatabaseManager.Status.MigrasiGagal -> StatusAwal.MigrasiGagal
-        DatabaseManager.Status.Gagal -> StatusAwal.Gagal
+        is DatabaseManager.Status.Gagal -> StatusAwal.Gagal(s.detail)
     }
 
     private suspend fun ruteAwal(): Rute {

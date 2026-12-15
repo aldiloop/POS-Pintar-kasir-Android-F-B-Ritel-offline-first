@@ -145,4 +145,23 @@ object PerekamCrash {
             tambahJejak(sebab, kedalaman + 1)
         }
     }
+
+    /**
+     * Rantai galat ringkas untuk layar gagal (vc6): satu baris `class: pesan` per lapis,
+     * lalu `Caused by: ` untuk penyebabnya, tanpa jejak tumpukan. Tujuannya supaya sebab
+     * gagal buka DB di HP pengguna (mis. layar "Aplikasi gagal membuka data") terlihat
+     * langsung dari tangkapan layar, tidak lagi tersembunyi di berkas crash internal.
+     */
+    fun rantaiGalat(error: Throwable, maksKedalaman: Int = KEDALAMAN_MAKS): String = buildString {
+        var e: Throwable = error
+        var kedalaman = 0
+        while (true) {
+            if (kedalaman > 0) append("\nCaused by: ")
+            append(e.toString())
+            val sebab = e.cause
+            if (sebab == null || sebab === e || kedalaman >= maksKedalaman) break
+            e = sebab
+            kedalaman++
+        }
+    }
 }

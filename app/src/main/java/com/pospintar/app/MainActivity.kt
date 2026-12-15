@@ -93,12 +93,20 @@ class MainActivity : ComponentActivity() {
                             teksTombol = stringResource(R.string.coba_lagi),
                             onTombol = startupViewModel::buka,
                         )
-                        StatusAwal.Gagal -> LayarPesan(
-                            judul = stringResource(R.string.galat_buka_judul),
-                            pesan = stringResource(R.string.galat_buka_pesan),
-                            teksTombol = stringResource(R.string.coba_lagi),
-                            onTombol = startupViewModel::buka,
-                        )
+                        is StatusAwal.Gagal -> {
+                            // status berasal dari delegated property, jadi smart cast tidak
+                            // berlaku: pakai cast eksplisit untuk mengambil detail galat.
+                            val gagal = status as StatusAwal.Gagal
+                            LayarPesan(
+                                judul = stringResource(R.string.galat_buka_judul),
+                                pesan = stringResource(R.string.galat_buka_pesan),
+                                // vc6: detail galat (class + pesan + Caused by) tampil agar bisa
+                                // di-screenshot dan dilaporkan, tidak hanya pesan generik.
+                                detail = gagal.detail,
+                                teksTombol = stringResource(R.string.coba_lagi),
+                                onTombol = startupViewModel::buka,
+                            )
+                        }
                         is StatusAwal.Siap -> {
                             val sesi by sessionManager.sesi.collectAsState()
                             val terkunci by sessionManager.terkunci.collectAsState()
