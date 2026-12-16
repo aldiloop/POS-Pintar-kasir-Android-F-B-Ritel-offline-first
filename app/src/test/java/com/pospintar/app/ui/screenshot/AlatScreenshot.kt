@@ -50,5 +50,7 @@ fun BingkaiTab(
 /** Simpan PNG ke docs/screenshot/app/<nama>.png (hanya saat -PrekamScreenshot=true). */
 fun ComposeContentTestRule.rekam(nama: String) {
     val folder = System.getProperty("posPintar.folderScreenshot") ?: "build/screenshot"
-    onRoot().captureRoboImage(File(folder, "$nama.png").path)
+    val file = File(folder, "$nama.png")
+    file.parentFile?.mkdirs()
+    onRoot().captureRoboImage(file.path)
 }
