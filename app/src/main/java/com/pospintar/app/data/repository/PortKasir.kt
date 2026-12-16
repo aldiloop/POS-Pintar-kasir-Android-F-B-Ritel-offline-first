@@ -110,6 +110,7 @@ interface PortKasir {
 
     suspend fun antrekanSync(item: SyncQueue)
     suspend fun catatAudit(log: AuditLog)
+    suspend fun ambilAuditRef(refId: String): List<AuditLog>
 }
 
 class RoomPortKasir(private val db: AppDatabase) : PortKasir {
@@ -171,6 +172,7 @@ class RoomPortKasir(private val db: AppDatabase) : PortKasir {
     }
 
     override suspend fun catatAudit(log: AuditLog) = db.auditDao().insert(log)
+    override suspend fun ambilAuditRef(refId: String) = db.auditDao().daftarRef(refId)
 }
 
 /**

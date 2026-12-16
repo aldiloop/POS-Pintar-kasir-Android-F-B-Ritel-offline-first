@@ -70,6 +70,7 @@ import com.pospintar.app.util.TanggalFormatter
 fun OutletScreen(
     onKembali: () -> Unit,
     onLaporan: () -> Unit,
+    onStruk: () -> Unit = {},
     vm: OutletViewModel = viewModel(factory = OutletViewModel.Factory),
     laporanVm: LaporanViewModel = viewModel(factory = LaporanViewModel.Factory),
 ) {
@@ -191,6 +192,14 @@ fun OutletScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            item(key = "outlet-struk") {
+                KartuPos(onClick = onStruk, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.struk_pengaturan_judul), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.struk_pengaturan_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             item(key = "outlet-laporan") {

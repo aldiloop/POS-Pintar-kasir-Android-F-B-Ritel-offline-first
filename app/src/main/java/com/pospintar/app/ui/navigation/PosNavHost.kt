@@ -73,6 +73,7 @@ import com.pospintar.app.ui.screens.meja.MejaDaftarScreen
 import com.pospintar.app.ui.screens.meja.MejaKelolaScreen
 import com.pospintar.app.ui.screens.meja.MejaScreen
 import com.pospintar.app.ui.screens.outlet.OutletScreen
+import com.pospintar.app.ui.screens.outlet.PengaturanStrukScreen
 import com.pospintar.app.ui.screens.shift.ShiftScreen
 import com.pospintar.app.ui.screens.onboarding.KeamananScreen
 import com.pospintar.app.ui.screens.onboarding.OnboardingScreen
@@ -349,7 +350,11 @@ fun PosNavHost(
             OutletScreen(
                 onKembali = { navController.popBackStack() },
                 onLaporan = { navController.navigate(Rute.LAPORAN.path) },
+                onStruk = { navController.navigate(Rute.PENGATURAN_STRUK.path) },
             )
+        }
+        composableTerjaga(Rute.PENGATURAN_STRUK, sesi, { keAwal(Rute.LOGIN) }) {
+            PengaturanStrukScreen(onKembali = { navController.popBackStack() })
         }
         composableTerjaga(Rute.CRM, sesi, { keAwal(Rute.LOGIN) }) {
             CrmScreen(onKembali = { navController.popBackStack() })

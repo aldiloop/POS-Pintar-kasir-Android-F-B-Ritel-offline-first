@@ -83,6 +83,7 @@ class AuditRepository(private val db: AppDatabase, private val jam: Jam = Jam.SI
     }
 
     fun observe(outletId: String): Flow<List<AuditLog>> = db.auditDao().observe(outletId, 200)
+    fun observeRef(refId: String): Flow<List<AuditLog>> = db.auditDao().observeRef(refId)
 }
 
 class OutletRepository(

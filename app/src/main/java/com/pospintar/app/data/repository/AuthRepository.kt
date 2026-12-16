@@ -34,7 +34,7 @@ class AuthRepository(
     private val jam: Jam = Jam.SISTEM,
 ) {
     sealed interface HasilMasuk {
-        data class Berhasil(val user: User) : HasilMasuk
+        data class Berhasil(val user: User, val pinWarisan: Boolean = false) : HasilMasuk
         data class Salah(val sisaPercobaan: Int) : HasilMasuk
         data class Terkunci(val sisaMs: Long) : HasilMasuk
         /** Owner "Mulai kosong" belum punya PIN: buat PIN dulu (T5.9). */
@@ -101,7 +101,9 @@ class AuthRepository(
     suspend fun masuk(userId: String, pin: CharArray): HasilMasuk = withContext(Dispatchers.IO) {
         val user = penggunaAktif(userId) ?: return@withContext HasilMasuk.TidakAktif
         when (val h = layananPin.verifikasi(userId, pin)) {
-            HasilVerifikasi.Cocok -> HasilMasuk.Berhasil(user)
+            // PIN warisan 4–5 digit masih diterima untuk masuk, lalu pemanggil wajib
+            // mengarahkan pengguna membuat PIN 6 digit (migrasi aman, tanpa mengunci pengguna).
+            HasilVerifikasi.Cocok -> HasilMasuk.Berhasil(user, pinWarisan = pin.size != 6)
             is HasilVerifikasi.Salah -> HasilMasuk.Salah(h.sisaPercobaan)
             is HasilVerifikasi.Terkunci -> HasilMasuk.Terkunci(h.sisaMs)
             HasilVerifikasi.BelumAda ->
@@ -119,7 +121,19 @@ class AuthRepository(
             HasilUbahPin.Berhasil to penggunaAktif(userId)
         }
 
-    /** Ganti PIN sendiri (T5.8): PIN lama wajib benar; PIN baru 4–6 digit, bukan 1234/0000. */
+    /**
+     * Migrasi aman PIN warisan 4–5 digit: dipanggil setelah PIN lama terverifikasi saat login.
+     * PIN baru wajib 6 digit dan bukan urutan sederhana.
+     */
+    suspend fun perbaruiPinWarisan(userId: String, pinBaru: CharArray, ulangi: CharArray): HasilUbahPin =
+        withContext(Dispatchers.IO) {
+            penggunaAktif(userId) ?: return@withContext HasilUbahPin.TidakDiizinkan
+            validasiPinBaru(pinBaru, ulangi)?.let { return@withContext HasilUbahPin.PinBaruDitolak(it) }
+            layananPin.simpanPin(userId, pinBaru)
+            HasilUbahPin.Berhasil
+        }
+
+    /** Ganti PIN sendiri (T5.8): PIN lama wajib benar; PIN baru tepat 6 digit, bukan urutan sederhana. */
     suspend fun gantiPin(userId: String, pinLama: CharArray, pinBaru: CharArray, ulangi: CharArray): HasilUbahPin =
         withContext(Dispatchers.IO) {
             val user = penggunaAktif(userId) ?: return@withContext HasilUbahPin.TidakDiizinkan

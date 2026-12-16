@@ -36,9 +36,11 @@ class PinHasherTest {
     }
 
     @Test fun validasiFormatPin() {
-        assertTrue(Pbkdf2PinHasher.formatValid("1234".toCharArray()))
+        // Terapan 2026-12-16: PIN wajib tepat 6 digit; PIN warisan 4 digit ditolak sebagai PIN baru.
+        assertFalse(Pbkdf2PinHasher.formatValid("1234".toCharArray()))
         assertTrue(Pbkdf2PinHasher.formatValid("123456".toCharArray()))
         assertFalse(Pbkdf2PinHasher.formatValid("123".toCharArray()))
-        assertFalse(Pbkdf2PinHasher.formatValid("12a4".toCharArray()))
+        assertFalse(Pbkdf2PinHasher.formatValid("12345".toCharArray()))
+        assertFalse(Pbkdf2PinHasher.formatValid("12a456".toCharArray()))
     }
 }

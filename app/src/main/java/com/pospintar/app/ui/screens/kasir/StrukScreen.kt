@@ -2,6 +2,7 @@ package com.pospintar.app.ui.screens.kasir
 
 import com.pospintar.app.ui.screens.KartuPos
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -84,7 +85,14 @@ import com.pospintar.app.ui.adaptif.LocalUkuranLayar
 import com.pospintar.app.ui.adaptif.batasLebarKonten
 import com.pospintar.app.data.Keputusan
 import com.pospintar.app.data.OrderItem
+import com.pospintar.app.data.RefundManual
 import com.pospintar.app.data.StatusOrder
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.pospintar.app.ui.screens.BadgeStatus
 import com.pospintar.app.printer.AlasanGagalCetak
 import com.pospintar.app.ui.screens.LayarMemuat
 import com.pospintar.app.ui.screens.auth.DialogPersetujuanManager
@@ -93,6 +101,7 @@ import com.pospintar.app.ui.viewmodel.RiwayatViewModel
 import com.pospintar.app.ui.viewmodel.StatusCetak
 import com.pospintar.app.ui.viewmodel.StrukViewModel
 import com.pospintar.app.util.RupiahFormatter
+import androidx.compose.ui.text.style.TextAlign
 import com.pospintar.app.util.TanggalFormatter
 import kotlinx.coroutines.launch
 
@@ -117,6 +126,7 @@ fun StrukScreen(
     vm: StrukViewModel = viewModel(key = "struk-$orderId-$salinan", factory = StrukViewModel.factory(orderId, salinan, baru)),
 ) {
     val data by vm.data.collectAsStateWithLifecycle()
+    val logs by vm.auditOrder.collectAsStateWithLifecycle()
     val order by vm.order.collectAsStateWithLifecycle()
     val item by vm.item.collectAsStateWithLifecycle()
     val status by vm.statusCetak.collectAsStateWithLifecycle()
@@ -168,23 +178,93 @@ fun StrukScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             pesan?.let { KartuInfo(teksPesan(it), galat = it.galat) }
+            val wp = LocalWarnaPos.current
+            val o = order
+            if (o != null) {
+                val nonTunai = RefundManual.totalNonTunai(logs)
+                if (o.status == StatusOrder.PAID || nonTunai > 0) {
+                    KartuPos(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (o.status == StatusOrder.PAID) {
+                                if (o.perluCekMutasi) {
+                                    BadgeStatus(
+                                        stringResource(R.string.status_belum_terverifikasi),
+                                        warnaTeks = wp.peringatan,
+                                        warnaWadah = wp.peringatanWadah,
+                                        ikon = Icons.Filled.Warning,
+                                    )
+                                    Text(
+                                        stringResource(R.string.status_belum_terverifikasi_info),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    BadgeStatus(
+                                        stringResource(R.string.status_lunas_terverifikasi),
+                                        warnaTeks = wp.sukses,
+                                        warnaWadah = wp.suksesWadah,
+                                        ikon = Icons.Filled.CheckCircle,
+                                    )
+                                }
+                            }
+                            if (nonTunai > 0) {
+                                if (RefundManual.terverifikasi(logs)) {
+                                    BadgeStatus(
+                                        stringResource(R.string.status_refund_terverifikasi),
+                                        warnaTeks = wp.sukses,
+                                        warnaWadah = wp.suksesWadah,
+                                        ikon = Icons.Filled.CheckCircle,
+                                    )
+                                } else {
+                                    BadgeStatus(
+                                        stringResource(R.string.status_refund_manual),
+                                        warnaTeks = wp.peringatan,
+                                        warnaWadah = wp.peringatanWadah,
+                                        ikon = Icons.Filled.Warning,
+                                    )
+                                    Text(
+                                        stringResource(R.string.status_refund_manual_info, RupiahFormatter.format(nonTunai)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (vm.bolehTandaiRefund()) {
+                                        OutlinedButton(
+                                            onClick = vm::tandaiRefundTerverifikasi,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                        ) { Text(stringResource(R.string.refund_tandai_selesai)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             // Kepala sukses hanya untuk transaksi yang baru selesai (bukan salinan/riwayat).
             if (baru && !salinan && !d.dibatalkan) {
+                val belumVerifikasi = order?.perluCekMutasi == true
                 Column(
                     Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        Icons.Filled.CheckCircle,
+                        if (belumVerifikasi) Icons.Filled.Schedule else Icons.Filled.CheckCircle,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (belumVerifikasi) LocalWarnaPos.current.peringatan else LocalWarnaPos.current.sukses,
                     )
                     Text(
-                        stringResource(R.string.struk_berhasil),
+                        stringResource(if (belumVerifikasi) R.string.status_belum_terverifikasi else R.string.struk_berhasil),
                         style = MaterialTheme.typography.titleLarge,
                     )
+                    if (belumVerifikasi) {
+                        Text(
+                            stringResource(R.string.status_belum_terverifikasi_info),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     Text(RupiahFormatter.format(d.total), style = GayaUang.totalBesar, color = MaterialTheme.colorScheme.primary)
                     if (d.kembalian > 0) {
                         Text(
@@ -306,9 +386,11 @@ fun StrukScreen(
     }
 
     if (dialogVoid) {
+        val nomorVoid = order?.nomorStruk.orEmpty()
+        val totalVoid = data?.total ?: order?.total ?: 0L
         DialogAlasan(
             judul = stringResource(R.string.void_judul),
-            pesan = stringResource(R.string.void_pesan),
+            pesan = stringResource(R.string.void_pesan_spesifik, nomorVoid, RupiahFormatter.format(totalVoid)),
             onKonfirmasi = { alasan ->
                 dialogVoid = false
                 if (vm.keputusanVoidRetur() == Keputusan.DIIZINKAN) vm.void(alasan, null)
@@ -356,9 +438,11 @@ fun StrukScreen(
 @Composable
 private fun DialogAlasan(judul: String, pesan: String, onKonfirmasi: (String) -> Unit, onBatal: () -> Unit) {
     var alasan by rememberSaveable { mutableStateOf("") }
+    val fokus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { fokus.requestFocus() }
     AlertDialog(
         onDismissRequest = onBatal,
-        title = { Text(judul) },
+        title = { Text(judul, color = MaterialTheme.colorScheme.error) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(pesan)
@@ -366,16 +450,20 @@ private fun DialogAlasan(judul: String, pesan: String, onKonfirmasi: (String) ->
                     value = alasan,
                     onValueChange = { alasan = it.take(120) },
                     label = { Text(stringResource(R.string.alasan)) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(fokus),
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { onKonfirmasi(alasan.trim()) }, enabled = alasan.isNotBlank()) {
-                Text(judul, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.lanjut), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onBatal) { Text(stringResource(R.string.batal)) } },
+        dismissButton = {
+            TextButton(onClick = onBatal, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.batal))
+            }
+        },
     )
 }
 
@@ -459,9 +547,20 @@ private fun SheetRetur(
                 )
             }
             Text(stringResource(R.string.retur_butuh_pemilik_ket), style = MaterialTheme.typography.bodySmall)
+            if (!tukar) {
+                Text(
+                    stringResource(R.string.retur_manual_info),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalWarnaPos.current.peringatan,
+                )
+            }
             Button(
                 onClick = { onKonfirmasi(terpilih, alasanTeks, tukar) },
                 enabled = alasanTeks.isNotBlank() && terpilih.isNotEmpty(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) { Text(stringResource(if (tukar) R.string.retur_simpan_tukar else R.string.retur_simpan_uang)) }
         }
@@ -528,6 +627,23 @@ fun RiwayatScreen(
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
                                         if (label != LabelRiwayat.LAIN) BadgeRiwayat(label)
+                                        if (o.perluCekMutasi) {
+                                            val wp = LocalWarnaPos.current
+                                            Surface(shape = RoundedCornerShape(12.dp), color = wp.peringatanWadah) {
+                                                Row(
+                                                    Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(12.dp), tint = wp.peringatan)
+                                                    Text(
+                                                        stringResource(R.string.status_belum_terverifikasi),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = wp.peringatan,
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                     Text(
                                         TanggalFormatter.tanggalJam(o.dibayarPada ?: o.updatedAt),

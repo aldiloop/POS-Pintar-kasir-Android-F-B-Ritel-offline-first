@@ -18,32 +18,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val SkemaTerang = lightColorScheme(
-    primary = HijauUtama,
-    onPrimary = PadaHijauUtama,
-    primaryContainer = WadahHijau,
-    onPrimaryContainer = PadaWadahHijau,
+    primary = TintaUtama,
+    onPrimary = PadaTintaUtama,
+    primaryContainer = WadahGreige,
+    onPrimaryContainer = PadaWadahGreige,
     inversePrimary = PrimerTerbalikTerang,
-    secondary = OranyeSekunder,
-    onSecondary = PadaOranyeSekunder,
-    secondaryContainer = WadahOranye,
-    onSecondaryContainer = PadaWadahOranye,
-    tertiary = BiruTersier,
-    onTertiary = PadaBiruTersier,
-    tertiaryContainer = WadahBiru,
-    onTertiaryContainer = PadaWadahBiru,
+    secondary = GreigeTua,
+    onSecondary = PadaGreigeTua,
+    secondaryContainer = WadahGreigeTua,
+    onSecondaryContainer = PadaWadahGreigeTua,
+    tertiary = BiruFokus,
+    onTertiary = PadaBiruFokus,
+    tertiaryContainer = WadahBiruFokus,
+    onTertiaryContainer = PadaWadahBiruFokus,
     error = MerahGalat,
     onError = PadaMerahGalat,
     errorContainer = WadahMerah,
     onErrorContainer = PadaWadahMerah,
     background = LatarTerang,
     onBackground = PadaLatarTerang,
-    // surface sengaja sama dengan latar agar app bar menyatu dengan latar (seperti header
-    // Stitch). Warna putih kartu ada di WarnaPos.kartu.
+    // surface sengaja sama dengan latar agar app bar menyatu dengan latar. Warna putih kartu
+    // ada di WarnaPos.kartu.
     surface = LatarTerang,
     onSurface = PadaLatarTerang,
     surfaceVariant = PermukaanVarianTerang,
     onSurfaceVariant = PadaPermukaanVarianTerang,
-    surfaceTint = HijauUtama,
+    surfaceTint = LatarTerang,
     inverseSurface = PermukaanTerbalikTerang,
     inverseOnSurface = PadaPermukaanTerbalikTerang,
     outline = GarisTerang,
@@ -81,7 +81,7 @@ private val SkemaGelap = darkColorScheme(
     onSurface = PadaLatarGelap,
     surfaceVariant = PermukaanVarianGelap,
     onSurfaceVariant = PadaPermukaanVarianGelap,
-    surfaceTint = HijauUtamaGelap,
+    surfaceTint = LatarGelap,
     inverseSurface = PermukaanTerbalikGelap,
     inverseOnSurface = PadaPermukaanTerbalikGelap,
     outline = GarisGelap,
@@ -96,21 +96,59 @@ private val SkemaGelap = darkColorScheme(
 )
 
 /**
- * Warna tambahan yang tidak punya peran Material 3 yang pas (design system Stitch):
- * [kartu] = permukaan kartu, chip, dan bar navigasi (putih di tema terang).
+ * Warna di luar peran Material 3: kartu dan warna fungsional. Hijau hanya untuk sukses/lunas/
+ * shift terbuka, kuning hanya untuk hal yang perlu tindakan (stok habis/menipis, selisih kas,
+ * belum terverifikasi, refund manual), biru hanya untuk terpilih/fokus, merah untuk galat/hapus.
  */
 @Immutable
-data class WarnaPos(val kartu: Color)
+data class WarnaPos(
+    val kartu: Color,
+    val garisKartu: Color,
+    val sukses: Color,
+    val suksesWadah: Color,
+    val padaSuksesWadah: Color,
+    val peringatan: Color,
+    val peringatanWadah: Color,
+    val padaPeringatanWadah: Color,
+    val fokus: Color,
+    val fokusWadah: Color,
+    val padaFokusWadah: Color,
+)
 
-private val WarnaPosTerang = WarnaPos(kartu = KartuTerang)
-private val WarnaPosGelap = WarnaPos(kartu = KartuGelap)
+private val WarnaPosTerang = WarnaPos(
+    kartu = KartuTerang,
+    garisKartu = GarisVarianTerang,
+    sukses = HijauSukses,
+    suksesWadah = WadahHijauSukses,
+    padaSuksesWadah = PadaWadahHijauSukses,
+    peringatan = KuningPeringatan,
+    peringatanWadah = WadahKuningPeringatan,
+    padaPeringatanWadah = PadaWadahKuningPeringatan,
+    fokus = BiruFokus,
+    fokusWadah = WadahBiruFokus,
+    padaFokusWadah = PadaWadahBiruFokus,
+)
+
+private val WarnaPosGelap = WarnaPos(
+    kartu = KartuGelap,
+    garisKartu = GarisVarianGelap,
+    sukses = HijauSuksesGelap,
+    suksesWadah = WadahHijauSuksesGelap,
+    padaSuksesWadah = PadaWadahHijauSuksesGelap,
+    peringatan = KuningPeringatanGelap,
+    peringatanWadah = WadahKuningPeringatanGelap,
+    padaPeringatanWadah = PadaWadahKuningPeringatanGelap,
+    fokus = BiruFokusGelap,
+    fokusWadah = WadahBiruFokusGelap,
+    padaFokusWadah = PadaWadahBiruFokusGelap,
+)
 
 val LocalWarnaPos = staticCompositionLocalOf { WarnaPosTerang }
 
 /**
- * Tipografi (Stitch "Typography"): font sistem Roboto, tanpa file font tambahan demi ukuran
- * APK. Ukuran memakai `sp` agar mengikuti font besar sistem (R37-AC5). Semua gaya memakai
- * angka tabular ("tnum") supaya kolom nominal Rupiah rata dan tidak bergeser saat berubah.
+ * Tipografi: font sistem Roboto, tanpa file font tambahan demi ukuran APK. Ukuran memakai `sp`
+ * agar mengikuti font besar sistem (R37-AC5). Semua gaya memakai angka tabular ("tnum") supaya
+ * kolom nominal Rupiah rata dan tidak bergeser saat berubah.
  */
 private const val ANGKA_TABULAR = "tnum"
 private val Dasar = Typography()
@@ -122,7 +160,7 @@ val TipografiPosPintar = Typography(
     displaySmall = Dasar.displaySmall.copy(fontWeight = FontWeight.SemiBold).tabular(),
     headlineLarge = Dasar.headlineLarge.copy(fontWeight = FontWeight.SemiBold).tabular(),
     headlineMedium = Dasar.headlineMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
-    headlineSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp).tabular(),
+    headlineSmall = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = (-0.3).sp).tabular(),
     titleLarge = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp).tabular(),
     titleMedium = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp).tabular(),
     titleSmall = Dasar.titleSmall.copy(fontWeight = FontWeight.SemiBold).tabular(),
@@ -135,8 +173,7 @@ val TipografiPosPintar = Typography(
 )
 
 /**
- * Gaya nominal uang (Stitch total-lg, total-md, money-md): tebal + angka tabular.
- * Dipakai untuk total checkout/keranjang dan harga di kartu.
+ * Gaya nominal uang: tebal + angka tabular. Dipakai untuk total checkout/keranjang dan harga.
  */
 object GayaUang {
     val totalBesar = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp, fontFeatureSettings = ANGKA_TABULAR)
@@ -145,21 +182,29 @@ object GayaUang {
 }
 
 /**
- * Bentuk (Stitch "Shapes"): 4/8 dp elemen kecil, 12 dp kartu, 16 dp lembar bawah & dialog.
- * Tombol tetap bulat penuh (bawaan Material 3).
+ * Bentuk (terapan 2026-12-16): elemen kecil 8, chip/tombol 12–14, kartu 16, lembar/dialog 20.
+ * Bukan pill (999) kecuali switch dan badge kecil.
  */
 val BentukPosPintar = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(14.dp),
     large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )
 
+/** Radius kartu & tombol bersama agar layar tidak memakai angka satu-off. */
+object RadiusPos {
+    val chip = 12.dp
+    val tombol = 14.dp
+    val kartu = 16.dp
+    val lembar = 20.dp
+}
+
 /**
- * Tema Material 3 POS Pintar (T2.1, R37-AC6): default TERANG, tema gelap hanya aktif bila
- * pengguna mengaktifkannya di Pengaturan — tidak mengikuti pengaturan sistem HP. Warna
- * dinamis (Material You) sengaja tidak dipakai agar identitas warna konsisten di semua HP.
+ * Tema Material 3 POS Pintar: default TERANG, tema gelap hanya aktif bila pengguna
+ * mengaktifkannya di Pengaturan — tidak mengikuti pengaturan sistem HP. Warna dinamis
+ * (Material You) sengaja tidak dipakai agar identitas warna konsisten di semua HP.
  */
 @Composable
 fun PosPintarTheme(

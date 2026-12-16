@@ -89,10 +89,11 @@ fun BarNavigasiUtama(
     onLainnya: () -> Unit,
     onAkun: () -> Unit,
 ) {
-    // Stitch: bar putih dengan garis tipis di atas; item aktif memakai pil hijau muda.
+    // Terapan 2026-12-16: bar menyatu dengan latar + garis tipis di atas; item aktif memakai
+    // wadah greige dan label tebal.
     Column {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    NavigationBar(containerColor = LocalWarnaPos.current.kartu, tonalElevation = 0.dp) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
         NavigationBarItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,
@@ -132,7 +133,7 @@ fun BarNavigasiUtama(
     }
 }
 
-/** Item aktif: pil hijau muda + ikon gelap (Stitch: tidak pernah oranye). */
+/** Item aktif: wadah greige + ikon gelap; label aktif tebal. */
 @Composable
 private fun warnaItemBar() = NavigationBarItemDefaults.colors(
     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -165,7 +166,7 @@ fun RailNavigasiUtama(
     onAkun: () -> Unit,
 ) {
     Row(Modifier.fillMaxHeight()) {
-    NavigationRail(containerColor = LocalWarnaPos.current.kartu) {
+    NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
         NavigationRailItem(
             selected = ruteAktif == Rute.KASIR,
             onClick = onKasir,

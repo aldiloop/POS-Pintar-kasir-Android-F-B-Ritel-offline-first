@@ -64,6 +64,7 @@ object AksiAudit {
     const val KURANGI_ITEM_RONDE = "KURANGI_ITEM_RONDE"
     const val KONFIRMASI_MANUAL = "KONFIRMASI_MANUAL"
     const val NOMINAL_TIDAK_COCOK = "NOMINAL_TIDAK_COCOK"
+    const val VERIFIKASI_REFUND = "VERIFIKASI_REFUND"
     const val CEK_MUTASI = "CEK_MUTASI"
     /** Uang gateway diterima tetapi penjualan belum bisa diselesaikan (H-03). */
     const val BAYAR_PERLU_TINJAU = "BAYAR_PERLU_TINJAU"

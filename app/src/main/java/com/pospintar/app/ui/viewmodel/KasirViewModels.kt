@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pospintar.app.AppContainer
 import com.pospintar.app.R
+import com.pospintar.app.data.AuditLog
 import com.pospintar.app.data.Category
 import com.pospintar.app.data.Customer
 import com.pospintar.app.data.Keputusan
@@ -895,6 +896,7 @@ class StrukViewModel(
     val peran: StateFlow<Peran?> = sesi.peranAktif
     val order: StateFlow<Order?> = repo.kasir.observeOrder(orderId).stateIn(viewModelScope, BERBAGI, null)
     val item: StateFlow<List<OrderItem>> = repo.kasir.observeItem(orderId).stateIn(viewModelScope, BERBAGI, emptyList())
+    val auditOrder: StateFlow<List<AuditLog>> = repo.audit.observeRef(orderId).stateIn(viewModelScope, BERBAGI, emptyList())
 
     /** Data struk dibaca ulang setiap Order berubah (contoh setelah void/retur). */
     val data: StateFlow<DataStruk?> = repo.kasir.observeOrder(orderId)
@@ -958,6 +960,17 @@ class StrukViewModel(
 
     /** Tombol "Pilih Printer" hanya untuk peran yang boleh mengatur printer (Owner/Manager). */
     fun bolehAturPrinter(): Boolean = RoleGuard.boleh(sesi.peranAktif.value, Permission.ATUR_PRINTER)
+
+    /** Verifikasi refund manual non-tunai (poin 13): hanya Owner/Manager, seperti Cek Mutasi. */
+    fun bolehTandaiRefund(): Boolean = RoleGuard.boleh(sesi.peranAktif.value, Permission.TANDAI_CEK_MUTASI)
+
+    fun tandaiRefundTerverifikasi() {
+        val u = sesi.sesi.value?.userId ?: return
+        viewModelScope.launch {
+            val h = runCatching { repo.kasir.checkout.tandaiRefundTerverifikasi(orderId, u) }.getOrNull()
+            _pesan.value = pesanVoidRetur(h, R.string.refund_terverifikasi_berhasil)
+        }
+    }
 
     fun tutupStatusCetak() {
         _cetak.value = StatusCetak.Diam

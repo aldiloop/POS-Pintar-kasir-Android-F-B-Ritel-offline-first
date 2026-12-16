@@ -12,8 +12,8 @@ object DataDemo {
     const val NAMA_KASIR = "Kasir Demo"
 
     /** PIN demo yang dipublikasikan di spec (R36-AC2); wajib diganti (banner R33-AC6). */
-    const val PIN_DEMO_OWNER = "1234"
-    const val PIN_DEMO_KASIR = "0000"
+    const val PIN_DEMO_OWNER = "123456"
+    const val PIN_DEMO_KASIR = "654321"
 
     const val KAT_MINUMAN = "Minuman"
     const val KAT_MAKANAN_RINGAN = "Makanan Ringan"

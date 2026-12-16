@@ -30,6 +30,7 @@ enum class Rute(
     LUPA_PIN("login/lupa-pin", null),
     // Manager hanya boleh mengubah mode (R25-AC2); pembatasan per item di dalam layar.
     PENGATURAN("pengaturan", Permission.BUKA_PENGATURAN),
+    PENGATURAN_STRUK("pengaturan/struk", Permission.BUKA_PENGATURAN),
     BACKUP("pengaturan/backup", Permission.BACKUP_RESTORE),
     KEAMANAN_AKUN("pengaturan/keamanan", Permission.KODE_PEMULIHAN),
     GANTI_PIN("akun/ganti-pin", Permission.GANTI_PIN_SENDIRI),

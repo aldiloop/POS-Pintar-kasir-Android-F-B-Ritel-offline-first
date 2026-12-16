@@ -85,6 +85,7 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     private val auth get() = container.repositori.auth
     private val buffer = BufferPin()
     private var pinPertama: CharArray? = null
+    private var modeMigrasi = false
     private var hitungMundur: Job? = null
 
     private val _state = MutableStateFlow(LoginState())
@@ -108,6 +109,7 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun pilih(user: User) {
+        modeMigrasi = false
         resetInput()
         _state.update { it.copy(terpilih = user, tahap = TahapLogin.PIN, pesan = null, terkunci = false) }
         periksaTahap(user)
@@ -126,7 +128,11 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
 
     fun tekan(c: Char) {
         if (_state.value.terkunci || _state.value.sedangProses) return
-        if (buffer.tambah(c)) _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+        if (buffer.tambah(c)) {
+            _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+            // PIN 6 digit penuh langsung diproses (auto-submit) tanpa menekan tombol Masuk.
+            if (buffer.panjang == 6) ok()
+        }
     }
 
     fun hapus() {
@@ -143,7 +149,9 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
     fun ok() {
         val s = _state.value
         val user = s.terpilih ?: return
-        if (s.sedangProses || s.terkunci || buffer.panjang < 4) return
+        // Tahap PIN menerima PIN warisan 4–5 digit; tahap buat/ulangi PIN wajib 6 digit.
+        val minimal = if (s.tahap == TahapLogin.PIN) 4 else 6
+        if (s.sedangProses || s.terkunci || buffer.panjang < minimal) return
         when (s.tahap) {
             TahapLogin.PIN -> masuk(user)
             TahapLogin.BUAT_PIN -> {
@@ -172,8 +180,21 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
             }
             when (hasil) {
                 is AuthRepository.HasilMasuk.Berhasil -> {
-                    container.sessionManager.masuk(hasil.user)
-                    _state.update { it.copy(sedangProses = false, berhasil = true) }
+                    if (hasil.pinWarisan) {
+                        // Migrasi aman: PIN lama 4–5 digit diterima, lalu wajib buat PIN 6 digit.
+                        modeMigrasi = true
+                        _state.update {
+                            it.copy(
+                                sedangProses = false,
+                                tahap = TahapLogin.BUAT_PIN,
+                                panjangPin = 0,
+                                pesan = Pesan(R.string.login_pin_warisan_ganti, galat = false),
+                            )
+                        }
+                    } else {
+                        container.sessionManager.masuk(hasil.user)
+                        _state.update { it.copy(sedangProses = false, berhasil = true) }
+                    }
                 }
                 is AuthRepository.HasilMasuk.Salah ->
                     _state.update { it.copy(sedangProses = false, pesan = pesanPinSalah(hasil.sisaPercobaan)) }
@@ -199,7 +220,12 @@ class LoginViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(sedangProses = true, panjangPin = 0) }
         viewModelScope.launch {
             val (hasil, akun) = try {
-                auth.buatPinOwnerPertama(user.id, pertama, ulangi)
+                if (modeMigrasi) {
+                    val h = auth.perbaruiPinWarisan(user.id, pertama, ulangi)
+                    h to if (h == HasilUbahPin.Berhasil) user else null
+                } else {
+                    auth.buatPinOwnerPertama(user.id, pertama, ulangi)
+                }
             } finally {
                 pertama.fill('\u0000')
                 ulangi.fill('\u0000')
@@ -265,7 +291,10 @@ class KunciSesiViewModel(private val container: AppContainer) : ViewModel() {
     val state: StateFlow<KunciSesiState> = _state.asStateFlow()
 
     fun tekan(c: Char) {
-        if (buffer.tambah(c)) _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+        if (buffer.tambah(c)) {
+            _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+            if (buffer.panjang == 6) ok()
+        }
     }
 
     fun hapus() {
@@ -340,7 +369,10 @@ class GantiPinViewModel(private val container: AppContainer) : ViewModel() {
     val state: StateFlow<GantiPinState> = _state.asStateFlow()
 
     fun tekan(c: Char) {
-        if (buffer.tambah(c)) _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+        if (buffer.tambah(c)) {
+            _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+            if (buffer.panjang == 6) ok()
+        }
     }
 
     fun hapus() {
@@ -356,7 +388,9 @@ class GantiPinViewModel(private val container: AppContainer) : ViewModel() {
 
     fun ok() {
         val s = _state.value
-        if (s.sedangProses || buffer.panjang < 4) return
+        // PIN lama boleh 4–5 digit (warisan); PIN baru dan ulangi wajib 6 digit.
+        val minimal = if (s.tahap == TahapGantiPin.LAMA) 4 else 6
+        if (s.sedangProses || buffer.panjang < minimal) return
         when (s.tahap) {
             TahapGantiPin.LAMA -> {
                 lama = buffer.ambilDanBersihkan()
@@ -484,7 +518,10 @@ class LupaPinViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun tekan(c: Char) {
-        if (buffer.tambah(c)) _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+        if (buffer.tambah(c)) {
+            _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+            if (buffer.panjang == 6) okPin()
+        }
     }
 
     fun hapus() {
@@ -499,7 +536,7 @@ class LupaPinViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun okPin() {
-        if (buffer.panjang < 4) return
+        if (buffer.panjang < 6) return
         when (_state.value.tahap) {
             TahapLupaPin.PIN_BARU -> {
                 val p = buffer.ambilDanBersihkan()
@@ -763,7 +800,11 @@ class PersetujuanViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun tekan(c: Char) {
-        if (buffer.tambah(c)) _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+        if (buffer.tambah(c)) {
+            _state.update { it.copy(panjangPin = buffer.panjang, pesan = null) }
+            // PIN manajer wajib 6 digit: digit ke-6 langsung diverifikasi.
+            if (buffer.panjang == 6) ok()
+        }
     }
 
     fun hapus() {
@@ -779,7 +820,7 @@ class PersetujuanViewModel(private val container: AppContainer) : ViewModel() {
 
     fun ok() {
         val u = _state.value.terpilih ?: return
-        if (buffer.panjang < 4 || _state.value.sedangProses) return
+        if (buffer.panjang < 6 || _state.value.sedangProses) return
         val pin = buffer.ambilDanBersihkan()
         _state.update { it.copy(sedangProses = true, panjangPin = 0) }
         viewModelScope.launch {

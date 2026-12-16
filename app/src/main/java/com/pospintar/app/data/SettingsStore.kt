@@ -419,7 +419,24 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[stringPreferencesKey("metode_aktif_$outletId")] = metode.joinToString(",") { m -> m.name } }
     }
 
+    /** Pengaturan struk: nama kasir & pesan bawah (nama/alamat toko ada di entitas Outlet). */
+    val struk: Flow<PengaturanStruk> = dataStore.data.map { p ->
+        PengaturanStruk(
+            namaKasir = p[STRUK_NAMA_KASIR] ?: "",
+            pesanBawah = p[STRUK_PESAN_BAWAH] ?: PengaturanStruk.PESAN_DEFAULT,
+        )
+    }
+
+    suspend fun setStruk(namaKasir: String, pesanBawah: String) {
+        dataStore.edit { p ->
+            p[STRUK_NAMA_KASIR] = namaKasir.trim()
+            p[STRUK_PESAN_BAWAH] = pesanBawah.trim()
+        }
+    }
+
     companion object {
+        private val STRUK_NAMA_KASIR = stringPreferencesKey("struk_nama_kasir")
+        private val STRUK_PESAN_BAWAH = stringPreferencesKey("struk_pesan_bawah")
         const val TIMEOUT_SESI_DEFAULT = 5
         /** Batas default konfirmasi manual (R39-AC8). */
         const val BATAS_MANUAL_DEFAULT = 500_000L
@@ -469,5 +486,15 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val NOTIFIKASI_STOK = booleanPreferencesKey("notifikasi_stok_aktif")
         private val STOK_DIBERITAHU = stringPreferencesKey("stok_menipis_diberitahu")
         private val HPP_LENGKAP_SELESAI = booleanPreferencesKey("hpp_lengkap_v1_selesai")
+    }
+}
+
+/** Pengaturan struk yang bisa diedit di layar Pengaturan Struk (nama/alamat toko ada di Outlet). */
+data class PengaturanStruk(
+    val namaKasir: String = "",
+    val pesanBawah: String = PESAN_DEFAULT,
+) {
+    companion object {
+        const val PESAN_DEFAULT = "Terima kasih sudah berbelanja."
     }
 }

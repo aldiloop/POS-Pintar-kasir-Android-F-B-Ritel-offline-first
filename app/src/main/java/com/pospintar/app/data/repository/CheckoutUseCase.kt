@@ -13,6 +13,7 @@ import com.pospintar.app.data.Order
 import com.pospintar.app.data.OrderItem
 import com.pospintar.app.data.Payment
 import com.pospintar.app.data.Permission
+import com.pospintar.app.data.RefundManual
 import com.pospintar.app.data.RoleGuard
 import com.pospintar.app.data.Shift
 import com.pospintar.app.data.StatusBayar
@@ -681,6 +682,30 @@ class CheckoutUseCase(
         val id = penyetujuId ?: return null
         val penyetuju = port.ambilUser(id)?.takeIf { it.aktif && it.deletedAt == null } ?: return null
         return if (RoleGuard.bolehMenyetujui(penyetuju.peran)) penyetuju.id else null
+    }
+
+    /**
+     * Menandai refund non-tunai (QRIS statis/kartu/e-wallet) sudah dikembalikan manual ke
+     * pelanggan. Hanya Owner/Manager ([Permission.TANDAI_CEK_MUTASI]) karena POS tidak punya rel
+     * refund QRIS. Audit VERIFIKASI_REFUND append-only menyimpan total non-tunai terverifikasi.
+     */
+    suspend fun tandaiRefundTerverifikasi(orderId: String, pelakuId: String): HasilVoidRetur = port.transaksi {
+        val order = port.ambilOrder(orderId) ?: return@transaksi HasilVoidRetur.TidakDitemukan
+        val pelaku = port.ambilUser(pelakuId)?.takeIf { it.aktif && it.deletedAt == null }
+            ?: return@transaksi HasilVoidRetur.ButuhPersetujuanManager
+        if (!RoleGuard.boleh(pelaku.peran, Permission.TANDAI_CEK_MUTASI)) {
+            return@transaksi HasilVoidRetur.ButuhPersetujuanManager
+        }
+        val logs = port.ambilAuditRef(order.id)
+        if (RefundManual.terverifikasi(logs)) return@transaksi HasilVoidRetur.Berhasil
+        val total = RefundManual.totalNonTunai(logs)
+        if (total <= 0) return@transaksi HasilVoidRetur.TidakDitemukan
+        val t = jam.sekarang()
+        catatAudit(
+            order, pelakuId, "", AksiAudit.VERIFIKASI_REFUND,
+            "Refund non-tunai dikembalikan manual", "nonTunaiTerverifikasi=$total", t,
+        )
+        HasilVoidRetur.Berhasil
     }
 
     private suspend fun catatAudit(

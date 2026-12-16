@@ -298,7 +298,10 @@ fun LoginScreen(
                     )
                     Button(
                         onClick = vm::ok,
-                        enabled = !s.terkunci && !s.sedangProses && s.panjangPin >= 4,
+                        // PIN 6 digit langsung diproses saat digit ke-6; tombol tetap ada untuk
+                        // PIN warisan 4–5 digit (migrasi) dan aksesibilitas.
+                        enabled = !s.terkunci && !s.sedangProses &&
+                            (s.panjangPin >= 6 || (s.tahap == TahapLogin.PIN && s.panjangPin >= 4)),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     ) {
                         Text(
@@ -481,7 +484,7 @@ private fun IsiDialogPin(
             )
             Button(
                 onClick = onOk,
-                enabled = !sedangProses && panjangPin >= 4,
+                enabled = !sedangProses && panjangPin >= 6,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.ok)) }
         }

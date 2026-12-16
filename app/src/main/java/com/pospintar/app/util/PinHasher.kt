@@ -78,7 +78,7 @@ class Pbkdf2PinHasher(
         private const val PREFIKS = "pbkdf2-sha256"
         private const val PEMISAH = "$"
 
-        /** PIN valid: 4–6 digit angka (R25-AC1). */
-        fun formatValid(pin: CharArray): Boolean = pin.size in 4..6 && pin.all { it in '0'..'9' }
+        /** PIN valid: tepat 6 digit angka (R25-AC1, terapan 2026-12-16). */
+        fun formatValid(pin: CharArray): Boolean = pin.size == 6 && pin.all { it in '0'..'9' }
     }
 }

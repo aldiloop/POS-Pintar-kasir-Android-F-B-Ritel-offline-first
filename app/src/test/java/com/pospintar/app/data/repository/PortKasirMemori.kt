@@ -177,4 +177,5 @@ class PortKasirMemori : PortKasir {
 
     override suspend fun antrekanSync(item: SyncQueue) { sync += item }
     override suspend fun catatAudit(log: AuditLog) { audit += log }
+    override suspend fun ambilAuditRef(refId: String): List<AuditLog> = audit.filter { it.refId == refId }
 }

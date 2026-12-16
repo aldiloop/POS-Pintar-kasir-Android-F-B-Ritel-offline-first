@@ -213,6 +213,12 @@ interface AuditDao {
 
     @Query("SELECT * FROM audit_logs WHERE outletId = :outletId AND deletedAt IS NULL")
     suspend fun daftarAudit(outletId: String): List<AuditLog>
+
+    @Query("SELECT * FROM audit_logs WHERE refId = :refId AND deletedAt IS NULL ORDER BY waktu ASC")
+    fun observeRef(refId: String): Flow<List<AuditLog>>
+
+    @Query("SELECT * FROM audit_logs WHERE refId = :refId AND deletedAt IS NULL ORDER BY waktu ASC")
+    suspend fun daftarRef(refId: String): List<AuditLog>
 }
 
 /**

@@ -45,7 +45,7 @@ class LayananPin(
 
     /** Simpan PIN baru (sudah divalidasi pemanggil) dan reset penguncian. */
     fun simpanPin(userId: String, pin: CharArray) {
-        require(Pbkdf2PinHasher.formatValid(pin)) { "PIN harus 4–6 digit" }
+        require(Pbkdf2PinHasher.formatValid(pin)) { "PIN harus 6 digit" }
         kredensial.simpanHashPin(userId, hasher.hash(pin))
         kredensial.simpanKunciPin(userId, StatusKunci.AWAL)
     }
@@ -53,10 +53,10 @@ class LayananPin(
     fun resetPenguncian(userId: String) = kredensial.simpanKunciPin(userId, StatusKunci.AWAL)
 
     companion object {
-        /** PIN demo yang dipublikasikan; tidak boleh dipakai sebagai PIN baru (R41-AC4). */
-        private val PIN_DILARANG = listOf("1234", "0000")
+        /** PIN demo/urutan sederhana yang dipublikasikan; tidak boleh dipakai sebagai PIN baru (R41-AC4). */
+        private val PIN_DILARANG = listOf("123456", "654321", "000000", "111111")
 
-        /** PIN baru: 4–6 digit dan bukan 1234/0000. */
+        /** PIN baru: tepat 6 digit dan bukan urutan sederhana seperti 123456. */
         fun pinBaruValid(pin: CharArray): Boolean =
             Pbkdf2PinHasher.formatValid(pin) && PIN_DILARANG.none { it.toCharArray().contentEquals(pin) }
     }

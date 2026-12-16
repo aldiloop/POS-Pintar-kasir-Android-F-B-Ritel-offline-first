@@ -68,21 +68,21 @@ class LayananPinTest {
         val store = InMemorySecureStore()
         val jam = JamUji()
         val layanan = LayananPin(KredensialStore(store), hasher, jam)
-        layanan.simpanPin("u1", "4826".toCharArray())
-        assertEquals(HasilVerifikasi.Cocok, layanan.verifikasi("u1", "4826".toCharArray()))
+        layanan.simpanPin("u1", "482615".toCharArray())
+        assertEquals(HasilVerifikasi.Cocok, layanan.verifikasi("u1", "482615".toCharArray()))
         repeat(4) { i ->
-            assertEquals(HasilVerifikasi.Salah(4 - i), layanan.verifikasi("u1", "1111".toCharArray()))
+            assertEquals(HasilVerifikasi.Salah(4 - i), layanan.verifikasi("u1", "111111".toCharArray()))
         }
-        assertTrue(layanan.verifikasi("u1", "1111".toCharArray()) is HasilVerifikasi.Terkunci)
+        assertTrue(layanan.verifikasi("u1", "111111".toCharArray()) is HasilVerifikasi.Terkunci)
         // Saat terkunci, PIN benar pun ditolak dan tidak dihitung.
-        assertTrue(layanan.verifikasi("u1", "4826".toCharArray()) is HasilVerifikasi.Terkunci)
+        assertTrue(layanan.verifikasi("u1", "482615".toCharArray()) is HasilVerifikasi.Terkunci)
 
         // Penghitung persisten: instance baru di atas store yang sama tetap terkunci.
         val layananBaru = LayananPin(KredensialStore(store), hasher, jam)
         assertTrue(layananBaru.sisaKunciMs("u1") > 0)
 
         jam.t += 30_000L
-        assertEquals(HasilVerifikasi.Cocok, layananBaru.verifikasi("u1", "4826".toCharArray()))
+        assertEquals(HasilVerifikasi.Cocok, layananBaru.verifikasi("u1", "482615".toCharArray()))
         assertEquals(0L, layananBaru.sisaKunciMs("u1"))
     }
 
@@ -95,18 +95,19 @@ class LayananPinTest {
     }
 
     @Test fun aturanPinBaru() {
-        assertTrue(LayananPin.pinBaruValid("4826".toCharArray()))
+        // Terapan 2026-12-16: PIN baru wajib tepat 6 digit; urutan sederhana ditolak.
         assertTrue(LayananPin.pinBaruValid("482615".toCharArray()))
-        assertFalse(LayananPin.pinBaruValid("1234".toCharArray()))
-        assertFalse(LayananPin.pinBaruValid("0000".toCharArray()))
+        assertFalse(LayananPin.pinBaruValid("4826".toCharArray()))
+        assertFalse(LayananPin.pinBaruValid("123456".toCharArray()))
+        assertFalse(LayananPin.pinBaruValid("654321".toCharArray()))
         assertFalse(LayananPin.pinBaruValid("482".toCharArray()))
         assertFalse(LayananPin.pinBaruValid("4826157".toCharArray()))
-        assertFalse(LayananPin.pinBaruValid("48a6".toCharArray()))
+        assertFalse(LayananPin.pinBaruValid("48a615".toCharArray()))
     }
 
     @Test fun belumAdaPin() {
         val layanan = LayananPin(KredensialStore(InMemorySecureStore()), hasher)
-        assertEquals(HasilVerifikasi.BelumAda, layanan.verifikasi("x", "4826".toCharArray()))
+        assertEquals(HasilVerifikasi.BelumAda, layanan.verifikasi("x", "482615".toCharArray()))
     }
 }
 

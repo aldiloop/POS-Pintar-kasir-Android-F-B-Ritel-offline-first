@@ -219,7 +219,7 @@ fun LupaPinScreen(
                         PapanPin(vm::tekan, vm::hapus, vm::bersihkan, aktif = !s.sedangProses)
                         Button(
                             onClick = vm::okPin,
-                            enabled = !s.sedangProses && s.panjangPin >= 4,
+                            enabled = !s.sedangProses && s.panjangPin >= 6,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         ) { Text(stringResource(R.string.lanjut)) }
                     }
